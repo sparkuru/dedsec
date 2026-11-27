@@ -151,3 +151,40 @@ Verified the permission request coordinator with real Android scheduling and con
 ### Next Steps
 
 - The task remains in progress and unarchived; actual stalled Binder behavior, cross-process cancellation and the historical phone compatibility path remain unverified.
+
+
+## Session 5: Investigate linked location permissions on Android 11
+<!-- trellis-session: v=2 fp=5c14493b0a29b3ef -->
+
+**Date**: 2026-11-27
+**Task**: Investigate linked location permissions on Android 11
+**Branch**: `antitrust`
+
+### Summary
+
+Verified linked coarse, fine and background location effects with two sets of disposable board fixtures; retained location as read-only.
+
+### Main Changes
+
+- Recorded independent Android permission, flag and named AppOps readbacks, probe restrictions, restoration limits and cleanup.
+- Added native policy regressions for both location operations in the supported profiles.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `14c123e` | test(thanox-bridge): keep linked location operations read-only |
+
+### Testing
+
+- [OK] Android unit tests: 49 passed; lint: 0 errors and 4 existing warnings.
+- [OK] Flutter analyze passed; Flutter tests: 36 passed; Trellis contexts validated.
+- [OK] Two rounds of board fixtures and temporary signing keys removed; tv_input remained registered.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Keep the task in progress; design and independently verify companion-permission effects before any location write is enabled.
