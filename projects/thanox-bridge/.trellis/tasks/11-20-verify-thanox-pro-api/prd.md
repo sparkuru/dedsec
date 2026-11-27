@@ -81,6 +81,14 @@ The security review identified an untimed wait in an inspected Thanox write path
 - [x] Check that closing a request owner prevents its queued write from starting while an already running action remains tracked. The fixture must not call Thanox, alter another app, or change Android permissions.
 - [x] Keep this instrumentation explicitly opt-in and preserve both the default Android test runner and the existing opt-in shared-UID runner. Record the device evidence and verify cleanup of task-installed packages.
 
+## Development-board location permission investigation
+
+- [x] Investigate coarse, fine and background location on the designated Android 11 / Thanox 9.6 board using separately signed, task-owned applications only. Distinguish source declarations from observed Binder behavior and independently read Android location permissions, flags and AppOps. A second set of fixtures supplied separate COARSE_LOCATION and FINE_LOCATION queries before, after and following restoration.
+- [x] Protect the temporary probe's exported entry against ordinary callers, independently verify that a separate ordinary fixture is denied while ADB shell can invoke it, and document remaining privileged-caller access.
+- [x] Establish whether a single requested operation changes other location permissions or operations, including differences for coarse-only, fine-only, foreground-pair and background-declaring targets. Restore effective initial states where possible and verify removal of every task-created package and key; exact flags and AppOps restoration was not achieved.
+- [x] Retain location as read-only because of observed linked effects and incomplete restoration. Record the evidence without changing the existing shared-UID, identity, user, device, version or target-SDK guards.
+- [x] Add a focused policy regression covering the real location operation metadata and rejection by direct policy-mode validation in both profiles. No location mode was enabled, so no location write through the product UI is claimed.
+
 ## Out of scope for the original device investigation
 
 - Building the product wrapper or changing Thanox configuration and managed applications.

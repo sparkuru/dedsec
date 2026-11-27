@@ -1,0 +1,135 @@
+--- current/LocationProbeActivity.java
++++ initial/LocationProbeActivity.java
+@@ -16,2 +15,0 @@
+-import java.io.FileInputStream;
+-import java.io.InputStream;
+@@ -67 +64,0 @@
+-            String suppliedApkSha256 = intent.getStringExtra("apkSha256");
+@@ -83 +79,0 @@
+-                    suppliedApkSha256 == null || !suppliedApkSha256.matches("[A-Fa-f0-9]{64}") ||
+@@ -91 +86,0 @@
+-            String apkSha256 = suppliedApkSha256.toLowerCase(Locale.ROOT);
+@@ -101 +96 @@
+-            TargetIdentity identity = checkedTarget(fixture, uid, signer, apkSha256, null);
++            TargetIdentity identity = checkedTarget(fixture, uid, signer, null);
+@@ -121 +116,3 @@
+-                requireExplicitPermission(fixture, op);
++                if (!fixture.permissions.contains(operationPermission(op))) {
++                    throw new IllegalArgumentException("selected permission is not declared");
++                }
+@@ -161 +158 @@
+-                observed.validateEffectiveInformation(fixture);
++                observed.validateDeclaredInformation(fixture);
+@@ -182,3 +179 @@
+-        if ((PREFIX + "fine").equals(name)) {
+-            return new Fixture(name, immutableSet(FINE), immutableSet(COARSE, FINE));
+-        }
++        if ((PREFIX + "fine").equals(name)) return new Fixture(name, immutableSet(FINE));
+@@ -217,6 +211,0 @@
+-    private static void requireExplicitPermission(Fixture fixture, int op) {
+-        if (!fixture.explicitPermissions.contains(operationPermission(op))) {
+-            throw new IllegalArgumentException("selected permission is not declared");
+-        }
+-    }
+-
+@@ -242,2 +231,2 @@
+-    private TargetIdentity checkedTarget(Fixture fixture, int uid, String signer, String expectedApkSha256,
+-            TargetIdentity previous) throws Exception {
++    private TargetIdentity checkedTarget(Fixture fixture, int uid, String signer, TargetIdentity previous)
++            throws Exception {
+@@ -247 +236 @@
+-        Set<String> effective = info.requestedPermissions == null ? Collections.emptySet() :
++        Set<String> declared = info.requestedPermissions == null ? Collections.emptySet() :
+@@ -254,2 +243,2 @@
+-                info.requestedPermissions == null || info.requestedPermissions.length != effective.size() ||
+-                !fixture.effectivePermissions.equals(effective) || !signer.equals(singleSignerDigest(info)) ||
++                info.requestedPermissions == null || info.requestedPermissions.length != declared.size() ||
++                !fixture.permissions.equals(declared) || !signer.equals(singleSignerDigest(info)) ||
+@@ -257,3 +246 @@
+-                info.getLongVersionCode() != 1L || app.sourceDir == null || app.sourceDir.isEmpty() ||
+-                (app.splitSourceDirs != null && app.splitSourceDirs.length != 0) ||
+-                (info.splitNames != null && info.splitNames.length != 0)) {
++                info.getLongVersionCode() != 1L || app.sourceDir == null || app.sourceDir.isEmpty()) {
+@@ -262,4 +248,0 @@
+-        String actualApkSha256 = fileSha256(app.sourceDir);
+-        if (!expectedApkSha256.equals(actualApkSha256)) {
+-            throw new IllegalStateException("target APK mismatch");
+-        }
+@@ -267,2 +250 @@
+-                info.firstInstallTime, info.lastUpdateTime, info.getLongVersionCode(), app.sourceDir,
+-                actualApkSha256);
++                info.firstInstallTime, info.lastUpdateTime, info.getLongVersionCode(), app.sourceDir);
+@@ -278,17 +260,4 @@
+-        return hex(MessageDigest.getInstance("SHA-256").digest(signers[0].toByteArray()));
+-    }
+-
+-    private static String fileSha256(String path) throws Exception {
+-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+-        try (InputStream input = new FileInputStream(path)) {
+-            byte[] buffer = new byte[16384];
+-            int length;
+-            while ((length = input.read(buffer)) != -1) digest.update(buffer, 0, length);
+-        }
+-        return hex(digest.digest());
+-    }
+-
+-    private static String hex(byte[] bytes) {
+-        StringBuilder value = new StringBuilder();
+-        for (byte item : bytes) value.append(String.format(Locale.ROOT, "%02x", item & 0xff));
+-        return value.toString();
++        byte[] digest = MessageDigest.getInstance("SHA-256").digest(signers[0].toByteArray());
++        StringBuilder hex = new StringBuilder();
++        for (byte value : digest) hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
++        return hex.toString();
+@@ -300 +269 @@
+-        checkedTarget(fixture, uid, signer, identity.apkSha256, identity);
++        checkedTarget(fixture, uid, signer, identity);
+@@ -302 +271 @@
+-        checkedTarget(fixture, uid, signer, identity.apkSha256, identity);
++        checkedTarget(fixture, uid, signer, identity);
+@@ -504,2 +473 @@
+-        final Set<String> explicitPermissions;
+-        final Set<String> effectivePermissions;
++        final Set<String> permissions;
+@@ -508,4 +475,0 @@
+-            this(packageName, permissions, permissions);
+-        }
+-
+-        Fixture(String packageName, Set<String> explicitPermissions, Set<String> effectivePermissions) {
+@@ -513,2 +477 @@
+-            this.explicitPermissions = explicitPermissions;
+-            this.effectivePermissions = effectivePermissions;
++            this.permissions = permissions;
+@@ -523 +485,0 @@
+-        final String apkSha256;
+@@ -525,2 +487 @@
+-        TargetIdentity(long firstInstallTime, long lastUpdateTime, long versionCode, String sourceDir,
+-                String apkSha256) {
++        TargetIdentity(long firstInstallTime, long lastUpdateTime, long versionCode, String sourceDir) {
+@@ -531 +491,0 @@
+-            this.apkSha256 = apkSha256;
+@@ -536,2 +496 @@
+-                    versionCode == other.versionCode && sourceDir.equals(other.sourceDir) &&
+-                    apkSha256.equals(other.apkSha256);
++                    versionCode == other.versionCode && sourceDir.equals(other.sourceDir);
+@@ -614 +573 @@
+-        void validateEffectiveInformation(Fixture fixture) {
++        void validateDeclaredInformation(Fixture fixture) {
+@@ -617,2 +576,2 @@
+-                if (fixture.effectivePermissions.contains(operationPermission(code)) && operations[code].info == null) {
+-                    throw new IllegalStateException("effective operation information unavailable");
++                if (fixture.permissions.contains(operationPermission(code)) && operations[code].info == null) {
++                    throw new IllegalStateException("declared operation information unavailable");
+@@ -628 +587 @@
+-            validateEffectiveInformation(fixture);
++            validateDeclaredInformation(fixture);
+@@ -655 +613,0 @@
+-            appendCanonical(canonical, identity.apkSha256);
+@@ -670,2 +628,5 @@
+-            return hex(MessageDigest.getInstance("SHA-256")
+-                    .digest(canonical.toString().getBytes(StandardCharsets.UTF_8)));
++            byte[] digest = MessageDigest.getInstance("SHA-256")
++                    .digest(canonical.toString().getBytes(StandardCharsets.UTF_8));
++            StringBuilder hex = new StringBuilder();
++            for (byte value : digest) hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
++            return hex.toString();

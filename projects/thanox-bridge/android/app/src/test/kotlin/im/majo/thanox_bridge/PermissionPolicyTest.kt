@@ -211,6 +211,42 @@ class PermissionPolicyTest {
     }
 
     @Test
+    fun linkedLocationOperationsRemainReadOnlyForVerifiedProfilesAndTargetSdks() {
+        val locations = listOf(
+            Triple(0, "COARSE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"),
+            Triple(1, "FINE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"),
+        )
+        val profiles = listOf(legacy to setOf(35), board to setOf(30, 35))
+        for ((profile, targetSdks) in profiles) {
+            assertEquals(targetSdks, profile.targetSdks)
+            for (targetSdk in targetSdks) {
+                for ((code, name, permission) in locations) {
+                    for (currentState in listOf("ALLOW_FOREGROUND_ONLY", "ALLOW_ALWAYS", "DENY")) {
+                        val info = OperationInfo(currentState, true, true, true)
+                        val verified = PermissionPolicy.verifiedStates(
+                            profile, code, name, permission, info, targetSdk, false,
+                        )
+                        val context = "$profile SDK $targetSdk $name ($currentState)"
+                        assertTrue(context, verified.isEmpty())
+                        assertTrue(context, PermissionPolicy.allowedStates(info, verified).isEmpty())
+                        assertTrue(
+                            context,
+                            PermissionPolicy.allowedStatesForTarget(info, verified, true, null).isEmpty(),
+                        )
+                        for (mode in allStates) {
+                            assertThrows("$context $mode", IllegalArgumentException::class.java) {
+                                PermissionPolicy.validateOperation(
+                                    permission, setOf(permission), info, mode, verified,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun changedOperationMappingBeforeWriteIsRejectedAndAfterWriteIsUncertain() {
         val info = OperationInfo("DENY", false, true, true)
         val permission = "android.permission.CAMERA"

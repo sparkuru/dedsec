@@ -57,3 +57,16 @@
 {"file": "android/app/build.gradle.kts", "reason": "Android runtime coordinator verification context"}
 {"file": "android/app/src/main/kotlin/im/majo/thanox_bridge/RequestCoordinator.kt", "reason": "Android runtime coordinator verification context"}
 {"file": "android/app/src/androidTest/kotlin/im/majo/thanox_bridge/RequestCoordinatorInstrumentation.kt", "reason": "Opt-in Android runtime coordinator checks"}
+{"file": "android/app/src/main/kotlin/im/majo/thanox_bridge/PermissionPolicy.kt", "reason": "Board location permission investigation context"}
+{"file": "android/app/src/main/kotlin/im/majo/thanox_bridge/PermissionRepository.kt", "reason": "Board location permission investigation context"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/coarse/AndroidManifest.xml", "reason": "Location fixture and bounded probe"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/fine/AndroidManifest.xml", "reason": "Location fixture and bounded probe"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/foreground/AndroidManifest.xml", "reason": "Location fixture and bounded probe"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/background/AndroidManifest.xml", "reason": "Location fixture and bounded probe"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/probe/AndroidManifest.xml", "reason": "Location fixture and bounded probe"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/probe/LocationProbeActivity.java", "reason": "Location fixture and bounded probe"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-device-20261127.md", "reason": "Location device observations and read-only decision"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/canary/AndroidManifest.xml", "reason": "Location probe caller restriction verification"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/canary/LocationCanaryActivity.java", "reason": "Location probe caller restriction verification"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/initial-probe.patch", "reason": "Reconstruct probe used for earlier location observations"}
+{"file": "android/app/src/test/kotlin/im/majo/thanox_bridge/PermissionPolicyTest.kt", "reason": "Location read-only policy regression"}
