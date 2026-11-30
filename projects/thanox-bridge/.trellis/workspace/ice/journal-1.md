@@ -225,3 +225,38 @@ Corrected Android permission-list provenance and validated the real fine-only fi
 ### Next Steps
 
 - Keep the task in progress; system-added cases for currently writable CAMERA, RECORD_AUDIO and VIBRATE were not separately verified.
+
+
+## Session 7: Check writable permission compatibility on Android 11
+<!-- trellis-session: v=2 fp=388db13f6480134c -->
+
+**Date**: 2026-11-30
+**Task**: Check writable permission compatibility on Android 11
+**Branch**: `antitrust`
+
+### Summary
+
+Checked compatibility-added permissions using code-free board fixtures and recorded the bounded results.
+
+### Main Changes
+
+- Documented the scanned board split-permission configuration, fixture evidence and unchanged write policy.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e584855` | docs(thanox-bridge): record permission compatibility checks |
+
+### Testing
+
+- [OK] SDK 30 and 35 fixtures showed the expected positive controls without added CAMERA, RECORD_AUDIO or VIBRATE; temporary packages and keys were removed.
+- [OK] Independent read-only agent review and Trellis context validation passed; app tests were not rerun for documentation-only changes.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Keep the task in progress; direct PackageInfo coverage, other addition mechanisms and the historical phone remain unverified.

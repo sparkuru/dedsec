@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 6
+- **Total Sessions**: 7
 - **Last Active**: 2026-11-30
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~227 | Active |
+| `journal-1.md` | ~262 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 7 | 2026-11-30 | Check writable permission compatibility on Android 11 | `e584855` | `antitrust` |
 | 6 | 2026-11-30 | Clarify Android-reported permission provenance | `d5f139d` | `antitrust` |
 | 5 | 2026-11-27 | Investigate linked location permissions on Android 11 | `14c123e` | `antitrust` |
 | 4 | 2026-11-27 | Android runtime coordinator verification | `aeffc5b` | `antitrust` |
