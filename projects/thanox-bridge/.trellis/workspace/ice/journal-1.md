@@ -260,3 +260,39 @@ Checked compatibility-added permissions using code-free board fixtures and recor
 ### Next Steps
 
 - Keep the task in progress; direct PackageInfo coverage, other addition mechanisms and the historical phone remain unverified.
+
+
+## Session 8: Compare ordinary app permission reports
+<!-- trellis-session: v=2 fp=8228a13dc6585cca -->
+
+**Date**: 2026-11-30
+**Task**: Compare ordinary app permission reports
+**Branch**: `antitrust`
+
+### Summary
+
+Compared direct PackageInfo results and grant bits against code-free Android 11 board fixtures.
+
+### Main Changes
+
+- Added a restricted ordinary-app probe and recorded compatibility-added permissions and evidence limits.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `27accf1` | test(thanox-bridge): compare ordinary app permission reports |
+
+### Testing
+
+- [OK] All four requested sets matched shell dumps; 14 grant bits matched available shell states and two lacked independent shell lines.
+- [OK] After an initial host wait did not finish within its yield, a fresh non-waiting run passed; both fixture runs and signing material were cleaned up.
+- [OK] Offline Java and DEX compilation, manifest checks, independent agent review and Trellis context validation passed; product tests were not rerun.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Keep the task in progress; permission-use identity, system-added writable permission behavior, and other product slices remain unverified or unselected.
