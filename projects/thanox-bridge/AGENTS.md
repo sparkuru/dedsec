@@ -22,7 +22,15 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 ## 测试设备说明
 
-1. 使用 `adb devices -l` 中的 `product:rk3568_firefly_aioj` 项测试, 上面安装了 thanox (pro 激活)
+### 可使用的 android 设备说明如下
+
+- android 11 开发板, `product:rk3568_firefly_aioj`, root, 安装了 thanox (pro 激活), 开发板密码为 `0000`, 属于测试密码，可以直接使用，不担心泄露. 尽可能无人值守地使用开发板, 可以通过 adb shell/screenshot 等方式, 确定开发板状态, 自行 `adb tap` 点击开发板屏幕
+- android 13 手机, `product:lineage_kugo`, root, 安装 thanox pro, google play 激活
+- android 15 手机, `product:xagapro`, root, 安装 thanox pro, google play 激活, 密码为 `0000`
+
+### 通用要求
+
+1. 可用的 android 设备, 见前文
 2. `archive/thanox-repo` 是 `https://github.com/Tornaco/Thanox.git` 的官方源码, 供查阅
 3. thanox 文档可见 `https://tornaco.github.io/Thanox-Docs/en/`
 4. 优先使用 `$browseros-neo` skill + 对应 mcp 展开网络检索, 若不可用再退选 agent 自身的 search 工具
