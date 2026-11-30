@@ -100,6 +100,11 @@ The security review identified an untimed wait in an inspected Thanox write path
 - [x] Inspect the designated board's readable split-permission configuration and compare explicit manifest permissions with Android's package dump for code-free target-SDK-30 and 35 fixtures. Include positive controls for known additions and check whether CAMERA, RECORD_AUDIO or VIBRATE appear in the tested sets.
 - [x] Preserve the current permission write policies, record that shell package dumps are not ordinary-app `PackageInfo` observations, and verify removal of the task-owned packages and temporary signing material. See `research/writable-permission-compatibility-20261130.md`.
 
+## Ordinary-app permission-list comparison
+
+- [x] On the designated board, compare a separate ordinary app's `PackageInfo.requestedPermissions` and grant flags with the signed manifests and shell package dumps of code-free, target-SDK-30/35 fixtures. Both empty and known compatibility-source sets were tested; 14 grant bits matched available shell states, while two lacked an independent shell line. See `research/packageinfo-direct-20261130.md`.
+- [x] Restrict the probe to fixed task-owned packages, make no explicit permission, AppOps or Thanox writes, retain the existing product policies, and remove and independently verify all task-installed packages and signing material. The exported DUMP restriction was checked in the compiled manifest and shell launched it; denial to an ordinary app without DUMP was not tested. Record observations and limits without treating them as actual hardware access or proof about other manifests or devices.
+
 ## Out of scope for the original device investigation
 
 - Building the product wrapper or changing Thanox configuration and managed applications.
