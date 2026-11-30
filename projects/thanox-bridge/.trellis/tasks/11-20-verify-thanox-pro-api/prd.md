@@ -59,7 +59,7 @@ On 2026-11-23 a task-owned probe reproduced a separate phone prompt asking wheth
 
 The user selected `im.majo.thanox_bridge` as the Android application ID after confirming that the originally requested `im.majo.thanox-bridge` is not valid for Android packages. Historical device probes retain their original package names in the evidence.
 
-Batch changes, profiles, templates, Root impersonation, and polished visual design remain future product work. An Android permission without a verified corresponding Thanox operation must remain visible without presenting a fabricated write capability.
+Multi-application profiles, templates, Root impersonation, and polished visual design remain future product work. On 2026-11-30 the user selected single-application batch permission changes as the next product slice. An Android permission without a verified corresponding Thanox operation must remain visible without presenting a fabricated write capability.
 
 ## Development-board continuation
 
@@ -104,6 +104,17 @@ The security review identified an untimed wait in an inspected Thanox write path
 
 - [x] On the designated board, compare a separate ordinary app's `PackageInfo.requestedPermissions` and grant flags with the signed manifests and shell package dumps of code-free, target-SDK-30/35 fixtures. Both empty and known compatibility-source sets were tested; 14 grant bits matched available shell states, while two lacked an independent shell line. See `research/packageinfo-direct-20261130.md`.
 - [x] Restrict the probe to fixed task-owned packages, make no explicit permission, AppOps or Thanox writes, retain the existing product policies, and remove and independently verify all task-installed packages and signing material. The exported DUMP restriction was checked in the compiled manifest and shell launched it; denial to an ordinary app without DUMP was not tested. Record observations and limits without treating them as actual hardware access or proof about other manifests or devices.
+
+## Permission detail accuracy
+
+- [x] When Android returns a newer application label during the initial detail read or a later refresh, show that label in the detail heading instead of retaining the app-list snapshot. Keep a safe fallback when details are unavailable. Focused widget regressions pass; physical-device verification remains pending.
+- [x] Do not display a successful write confirmation until the follow-up detail read confirms the same target identity and observed state. While verification is pending, retain visible progress and disabled controls; show existing failure, mismatch or uncertain outcomes without claiming cancellation. Focused widget regressions pass; physical-device verification remains pending.
+
+## Single-application batch permission changes
+
+- [x] Allow the user to choose supported operation/state pairs for one explicitly selected application and apply them in one requested batch, including different states for different operations. Keep unverified operations and states read-only and preserve Android-versus-Thanox distinctions. Local widget and runner tests pass; physical-device verification remains pending.
+- [x] Show an individual outcome for each selection. Stop submitting subsequent changes when an operation fails, becomes uncertain, returns a mismatched state, the target identity changes, or the app observes the workflow leaving the foreground. A previously submitted request, including one queued in the native coordinator, may still start or complete; never imply atomicity, automatic rollback, or cancellation. Local lifecycle and failure tests pass; physical-device verification remains pending.
+- [ ] Reuse and validate the existing target identity, user, shared-UID, Thanox profile, operation metadata, timeout and readback protections. Cover normal, partial failure, stale target and lifecycle paths with meaningful tests and demonstrate the resulting flow on the designated board using a disposable target with independent state checks and verified cleanup.
 
 ## Out of scope for the original device investigation
 

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'permission_batch.dart';
+import 'permission_batch_page.dart';
+
 void main() => runApp(const ThanoxBridgeApp());
 
 class ThanoxBridgeApp extends StatelessWidget {
@@ -103,6 +106,27 @@ class AppDetails {
   final String? serviceError;
   final String? coverageNote;
 }
+
+BatchSnapshot _batchSnapshot(AppDetails details) => BatchSnapshot(
+  target: BatchTarget(
+    packageName: details.app.packageName,
+    userId: details.app.userId,
+    uid: details.app.uid,
+    identityToken: details.identityToken,
+  ),
+  serviceError: details.serviceError,
+  operations: [
+    for (final operation in details.operations)
+      BatchOperation(
+        code: operation.code,
+        name: operation.name,
+        permission: operation.permission,
+        runtime: operation.runtime,
+        state: operation.state,
+        allowedStates: operation.allowedStates,
+      ),
+  ],
+);
 
 String _errorMessage(Object error) =>
     error is PlatformException ? error.message ?? '请求失败，请重试。' : '无法读取应用信息，请重试。';
@@ -357,9 +381,13 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
   AppDetails? _details;
   bool _loading = true;
   bool _changing = false;
+  bool _batchOpen = false;
   String? _loadError;
   String? _operationMessage;
   bool _operationFailed = false;
+  BatchSnapshot? _batchInitial;
+  String? _batchTargetLabel;
+  List<BatchItemResult>? _batchResults;
 
   @override
   void initState() {
@@ -396,6 +424,143 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
       setState(() => _operationMessage = null);
     }
     _load();
+  }
+
+  bool _canBatch(AppDetails details) {
+    final app = details.app;
+    final token = details.identityToken;
+    final codes = details.operations.map((operation) => operation.code).toSet();
+    return !_loading &&
+        !_changing &&
+        !_batchOpen &&
+        app.packageName == widget.app.packageName &&
+        app.userId == widget.app.userId &&
+        app.uid == widget.app.uid &&
+        app.packageName.trim().isNotEmpty &&
+        app.userId >= 0 &&
+        app.uid >= 0 &&
+        app.uid ~/ 100000 == app.userId &&
+        token != null &&
+        token.trim().isNotEmpty &&
+        details.serviceError == null &&
+        codes.length == details.operations.length &&
+        codes.every((code) => code >= 0) &&
+        details.operations.any(
+          (operation) => operation.allowedStates.isNotEmpty,
+        );
+  }
+
+  Future<void> _openBatch(AppDetails details) async {
+    if (!_canBatch(details)) return;
+    final initial = _batchSnapshot(details);
+    final target = initial.target;
+    setState(() {
+      _batchOpen = true;
+      if (!_operationFailed) _operationMessage = null;
+    });
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => PermissionBatchPage(
+            initial: initial,
+            targetLabel: details.app.label,
+            read: () async {
+              final value = await _channel
+                  .invokeMethod<Object?>('getAppDetails', {
+                    'packageName': target.packageName,
+                    'userId': target.userId,
+                    'uid': target.uid,
+                  });
+              return _batchSnapshot(AppDetails.fromMap(_map(value)));
+            },
+            write: (code, mode) async {
+              final value = await _channel.invokeMethod<Object?>('setOpMode', {
+                'packageName': target.packageName,
+                'userId': target.userId,
+                'uid': target.uid,
+                'identityToken': target.identityToken!,
+                'code': code,
+                'mode': mode,
+              });
+              final result = _map(value);
+              final requested = result['requestedState'];
+              final observed = result['observedState'];
+              final matched = result['matched'];
+              if (requested is! String ||
+                  requested.trim().isEmpty ||
+                  observed is! String ||
+                  observed.trim().isEmpty ||
+                  matched is! bool) {
+                throw PlatformException(
+                  code: 'invalid_response',
+                  message: '写入结果无效，请核对当前状态。',
+                );
+              }
+              return BatchWriteResult(
+                requestedState: requested,
+                observedState: observed,
+                matched: matched,
+              );
+            },
+            stateLabel: _stateLabel,
+            errorLabel: _errorMessage,
+            onResults: (results) {
+              if (!mounted) return;
+              setState(() {
+                _batchInitial = initial;
+                _batchTargetLabel = details.app.label;
+                _batchResults = List<BatchItemResult>.unmodifiable(results);
+              });
+            },
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _batchOpen = false);
+        await _load();
+      }
+    }
+  }
+
+  Widget _batchHistory(AppDetails? details) {
+    final initial = _batchInitial;
+    final results = _batchResults;
+    if (initial == null || results == null || results.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final target = initial.target;
+    final current = details?.app;
+    final identityChanged =
+        current != null &&
+        (current.packageName != target.packageName ||
+            current.userId != target.userId ||
+            current.uid != target.uid ||
+            details?.identityToken != target.identityToken);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('上次批量操作结果', style: Theme.of(context).textTheme.titleLarge),
+          const Text('这是历史快照，并非当前状态；离开此详情页或进程退出后记录会丢失。'),
+          SelectableText(
+            '${_batchTargetLabel ?? target.packageName}\n${target.packageName}\n用户 ${target.userId} · UID ${target.uid}',
+          ),
+          if (identityChanged)
+            const Text('应用身份已变化，以下结果属于先前应用身份。')
+          else if (details == null)
+            const Text('当前应用身份无法核验，以下结果仅供回顾。'),
+          BatchResultsView(
+            initial: initial,
+            results: results,
+            stateLabel: _stateLabel,
+            errorLabel: _errorMessage,
+            running: false,
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _selectMode(AppOperation operation, String identityToken) async {
@@ -435,12 +600,14 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
     String mode,
     String identityToken,
   ) async {
-    if (_changing) return;
+    if (_changing || _batchOpen) return;
     setState(() {
       _changing = true;
       _operationMessage = null;
+      _operationFailed = false;
     });
     String? observedState;
+    String? confirmedMessage;
     try {
       final value = await _channel.invokeMethod<Object?>('setOpMode', {
         'packageName': widget.app.packageName,
@@ -455,13 +622,15 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
       final observed = result['observedState'] as String;
       final matched = result['matched'] as bool;
       observedState = observed;
-      if (mounted)
+      if (matched) {
+        confirmedMessage = '已读取实际状态：${_stateLabel(observed)}。';
+      } else if (mounted) {
         setState(() {
-          _operationFailed = !matched;
-          _operationMessage = matched
-              ? '已读取实际状态：${_stateLabel(observed)}。'
-              : '请求：${_stateLabel(requested)}；实际：${_stateLabel(observed)}。结果与请求不一致。';
+          _operationFailed = true;
+          _operationMessage =
+              '请求：${_stateLabel(requested)}；实际：${_stateLabel(observed)}。结果与请求不一致。';
         });
+      }
     } catch (error) {
       if (mounted)
         setState(() {
@@ -498,6 +667,9 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
             : '操作后回读：${_stateLabel(writeReadback)}。';
         _operationMessage = '$original ${warnings.join('；')}，请核对当前状态。'.trim();
         _operationFailed = true;
+      } else if (confirmedMessage != null) {
+        _operationMessage = confirmedMessage;
+        _operationFailed = false;
       }
       _changing = false;
     });
@@ -508,11 +680,11 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
     final details = _details;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.app.label),
+        title: Text(details?.app.label ?? widget.app.label),
         actions: [
           IconButton(
             tooltip: '刷新权限状态',
-            onPressed: _loading || _changing ? null : _refresh,
+            onPressed: _loading || _changing || _batchOpen ? null : _refresh,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -530,9 +702,19 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
               child: _loading
                   ? const _Loading(message: '正在读取权限状态…')
                   : _loadError != null
-                  ? _RequestError(message: _loadError!, onRetry: _refresh)
+                  ? ListView(
+                      children: [
+                        _batchHistory(null),
+                        _RequestError(message: _loadError!, onRetry: _refresh),
+                      ],
+                    )
                   : details == null
-                  ? const Center(child: Text('没有可显示的权限信息。'))
+                  ? ListView(
+                      children: [
+                        _batchHistory(null),
+                        const Center(child: Text('没有可显示的权限信息。')),
+                      ],
+                    )
                   : CustomScrollView(
                       key: const PageStorageKey<String>('permission-scroll'),
                       slivers: [
@@ -544,6 +726,24 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
                             ),
                           ),
                         ),
+                        if (_batchResults != null)
+                          SliverToBoxAdapter(child: _batchHistory(details)),
+                        if (_canBatch(details))
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _openBatch(details),
+                                  icon: const Icon(Icons.playlist_add_check),
+                                  label: const Text('批量修改权限'),
+                                ),
+                              ),
+                            ),
+                          ),
                         if (details.serviceError != null)
                           SliverToBoxAdapter(
                             child: _StatusNotice(
@@ -615,6 +815,7 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
                                       tooltip: '修改 ${operation.name} 的状态',
                                       onPressed:
                                           _changing ||
+                                              _batchOpen ||
                                               details.serviceError != null
                                           ? null
                                           : () => _selectMode(

@@ -50,6 +50,24 @@ Map<String, Object?> details({String state = 'DENY', String? serviceError}) => {
   'coverageNote': '仅显示当前接口支持的 AppOps。',
 };
 
+Map<String, Object?> batchDetails({
+  String camera = 'DENY',
+  String vibration = 'ALLOW_ALWAYS',
+  String? identity = 'identity-of-selected-installation',
+}) {
+  final value = details(state: camera)..['identityToken'] = identity;
+  final operations = List<Map<String, Object?>>.from(value['ops'] as List);
+  operations.add({
+    'code': 3,
+    'name': 'VIBRATE',
+    'permission': 'android.permission.VIBRATE',
+    'state': vibration,
+    'runtime': false,
+    'allowedStates': ['ALLOW_ALWAYS', 'IGNORE'],
+  });
+  return value..['ops'] = operations;
+}
+
 Future<void> startAppList(WidgetTester tester) async {
   await tester.pumpWidget(const ThanoxBridgeApp());
   await tester.ensureVisible(find.text('读取应用列表'));
@@ -69,6 +87,26 @@ Future<void> chooseAllow(WidgetTester tester) async {
   await tester.tap(edit);
   await tester.pumpAndSettle();
   await tester.tap(find.text('始终允许'));
+}
+
+Future<void> openBatch(WidgetTester tester) async {
+  await openDetails(tester);
+  await tester.ensureVisible(find.text('批量修改权限'));
+  await tester.tap(find.text('批量修改权限'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> selectBatchMode(
+  WidgetTester tester,
+  int code,
+  String label,
+) async {
+  final field = find.byKey(ValueKey('batch-choice-$code'));
+  await tester.ensureVisible(field);
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
 }
 
 Future<void> revealDetail(WidgetTester tester, Finder target) =>
@@ -835,6 +873,381 @@ void main() {
       tester.state<ScrollableState>(scrollable).position.pixels,
       closeTo(originalOffset, 1),
     );
+  });
+
+  testWidgets('detail heading follows the latest loaded app label', (
+    tester,
+  ) async {
+    final initial = Completer<Map<String, Object?>>();
+    final refreshed = Completer<Map<String, Object?>>();
+    var reads = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'listApps') return catalog([app()]);
+          expect(call.method, 'getAppDetails');
+          reads++;
+          return reads == 1 ? initial.future : refreshed.future;
+        });
+
+    await startAppList(tester);
+    await tester.tap(find.text('相机测试'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('相机测试'), findsOneWidget);
+    expect(find.text('正在读取权限状态…'), findsOneWidget);
+
+    initial.complete(details()..['label'] = '首次详情名称');
+    await tester.pumpAndSettle();
+    expect(find.text('首次详情名称'), findsOneWidget);
+    expect(find.text('相机测试'), findsNothing);
+
+    await tester.tap(find.byTooltip('刷新权限状态'));
+    await tester.pump();
+    expect(find.text('首次详情名称'), findsOneWidget);
+    refreshed.complete(
+      details()
+        ..['label'] = '更新后名称'
+        ..['identityToken'] = 'updated-installation',
+    );
+    await tester.pumpAndSettle();
+    expect(reads, 2);
+    expect(find.text('更新后名称'), findsOneWidget);
+    expect(find.text('首次详情名称'), findsNothing);
+  });
+
+  for (final outcome in ['confirmed', 'changed', 'failed']) {
+    testWidgets('matched write waits for detail verification: $outcome', (
+      tester,
+    ) async {
+      final verification = Completer<Map<String, Object?>>();
+      var reads = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'listApps') return catalog([app()]);
+            if (call.method == 'getAppDetails') {
+              reads++;
+              return reads == 1 ? details() : verification.future;
+            }
+            expect(call.method, 'setOpMode');
+            return {
+              'requestedState': 'ALLOW_ALWAYS',
+              'observedState': 'ALLOW_ALWAYS',
+              'matched': true,
+            };
+          });
+
+      await openDetails(tester);
+      await chooseAllow(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(reads, 2);
+      expect(find.text('正在读取权限状态…'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.byWidgetPredicate(
+                (widget) => widget is IconButton && widget.tooltip == '刷新权限状态',
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(find.textContaining('已读取实际状态'), findsNothing);
+
+      if (outcome == 'failed') {
+        verification.completeError(
+          PlatformException(code: 'failed', message: '核验读取失败'),
+        );
+      } else {
+        verification.complete(
+          details(state: outcome == 'confirmed' ? 'ALLOW_ALWAYS' : 'DENY'),
+        );
+      }
+      await tester.pumpAndSettle();
+
+      if (outcome == 'confirmed') {
+        expect(find.text('已读取实际状态：始终允许。'), findsOneWidget);
+      } else {
+        expect(find.textContaining('已读取实际状态'), findsNothing);
+        expect(find.textContaining('请核对当前状态'), findsOneWidget);
+        if (outcome == 'failed') {
+          expect(find.text('核验读取失败'), findsOneWidget);
+        } else {
+          expect(find.textContaining('刷新后状态：拒绝'), findsOneWidget);
+        }
+      }
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    });
+  }
+
+  for (final unavailable in [
+    'missing identity',
+    'blank identity',
+    'service error',
+    'read-only operations',
+    'changed package',
+    'duplicate operations',
+  ]) {
+    testWidgets('batch action is hidden for $unavailable', (tester) async {
+      final response = batchDetails();
+      if (unavailable == 'missing identity') {
+        response['identityToken'] = null;
+      } else if (unavailable == 'blank identity') {
+        response['identityToken'] = '  ';
+      } else if (unavailable == 'service error') {
+        response['serviceError'] = '服务未连接';
+      } else if (unavailable == 'read-only operations') {
+        for (final operation in response['ops'] as List) {
+          (operation as Map<String, Object?>)['allowedStates'] = <String>[];
+        }
+      } else if (unavailable == 'changed package') {
+        response['packageName'] = 'dev.test.replacement';
+      } else {
+        final operations = response['ops'] as List;
+        operations.add(Map<String, Object?>.from(operations.first as Map));
+      }
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'listApps') return catalog([app()]);
+            expect(call.method, 'getAppDetails');
+            return response;
+          });
+      await openDetails(tester);
+      expect(find.text('批量修改权限'), findsNothing);
+    });
+  }
+
+  testWidgets('batch action stays hidden while details are loading', (
+    tester,
+  ) async {
+    final pending = Completer<Map<String, Object?>>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'listApps') return catalog([app()]);
+          expect(call.method, 'getAppDetails');
+          return pending.future;
+        });
+    await startAppList(tester);
+    await tester.tap(find.text('相机测试'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('正在读取权限状态…'), findsOneWidget);
+    expect(find.text('批量修改权限'), findsNothing);
+    pending.complete(batchDetails());
+    await tester.pumpAndSettle();
+    expect(find.text('批量修改权限'), findsOneWidget);
+  });
+
+  for (final afterReturn in ['changed identity', 'read failure']) {
+    testWidgets(
+      'batch adapters preserve identity and retain results after $afterReturn',
+      (tester) async {
+        var camera = 'DENY';
+        var vibration = 'ALLOW_ALWAYS';
+        var returning = false;
+        final methods = <String>[];
+        final writes = <Map<Object?, Object?>>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              methods.add(call.method);
+              if (call.method == 'listApps') return catalog([app()]);
+              if (call.method == 'getAppDetails') {
+                expect(call.arguments, {
+                  'packageName': 'dev.test.camera',
+                  'userId': 0,
+                  'uid': 10123,
+                });
+                if (returning && afterReturn == 'read failure') {
+                  throw PlatformException(code: 'failed', message: '详情重新读取失败');
+                }
+                return batchDetails(
+                  camera: camera,
+                  vibration: vibration,
+                  identity: returning
+                      ? 'identity-of-replacement'
+                      : 'identity-of-selected-installation',
+                );
+              }
+              expect(call.method, 'setOpMode');
+              final args = Map<Object?, Object?>.from(call.arguments as Map);
+              writes.add(args);
+              if (args['code'] == 26) {
+                camera = args['mode'] as String;
+              } else {
+                expect(args['code'], 3);
+                vibration = args['mode'] as String;
+              }
+              return {
+                'requestedState': args['mode'],
+                'observedState': args['mode'],
+                'matched': true,
+              };
+            });
+
+        await openBatch(tester);
+        await selectBatchMode(tester, 26, '始终允许');
+        await selectBatchMode(tester, 3, '忽略');
+        await tester.ensureVisible(find.text('应用 2 项修改'));
+        await tester.tap(find.text('应用 2 项修改'));
+        await tester.pumpAndSettle();
+        expect(writes, [
+          {
+            'packageName': 'dev.test.camera',
+            'userId': 0,
+            'uid': 10123,
+            'identityToken': 'identity-of-selected-installation',
+            'code': 26,
+            'mode': 'ALLOW_ALWAYS',
+          },
+          {
+            'packageName': 'dev.test.camera',
+            'userId': 0,
+            'uid': 10123,
+            'identityToken': 'identity-of-selected-installation',
+            'code': 3,
+            'mode': 'IGNORE',
+          },
+        ]);
+        expect(methods, [
+          'listApps',
+          'getAppDetails',
+          'getAppDetails',
+          'setOpMode',
+          'getAppDetails',
+          'setOpMode',
+          'getAppDetails',
+          'getAppDetails',
+        ]);
+        await tester.scrollUntilVisible(
+          find.text('返回详情'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.text('返回详情'));
+        await tester.pumpAndSettle();
+        returning = true;
+        await tester.tap(find.text('返回详情'));
+        await tester.pumpAndSettle();
+
+        expect(methods.last, 'getAppDetails');
+        expect(find.text('上次批量操作结果'), findsOneWidget);
+        expect(find.text('这是历史快照，并非当前状态；离开此详情页或进程退出后记录会丢失。'), findsOneWidget);
+        expect(find.byKey(const ValueKey('batch-result-26')), findsOneWidget);
+        expect(find.byKey(const ValueKey('batch-result-3')), findsOneWidget);
+        expect(find.text('已在最终读取中确认'), findsNWidgets(2));
+        if (afterReturn == 'changed identity') {
+          expect(find.textContaining('应用身份已变化'), findsOneWidget);
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('相机测试'));
+          await tester.pumpAndSettle();
+          expect(find.text('上次批量操作结果'), findsNothing);
+        } else {
+          expect(find.text('详情重新读取失败'), findsOneWidget);
+          expect(find.textContaining('当前应用身份无法核验'), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('batch preflight identity change never sends a write', (
+    tester,
+  ) async {
+    var reads = 0;
+    var writes = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'listApps') return catalog([app()]);
+          if (call.method == 'getAppDetails') {
+            reads++;
+            return batchDetails(
+              identity: reads == 1
+                  ? 'identity-of-selected-installation'
+                  : 'identity-of-replacement',
+            );
+          }
+          writes++;
+          fail('No permission write may be sent after identity changes');
+        });
+    await openBatch(tester);
+    await selectBatchMode(tester, 26, '始终允许');
+    await tester.ensureVisible(find.text('应用 1 项修改'));
+    await tester.tap(find.text('应用 1 项修改'));
+    await tester.pumpAndSettle();
+    expect(reads, 2);
+    expect(writes, 0);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('batch-result-26')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('未执行'), findsOneWidget);
+    expect(find.textContaining('应用身份已变化'), findsOneWidget);
+  });
+
+  testWidgets('opening a batch clears an earlier single-write success', (
+    tester,
+  ) async {
+    var camera = 'DENY';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'listApps') return catalog([app()]);
+          if (call.method == 'getAppDetails')
+            return batchDetails(camera: camera);
+          expect(call.method, 'setOpMode');
+          camera = 'ALLOW_ALWAYS';
+          return {
+            'requestedState': camera,
+            'observedState': camera,
+            'matched': true,
+          };
+        });
+    await openDetails(tester);
+    await chooseAllow(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('已读取实际状态：始终允许。'), findsOneWidget);
+    await tester.ensureVisible(find.text('批量修改权限'));
+    await tester.tap(find.text('批量修改权限'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('已读取实际状态：始终允许。'), findsNothing);
+    expect(find.text('上次批量操作结果'), findsNothing);
+  });
+
+  testWidgets('a malformed batch write response stops subsequent writes', (
+    tester,
+  ) async {
+    final writes = <int>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'listApps') return catalog([app()]);
+          if (call.method == 'getAppDetails') return batchDetails();
+          expect(call.method, 'setOpMode');
+          writes.add((call.arguments as Map)['code'] as int);
+          return {
+            'requestedState': 'ALLOW_ALWAYS',
+            'observedState': 'ALLOW_ALWAYS',
+            'matched': 'true',
+          };
+        });
+    await openBatch(tester);
+    await selectBatchMode(tester, 26, '始终允许');
+    await selectBatchMode(tester, 3, '忽略');
+    await tester.ensureVisible(find.text('应用 2 项修改'));
+    await tester.tap(find.text('应用 2 项修改'));
+    await tester.pumpAndSettle();
+    expect(writes, [26]);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('batch-result-26')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('结果未确认'), findsOneWidget);
+    expect(find.text('写入结果无效，请核对当前状态。'), findsOneWidget);
+    expect(find.text('未执行'), findsOneWidget);
   });
 
   testWidgets('single operation disables controls and reloads actual state', (

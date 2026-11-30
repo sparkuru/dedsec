@@ -44,7 +44,7 @@ Package names, modes and identity tokens are nonempty strings; user ID, UID and 
 
 The `permissions` names come from `PackageInfo.requestedPermissions`, and each `granted` Boolean comes from the corresponding `requestedPermissionsFlags` `REQUESTED_PERMISSION_GRANTED` bit. Android can add compatibility permissions to that returned set; it is not an independently parsed copy of the signed manifest. The UI and empty state identify it as Android-reported, explain possible compatibility additions and do not present a grant flag as proof of actual access. The existing write guard checks membership in this Android-reported set; it does not independently prove an explicit manifest declaration. Keep that membership check and the separately verified operation allowlists, and describe a missing member as not reported by Android. See `.trellis/tasks/11-20-verify-thanox-pro-api/research/permission-provenance-20261130.md`.
 
-The UI keeps exact lookup available when the list fails or when a different listed package only partially matches the entered package name. Display the list failure separately, and discard lookup results for superseded search text. After a write, if a fresh detail read has a changed or missing identity token, a missing operation, or a state different from the immediate readback, replace a success message with an uncertain outcome. A manual refresh clears stale success messages while retaining failure or uncertainty messages.
+The UI keeps exact lookup available when the list fails or when a different listed package only partially matches the entered package name. Display the list failure separately, and discard lookup results for superseded search text. The detail heading uses the latest successfully loaded app label, with the selected list label as a fallback when details are unavailable. After a write, defer the success notice until a fresh detail read confirms the same identity and immediate readback; a changed or missing token, missing operation, failed read, or differing state produces an uncertain outcome instead. A manual refresh clears stale success messages while retaining failure or uncertainty messages.
 
 On first entry to the app-list screen, explain that reading the list can trigger a device access prompt and wait for the user's read-list action or explicit refresh before invoking `listApps`. Keep explicit exact-package lookup available before the list is loaded. Starting the read is not proof that the device prompt was allowed.
 
@@ -134,3 +134,43 @@ Wrong: assume a package-specific request affects only the selected app because i
 Wrong: acquire the IOps and UID-query interfaces from independently connected root services and treat matching version strings as proof of a common instance. Correct: derive both from the verified root held for the current logical request, without claiming that this verifies the child implementations.
 
 Wrong: interpret a client timeout as cancellation and immediately run a queued permission write. Correct: report uncertainty, reject unstarted writes until the outstanding call returns, and preserve the service-side and cross-process limitations.
+
+## Scenario: single-application batch changes
+
+### 1. Scope / Trigger
+
+This contract applies when a user selects multiple verified operation/state pairs for one application. The Flutter implementation and controlled tests are present; physical-device validation of the batch flow remains pending. See `.trellis/tasks/11-20-verify-thanox-pro-api/research/single-app-batch-20261130.md`.
+
+### 2. Signatures
+
+Reuse `getAppDetails(packageName, userId, uid)` and `setOpMode(packageName, userId, uid, identityToken, code, mode)` on `im.majo.thanox_bridge/permissions`; do not introduce a privileged bulk passthrough. The Dart `PermissionBatchRunner` in `lib/permission_batch.dart` accepts a frozen `BatchSnapshot`, read/write callbacks, an interruption check and a progress callback, and returns one `BatchItemResult` for each `BatchChoice`.
+
+### 3. Contracts
+
+Freeze target identity, operation metadata, initial states and requested modes. Before writing, verify a fresh snapshot and reject duplicate, unsupported or stale selections. Submit one existing single-operation write at a time; validate the response and independently refresh the target and operation after each write. Check earlier completed items for later state changes, then verify every selected item in a final full snapshot. An immediate readback remains provisional until the final snapshot confirms it.
+
+Stop submitting later writes after a mismatch, malformed response, failure, timeout, changed identity or observed interruption. A request already submitted to the native coordinator may be queued or running and may still start or complete after backgrounding or exit. A client stop or timeout does not prove cancellation. Keep per-item results visible within the current detail session, identify them as historical snapshots after return, and do not claim atomicity, automatic rollback, or that unselected operations are unaffected.
+
+### 4. Validation & Error Matrix
+
+| Condition | Result |
+| --- | --- |
+| Missing identity, unavailable service, duplicate or unsupported selection | No batch write is submitted |
+| Preflight target, operation mapping, allowed mode or prior state changed | Skip every unsubmitted item and require a fresh selection |
+| Submitted write throws, times out, or returns contradictory fields | Mark that item uncertain and stop submitting later items |
+| Immediate or refreshed state differs from the requested state | Report the observed mismatch and stop later submissions |
+| A later write changes a previously read-back selection | Mark the changed item and do not report full success |
+| Final snapshot fails or cannot confirm identity and state | Retain earlier readbacks as provisional or uncertain, never final success |
+| User stops, leaves or the app observes backgrounding | Do not submit later writes; already-submitted work may still run |
+
+### 5. Good / Base / Bad Cases
+
+A batch can request different allowed states for CAMERA and VIBRATE and report each independently. An operation already in its requested state needs no write but still needs final verification. A location operation remains read-only until separately verified; batching must not bypass that policy.
+
+### 6. Tests Required
+
+Cover mixed-state sequencing, no-op items, stale preflight identity and state, duplicate selections, malformed replies, uncertain or timed-out writes, partial failure, subsequent changes to an earlier item, final-read failures, interruption while a write is pending, and duplicate submission. Check that no later write is submitted after each failure or interruption and that result text distinguishes provisional from final confirmation. Exercise the real product on the designated board with a dedicated disposable target, independent before/after Android permission and AppOps reads, effective restoration where possible, and verified cleanup; this physical check is still pending.
+
+### 7. Wrong vs Correct
+
+Wrong: issue all writes at once and treat a client timeout or an immediate readback as proof of a completed batch. Correct: submit one guarded write at a time, stop on uncertainty, and report per-item outcomes from the final available snapshot without claiming cancellation or atomicity.
