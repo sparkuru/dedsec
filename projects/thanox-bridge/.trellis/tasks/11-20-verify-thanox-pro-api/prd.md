@@ -95,6 +95,11 @@ The security review identified an untimed wait in an inspected Thanox write path
 - [x] Give the empty state and rejected-write message the same provenance: they describe what Android returned, not an independently inspected manifest. Preserve the existing Android/Thanox separation, method-channel data and writable allowlists.
 - [x] Check nonempty and empty lists, unavailable Thanox, and readable text at a narrow viewport and increased text size. Verify the presentation on the designated board with a separately signed, read-only fine-location fixture and remove all task-installed packages afterward. See `research/permission-provenance-20261130.md`.
 
+## Board compatibility-added permission check
+
+- [x] Inspect the designated board's readable split-permission configuration and compare explicit manifest permissions with Android's package dump for code-free target-SDK-30 and 35 fixtures. Include positive controls for known additions and check whether CAMERA, RECORD_AUDIO or VIBRATE appear in the tested sets.
+- [x] Preserve the current permission write policies, record that shell package dumps are not ordinary-app `PackageInfo` observations, and verify removal of the task-owned packages and temporary signing material. See `research/writable-permission-compatibility-20261130.md`.
+
 ## Out of scope for the original device investigation
 
 - Building the product wrapper or changing Thanox configuration and managed applications.
