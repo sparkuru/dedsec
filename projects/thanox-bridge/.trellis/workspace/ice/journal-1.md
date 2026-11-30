@@ -188,3 +188,40 @@ Verified linked coarse, fine and background location effects with two sets of di
 ### Next Steps
 
 - Keep the task in progress; design and independently verify companion-permission effects before any location write is enabled.
+
+
+## Session 6: Clarify Android-reported permission provenance
+<!-- trellis-session: v=2 fp=f8a38137976b7fbd -->
+
+**Date**: 2026-11-30
+**Task**: Clarify Android-reported permission provenance
+**Branch**: `antitrust`
+
+### Summary
+
+Corrected Android permission-list provenance and validated the real fine-only fixture on the authorized board.
+
+### Main Changes
+
+- Described compatibility-added permissions and AppOps limits in the UI; clarified the empty and native validation messages without changing guards or channel data.
+- Updated the capability contract and documented the remaining difference between system-reported and explicit manifest permissions.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d5f139d` | fix(thanox-bridge): clarify Android-reported permissions |
+
+### Testing
+
+- [OK] Flutter analysis and 38 widget tests passed, including narrow two-times text in light and dark themes.
+- [OK] Android unit tests: 49 passed; lint: 0 errors and 4 existing warnings; debug APK built offline.
+- [OK] Board read-only UI check showed fine and coarse permissions and read-only location AppOps; before/after state matched and task-owned apps and keys were removed.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Keep the task in progress; system-added cases for currently writable CAMERA, RECORD_AUDIO and VIBRATE were not separately verified.
