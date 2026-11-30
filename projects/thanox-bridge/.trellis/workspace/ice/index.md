@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 8
+- **Total Sessions**: 9
 - **Last Active**: 2026-11-30
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~298 | Active |
+| `journal-1.md` | ~334 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 9 | 2026-11-30 | Implement single-app permission batches | `70ffbf7` | `antitrust` |
 | 8 | 2026-11-30 | Compare ordinary app permission reports | `27accf1` | `antitrust` |
 | 7 | 2026-11-30 | Check writable permission compatibility on Android 11 | `e584855` | `antitrust` |
 | 6 | 2026-11-30 | Clarify Android-reported permission provenance | `d5f139d` | `antitrust` |

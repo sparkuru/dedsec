@@ -296,3 +296,39 @@ Compared direct PackageInfo results and grant bits against code-free Android 11 
 ### Next Steps
 
 - Keep the task in progress; permission-use identity, system-added writable permission behavior, and other product slices remain unverified or unselected.
+
+
+## Session 9: Implement single-app permission batches
+<!-- trellis-session: v=2 fp=2bd6daa45aa66982 -->
+
+**Date**: 2026-11-30
+**Task**: Implement single-app permission batches
+**Branch**: `antitrust`
+
+### Summary
+
+Implemented sequential single-app batch changes and corrected detail feedback; board verification remains pending.
+
+### Main Changes
+
+- Added frozen-target batch selection, per-item outcomes, stop handling and final snapshot verification; preserved native allowlists.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `70ffbf7` | feat(thanox-bridge): add single-app permission batches |
+
+### Testing
+
+- [OK] Flutter tests 100 passed; analyze and Dart format passed; offline debug APK built.
+- [OK] Android unit and lint tasks succeeded with 49 cached passing native tests and 0 lint errors, 4 existing warnings.
+- [!] Development-board validation remains pending: the board was in parallel use, cold launch logged a no-focused-window ANR, no permission writes were attempted, and task-installed packages were removed.
+
+### Status
+
+[!] **Local implementation complete; device validation pending.**
+
+### Next Steps
+
+- When the board is available, validate the real mixed batch and label-refresh flow, independently read and restore fixture states, verify cleanup and investigate any repeated ANR.
