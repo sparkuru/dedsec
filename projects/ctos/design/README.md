@@ -1,5 +1,15 @@
 # ctOS 信息入口
 
+2026-11-30：SSH 库失效结果未知时，原真实文件视图拒绝 Java 侧新用并保留未确认 token；实现静态复核，定向测试待执行。[范围和限制](verification.md#20261130-ssh-vault-local-denial)。
+
+2026-11-30：SSH 跳板 STOP 存活快照移除 Cancellation 监视器等待，已做独立源码复核；运行时测试待执行。[实现和边界](verification.md#20261130-ssh-jump-stop-snapshot)。
+
+2026-11-30：独立审核执行方的新 JVM 竞态测试和两份历史补证；181 项最终 XML 可核对，报告仍需说明中间失败及未覆盖边界。[审核结果](verification.md#20261130-ssh-handoff-review)／[工厂关闭恢复研究](ssh-factory-close-recovery.md)。
+
+2026-11-27：继续 SSH 首次取消与在途关闭的排序，实现后完成静态复核；运行时验证和工厂清理恢复仍待处理。[实现与边界](verification.md#20261127-ssh-first-cancel-close)。
+
+2026-11-27：独立核对 SSH release 与 host JNI 测试报告，保留可证实的结果并要求补充构建输入和修正日志描述；另外两项测试受夹具限制阻塞。[审核、证据与限制](verification.md#20261127-ssh-handoff-report-review)。
+
 2026-11-27：按用户要求整理项目根目录的旧 SSH/QEMU core dump，并为同类转储增加忽略规则；[变更记录](changelog.md#2026-11-27-qemu-临时转储整理)。测试单中的原 HEAD 是创建时记录，执行时按[交接协议](agent-test-handoff.md)核对实际快照。
 
 2026-11-27：用户安排其他 agent／session 执行产品测试，Codex 编排并独立审核；[测试交接设计](agent-test-handoff.md)和 [SSH 测试单](../test/codex-wont-do/)已建立，既有通过结果及后续待测范围分别记录。

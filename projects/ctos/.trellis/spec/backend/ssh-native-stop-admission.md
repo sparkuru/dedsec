@@ -18,6 +18,8 @@ The selected password/key paths admit the final Java credential copy, the JNI se
 
 Session liveness and changed-host diagnostic publication also consult the original shared STOP so an effect rejected by that STOP is not turned into an unrelated native I/O failure merely because independent session invalidation has not yet completed. Existing uncertain-commit precedence and independently admitted cleanup remain separate.
 
+`Cancellation.liveForJumpEffect()` is a non-locking `AtomicInteger` STOP snapshot. `Cancellation.cancel()` publishes STOP before entering its monitor and waiting for native invalidation; once that publication has occurred, this snapshot must not wait for that monitor to be released. A true result is only a point-in-time observation, not a permit: later protected effects still need their own connection-specific STOP CAS and applicable native generation/deadline checks. The native generation is process-wide, not a per-connection identifier. This does not guarantee nonblocking execution of surrounding ledger, vault, view, callback, session or native operations, nor does it guarantee that `requestStop()` publishes STOP immediately before obtaining its owner monitor.
+
 These admissions are specific to the shared product STOP; independent callback/session/vault cancellation, native unconfirmed cleanup, pre-admission temporary material, all persistent trust and credential writes, and creation-time/whole-chain cleanup remain separate obligations. The direct root path is not thereby covered by the child native generation fence. Native-only and old test-only JNI targets without an admission callback have no Java STOP owner; they are not evidence of product STOP protection. Standalone Java binding overloads create independent cancellation for isolated callers and must not substitute for the connector's shared instance.
 
 ## 4. Validation & Error Matrix
@@ -27,6 +29,7 @@ These admissions are specific to the shared product STOP; independent callback/s
 | STOP wins before an enumerated final admission | Deny that copy, packet, signature or wire effect; preserve exact cleanup owner |
 | Effect wins before STOP | That one operation may finish later; later operations need fresh admission |
 | Native generation permit acquired, then STOP wins | Deny and release that permit; do not infer callback or session destruction |
+| STOP is already published while `Cancellation` monitor is held for native drain | `liveForJumpEffect()` reads the STOP snapshot without waiting for that monitor; subsequent effects still require their own admission |
 | JNI method is missing in a production callback or admission throws | Fail closed; never use a generic receiver as a product grant |
 | Callback close succeeds, later client cleanup fails | Forget the borrowed target; retain the original native client for its own cleanup retry |
 | Independent view/session/vault invalidation or trust commit races | Use its own contract; shared STOP CAS is not a replacement |
@@ -40,6 +43,8 @@ Good: STOP is visible while native invalidation is blocked; the real product cal
 Use the real production Java/JNI adapter and native clients with barriers immediately before the relevant root and child effects; exercise STOP before and after admission, in-flight generation drain, JNI reentry and error, close/retry with exact ownership, and real isolated encrypted peers. Verify the no-STOP direct, KBI and private-key paths and retain Android/device results separately. The user authorized local verification on 2026-11-27; distinguish checks actually run from the earlier unverified implementation.
 
 The [2026-11-27 local verification](../../../design/verification.md#20261127-ssh-shared-stop-verification) covers the exact shared production callback for root discovery and three child credential/packet boundaries, callback target isolation and exceptions, independent cleanup fixtures, and no-STOP product direct and single-jump password paths. It does not establish every in-flight admission race or product JNI KBI/private-key combination; native-only synthetic coverage and Android/device behavior remain separate.
+
+For the non-locking STOP snapshot, use a controlled monitor barrier: publish STOP while the `Cancellation` monitor remains held, then prove a concurrent `liveForJumpEffect()` reads false before the monitor is released. Also verify the no-STOP true case and that STOP after a true snapshot still denies a later final STOP admission. A monitor-only JVM fixture does not prove the complete JNI drain or whole jump route is nonblocking.
 
 ## 7. Wrong vs Correct
 

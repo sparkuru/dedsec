@@ -1,5 +1,15 @@
 # ctOS 产品与实施规划
 
+2026-11-30：SSH 库失效未知时增加原文件视图的本地拒绝；不覆盖独立 operation JNI 或已准入 native 动作，定向测试待执行。[范围](verification.md#20261130-ssh-vault-local-denial)。
+
+2026-11-30：SSH 跳板 STOP 存活快照已改为直接读取原子状态，取消排空期间不再等待同一个 Cancellation 监视器；仅完成静态复核，定向测试待执行。[范围和限制](verification.md#20261130-ssh-jump-stop-snapshot)。
+
+2026-11-30：SSH 父任务的 181 项定向 JVM 最终结果可核对，但新增竞态测试报告仍需补充中间失败、输入身份和未覆盖范围；历史 host JNI 与 release 补证分别按其范围接受。[审核结果](verification.md#20261130-ssh-handoff-review)／[工厂关闭恢复研究](ssh-factory-close-recovery.md)。
+
+2026-11-27：SSH 父任务继续实现首次取消与在途关闭的顺序保护；本轮仅做静态复核，未运行产品测试。工厂清理失败仍可能保守保留 owner，独立撤销、信任写入、创建期与整链清理保持开放。[实现与限制](verification.md#20261127-ssh-first-cancel-close)。
+
+2026-11-27 历史审核：release 与 host JNI 报告当时分别要求补充构建输入证据和修正日志描述；[11-30 补证审核](verification.md#20261130-ssh-handoff-review)已按各自范围接受，release 补证结论为 `inconclusive`。新源码另需定向验证。
+
 2026-11-27：SSH 终端已接续原 session 明确未开始的撤销重试，仍保留未知结果和逐跳清理约束；当前生产 JNI 不产生测试钩子的 `-1`。信任写入、首次信任与重连等后续任务保持开放。[验证与限制](verification.md#20261127-ssh-terminal-session-cancel-retry)。
 
 2026-11-27：SSH 已为选定 Java／JNI 凭据复制与 native 效果接入共享 STOP，并在用户重新要求验证后完成本地分层检查；独立撤销、信任写入和整链清理仍待处理。[验证与限制](verification.md#20261127-ssh-shared-stop-verification)。

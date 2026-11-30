@@ -23,12 +23,12 @@ general database. Use these guides for work below the Flutter presentation layer
 | [SSH ProxyJump Retained Transport](./ssh-proxyjump-retained-transport.md) | Deepest-first native jump promotion, exact retained descendant proofs, auth retirement and shared-owner limits |
 | [SSH View-borrow Ownership](./ssh-view-borrow-ownership.md) | Exclusive native claims and internal Java shared-lease owner; retryable release and linear-pointer limits |
 | [SSH Shared-view Cancellation](./ssh-shared-view-cancellation.md) | Shared lease cancellation, confirmed pre-begin retry, unknown invalidation and close/revoke ownership |
-| [Vault and SSH View Revocation](./ssh-vault-revocation-ownership.md) | Local key/epoch invalidation, checked native outcomes, exact lease retention and uncertain store receipts |
-| [SSH Session Cancellation](./ssh-session-cancellation-ownership.md) | Per-session native cancellation, callback and close admission with exact owner retention |
+| [Vault and SSH View Revocation](./ssh-vault-revocation-ownership.md) | Local key/epoch and real lease admission denial, checked native outcomes, exact owner retention and uncertain store receipts |
+| [SSH Session Cancellation](./ssh-session-cancellation-ownership.md) | Per-session native cancellation, in-flight close joining and exact owner retention |
 | [SSH Trust Commit Acknowledgement](./ssh-trust-commit-ack.md) | NEW/CHANGED durable receipt, native confirmation, cancellation ordering and in-flight screen-lock result |
 | [SSH Terminal Output Cancellation](./ssh-terminal-output-cancellation.md) | Owner/generation-bound data and replay-snapshot admission versus cancellation; listener completion limits |
-| [SSH Terminal Stop Intent](./ssh-terminal-stop-intent.md) | Local I/O admission before native invalidation and fail-closed terminal ownership; creation and cross-hop cleanup remain separate |
-| [SSH Native STOP Admission](./ssh-native-stop-admission.md) | Connection-specific STOP CAS at selected Java/JNI/native credential and wire effects; independent revocation remains separate |
+| [SSH Terminal Stop Intent](./ssh-terminal-stop-intent.md) | Local I/O and close-completion admission against STOP, deferred port cancellation and fail-closed ownership; creation and independent cleanup remain separate |
+| [SSH Native STOP Admission](./ssh-native-stop-admission.md) | Connection-specific STOP CAS at selected effects and non-locking STOP liveness snapshot; independent revocation remains separate |
 | [SSH Connector Unstarted Retirement](./ssh-connector-unstarted-retirement.md) | Atomic connector create/retire and shared STOP admission, with exact outer-owner retention |
 | [SSH Started Material Admission](./ssh-started-material-admission.md) | STOP ordering for selected connector/key material, credential prompts and saving-context ownership |
 | [SSH Connection Result Delivery](./ssh-connection-result-delivery.md) | Published service owner, factory settlement, uncertain receipts and at-most-once bridge reply attempt |

@@ -1,5 +1,34 @@
 # SSH 终端实施计划
 
+## 2026-11-30 接续：库失效未知后的视图本地拒绝（实现待测）
+
+- [x] 对原真实 `SshPublicFileLease` 增加单向本地拒绝；未知外层失效／附着撤销后保留 token 与原 owner，外层明确未开始时保留既有重试。[实现与限制](../../../design/verification.md#20261130-ssh-vault-local-denial)。
+- [ ] 由用户安排的执行方按[专项测试单](../../../test/codex-wont-do/20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial.json)验证故障顺序、真实 lease 的拒绝及重试；独立 operation JNI、native borrow 和整链清理继续分别处理。
+- [ ] 单独处理 `VaultOperation.cancel()` 的 begin 未知及重入：该分支可能重复 JNI，而登记清理按 `cancelled`／epoch／期限移除 operation；须一起保留未确认原 owner，并检查 `retire()` 和其他清理入口。[源码分析](../../../design/verification.md#20261130-ssh-vault-local-denial)。
+
+## 2026-11-30 接续：跳板 STOP 快照读取（实现待测）
+
+- [x] 移除 `liveForJumpEffect()` 对 Cancellation 监视器的等待，保留原子 STOP 时点读取与后续独立效果准入；独立静态复核调用点。[实现及限制](../../../design/verification.md#20261130-ssh-jump-stop-snapshot)。
+- [ ] 由用户安排的执行方按[测试单](../../../test/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness.json)验证监视器持有、STOP 已发布和后续 effect admission 的确定性顺序；不将纯 JVM 监视器屏障当成完整 JNI／设备验证。
+
+## 2026-11-30 接续：测试审核
+
+- [x] 独立审核执行方的 181 项定向 JVM XML 与两份历史报告补证；保留 fake Port 证据并区分旧快照。[审核记录](../../../design/verification.md#20261130-ssh-handoff-review)。
+- [ ] 等待竞态报告补充首次 4 项失败、夹具迭代和缺失构建输入，并按真实覆盖范围修正案例；真实 session/JNI 多跳、connector 与 owner 预算仍未验证。
+- [ ] 在不把外部 STOP 或未知 native 结果当作可重试的前提下，继续处理 factory 自行 STOP 后清理失败可能永久保留 owner 的限制；先确认可恢复的实际资源路径及绑定回执／独立锁库顺序。[研究](../../../design/ssh-factory-close-recovery.md)。
+
+## 2026-11-27 接续：首次取消与在途关闭（实现待测）
+
+- [x] 对 terminal／session 首次取消与已准入关闭建立精确等待、未知结果保留及关闭完成与共享 STOP 的原子顺序；静态复核补齐端口层竞争。已确认关闭不得重复，独立 session／child 所有权保留。[合同及边界](../../../design/verification.md#20261127-ssh-first-cancel-close)。
+- [ ] 由用户安排的执行方以确定性屏障验证两个顺序、在途异常及回调／资源关闭、owner 释放和多跳混合；真实 Android Service 与设备另行授权、验证。
+- [ ] 解决普通工厂关闭自行发布 STOP 后、资源清理失败也可能永久保留 owner 的恢复限制；不能以当前两层本地准入推断其他 callback／lease、创建期或整链清理已完成。
+
+## 2026-11-27 接续：测试报告审核
+
+- [x] 独立核对执行方的 release 与 host JNI 报告，记录可核实的 JVM、日志及摘要，并将输入证据不完整或日志描述不符的两份报告退回；不把局部证据当作整份报告批准。[审核记录](../../../design/verification.md#20261127-ssh-handoff-report-review)。
+- [x] 11-30 接受历史 host JNI 报告更正，并将无法补全原 APK 输入身份的 release 补证作为 `inconclusive` 报告接受；不将该报告的接受等同于产品通过。[后续审核](../../../design/verification.md#20261130-ssh-handoff-review)。
+- [ ] 验证真实 owner 停止预算；native 在途效果仍需额外 hook。父任务仍为 `in_progress`。
+
 当前测试由用户安排的其他 agent／session 执行，Codex 负责交接和独立审核；[测试单与协议](../../../design/agent-test-handoff.md)。后续实现继续沿本父任务推进，计划中的能力不视为已通过测试。
 
 ## 2026-11-27 接续：终端接续明确未开始的会话撤销（局部完成）
@@ -20,7 +49,7 @@
 - [x] 增加 terminal 本地停止准入：native 撤销异常时拒绝新的 terminal I/O 和输出、擦除排队输入并保留未确认的 terminal owner；已准入操作可能稍后完成。[合同](../../spec/backend/ssh-terminal-stop-intent.md)。
 - [x] 为 session 自身及 shared view 的撤销、callback／revoke 和 close 增加独立确认状态；明确未开始可按原对象重试，未知结果保留原 owner。[会话合同](../../spec/backend/ssh-session-cancellation-ownership.md)／[视图合同](../../spec/backend/ssh-shared-view-cancellation.md)。
 - [x] 信任回执确认按停止请求排序，避免 native 撤销仍等待或异常时误确认可能已写入的 NEW／CHANGED 回执；已确认的先前回执保持原结果。[合同](../../spec/backend/ssh-trust-commit-ack.md)／[验证](../../../design/verification.md#20261125-ssh-trust-stop-order)。
-- [ ] 完成跨层取消异常修复：host-review 后的信任写入、其余 mutation／operation、已准入材料后续清理、独立 callback／session／vault 撤销与其他 native 效果、其他显式 operation 移除、vault begin 失败后的独立 lease／role、创建期内部 session 与整链释放仍需统一处理；terminal 首次取消与已准入 close 的竞争仍需单独处理。bridge 至多尝试一次回复，不能证明实际送达。局部门禁不是创建期或持久化保护。[当前验证与边界](../../../design/verification.md#20261127-ssh-terminal-session-cancel-retry)。
+- [ ] 完成跨层取消异常修复：host-review 后的信任写入、其余 mutation／operation、已准入材料后续清理、独立 callback／session／vault 撤销与其他 native 效果、其他显式 operation 移除、vault begin 失败后的独立 lease／role、创建期内部 session 与整链释放仍需统一处理；terminal 首次取消与已准入 close 的新实现仍待测试并保留工厂关闭失败的恢复限制。bridge 至多尝试一次回复，不能证明实际送达。局部门禁不是创建期或持久化保护。[当前实现与边界](../../../design/verification.md#20261127-ssh-first-cancel-close)。
 - [x] 补充 `StrictHostKeyChecking ask` 下真实双 sshd 的未知跳板／未知目标拒绝基线，分别确认认证前无密码、无信任写入；模拟 UI 覆盖两跳指纹和密码的实际 endpoint 顺序。[验证](../../../design/verification.md#20261123-ssh-jump-product-open)。
 - [x] 为真实 child NEW 增加 native-only 临时 pin 与签名 KEX pending，禁止由其产生凭据证明、认证或 shell；默认生产路径继续拒绝 NEW。ARM64/QEMU 合成加密子连接专项及独立源码复核通过，JNI 和持久化仍未接入。
 - [x] 用测试专用 JNI hook 接入真实 Java callback、加密库和 child：核验 receiver/source/候选身份、重放和清理重试；生产 JNI 不注册 hooks，时点检查不等于写入授权。

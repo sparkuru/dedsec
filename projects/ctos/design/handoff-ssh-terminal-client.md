@@ -2,10 +2,40 @@
 
 SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backend/ssh-development-workflow.md)。用户最新安排其他 agent／session 执行产品测试，Codex 负责任务单、独立审核和项目管理；[测试交接设计](agent-test-handoff.md)及 [具体测试单](../test/codex-wont-do/)为当前入口。
 
+## 接管摘要：2026-11-30 未知库失效后的本地拒绝（已实现，待测试）
+
+- **实现**：库外层失效或附着撤销结果未知时，对原真实文件视图发布单向本地拒绝，保留未确认 token；视图自身不再以新调用重复其 JNI 清理。外层 checked `-1` 仍允许原 session 沿既有路径重试。[范围](verification.md#20261130-ssh-vault-local-denial)。
+- **验证**：仅源码静态复核；[定向测试单](../test/codex-wont-do/20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial.json)等待用户安排的执行方。无本轮产品测试、构建、lint 或设备操作，旧测试不覆盖当前改动。
+- **后续**：已经准入的动作与 native borrow 不由本地门禁撤销；`VaultOperation.cancel()` 自身 begin 抛错时可能被后续调用重复，直接提前设置 `cancelled` 又可能与按状态清除 operation 的登记路径冲突。需按[源码分析](verification.md#20261130-ssh-vault-local-denial)同时设计未知结果和原 owner 保留；独立 role／callback、整链释放、factory 清理恢复、首次信任与重连仍开放，父任务保持 `in_progress`。
+
+## 接管摘要：2026-11-30 跳板 STOP 存活快照（已实现，待测试）
+
+- **实现**：`Cancellation.liveForJumpEffect()` 直接读取共享原子 STOP，不再等待执行 native 排空的同一 Cancellation 监视器；独立静态复核了各调用点和后续准入。只保证这一读取不等待该监视器，其他锁、JNI 和 STOP 发布之前的 owner 锁仍可能等待。[合同和限制](verification.md#20261130-ssh-jump-stop-snapshot)。
+- **验证**：本轮未运行产品测试、构建、lint 或设备验证。此前 181 项 JVM 针对修改前的快照；[定向测试单](../test/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness.json)已排队，由用户安排执行方验证监视器持有与 STOP 已发布时的读取行为。
+- **后续**：factory 内部 STOP 后的关闭失败仍缺精确的未开始／未知回执和独立锁库排序；研究与实施前提见[工厂恢复研究](ssh-factory-close-recovery.md)。父任务保持 `in_progress`。
+
+## 接管摘要：2026-11-30 测试审核（父任务进行中）
+
+- **新源码局部结果**：执行方的 session／terminal JVM 最终 XML 为 181 项、零失败／错误／跳过；8 项新增场景使用 fake Port。真实 JNI 多跳、真实 connector 和 completion CAS 两侧竞争仍缺证；报告遗漏先前 4 项失败及夹具迭代，已退回补充。[审核详情](verification.md#20261130-ssh-handoff-review)。
+- **历史补证**：旧 host JNI 报告的日志描述更正已接受，仍只适用于 `8528b5a`；旧 release 补证作为 `inconclusive` 报告接受，原 APK 构建输入身份仍不完整。不能以它们证明本轮源码通过。
+- **待办**：真实 owner Stop 预算未执行，native 在途效果仍缺确定性测试屏障。执行方改动的 `SshTerminalSessionTest.java` 保留；工厂自行触发 STOP 后清理失败可能永久保留 owner，按[恢复研究](ssh-factory-close-recovery.md)继续，不把异常码当作可重试回执。
+
+## 接管摘要：2026-11-27 首次取消与在途关闭（已实现，待测试）
+
+- **实现**：terminal／session 对首次取消和已准入关闭排序；在途关闭与未知结果保留原 owner，已完成的 port／资源关闭不重复，关闭完成与共享 STOP 通过原子准入排序。定点静态复核后调整了端口与 session 两层竞争。[合同及未验证范围](verification.md#20261127-ssh-first-cancel-close)。
+- **限制**：本轮没有产品测试、构建、lint 或设备操作。工厂关闭自行发布 STOP 后若清理抛错，也可能按未知永久保留 owner；独立 callback／lease、创建期、整链及信任写入仍未完成。此前执行方报告是旧快照证据，不证明本轮源码。
+- **后续**：close／cancel 测试单目前只为历史报告补证排队，不能作为当前源码的重跑请求；真实 owner 预算测试单按当前源码排队。当前实现的实际竞态仍需另行固定输入并验证，按报告补证并独立审核，再继续清理和首次信任相关实现。SSH 父任务保持 `in_progress`。
+
+## 历史接管摘要：2026-11-27 测试报告审核（父任务进行中）
+
+- **当时报告退回**：独立核对确认 release JVM 的 70 套／1,189 项 XML 零失败／错误／跳过，host JNI runner 退出 0 且日志和清单哈希吻合；但 release 构建输入前后记录不完整，JNI 报告中的 `PASS` 日志表述有误，两份报告当时均为 `changes_requested` 并为补证重新排队。结果适用于各自记录的 `8528b5a` 快照；[11-30 后续审核](verification.md#20261130-ssh-handoff-review)已接受 JNI 更正及 `inconclusive` release 补证。
+- **夹具**：`owner-stop-budget` 需要真实 owner 调度及与线程绑定的故障注入，Codex 已明确允许测试文件及专属 runner 副本并重新排队，能否构造须由执行方核实；`native-stop-inflight` 需要准入后的确定性屏障，仍阻塞。执行方此前均未开始这两项测试，不把已有 terminal 模拟当作通过。
+- **职责**：产品测试继续由用户安排的执行方实施；Codex 只负责独立审核、源码实现及任务状态。设备和真实账号不因历史授权或本次报告获得新授权。
+
 ## 接管摘要：2026-11-27 测试交接（父任务进行中）
 
-- **待执行**：最新 release 的完整 JVM 与 APK、匹配 classes 的 host JNI 矩阵，以及 owner Stop 预算和 native 在途效果两个具体缺口已列入测试单；JNI 全量项须先取得可追溯的匹配 classes。
-- **阻塞**：首次取消与在途 close 的竞态、信任写入及独立撤销／创建期链清理等待合同与实现；ProxyJump 首次信任、其他认证及多跳、TCP 转发和 config 安全验收需先完成对应实现或核定合同；Android Service 场景等待本轮设备授权。历史设备授权与旧全量结果不自动覆盖当前任务或最新源码。
+- **历史状态**：本节记录任务单建立时的状态；release 与 host JNI 已由执行方提交报告，审核和补证要求以上一节为准。首次取消与在途 close 的新实现及 owner Stop 预算测试单状态以最新接管摘要为准。
+- **当时阻塞**：首次取消与在途 close 的竞态、信任写入及独立撤销／创建期链清理等待合同与实现；ProxyJump 首次信任、其他认证及多跳、TCP 转发和 config 安全验收需先完成对应实现或核定合同；Android Service 场景等待本轮设备授权。历史设备授权与旧全量结果不自动覆盖当前任务或最新源码。
 - **职责**：测试由用户安排的执行方按模板记录实际证据，独立 Codex 再审核；本次仅建立交接文件，未执行新增产品测试或改变 SSH 父任务的 `in_progress` 状态。
 
 ## 接管摘要：2026-11-27 终端 session 撤销重试（父任务进行中）

@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-11-30 SSH：库失效未知后的视图本地拒绝
+
+- 外层失效或附着撤销结果未知时，原真实文件视图拒绝后续 Java 新用并保留未确认 token；明确未开始的外层 `-1` 保持同一 session 的重试。独立 operation JNI、先前准入的动作与 native borrow 仍需分别处理。[实现与边界](verification.md#20261130-ssh-vault-local-denial)。
+- 本轮静态复核，未执行产品测试、构建、lint 或设备验证；专项测试等待执行方。
+
+## 2026-11-30 SSH：跳板 STOP 快照读取
+
+- 跳板状态快照读取原连接的原子 STOP，不再等待持有 Cancellation 监视器的 native 排空；快照仍不授予后续效果，独立准入和其他锁保持原合同。[实现与限制](verification.md#20261130-ssh-jump-stop-snapshot)。
+- 本轮只做静态复核，产品测试、构建、lint 和设备验证待执行；factory 清理恢复仍在研究。
+
+## 2026-11-30 SSH：审核测试报告及历史补证
+
+- 核对 181 项定向 JVM 最终 XML、测试源码 diff 和输入摘要；测试报告遗漏中间失败且部分案例覆盖不足，已要求补充。[证据与限制](verification.md#20261130-ssh-handoff-review)。
+- 接受旧 host JNI 日志更正及旧 release 的 `inconclusive` 补证；原 APK 输入身份、真实 owner 与 native 在途效果验证仍开放，Codex 本轮没有执行产品测试。
+- 梳理[工厂内部 STOP 后的关闭恢复](ssh-factory-close-recovery.md)：当前资源错误混合“未开始”和“未知”，独立锁库也不能仅靠 lease 撤销观测；该研究未改变产品行为。
+
+## 2026-11-27 SSH：首次取消与在途关闭接续（待测试）
+
+- 对 terminal／session 首次取消、端口关闭及共享 STOP 增加顺序保护；关闭结果未知时保留 owner，确认成功的 port 和资源不重复关闭。独立静态复核纠正了首轮实现中的两个竞争窗口。[实现及限制](verification.md#20261127-ssh-first-cancel-close)。
+- 工厂自行发布 STOP 后的关闭异常可能保守保留 owner；未运行产品测试、构建、lint 或设备验证，父任务继续进行。
+
+## 2026-11-27 SSH：独立审核已提交的测试报告
+
+- 核对执行方提交的 release JVM／APK 和 host JNI 报告、实际日志及 SHA-256；两份报告分别因构建输入证据不完整及日志描述不符退回，保留 XML 和实际 runner 结果的可核实范围。[审核记录](verification.md#20261127-ssh-handoff-report-review)。
+- 记录 owner Stop 预算和 native 在途效果的夹具阻塞；Codex 未执行产品测试，父任务继续进行。
+
 ## 2026-11-27 QEMU 临时转储整理
 
 - 清理项目根目录中 5 个历史 SSH/QEMU 测试 core dump，新增仅针对项目根目录 ctOS QEMU 转储及测试交接运行时锁的 Git 忽略规则；已有构建缓存和测试证据保留。

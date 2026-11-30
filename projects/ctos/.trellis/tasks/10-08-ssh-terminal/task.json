@@ -2,7 +2,7 @@
   "id": "ssh-terminal",
   "name": "ssh-terminal",
   "title": "SSH 终端与 App 公共用户认证",
-  "description": "父规划：APK 内 OpenSSH、一键连接、私有配置导入与凭据加密；生物/锁屏凭证验证提升为 App 公共能力，先底座后 SSH 接入。",
+  "description": "SSH 终端与公共认证父任务：App 内 OpenSSH、配置与加密凭据及跳板；继续完善取消/关闭和未知撤销时的所有权，完整验收进行中。",
   "status": "in_progress",
   "dev_type": "fullstack",
   "scope": "terminal,authentication",
@@ -35,6 +35,17 @@
   "meta": {
     "planning_role": "parent",
     "planning_stage": "approved",
+    "latest_progress": {
+      "date": "2026-11-30",
+      "status": "in_progress",
+      "scope": "首次取消与在途关闭顺序、跳板 STOP 快照及库失效未知后的真实文件视图本地拒绝；保留未确认 owner。",
+      "validation": "新增实现仅经静态复核，定向产品测试由用户安排的其他 agent/session 执行；既有结果只适用于其记录的源码快照。",
+      "test_report_review": "181 项历史定向 JVM 最终 XML 零失败/错误/跳过，但竞态报告需补充中间失败和覆盖范围；历史 host JNI 与 release 证据按各自范围记录。",
+      "remaining": "独立 operation JNI 与 owner 保留、工厂清理恢复、首次信任/重连、整链清理及对应测试和设备验收仍开放。",
+      "implementation": ".trellis/tasks/10-08-ssh-terminal/implement.md",
+      "verification": "design/verification.md#20261130-ssh-vault-local-denial",
+      "test_handoff": "test/codex-wont-do/"
+    },
     "latest_ux_feedback": {
       "date": "2026-11-13",
       "status": "formal_board_delivered_human_accepted",

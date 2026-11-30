@@ -15,20 +15,20 @@
     "title": "真实 owner 到 terminal/native 的 Stop 预算与重试",
     "goal": "补齐先前模式 130 只模拟 terminal 调用的缺口：在真实 Java owner 驱动下，验证同一次 Stop 的 bounded retry 与后续显式 Stop。",
     "baseline": {
-      "git_head": "d281fb5b6b770d137d44bf8d921e3743e7451691",
+      "git_head": "46dc9d8c2845a874e08c85e59809f478f8d7e03e",
       "dirty_worktree": true,
       "pinned_files": [
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeSession.java",
-          "sha256": "c89a53acec83cd5a975163b6afc4f6e8090fbf627292adca3acc62142624adc7"
+          "sha256": "23959ea2d05b1cd6931de04a37465348da9f001b85113d30aa9e4a4a827ba456"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshTerminalSession.java",
-          "sha256": "a7b0e6003423f2dac627f6119ff1fd6a2c319bc2508e1adbac67a4ba5a1e4ffe"
+          "sha256": "871cbb4f0a4d2ee4ac3a93b8be2a7e9f7dcbfb557bec55d09996e8bdd9e3e58a"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java",
-          "sha256": "fffd8ebd782efa5a607a3300dd033ad0d9d2897e713cedf54d65c0a1b70918a9"
+          "sha256": "06d9bed5cb7ce1c5325e6e77ca27b04157bd7a87baa4bfa7eddf2c62d0a8bc7f"
         },
         {
           "path": "android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java",
@@ -37,9 +37,17 @@
         {
           "path": "android/ssh/host-jni-vault-chain-test.sh",
           "sha256": "eea66b42b3039c0e620cce22a5588cf88016e8c637b8a800b92d6fae707ce7fd"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/VaultSession.java",
+          "sha256": "098abc5b3114d3a21471bff39626628633b2842c8a7c1ebf4908905b35cd831f"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java",
+          "sha256": "59e828f8645e467fff0ee8e9616159cd3bdd492bec93c86fd6d9710c9c70ee07"
         }
       ],
-      "capture_policy": "HEAD 和 dirty_worktree 是任务创建时状态，原样提交后可能变化；执行时核对固定文件并记录实际 HEAD、dirty 状态和运行前后全部相关源码、测试及构建输入的 SHA-256 清单。固定输入不符先交由 Codex 更新任务，不得自行改验收。"
+      "capture_policy": "固定文件是准备测试前原始基线；允许对指定测试专用夹具制作必要改动并提供 diff，准备后冻结实际受测源码、测试/构建输入，运行前后分别记录完整 SHA-256。不得修改产品源码或降低断言。"
     },
     "resources": {
       "read": [
@@ -86,9 +94,9 @@
         "只使用现有测试 JNI、线程受控 fault hook 和合成 peer；测试 hook 的 checked -1 不代表生产 JNI 自行产生该返回。"
       ],
       "allowed_writes": [
-        "build/codex-wont-do/<task_id>/<attempt_id>/ 下的专属报告、输入清单与无秘密日志",
-        "本任务明确列出的构建或测试专用产物；不得清理不属于本次尝试的文件",
-        "仅 android/app/src/test/ 下为本测试必要的新测试或测试专用夹具；记录完整 diff，不覆盖他人改动"
+        "build/codex-wont-do/<task_id>/<attempt_id>/ 下的专属报告、输入清单、无秘密日志及对现有 runner 的测试专用副本；不得覆盖原 runner 或其他尝试。",
+        "现有 Gradle build/ 构建目录与容器临时缓存，以离线方式生成匹配当前源码的 release classes 和测试 JNI；不清理其他尝试的文件。",
+        "允许修改现有 android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java 和其他必要的 android/app/src/test/ 测试专用夹具；记录完整 diff，冻结运行时输入，不修改产品源码或降低断言。"
       ],
       "exclusive_locks": [
         "android-release-build",
@@ -98,8 +106,9 @@
     },
     "dependencies": [],
     "preconditions": [
-      "现有 release classes 与受测源码快照匹配；JNI 编译与离线合成 peer 条件具备。",
-      "如果测试无法仅通过 src/test 夹具构造，在需要产品代码或 main/cpp 修改时标 blocked，交 Codex 判断。"
+      "执行前核对固定输入；允许先离线生成与当前源码一致的 release classes 和测试 JNI，并保存可追溯的输出清单。",
+      "可用测试反射访问真实 SshSessionOwner 的 executor；在实际 owner 线程排入测试专用屏障及线程局部 fault hook。不得替换生产 executor 或修改产品代码；若不能可靠构造仍标 blocked。",
+      "测试夹具改动及 runner 副本必须记录 diff；准备后到测试结束期间的产品源码及实际测试输入不得漂移。"
     ],
     "cases": [
       {
@@ -135,7 +144,25 @@
       "检查允许的测试夹具改动及 diff，区分报告有效与产品测试通过；源码漂移或证据不足时要求补充，且不能更新为当前通过。"
     ]
   },
-  "blockers": [],
+  "blockers": [
+    {
+      "blocked_at_utc": "2026-11-27T09:25:03Z",
+      "actor": "dsh-agent",
+      "reason": "真实 SshSessionOwner→SshTerminalSession→测试 JNI 的驱动夹具无法在不改固定输入或产品代码的前提下构造：owner 自建私有单线程 executor（无注入点），清理故障钩子为线程局部，现有 mode 125-131 用的是测试自建 StopScheduler 内联执行，属“直接调用 terminal”的模拟，正是本任务要补的缺口。",
+      "evidence": [
+        "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java:143 `private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();`，构造器（:158-166）未接收 executor；requestStop 在 :450 `executor.execute(() -> { if (terminal != null) terminal.stop(); })` 投递，测试无法选择或同步该线程。",
+        "清理故障钩子线程局部：android/app/src/main/cpp/ssh_callback_jni.c:42 `static _Thread_local unsigned int test_fail_cleanup_begin_countdown;`；Java 入口 android/app/src/test/cpp/ssh_fresh_vault_jni_test.c:306-311。",
+        "现有实现（SshFreshVaultRealJniTest.java:2033 起 StopScheduler；mode 125-131，本次 host JNI 默认矩阵已重跑并通过）在测试线程内联执行 runnable 并直接调用 terminal.stop()/requestCancel()，没有 SshSessionOwner。",
+        "复用真实 JNI 夹具需在 pinned 的 android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java 内新增 owner 驱动，或复制其 4,349 行私有 fixture（native 方法绑定该类，new 类无法直接取用）；runner android/ssh/host-jni-vault-chain-test.sh 的编译/运行清单同样是 pinned 固定输入。"
+      ],
+      "proposed_unblock": [
+        "方案 A：Codex 更新基线，允许在同一 pinned 测试文件与 runner 中新增真实 owner 驱动用例（新哈希、保留旧 mode 作为对照）。",
+        "方案 B：产品侧为 SshSessionOwner 提供测试可见的 executor/调度注入（产品改动，需明确授权），再用现有 armCleanupBeginFailure 线程局部钩子驱动预算观测。"
+      ],
+      "resolved_at_utc": "2026-11-27T10:11:10Z",
+      "resolution": "已明确允许必要的既有 src/test 夹具更改与专属 runner 副本，并刷新产品源码基线；真实 owner/线程局部故障能否由测试构造仍须执行方核实。"
+    }
+  ],
   "execution": {
     "claim": null,
     "attempts": []
@@ -154,6 +181,30 @@
       "actor": "codex",
       "event": "created",
       "detail": "建立待其他 agent/session 执行的测试请求；未执行测试。"
+    },
+    {
+      "at_utc": "2026-11-27T09:25:03Z",
+      "actor": "dsh-agent",
+      "event": "blocked",
+      "detail": "真实 SshSessionOwner→SshTerminalSession→测试 JNI 的驱动夹具无法在不改固定输入或产品代码的前提下构造：owner 自建私有单线程 executor（无注入点），清理故障钩子为线程局部，现有 mode 125-131 用的是测试自建 StopScheduler 内联执行，属“直接调用 terminal”的模拟，正是本任务要补的缺口。"
+    },
+    {
+      "at_utc": "2026-11-27T10:11:10Z",
+      "actor": "codex",
+      "event": "queued",
+      "detail": "明确测试专用夹具与 runner 副本的写入范围，更新本次产品源码基线；如仍不能构造真实 owner/线程屏障则重新阻塞。"
+    },
+    {
+      "at_utc": "2026-11-30T02:02:56Z",
+      "actor": "codex",
+      "event": "baseline_refreshed",
+      "detail": "跳板 STOP 存活快照改为非锁定原子读取后，刷新尚未执行的 owner 预算测试固定输入；原目标与验收不变。"
+    },
+    {
+      "at_utc": "2026-11-30T02:16:06Z",
+      "actor": "codex",
+      "event": "baseline_refreshed",
+      "detail": "库未知失效后的真实 lease 本地拒绝实现变更了受测 Java；为尚未执行的任务追加两项当前源码固定输入，目标和验收不变。"
     }
   ]
 }

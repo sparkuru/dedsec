@@ -6,6 +6,8 @@ final class VaultSession {
     interface Revocation {
         boolean active();
         void revoke();
+        /** Deny new local use after an unknown outer invalidation without invoking native cleanup. */
+        default void denyNewUseAfterFailure() { }
         /** Native revocation was acknowledged; outstanding borrowers may still own it. */
         default boolean revocationConfirmed() { return false; }
     }
@@ -126,6 +128,7 @@ final class VaultSession {
             if (!revocation.revocationConfirmed()) {
                 lockLocally();
                 invalidationFailure = new IllegalStateException("SSH file view revocation is unconfirmed");
+                denyRevocationNewUse(invalidationFailure);
                 throw unavailable();
             }
         }
@@ -179,6 +182,7 @@ final class VaultSession {
         } catch (RuntimeException | Error caught) {
             failure = caught;
             if (caught == invalidationFailure && invalidationRetryable) unstarted = true;
+            if (!unstarted) denyRevocationNewUse(failure);
         }
         if (begun) {
             try { invalidation.end(); }
@@ -186,6 +190,7 @@ final class VaultSession {
                 if (failure == null) failure = endFailure;
                 else if (failure != endFailure) failure.addSuppressed(endFailure);
                 unstarted = false;
+                denyRevocationNewUse(failure);
             }
         }
         if (failure != null) {
@@ -198,6 +203,15 @@ final class VaultSession {
         }
         invalidationFailure = null;
         invalidationRetryable = false;
+    }
+
+    private void denyRevocationNewUse(Throwable failure) {
+        Revocation owned = revocation;
+        if (owned == null) return;
+        try { owned.denyNewUseAfterFailure(); }
+        catch (RuntimeException | Error denialFailure) {
+            if (failure != denialFailure) failure.addSuppressed(denialFailure);
+        }
     }
 
     private static VaultException unavailable() {

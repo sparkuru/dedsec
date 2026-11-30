@@ -44,6 +44,7 @@ public final class SshTerminalSessionTest {
         Runnable writeHook;
         Runnable readHook;
         Runnable cancelHook;
+        Runnable closeHook;
         @Override public void begin(int columns, int rows) { begins++; }
         @Override public SshTerminalSession.Status status() {
             return new SshTerminalSession.Status(phase, output.isEmpty() ? 0 : output.peek().length, exitStatus);
@@ -77,6 +78,7 @@ public final class SshTerminalSessionTest {
         }
         @Override public void close() throws IOException {
             closes++;
+            if (closeHook != null) closeHook.run();
             if (closeError) { closeError = false; throw new AssertionError("injected close error"); }
             if (failedCloses-- > 0) throw new IOException("cleanup pending");
             live = false;
@@ -89,6 +91,10 @@ public final class SshTerminalSessionTest {
         final List<byte[]> data = new ArrayList<>();
         final ArrayDeque<Runnable> acknowledgements = new ArrayDeque<>();
         Long exit;
+        int unconfirmed;
+        final List<String> startupFailures = new ArrayList<>();
+        @Override public void startupFailure(String reason) { startupFailures.add(reason); }
+        @Override public void cancellationUnconfirmed() { unconfirmed++; }
         @Override public void data(byte[] bytes, Runnable consumed) {
             assertEquals("running", states.get(0));
             data.add(bytes);
@@ -105,8 +111,10 @@ public final class SshTerminalSessionTest {
         final Port port = new Port();
         final Turns turns = new Turns();
         final Events events = new Events();
+        final SshSessionOwner.Cancellation cancellation = new SshSessionOwner.Cancellation();
         int releases;
-        final SshTerminalSession session = new SshTerminalSession(port, turns, events, () -> releases++);
+        final SshTerminalSession session = new SshTerminalSession(port, turns, events,
+                () -> releases++, cancellation);
         Fixture() { session.start(80, 24); turns.next(); }
     }
 
@@ -592,6 +600,215 @@ public final class SshTerminalSessionTest {
         assertEquals(1, port.closes);
         assertEquals(Arrays.asList("closed"), events.states);
         assertTrue(session.closed());
+    }
+
+    private static String last(List<String> values) {
+        return values.isEmpty() ? null : values.get(values.size() - 1);
+    }
+
+    /** Models an unknown shared invalidation without invoking or repeating JNI. */
+    private static void forceUnknownStop(SshSessionOwner.Cancellation cancellation) throws Exception {
+        java.lang.reflect.Field unconfirmed =
+                SshSessionOwner.Cancellation.class.getDeclaredField("invalidationUnconfirmed");
+        unconfirmed.setAccessible(true);
+        unconfirmed.setBoolean(cancellation, true);
+        java.lang.reflect.Field state = SshSessionOwner.Cancellation.class.getDeclaredField("state");
+        state.setAccessible(true);
+        ((java.util.concurrent.atomic.AtomicInteger) state.get(cancellation))
+                .set(2 /* STOP_REQUESTED */ | 32 /* INVALIDATION_FAILED_BIT */);
+        assertEquals(SshSessionOwner.Cancellation.INVALIDATION_UNKNOWN, cancellation.invalidationStatus());
+    }
+
+    /** close-first: the whole port close is admitted before the first Stop arrives. */
+    @Test public void closeAdmittedFirstDefersInitialStopAndSettlesOnce() throws Exception {
+        Fixture f = new Fixture();
+        f.port.phase = SshNativeSession.ShellPhase.CLOSED;
+        CountDownLatch entered = new CountDownLatch(1), resume = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        f.port.closeHook = () -> {
+            entered.countDown();
+            try {
+                if (!resume.await(5, TimeUnit.SECONDS)) throw new AssertionError("close did not resume");
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(error);
+            }
+        };
+        Thread owner = new Thread(() -> {
+            try { f.turns.next(); }
+            catch (Throwable error) { failure.set(error); }
+        });
+        owner.start();
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            Thread stop = new Thread(f.session::requestCancel);
+            stop.start();
+            stop.join(5000);
+            assertFalse(stop.isAlive());
+            assertEquals(1, f.port.closes);
+            assertEquals(0, f.port.cancels); // an admitted close must not enter session JNI revocation
+            assertEquals(0, f.releases);
+            assertFalse(f.session.closed());
+        } finally { resume.countDown(); }
+        owner.join(5000);
+        assertFalse(owner.isAlive());
+        assertNull(failure.get());
+        // The admitted close finished; the deferred Stop settles on the next owner turn.
+        while (!f.session.closed() && !f.turns.turns.isEmpty()) f.turns.next();
+        assertTrue(f.session.closed());
+        assertEquals(1, f.port.closes);
+        assertEquals(0, f.port.cancels);
+        assertEquals(1, f.releases);
+        while (!f.turns.turns.isEmpty()) f.turns.next();
+        assertEquals("Deferred Stop must settle without repeating the whole port close", 1, f.port.closes);
+        assertEquals(1, f.releases);
+        assertEquals("closed", last(f.events.states));
+        assertEquals(0, f.events.unconfirmed);
+    }
+
+    /** close-first, controlled end: the admitted close fails after the Stop already won. */
+    @Test public void closeAdmittedFirstThenFailureAfterStopRetainsUnconfirmedOwner() throws Exception {
+        Fixture f = new Fixture();
+        f.port.phase = SshNativeSession.ShellPhase.CLOSED;
+        f.port.failedCloses = 1;
+        CountDownLatch entered = new CountDownLatch(1), resume = new CountDownLatch(1);
+        f.port.closeHook = () -> {
+            entered.countDown();
+            try {
+                if (!resume.await(5, TimeUnit.SECONDS)) throw new AssertionError("close did not resume");
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(error);
+            }
+        };
+        AtomicReference<Throwable> turnFailure = new AtomicReference<>();
+        Thread owner = new Thread(() -> {
+            try { f.turns.next(); }
+            catch (Throwable error) { turnFailure.set(error); }
+        });
+        owner.start();
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            f.session.requestCancel();
+        } finally { resume.countDown(); }
+        owner.join(5000);
+        assertFalse(owner.isAlive());
+        assertNull(turnFailure.get());
+        assertFalse(f.session.closed());
+        assertEquals(0, f.releases);
+        assertEquals(1, f.port.closes);
+        assertEquals(0, f.port.cancels);
+        for (int i = 0; i < 4 && !f.turns.turns.isEmpty(); i++) f.turns.next();
+        assertEquals("An unknown colliding close must not be repeated", 1, f.port.closes);
+        assertEquals(0, f.port.cancels);
+        assertEquals(0, f.releases);
+        assertTrue(f.events.unconfirmed >= 1);
+        assertEquals("SSH_TERMINAL_CLEANUP_PENDING", last(f.events.reasons));
+    }
+
+    /** cancel-first: confirmed Stop and port cancellation keep the original owner retry. */
+    @Test public void confirmedStopBeforeCloseKeepsRetryOnSameOwner() {
+        Fixture f = new Fixture();
+        f.port.failedCloses = 1;
+        f.session.requestCancel();
+        assertEquals(1, f.port.cancels);
+        f.turns.next();
+        assertFalse(f.session.closed());
+        assertEquals(0, f.releases);
+        assertEquals(1, f.port.closes);
+        assertEquals(0, f.events.unconfirmed);
+        while (!f.session.closed()) f.turns.next();
+        assertEquals("Ordinary close failure after a confirmed Stop retries on the same owner",
+                2, f.port.closes);
+        assertEquals(1, f.releases);
+        assertEquals(1, f.port.cancels);
+        assertEquals(0, f.events.unconfirmed);
+    }
+
+    /** cancel-first: factory.close publishes Stop from the same thread inside close. */
+    @Test public void factoryClosePublishingStopInCloseDoesNotDeadlockOrRepeatClose() {
+        Fixture f = new Fixture();
+        f.port.phase = SshNativeSession.ShellPhase.CLOSED;
+        f.port.closeHook = f.session::requestCancel;
+        while (!f.session.closed() && !f.turns.turns.isEmpty()) f.turns.next();
+        assertTrue(f.session.closed());
+        assertEquals(1, f.port.closes);
+        assertEquals(0, f.port.cancels);
+        assertEquals(1, f.releases);
+        assertEquals(0, f.events.unconfirmed);
+        assertEquals("closed", last(f.events.states));
+    }
+
+    /** uncertain: Stop is visible but the first session cancellation has not entered. */
+    @Test public void unknownSharedInvalidationBeforeCancellationRetainsOwnerWithoutRetry() throws Exception {
+        Fixture f = new Fixture();
+        forceUnknownStop(f.cancellation);
+        try { f.session.requestCancel(); fail(); }
+        catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("unconfirmed"));
+        }
+        assertEquals(0, f.port.cancels);
+        assertEquals(0, f.port.closes);
+        assertEquals(0, f.releases);
+        assertFalse(f.session.closed());
+        for (int i = 0; i < 4 && !f.turns.turns.isEmpty(); i++) f.turns.next();
+        assertEquals("Unknown shared invalidation must not enter session JNI", 0, f.port.cancels);
+        assertEquals("Unknown shared invalidation must not close the port", 0, f.port.closes);
+        assertEquals(0, f.releases);
+        assertFalse(f.session.closed());
+        assertTrue(f.events.unconfirmed >= 1);
+        assertEquals("SSH_TERMINAL_CLEANUP_PENDING", last(f.events.reasons));
+    }
+
+    /** completion-order: close/logical completion wins before any Stop. */
+    @Test public void closeCompletionBeforeStopReleasesOnce() {
+        Fixture f = new Fixture();
+        f.port.phase = SshNativeSession.ShellPhase.CLOSED;
+        f.turns.next();
+        assertTrue(f.session.closed());
+        assertEquals(1, f.port.closes);
+        assertEquals(1, f.releases);
+        assertEquals("closed", last(f.events.states));
+    }
+
+    /** completion-order: Stop wins while output is still awaiting acknowledgement. */
+    @Test public void stopBeforeCompletionWaitsForSettlementAndOutputAcknowledgement() {
+        Fixture f = new Fixture();
+        f.port.output.add(new byte[] {5});
+        f.turns.next();
+        assertEquals(1, f.session.outputInFlightBytes());
+        f.session.requestCancel();
+        f.turns.next();
+        assertTrue(f.session.closed());
+        assertEquals(1, f.port.closes);
+        assertEquals(1, f.port.cancels);
+        assertEquals("Release must not precede the output acknowledgement", 0, f.releases);
+        f.events.acknowledgements.remove().run();
+        while (f.releases == 0) f.turns.next();
+        assertEquals(1, f.releases);
+        for (int i = 0; i < 4 && !f.turns.turns.isEmpty(); i++) f.turns.next();
+        assertEquals("A successful port close is never repeated", 1, f.port.closes);
+    }
+
+    /** conservative-factory-limit: factory.close publishes Stop, then resource cleanup fails. */
+    @Test public void factoryClosePublishingStopThenResourceFailureRetainsOwnerConservatively() {
+        Fixture f = new Fixture();
+        f.port.phase = SshNativeSession.ShellPhase.CLOSED;
+        f.port.closeHook = f.session::requestCancel;
+        f.port.failedCloses = 1;
+        f.turns.next();
+        assertFalse(f.session.closed());
+        assertEquals(0, f.releases);
+        assertEquals(1, f.port.closes);
+        assertEquals(0, f.port.cancels);
+        assertEquals("SSH_TERMINAL_CLEANUP_PENDING", last(f.events.reasons));
+        for (int i = 0; i < 6 && !f.turns.turns.isEmpty(); i++) f.turns.next();
+        assertEquals("Factory-internal Stop must retain the owner without retrying the port",
+                1, f.port.closes);
+        assertEquals(0, f.port.cancels);
+        assertEquals(0, f.releases);
+        assertFalse(f.session.closed());
+        assertTrue(f.events.unconfirmed >= 1);
     }
 
 }

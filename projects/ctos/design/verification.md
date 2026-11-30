@@ -1,5 +1,57 @@
 # Verification
 
+<a id="20261130-ssh-vault-local-denial"></a>
+## 2026-11-30 SSH：未知库失效后的文件视图本地拒绝（待测试）
+
+库的外层失效 begin／end 或附着的文件视图撤销结果未知时，`VaultSession` 对保留的原 `SshPublicFileLease` 发布单向本地拒绝。该视图后续的 `active()`、`nativeToken()`、`summary()` 检查拒绝新用；其自身 `revoke()`／`close()` 在未确认撤销时不再进入自己的 JNI，保留 token 和未确认状态。已确认撤销的视图可无 JNI 幂等返回；异常仍以原故障为首，已开始的外层失效仍要配对结束。通用 `Revocation` 的拒绝钩子默认不操作，实际效果依赖真实 lease 的实现。[合同](../.trellis/spec/backend/ssh-vault-revocation-ownership.md)。
+
+外层 checked `-1` 仍代表未开始：不设置本地拒绝，保留原 session 的重试路径；重试前独立持有原 lease 的调用仍可能见到它处于 active 状态。该值目前由测试钩子构造，不表示生产中已发生。此本地门禁不撤销此前交出的 token 或已有 native borrow；已通过检查的操作仍可能随后完成。`VaultOperation.cancel()` 可以先执行自己的 invalidation，再调用 lease，故不能据此声称独立 operation 的 JNI、角色或整链清理已受保护。
+
+源码进一步显示：`VaultOperation.cancel()` 在自身 begin 返回后才设置 `cancelled`；若 begin 抛错，后续调用可能重新进入该 JNI。不能只将 `cancelled` 提前置位作为完整修复，因为 `AppSecrets` 的部分登记清理还会按 `cancelled`、epoch 或期限移除 operation；需要同时保留未确认 owner 并梳理 `cancel()`／`retire()` 和其他清理入口的顺序。这是源码分析，尚未构造运行时复现。
+
+本轮对两处生产源码做静态复核，未运行产品测试、构建、lint、设备或网络操作，历史测试结果不覆盖当前改动；用户安排的执行方可按[定向测试单](../test/codex-wont-do/20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial.json)验证真实 lease／host JNI、失败顺序及受控竞态。SSH 父任务仍为 `in_progress`。
+
+<a id="20261130-ssh-jump-stop-snapshot"></a>
+## 2026-11-30 SSH：跳板 STOP 存活快照不等待取消监视器（待测试）
+
+`SshSessionOwner.Cancellation.cancel()` 在获取自己的监视器并等待 native invalidation 排空之前先发布共享 STOP。此前 `liveForJumpEffect()` 虽只读取原子 STOP，却也获取该监视器，可能在 STOP 已发布后仍等待排空。现改为直接读取同一 `AtomicInteger`，不等待该监视器；读取为 true 仅是时点快照，后续实际效果仍须经过原连接的 STOP CAS 和适用的 native generation／期限检查。[合同](../.trellis/spec/backend/ssh-native-stop-admission.md)。
+
+独立源码复核了 6 个调用位置及选中凭据、jump open 的后续准入；native generation 为进程级状态，连接身份来自原 client 的 callback 绑定及共享 `Cancellation`，不得称 generation 为逐连接。ledger、vault、session、callback、view 和 JNI 等其他环节仍可能等待；`requestStop()` 在发布 STOP 前也可能等待 owner 监视器。本轮没有运行产品测试、构建、lint 或设备操作，因此该修改的运行时行为尚待执行方验证，也不能用旧源码的测试结果替代。[定向测试单](../test/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness.json)。
+
+<a id="20261130-ssh-handoff-review"></a>
+## 2026-11-30 SSH：已提交测试报告的独立审核
+
+用户安排的 `dsh-agent` 在 2026-11-30 提交了定向 JVM 测试和两份历史报告补证，Codex 独立核对文件、摘要、XML、测试源码及日志；执行者身份由其自报。报告接受与产品验收分开判断。
+
+- [首次取消／关闭测试单](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-first-cancel-close-race.json) attempt `20261130T011211Z-att1`：最终 XML 为 **149 项 session JVM + 32 项 terminal JVM，合计 181 项、失败／错误／跳过均为 0**；其中 8 项新增测试使用 fake Port／Scheduler／Sink。386 项已列输入的冻结和结束清单一致，测试文件快照及 diff 哈希一致，审核时与当时源码相符；后续 `SshSessionOwner.java` 已修改，原结果不证明该修改。该报告整体为 `inconclusive`，但报告将部分未覆盖完整合同的案例标为 `pass`：真实 session JNI／多跳、真实 connector 回调和 completion CAS 两侧竞争没有由这些新增测试证明。
+- 上述 attempt 保留的 `iteration/terminal-only.log` 显示前一轮 32 项中 4 项失败、退出 1；正式报告未记录这些失败、当时的夹具和后续断言调整。运行清单还遗漏 `android/app/build.gradle` 等 Gradle 执行输入。Codex 的审核决定为 `changes_requested`，现仅为补充历史证据重新排队；不能根据最终 XML 推断中间失败的原因或完整测试输入身份。原迭代日志、退出码及最终夹具的审核副本与 SHA-256 清单位于该 attempt 的 `codex-review-20261130/`，不包含首次失败时的夹具快照。本轮没有重跑产品测试。
+- [历史 host JNI 报告](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix.json) 补证 `20261130T012500Z-att2` 已接受：纠正原报告日志格式后，原 runner 退出 0，记录 **97 个不同默认 mode、124 个隔离场景**。这是 2026-11-27 `8528b5a` 快照的 Java／JNI 合成 peer 证据，不覆盖当前源码或 Android 设备。
+- [历史 release 报告](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-release-regression.json) 补证 `20261130T013200Z-att2` 已作为 **inconclusive 报告**接受：执行方无法补足原 APK 构建输入前后的全部身份；此前的 70 套／1,189 项 JVM XML 仍只证明其历史快照。补证记录中的当前 HEAD 和历史 manifest 不是同一快照，不得将其当作当前构建通过。
+
+真实 `SshSessionOwner` Stop 预算测试仍未执行；native 在途效果测试仍受准入后测试屏障限制。测试源改动保留在工作区供后续复核；报告接受不代表完整 SSH 父任务通过。证据位于各测试单声明的 `build/codex-wont-do/` 目录，可被后续构建清理。
+
+<a id="20261127-ssh-first-cancel-close"></a>
+## 2026-11-27 SSH：首次取消与在途关闭的接续（待测试）
+
+本轮继续 1008 父任务。terminal 首次取消如遇精确 session 的在途关闭或独立取消，等待该 session 结算，不把等待计入明确未开始撤销的重试预算。terminal 确认观察到在途 session close 后，该 close 任一阶段抛错均保守保留未确认状态，阻止对该 session 和对应 jump child owner 的重复清理。普通直接 `cancel()` 的既有 pending 合同和无碰撞的关闭重试仍保留。[session 合同](../.trellis/spec/backend/ssh-session-cancellation-ownership.md)。
+
+terminal 对整个 port／factory close 与首次 port 取消增加短锁准入：close 先获准时延后取消，不在关闭尚未结算或已确认关闭后进入 session JNI。整个 port 及资源成功关闭后不重复调用；关闭在途时 STOP 先发布、随后 close 抛错则保留未确认 owner。共享 STOP 已确认且端口取消已结算后才准入的 close 失败仍可按原 owner 重试。成功 close 的逻辑完成与共享 STOP 使用同一原子状态排序；STOP 先赢时须等待共享 invalidation 及端口取消结算再发布关闭。锁不包裹 JNI、工厂关闭或调度。[terminal 合同](../.trellis/spec/backend/ssh-terminal-stop-intent.md)。
+
+实现后经独立静态复核修正了共享 STOP 在关闭进行时先变为未知，以及 STOP 已发布但初次 session 取消尚未进入时 close 抛错的窗口；复核没有运行产品测试、lint 或构建。本轮 Codex 仅检查交接记录、文件摘要和源码差异；上述行为尚未编译或通过运行时验证。测试分配及前置条件以测试单为准，旧的 `8528b5a` 测试记录不能覆盖本次修改。
+
+**保守边界**：共享 STOP 不区分调用来源。正常 `factory.close()` 会自行触发 STOP，之后若资源清理抛错，即使没有用户并发 Stop 也可能永久保留原 owner；此处不把异常误报为释放成功。独立 callback／lease、创建期及整链释放、信任写入和 Android Service／设备仍有独立缺口；父任务继续 `in_progress`。
+
+<a id="20261127-ssh-handoff-report-review"></a>
+## 2026-11-27 SSH：交接测试报告的独立审核
+
+这是 2026-11-27 的历史审核状态。用户安排的 `dsh-agent` 在主机执行了两份测试单，Codex 在 09:50 UTC 独立核对记录和证据。测试期间报告的源码 HEAD 为 `8528b5a964eec94a89049e588b2f61c5ed13611b`；两份报告当时均为 `changes_requested` 并为补证重新排队。[11-30 后续审核](#20261130-ssh-handoff-review)已接受 JNI 更正和结论为 `inconclusive` 的 release 补证。执行者身份由其自报，交接文件不认证身份。
+
+- [release 回归报告](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-release-regression.json) attempt `20261127T091423Z-att1`：Gradle 日志显示重新执行 `:app:testReleaseUnitTest` 并退出 0，70 份 XML 哈希一致，合计 **1,189 项、失败／错误／跳过均为 0**。APK 的 SHA-256 为 `55a75ba0689a1f4428040e5eddce04a18194ba547466253e60dd40fcb571ef1d`，记录显示 Android Debug v2 验签成功；release Java 编译任务为 `UP-TO-DATE`。323 项前后清单未覆盖实际构建所用的部分 `android/ssh/` 脚本、补丁和原生基线等输入；需要补充当次身份及前后未漂移的证据，无法补足时仅对不足范围复测。JVM XML 可作为该源码快照的部分证据，完整 APK 构建身份尚未获确认。
+- [host JNI 报告](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix.json) attempt `20261127T091926Z-att1`：runner 退出 0，157 项 runner 输入前后清单一致，131 份日志哈希一致；默认日志有 **97 个不同 mode**，以及报告记录的 **124 个隔离场景**。默认日志的 98 个 mode 行包含 mode 42 的两条不同结果；报告称输出均以 `PASS` 结尾，与原始日志格式不符，已要求按实际结果行更正，不需要只为更正文字重跑。其 465 个 release classes 的清单与上游构建记录一致，供该 JNI 依赖使用，不构成 APK 原生输入完整证明。
+- 两次尝试所列源码清单前后相同且审核时逐项匹配；证据位于各测试单所列 `build/codex-wont-do/` 及 `build/ctos-vault-jni-handoff-20261127T062718Z/`，为可被后续构建清理的本机产物。Codex 核对哈希后将 APK 和现存 native 构建证据复制到 release attempt 的 `review-preserved/`，其清单记录来源、摘要和原文件时间；这不补足缺失的前后输入证据。后续源码更改不会自动继承这些测试结果。JNI 使用真实 Java／JNI 和合成对端，不证明真实 Android Service、设备或远端服务器，也不能代替真实 `SshSessionOwner` 的预算测试。
+
+本轮 Codex 只审核测试交接、日志和源码／产物摘要，没有执行产品测试。`owner-stop-budget` 与 `native-stop-inflight` 执行方在未开始测试时报告缺少允许的确定性夹具，具体理由保留在各测试单；未将其记为测试通过。Codex 已明确允许 owner 预算测试所需的测试文件改动和专属 runner 副本，并按当前源码重新排队；能否构造真实 owner／线程屏障仍须执行方核实。native 在途效果测试仍因所需 hook 阻塞。SSH 父任务继续进行。
+
 <a id="20261127-ssh-terminal-session-cancel-retry"></a>
 ## 2026-11-27 SSH：终端接续明确未开始的会话撤销
 

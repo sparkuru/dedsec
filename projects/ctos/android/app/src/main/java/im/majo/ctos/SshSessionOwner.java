@@ -87,7 +87,8 @@ final class SshSessionOwner {
             if ((value & INVALIDATION_FAILED_BIT) != 0) return INVALIDATION_UNKNOWN;
             return (value & INVALIDATION_CONFIRMED) == 0 ? INVALIDATION_PENDING : INVALIDATION_COMPLETE;
         }
-        synchronized boolean liveForJumpEffect() { return !getAsBoolean(); }
+        /** Lock-free STOP snapshot only; later effects still need their own admission. */
+        boolean liveForJumpEffect() { return !getAsBoolean(); }
         boolean admitUnattachedCleanup() {
             while (true) {
                 int value = state.get();

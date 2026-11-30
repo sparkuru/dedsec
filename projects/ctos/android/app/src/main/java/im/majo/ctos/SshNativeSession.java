@@ -669,6 +669,8 @@ final class SshNativeSession implements AutoCloseable {
     private boolean viewReleased;
     private boolean destroyed;
     private boolean closeInProgress;
+    private boolean terminalCloseCollision;
+    private boolean terminalCloseUnconfirmed;
     private boolean cancellationInProgress;
     private boolean cancellationNeedsCompletion;
     private boolean cancellationExplicitlyUnstarted;
@@ -1192,7 +1194,13 @@ final class SshNativeSession implements AutoCloseable {
             enterNative();
             try {
                 closing = true;
-                if (child != null && child.closed()) { finish(); return; }
+                if (child != null && child.closed()) {
+                    synchronized (child.stateLock) {
+                        if (child.terminalCloseUnconfirmed) throw cleanupFailure();
+                    }
+                    finish();
+                    return;
+                }
                 if (token > 0 && !callbackAdopted) {
                     final int state;
                     try { state = childState(); }
@@ -1333,21 +1341,40 @@ final class SshNativeSession implements AutoCloseable {
 
     /** Request cancellation from any thread; all native I/O remains owner-thread only. */
     void cancel() throws VaultException {
+        requestCancellation(false);
+    }
+
+    private int requestCancellation(boolean terminal) throws VaultException {
         synchronized (stateLock) {
-            if (destroyed || nativeClosed) return;
+            if (terminalCloseUnconfirmed)
+                throw new IllegalStateException("SSH session close is unconfirmed");
+            // A terminal must join the admitted close even if its native stage has
+            // finished: the callback, role, view and tombstone can still be owned.
+            if (terminal && closeInProgress) {
+                cancellationRequested = true;
+                terminalCloseCollision = true;
+                if (cancellationUnconfirmed != null)
+                    throw new IllegalStateException("SSH session cancellation is unconfirmed", cancellationUnconfirmed);
+                cancellationNeedsCompletion = true;
+                return RETRY_WAIT;
+            }
+            if (destroyed || nativeClosed) return RETRY_COMPLETE;
             cancellationRequested = true;
             if (cancellationUnconfirmed != null)
                 throw new IllegalStateException("SSH session cancellation is unconfirmed", cancellationUnconfirmed);
-            if (cancellationComplete) return;
+            if (cancellationComplete) return RETRY_COMPLETE;
             if (callbackCancelCleanupOnly)
                 throw new VaultException("SSH_CALLBACK_NATIVE", "The SSH callback cancellation failed");
             cancellationNeedsCompletion = true;
-            if (closeInProgress || cancellationInProgress)
+            if (closeInProgress || cancellationInProgress) {
+                if (terminal) return RETRY_WAIT;
                 throw new VaultException("SSH_SESSION_CLEANUP", "SSH session cleanup is in progress");
+            }
             cancellationExplicitlyUnstarted = false;
             cancellationInProgress = true;
         }
         cancelReserved();
+        return RETRY_COMPLETE;
     }
 
     private void cancelReserved() throws VaultException {
@@ -1384,14 +1411,22 @@ final class SshNativeSession implements AutoCloseable {
         }
     }
 
-    /** Retry only a checked pre-begin refusal; another caller may have resolved it. */
-    private int retryExplicitlyUnstarted() throws VaultException {
+    /** Join an exact in-flight owner or retry its checked pre-begin refusal. */
+    private int continueTerminalCancellation() throws VaultException {
         synchronized (stateLock) {
-            if (destroyed || nativeClosed || cancellationComplete) return RETRY_COMPLETE;
+            if (terminalCloseUnconfirmed)
+                throw new IllegalStateException("SSH session close is unconfirmed");
+            if (closeInProgress) {
+                terminalCloseCollision = true;
+                if (cancellationUnconfirmed != null)
+                    throw new IllegalStateException("SSH session cancellation is unconfirmed", cancellationUnconfirmed);
+                return RETRY_WAIT;
+            }
             if (cancellationUnconfirmed != null)
                 throw new IllegalStateException("SSH session cancellation is unconfirmed", cancellationUnconfirmed);
+            if (cancellationInProgress) return RETRY_WAIT;
+            if (destroyed || nativeClosed || cancellationComplete) return RETRY_COMPLETE;
             if (callbackCancelCleanupOnly) return RETRY_CLEANUP_ONLY;
-            if (closeInProgress || cancellationInProgress) return RETRY_WAIT;
             if (!cancellationExplicitlyUnstarted)
                 throw new IllegalStateException("SSH session cancellation cannot be retried");
             cancellationExplicitlyUnstarted = false;
@@ -1472,16 +1507,18 @@ final class SshNativeSession implements AutoCloseable {
             if (first != null) throw (Error) first;
         }
 
-        /** Preserve each checked refusal and never turn another failure into a retry grant. */
+        /** Join exact in-flight owners and preserve checked refusals without guessing failures. */
         int cancelForTerminal() throws VaultException {
             List<SshNativeSession> retryable = new ArrayList<>();
             Throwable first = null;
-            boolean cleanupOnly = false, unknown = false;
+            boolean cleanupOnly = false, unknown = false, refused = false;
             for (int index = sessions.size() - 1; index >= 0; index--) {
                 SshNativeSession session = sessions.get(index);
-                try { session.cancel(); }
+                try {
+                    if (session.requestCancellation(true) == RETRY_WAIT) retryable.add(session);
+                }
                 catch (VaultException | RuntimeException | Error failure) {
-                    if (unstartedCancellation(session, failure)) retryable.add(session);
+                    if (unstartedCancellation(session, failure)) { retryable.add(session); refused = true; }
                     else if (session.cleanupOnlyCancellation(failure)) cleanupOnly = true;
                     else unknown = true;
                     if (first == null) first = failure;
@@ -1492,12 +1529,12 @@ final class SshNativeSession implements AutoCloseable {
             cancellationCleanupOnly = cleanupOnly;
             cancellationFailure = first;
             retryableCancellation = retryable;
-            if (!retryable.isEmpty()) return CANCEL_RETRYABLE;
+            if (!retryable.isEmpty()) return refused ? CANCEL_RETRYABLE : CANCEL_WAIT;
             cancellationFailure = null;
             return cleanupOnly ? CANCEL_CLEANUP_ONLY : CANCEL_CONFIRMED;
         }
 
-        /** Called only by the chain's owner, for the exact sessions that refused to begin. */
+        /** Called only by the chain's owner for its exact pending sessions. */
         int retryCancellationForTerminal() throws VaultException {
             target().requireCleanupOwnerThread();
             if (retryableCancellation.isEmpty())
@@ -1507,7 +1544,7 @@ final class SshNativeSession implements AutoCloseable {
             boolean unknown = false, refused = false;
             for (SshNativeSession session : retryableCancellation) {
                 try {
-                    int status = session.retryExplicitlyUnstarted();
+                    int status = session.continueTerminalCancellation();
                     if (status == RETRY_WAIT) retryable.add(session);
                     else if (status == RETRY_CLEANUP_ONLY) cancellationCleanupOnly = true;
                 } catch (VaultException | RuntimeException | Error error) {
@@ -3105,6 +3142,8 @@ final class SshNativeSession implements AutoCloseable {
     private void closeInternal() throws VaultException {
         boolean alreadyDestroyed;
         synchronized (stateLock) {
+            if (terminalCloseUnconfirmed)
+                throw new VaultException("SSH_SESSION_CLEANUP", "SSH session close is unconfirmed");
             alreadyDestroyed = destroyed;
             if (!alreadyDestroyed && jumpChildOwner != null)
                 throw new VaultException("SSH_SESSION_CLEANUP", "The SSH jump child still owns its parent");
@@ -3113,8 +3152,17 @@ final class SshNativeSession implements AutoCloseable {
                 throw new VaultException("SSH_SESSION_CLEANUP", "SSH session cancellation is unconfirmed");
             closeInProgress = true;
         }
-        try { closeAdmitted(alreadyDestroyed); }
-        finally { synchronized (stateLock) { closeInProgress = false; } }
+        boolean confirmed = false;
+        try {
+            closeAdmitted(alreadyDestroyed);
+            confirmed = true;
+        } finally {
+            synchronized (stateLock) {
+                if (!confirmed && terminalCloseCollision) terminalCloseUnconfirmed = true;
+                terminalCloseCollision = false;
+                closeInProgress = false;
+            }
+        }
     }
 
     private void closeAdmitted(boolean alreadyDestroyed) throws VaultException {

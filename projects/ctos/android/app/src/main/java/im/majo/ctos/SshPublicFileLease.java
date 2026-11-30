@@ -13,6 +13,7 @@ final class SshPublicFileLease implements AutoCloseable, VaultSession.Revocation
     private static final int MAX_WIRE = VaultEnvelope.MAX_PLAINTEXT;
     private long token;
     private volatile boolean active = true;
+    private volatile boolean localUseDenied;
     private boolean revocationConfirmed;
     private boolean cleanupFailed;
     private Throwable cleanupFailure;
@@ -26,6 +27,10 @@ final class SshPublicFileLease implements AutoCloseable, VaultSession.Revocation
 
     private static final class DestroyUnconfirmed extends IllegalStateException {
         DestroyUnconfirmed(Throwable cause) { super("SSH file view revocation is unconfirmed", cause); }
+    }
+
+    private static final class LocalUseDenied extends IllegalStateException {
+        LocalUseDenied() { super("SSH file view revocation is unconfirmed"); }
     }
 
     private SshPublicFileLease(long token) { this.token = token; }
@@ -127,6 +132,7 @@ final class SshPublicFileLease implements AutoCloseable, VaultSession.Revocation
     }
 
     synchronized long[] summary() throws VaultException {
+        if (localUseDenied) throw new VaultException("VAULT_CHANGED", "The SSH file view is unavailable");
         if (!active) throw new VaultException("VAULT_CHANGED", "The SSH file view was revoked");
         try { return Native.summary(token); }
         catch (IOException | LinkageError failure) { throw unavailable(); }
@@ -137,12 +143,15 @@ final class SshPublicFileLease implements AutoCloseable, VaultSession.Revocation
      * callers never receive the mapped view, descriptor, or file body.
      */
     synchronized long nativeToken() throws VaultException {
+        if (localUseDenied) throw new VaultException("VAULT_CHANGED", "The SSH file view is unavailable");
         if (!active || token <= 0) throw new VaultException("VAULT_CHANGED",
                 "The SSH file view was revoked");
         return token;
     }
 
-    @Override public boolean active() { return active; }
+    @Override public boolean active() { return active && !localUseDenied; }
+
+    @Override public void denyNewUseAfterFailure() { localUseDenied = true; }
 
     /** A native acknowledgement does not mean outstanding borrows have retired. */
     @Override public synchronized boolean revocationConfirmed() { return revocationConfirmed; }
@@ -151,6 +160,10 @@ final class SshPublicFileLease implements AutoCloseable, VaultSession.Revocation
     @Override public synchronized void revoke() {
         if (cleanupFailed)
             throw new IllegalStateException("SSH file view revocation is unconfirmed", cleanupFailure);
+        if (localUseDenied) {
+            if (revocationConfirmed) return;
+            throw new LocalUseDenied();
+        }
         if (active) {
             try {
                 int result = SshNativeCallbackAdapter.beginJumpCleanupInvalidation();
@@ -171,7 +184,7 @@ final class SshPublicFileLease implements AutoCloseable, VaultSession.Revocation
     @Override public void close() throws VaultException {
         synchronized (this) { if (cleanupFailed) throw unavailable(); }
         try { revoke(); }
-        catch (DestroyUnconfirmed failure) { throw unavailable(); }
+        catch (DestroyUnconfirmed | LocalUseDenied failure) { throw unavailable(); }
         synchronized (this) { if (cleanupFailed) throw unavailable(); }
     }
 

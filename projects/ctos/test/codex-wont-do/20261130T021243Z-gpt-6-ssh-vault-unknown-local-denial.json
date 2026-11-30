@@ -1,0 +1,212 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "test_task",
+  "worker_instructions": "执行方先读模板和 AGENTS.md，按本测试单完成必要的定向验证并将完整证据写回 execution.attempts，交独立 Codex 审核；不得审批自己的报告。",
+  "task_id": "20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial",
+  "state": "queued",
+  "created_at_utc": "2026-11-30T02:16:06Z",
+  "creator": {
+    "agent": "codex",
+    "model": "gpt-6",
+    "model_precision": "family_only",
+    "start_timestamp_utc": "2026-11-30T02:12:43Z"
+  },
+  "request": {
+    "title": "库失效未知时原 SSH 文件视图的本地拒绝与明确未开始重试",
+    "goal": "对当前真实 Java lease 和 host 测试 JNI，以可审计的故障顺序验证本地拒绝、精确 owner 保留、异常配对和 outer checked -1 的既有重试。",
+    "baseline": {
+      "git_head": "4ee309e4d1bae544422ca32d723faed44d8a0068",
+      "dirty_worktree": true,
+      "pinned_files": [
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/VaultSession.java",
+          "sha256": "098abc5b3114d3a21471bff39626628633b2842c8a7c1ebf4908905b35cd831f"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java",
+          "sha256": "59e828f8645e467fff0ee8e9616159cd3bdd492bec93c86fd6d9710c9c70ee07"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/VaultOperation.java",
+          "sha256": "e5c0cc0b7f633f4d06eae6106e5f4e644a7b4a3e6c1842df7435829b8f966c28"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java",
+          "sha256": "3ccdaa7ad41d022ac13823c5a6919398737b1d8a31c01ef6260bc13e29f2c876"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshSharedPublicView.java",
+          "sha256": "7328e6b9b4b95d1a8e657350d9b49a0ead74158a4120f62277b655635a9b4cf6"
+        },
+        {
+          "path": "android/app/src/main/cpp/ssh_callback_jni.c",
+          "sha256": "5514871889113af680f773b2937f950a5065d7d6243440f55769ab2ff599c0eb"
+        },
+        {
+          "path": "android/app/src/main/cpp/ssh_file_jni.c",
+          "sha256": "9f3feae0d7fed83d03571eb40c9cb97b8c2d9434e4677adceacf0da1b36a08ef"
+        },
+        {
+          "path": "android/app/src/main/cpp/ssh_view_handle.c",
+          "sha256": "355cd7a4347d2362a70f82c27fab79191ce305a360dc3c858ea8848ab8d8c667"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/VaultSessionTest.java",
+          "sha256": "fede2a89551f2967613418e082e9589ad8beb41076a4b970111e35650c65f4e4"
+        },
+        {
+          "path": "android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java",
+          "sha256": "adf5173c257250a16f3d225bda6aa3118894aa8e4d5145021da1d3446ce8ca22"
+        },
+        {
+          "path": "android/app/src/test/cpp/ssh_fresh_vault_jni_test.c",
+          "sha256": "919a7220d1eac85d1178554ac72e0a5ea543564c999e0f2d61c99cbee0df6ef8"
+        },
+        {
+          "path": "android/ssh/host-jni-vault-chain-test.sh",
+          "sha256": "eea66b42b3039c0e620cce22a5588cf88016e8c637b8a800b92d6fae707ce7fd"
+        },
+        {
+          "path": "android/app/build.gradle",
+          "sha256": "41a2db98eff058b871f39b7a1d0b70dcecffab35526fefd47c7fa54b20280a6f"
+        },
+        {
+          "path": "android/gradlew",
+          "sha256": "51c3007925ce81a9698a63373a4cd3f62083a5a2f43d851a7671300974e07498"
+        },
+        {
+          "path": "hako",
+          "sha256": "0b484a967cbc31b705f4813fd39e7e8671054d264f81d7175cacd5172f5e6ab5"
+        },
+        {
+          "path": "hako-env.sh",
+          "sha256": "97ceb7ccc33eb4a16fba7ef1b49026d012afa30e6442ea1c0ca34b2170834138"
+        }
+      ],
+      "capture_policy": "固定项是准备测试夹具前的最低基线；执行方需在允许的 test-only 改动后冻结所有实际使用的产品、测试、native、Gradle／脚本、工具链和类文件输入并记录前后 SHA-256、dirty、差异与实际产物，HEAD 不能代替未提交内容。"
+    },
+    "resources": {
+      "read": [
+        {
+          "path": "design/agent-test-handoff.md",
+          "why": "锁与证据协议"
+        },
+        {
+          "path": "design/codex-test-management.md",
+          "why": "独立报告审核与结果范围"
+        },
+        {
+          "path": "design/verification.md",
+          "why": "当前变更与历史测试限制"
+        },
+        {
+          "path": ".trellis/spec/backend/ssh-vault-revocation-ownership.md",
+          "why": "原 owner、门禁与 checked -1 合同"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/VaultSession.java",
+          "why": "外层失败及原 lease 门禁"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java",
+          "why": "真实 Java lease 的局部准入和 native 清理"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/VaultOperation.java",
+          "why": "确认独立 operation 自有 JNI 不在本门禁证明范围"
+        },
+        {
+          "path": "android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java",
+          "why": "既有真实 lease、fault hooks 及 token 辅助夹具"
+        },
+        {
+          "path": "android/ssh/host-jni-vault-chain-test.sh",
+          "why": "真实 host 测试 JNI 的构建与隔离模式入口"
+        }
+      ],
+      "environment": [
+        "本机离线 Gradle/JVM 与本机 host 测试 JNI；仅合成数据。未知 native 状态场景应单独 JVM，避免残存 invalidator 跨案例污染。",
+        "不连接设备、真实账号、外部服务或联网下载；测试钩子构造的 checked -1 不表示生产现场已触发。"
+      ],
+      "allowed_writes": [
+        "build/codex-wont-do/<task_id>/<attempt_id>/ 下的专属 runner 副本、日志、清单和无秘密证据；runner 可裁剪至本单必要场景，须记录原始与副本 diff。",
+        "现有 Gradle build/ 输出、host 编译所需的专属临时目录及本地容器构建缓存；不得清理其他尝试。",
+        "仅允许在 android/app/src/test/java/im/majo/ctos/VaultSessionTest.java、android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java、android/app/src/test/cpp/ssh_fresh_vault_jni_test.c 中追加必要的测试专用夹具；保留全部既有测试和其他执行方的 SshTerminalSessionTest.java。不得修改产品源码或降低既有断言。"
+      ],
+      "exclusive_locks": [
+        "android-release-build",
+        "ssh-test-inputs"
+      ],
+      "secrets_policy": "仅合成数据；不得记录真实凭据、私钥、令牌或用户数据。"
+    },
+    "dependencies": [],
+    "preconditions": [
+      "任务仍为 queued，固定输入匹配；离线工具、测试 JNI 构建所需的现有输入齐备，release Java classes 确由当前源码生成并记录身份。",
+      "所有必要测试夹具在允许范围内，记录完整 diff；夹具准备后冻结实际相关输入，执行前后不得发生未解释漂移。",
+      "案例的线程先后使用显式屏障、测试故障钩子或逐次调用及计数证明，不用 sleep 或概率碰撞替代；不能可靠构造则如实阻塞。"
+    ],
+    "cases": [
+      {
+        "id": "outer-unstarted-retry",
+        "exercise": "真实 lease 附着到同一 VaultSession，使用测试 hook 令外层 checked begin 返回 -1，核对旧 view；再由同一 session 重试锁库。",
+        "pass": "首次 key 擦除、原 owner 与 token 保留，lease 不被本次 gate 拒绝；原 session 重试确认撤销并清理。记录 -1 由 test-only hook 产生。"
+      },
+      {
+        "id": "outer-unknown-begin",
+        "exercise": "独立 JVM 分别在外层 begin 原生变更前、后注入未知异常，使用真实 lease 检查故障后新发的 active、nativeToken、summary、revoke 和 close。",
+        "pass": "旧 token 与未确认 owner 保留，后续 Java 视图检查拒绝；未确认 lease 自身的 revoke/close 不进入其 begin/destroy JNI。以调用计数或保留待触发故障的证据证明，不把既有 native borrow 视为已撤销。"
+      },
+      {
+        "id": "outer-unknown-end",
+        "exercise": "在 foreground(false) 或 trust epoch 的外层 end 前后注入异常，使真实 lease 本身尚未确认；另验证 lease 已确认后外层 end 失败的清理调用。",
+        "pass": "未确认时本地拒绝且保留原 token；已确认时确认状态独立保留、重复 lease 清理无 JNI。已开始的外层 begin 只配对一次 end，key/epoch 和原异常按合同记录。"
+      },
+      {
+        "id": "attached-unknown-and-exceptions",
+        "exercise": "使用真实 lease 构造嵌套撤销未知及旧 lease inactive 但未确认后的再次 attach；用可控 JVM 替身构造附着 revoke 与 outer end/denial 同时抛错。",
+        "pass": "原 lease/未确认 token 保留，不接受替换；首次错误为主错误，后续错误作为 suppressed 可见，已开始的外层 end 正好一次。明确区分替身与真实 JNI。"
+      },
+      {
+        "id": "local-admission-order",
+        "exercise": "以受控线程屏障在 gate 发布后发起真实 lease 的新检查与清理，并记录 gate 前已准入调用的边界。",
+        "pass": "可核对事件顺序显示 gate 后的新检查／lease 清理被拒绝或已确认时无 JNI 返回；不推断 gate 前已准入动作、已交出的 token、native borrow 或 VaultOperation 自有 JNI 已被撤销。"
+      }
+    ],
+    "commands": [],
+    "acceptance": [
+      "五个案例均有可审计命令、异常、调用计数或屏障事件、源码身份和必要日志；任何未覆盖、失败、跳过或不确定的案例不得标 pass。",
+      "执行最小必要的 JVM 与 host JNI 定向场景；记录实际编译、命令、退出码及所有测试夹具/runner 的 diff。若准备后输入漂移，按实际范围标 inconclusive。",
+      "只说明真实 lease 的 Java 侧准入和其自身 JNI 清理；不把已准入动作、native 物理释放、独立 operation、Android 生命周期或真实服务器当作已验证。"
+    ],
+    "stop_conditions": [
+      "缺少固定输入、离线依赖、确定性 hook/屏障或需要修改生产源码时停止并记录；未开始则标 blocked，已开始按模板提交实际结果。",
+      "出现未经授权的设备、网络、账号或真实秘密需求时停止，不改变测试验收标准。"
+    ],
+    "codex_review": [
+      "核对真实 lease 与 test-only 假对象的使用位置、每次 begin/end/destroy 的实际观测及 -1 的来源；区分 token 保留与 native 释放。",
+      "核对独立执行身份、全部案例、命令退出码、异常和屏障、夹具 diff、前后完整输入与证据摘要；报告接受不自动等于产品测试通过。",
+      "不将该结果外推至 VaultOperation 自有 JNI、在途效果、整条 SSH 链或 Android/设备。"
+    ]
+  },
+  "blockers": [],
+  "execution": {
+    "claim": null,
+    "attempts": []
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewed_at_utc": null,
+    "findings": [],
+    "decision_scope": null,
+    "decisions": []
+  },
+  "history": [
+    {
+      "at_utc": "2026-11-30T02:16:06Z",
+      "actor": "codex",
+      "event": "created",
+      "detail": "为库失效未知时真实 lease 的本地拒绝建立定向测试交接；Codex 未执行产品测试。"
+    }
+  ]
+}

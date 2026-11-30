@@ -13,7 +13,8 @@ final class SshTerminalSession {
     private static final int CANCEL_RETRY_LIMIT = 3;
     private static final int PORT_CANCEL_NONE = 0, PORT_CANCEL_PENDING = 1,
             PORT_CANCEL_CONFIRMED = 2, PORT_CANCEL_UNCONFIRMED = 3, PORT_CANCEL_CLEANUP_ONLY = 4,
-            PORT_CANCEL_RETRYABLE = 5, PORT_CANCEL_RETRY_REQUESTED = 6, PORT_CANCEL_WAIT = 7;
+            PORT_CANCEL_RETRYABLE = 5, PORT_CANCEL_RETRY_REQUESTED = 6, PORT_CANCEL_WAIT = 7,
+            PORT_CANCEL_DEFERRED = 8;
     private static final java.util.Set<String> ESTABLISHED_FAILURE_CODES = java.util.Set.of(
             "SSH_ROLE_EXPIRED", "SSH_SESSION_EXPIRED", "SSH_SESSION_CLOSED", "SSH_SESSION_CANCELLED",
             "SSH_SESSION_COMPLETE", "SSH_SESSION_THREAD", "SSH_SESSION_REENTRANT", "SSH_SESSION_PHASE",
@@ -103,6 +104,7 @@ final class SshTerminalSession {
     private final Runnable released;
     private final SshSessionOwner.Cancellation outputCancellation;
     private final AtomicInteger portCancellation = new AtomicInteger();
+    private final Object portCloseLock = new Object();
     private final ArrayDeque<byte[]> input = new ArrayDeque<>();
     private int queuedInput;
     private int pendingColumns;
@@ -111,6 +113,9 @@ final class SshTerminalSession {
     private volatile boolean cancelled;
     private volatile boolean closed;
     private boolean closing;
+    private boolean portCloseInProgress;
+    private boolean portCloseConfirmed;
+    private boolean portCloseUnconfirmed;
     private boolean scheduled;
     private boolean cleanupReported;
     private int cancelRetryAttempts;
@@ -206,6 +211,17 @@ final class SshTerminalSession {
                     throw failure;
                 }
             }
+            return;
+        }
+        boolean settledOrDeferred;
+        synchronized (portCloseLock) {
+            settledOrDeferred = portCloseUnconfirmed || portCloseConfirmed || portCloseInProgress;
+            if (settledOrDeferred) portCancellation.set(portCloseUnconfirmed
+                    ? PORT_CANCEL_UNCONFIRMED : portCloseConfirmed
+                            ? PORT_CANCEL_CONFIRMED : PORT_CANCEL_DEFERRED);
+        }
+        if (settledOrDeferred) {
+            scheduleCancellationClose();
             return;
         }
         try {
@@ -419,13 +435,22 @@ final class SshTerminalSession {
 
     private void closeTurn() {
         if (closed) return;
+        synchronized (portCloseLock) { if (portCloseInProgress) return; }
         closing = true;
         for (byte[] bytes : input) Arrays.fill(bytes, (byte) 0);
         input.clear();
         queuedInput = 0;
         int cancellation = portCancellation.get();
         int invalidation = outputCancellation.invalidationStatus();
-        if (cancelled && invalidation == SshSessionOwner.Cancellation.INVALIDATION_COMPLETE
+        if (!portCloseUnconfirmed && cancelled
+                && invalidation == SshSessionOwner.Cancellation.INVALIDATION_COMPLETE
+                && cancellation == PORT_CANCEL_DEFERRED
+                && portCancellation.compareAndSet(PORT_CANCEL_DEFERRED, PORT_CANCEL_PENDING)) {
+            portCancellation.set(portCloseConfirmed ? PORT_CANCEL_CONFIRMED : PORT_CANCEL_UNCONFIRMED);
+            cancellation = portCancellation.get();
+        }
+        if (!portCloseUnconfirmed && cancelled
+                && invalidation == SshSessionOwner.Cancellation.INVALIDATION_COMPLETE
                 && port instanceof NativePort) {
             if (cancellation == PORT_CANCEL_RETRY_REQUESTED
                     && portCancellation.compareAndSet(PORT_CANCEL_RETRY_REQUESTED, PORT_CANCEL_RETRYABLE)) {
@@ -452,17 +477,19 @@ final class SshTerminalSession {
         }
         if (invalidation != SshSessionOwner.Cancellation.INVALIDATION_NONE && (!cancelled
                 || invalidation != SshSessionOwner.Cancellation.INVALIDATION_COMPLETE
+                || portCloseUnconfirmed
                 || cancellation != PORT_CANCEL_CONFIRMED && cancellation != PORT_CANCEL_CLEANUP_ONLY)) {
             boolean unknown = invalidation == SshSessionOwner.Cancellation.INVALIDATION_UNKNOWN
-                    || cancellation == PORT_CANCEL_UNCONFIRMED;
+                    || cancellation == PORT_CANCEL_UNCONFIRMED || portCloseUnconfirmed;
             boolean retryExhausted = cancellation == PORT_CANCEL_RETRYABLE
                     && cancelRetryAttempts >= CANCEL_RETRY_LIMIT;
             if (unknown) {
                 if (startupFailure != null) sink.startupFailure(startupFailure);
                 sink.cancellationUnconfirmed();
             } else if (invalidation == SshSessionOwner.Cancellation.INVALIDATION_PENDING
+                    || portCloseConfirmed && !cancelled
                     || cancellation == PORT_CANCEL_PENDING || cancellation == PORT_CANCEL_RETRY_REQUESTED
-                    || cancellation == PORT_CANCEL_WAIT
+                    || cancellation == PORT_CANCEL_WAIT || cancellation == PORT_CANCEL_DEFERRED
                     || cancellation == PORT_CANCEL_RETRYABLE && !retryExhausted) schedule(100);
             if (retryExhausted && startupFailure != null) sink.startupFailure(startupFailure);
             if (!cleanupReported && (unknown || retryExhausted)) {
@@ -471,18 +498,40 @@ final class SshTerminalSession {
             }
             return;
         }
-        try { port.close(); }
-        catch (Error error) {
-            schedule(100);
-            throw error;
-        }
-        catch (Exception error) {
-            schedule(100);
-            if (!cleanupReported) {
-                cleanupReported = true;
-                sink.state("failed", null, "SSH_TERMINAL_CLEANUP_PENDING");
+        if (!portCloseConfirmed) {
+            boolean afterConfirmedStop = invalidation == SshSessionOwner.Cancellation.INVALIDATION_COMPLETE;
+            boolean stopAhead;
+            synchronized (portCloseLock) {
+                stopAhead = !afterConfirmedStop && !outputCancellation.admitTerminalIo();
+                if (!stopAhead) portCloseInProgress = true;
             }
-            return; // Retain the original owner and handle until every close stage confirms.
+            if (stopAhead) { schedule(0); return; }
+            try { port.close(); }
+            catch (Error error) {
+                recordPortCloseFailure(afterConfirmedStop);
+                schedule(portCloseUnconfirmed ? 0 : 100);
+                throw error;
+            }
+            catch (Exception error) {
+                recordPortCloseFailure(afterConfirmedStop);
+                schedule(portCloseUnconfirmed ? 0 : 100);
+                if (!cleanupReported) {
+                    cleanupReported = true;
+                    sink.state("failed", null, "SSH_TERMINAL_CLEANUP_PENDING");
+                }
+                return; // Retain the original owner and handle until every close stage confirms.
+            }
+            synchronized (portCloseLock) {
+                portCloseConfirmed = true;
+                portCloseInProgress = false;
+            }
+        }
+        // This CAS is the logical completion point when no Stop has won yet.
+        // A prior Stop must instead settle both invalidation and port cancellation.
+        if (invalidation == SshSessionOwner.Cancellation.INVALIDATION_NONE
+                && !outputCancellation.admitTerminalIo()) {
+            schedule(0);
+            return;
         }
         String finalState, finalReason;
         synchronized (this) {
@@ -495,6 +544,14 @@ final class SshTerminalSession {
             sink.state(finalState, exitStatus, finalReason);
         }
         finally { releaseAfterAcknowledgement(); }
+    }
+
+    private void recordPortCloseFailure(boolean afterConfirmedStop) {
+        // A failure racing Stop is unknown unless cancellation was confirmed before close began.
+        synchronized (portCloseLock) {
+            if (!afterConfirmedStop && !outputCancellation.admitTerminalIo()) portCloseUnconfirmed = true;
+            portCloseInProgress = false;
+        }
     }
 
     private void releaseAfterAcknowledgement() {

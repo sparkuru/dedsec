@@ -1,5 +1,17 @@
 # 初步规划检查
 
+## 2026-11-30 库失效未知后的视图本地拒绝（静态复核）
+
+源码静态复核范围为 `VaultSession` 和 `SshPublicFileLease` 的失败、重试与本地拒绝；产品测试、构建、lint、设备和网络操作均未执行。运行时效果由执行方的专项测试验证，既有测试不覆盖新改动。[范围](../../../design/verification.md#20261130-ssh-vault-local-denial)。
+
+## 2026-11-30 跳板 STOP 快照（静态复核）
+
+源码复核确认该读取只观察原子 STOP，后续凭据与传输效果仍使用连接专属 STOP CAS 及适用的进程级 generation／期限保护；其他锁和 STOP 发布前的 owner 锁仍可能等待。本轮没有运行产品测试、构建、lint 或设备验证。[范围](../../../design/verification.md#20261130-ssh-jump-stop-snapshot)。
+
+## 2026-11-30 测试报告审核（父任务进行中）
+
+执行方的 181 项定向 JVM 最终 XML 零失败／错误／跳过；新增测试使用 fake Port，真实 JNI 多跳、实际 connector 和 completion CAS 两侧竞争未获证明。原始日志还显示先前 4 项失败，报告和输入清单须补充，原测试夹具保留。旧 host JNI 更正报告已按历史快照接受；旧 release 补证以 `inconclusive` 接受，不代表 APK 通过。[审核和证据](../../../design/verification.md#20261130-ssh-handoff-review)。
+
 ## 2026-11-27 测试交接（父任务进行中）
 
 用户安排其他 agent／session 执行产品测试，Codex 负责审核与项目管理。[测试单](../../../test/codex-wont-do/)包含可领取项和因实现、合同或设备授权未具备而阻塞的项；本次只核对交接文件，未执行新增产品测试。

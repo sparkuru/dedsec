@@ -1,0 +1,189 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "test_task",
+  "worker_instructions": "执行方先读 AGENTS.md、test/codex-wont-do/template.json、指定测试单与所列合同；按模板获取任务及资源锁、核对当前授权和源码、执行必要测试并追加证据，交独立 Codex 审核。保留用户现有测试改动。",
+  "task_id": "20261130T020256Z-gpt-6-ssh-jump-stop-liveness",
+  "state": "queued",
+  "created_at_utc": "2026-11-30T02:02:56Z",
+  "creator": {
+    "agent": "codex",
+    "model": "gpt-6",
+    "model_precision": "family_only",
+    "start_timestamp_utc": "2026-11-30T02:02:56Z"
+  },
+  "request": {
+    "title": "跳板 STOP 快照不等待取消监视器",
+    "goal": "以可控 JVM 线程屏障验证：原 Cancellation 监视器被持有且共享 STOP 已发布时，liveForJumpEffect 仍可读取 STOP 并返回；验证时点活性不构成后续效果授权。",
+    "baseline": {
+      "git_head": "46dc9d8c2845a874e08c85e59809f478f8d7e03e",
+      "dirty_worktree": true,
+      "pinned_files": [
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java",
+          "sha256": "06d9bed5cb7ce1c5325e6e77ca27b04157bd7a87baa4bfa7eddf2c62d0a8bc7f"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeSession.java",
+          "sha256": "23959ea2d05b1cd6931de04a37465348da9f001b85113d30aa9e4a4a827ba456"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java",
+          "sha256": "3ccdaa7ad41d022ac13823c5a6919398737b1d8a31c01ef6260bc13e29f2c876"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java",
+          "sha256": "d68aa4cfb06341fcac8ced0d4b9eb5a1c5cde040deb5bb5c18739d95b93b2e5d"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/SshSessionOwnerTest.java",
+          "sha256": "bfd36f173f6f34a3fa9bf25f22f95c6c80a6da007cd413f80b9ab1b46a523526"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/SshTerminalSessionTest.java",
+          "sha256": "3b28cd5e7d862ba68208d51dbb47d9630fc762511d5236759329bfdf894d0296"
+        },
+        {
+          "path": "android/app/build.gradle",
+          "sha256": "41a2db98eff058b871f39b7a1d0b70dcecffab35526fefd47c7fa54b20280a6f"
+        },
+        {
+          "path": "android/gradlew",
+          "sha256": "51c3007925ce81a9698a63373a4cd3f62083a5a2f43d851a7671300974e07498"
+        },
+        {
+          "path": "hako",
+          "sha256": "0b484a967cbc31b705f4813fd39e7e8671054d264f81d7175cacd5172f5e6ab5"
+        },
+        {
+          "path": "hako-env.sh",
+          "sha256": "97ceb7ccc33eb4a16fba7ef1b49026d012afa30e6442ea1c0ca34b2170834138"
+        },
+        {
+          "path": "android/ssh/android-production-openssh-build.sh",
+          "sha256": "270cf2fe4979eed815031bcf08480c3ae15cc99e3bd7226112f2687a7beb71b9"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/VaultSession.java",
+          "sha256": "098abc5b3114d3a21471bff39626628633b2842c8a7c1ebf4908905b35cd831f"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java",
+          "sha256": "59e828f8645e467fff0ee8e9616159cd3bdd492bec93c86fd6d9710c9c70ee07"
+        }
+      ],
+      "capture_policy": "固定文件为准备夹具前基线；指定测试文件允许有记录地追加场景。准备后冻结实际源码、测试及构建输入并记录运行前后 SHA-256、dirty 和实际产物；保留其他测试改动。"
+    },
+    "resources": {
+      "read": [
+        {
+          "path": "design/agent-test-handoff.md",
+          "why": "锁和证据协议"
+        },
+        {
+          "path": "design/verification.md",
+          "why": "本轮实现、历史测试及限制"
+        },
+        {
+          "path": ".trellis/spec/backend/ssh-native-stop-admission.md",
+          "why": "STOP 快照与后续独立准入合同"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java",
+          "why": "原 Cancellation 和原子 STOP 状态"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/SshSessionOwnerTest.java",
+          "why": "既有宿主测试入口"
+        }
+      ],
+      "environment": [
+        "仅本机合成 JVM 线程与现有离线 hako/Gradle 缓存；不得连接设备、真实账号、外部服务或联网下载。",
+        "监视器屏障模拟持锁窗口，不声称真实 JNI 排空、整个跳板调用链或 Android 生命周期已运行。"
+      ],
+      "allowed_writes": [
+        "build/codex-wont-do/<task_id>/<attempt_id>/ 的报告、清单及无秘密日志。",
+        "现有 Gradle build/ 输出及容器临时构建缓存；不得清理其他尝试。",
+        "仅允许在 android/app/src/test/java/im/majo/ctos/SshSessionOwnerTest.java 或新增的同目录测试专用文件中追加必要夹具；保留其他执行者已改动的 SshTerminalSessionTest.java，不修改产品代码或降低原断言。"
+      ],
+      "exclusive_locks": [
+        "android-release-build",
+        "ssh-test-inputs"
+      ],
+      "secrets_policy": "只用合成数据；不得记录真实凭据、私钥、令牌和用户数据。"
+    },
+    "dependencies": [],
+    "preconditions": [
+      "核对 pinned 源码和测试输入；使用离线已有工具构建与当前源码对应的测试类。",
+      "测试夹具改动须提供完整 diff；冻结后覆盖所有实际源码、Gradle/脚本和实际使用的 native 构建依赖，并记录运行前后 SHA-256。",
+      "不能在测试中修改产品源码或用 sleep/概率碰撞代替可控事件屏障。"
+    ],
+    "cases": [
+      {
+        "id": "monitor-held-stop",
+        "exercise": "一个线程持有实际 Cancellation 监视器；另一线程开始真实 cancel() 并先发布 STOP，随后在该监视器前等待；观察线程在监视器仍持有时调用 liveForJumpEffect()。",
+        "pass": "用 CountDownLatch/有界同步证明 STOP 已发布、监视器尚未释放；liveForJumpEffect 在释放前返回 false；释放后取消线程有界结束。不得依赖 sleep 或把监视器模拟说成实际 JNI 排空。"
+      },
+      {
+        "id": "snapshot-not-permit",
+        "exercise": "先在无 STOP 状态读取真实 liveForJumpEffect()，再发布 STOP，调用真实 admitTerminalIo()。",
+        "pass": "无 STOP 时快照为 true；STOP 已发布后快照为 false、后续 STOP 准入为 false；不将早先快照当作后续效果许可。"
+      },
+      {
+        "id": "existing-owner-regression",
+        "exercise": "离线运行包含新增场景的 SshSessionOwnerTest，保存全部实际 XML、命令、退出码和失败/跳过。",
+        "pass": "实际测试完整执行且失败、错误、跳过为零；已有断言未降低；新增线程均可有界退出。"
+      }
+    ],
+    "commands": [
+      {
+        "cwd": ".",
+        "argv": [
+          "./hako",
+          "bash",
+          "-lc",
+          "cd android && ./gradlew :app:testReleaseUnitTest --rerun --tests im.majo.ctos.SshSessionOwnerTest --offline --console=plain"
+        ],
+        "purpose": "运行必要的 owner JVM 线程屏障及同套回归；执行方记录实际命令和退出码。"
+      }
+    ],
+    "acceptance": [
+      "三个案例均有可审计的真实事件顺序、断言及测试报告；任何未覆盖或不确定案例不得标 pass。",
+      "输出只证明 JVM 监视器与原子状态顺序，不推断完整跳板协议、真实 JNI 排空、Android Service/设备或实际服务器。",
+      "记录测试文件完整 diff 和冻结后运行前后输入，未解释漂移时标 inconclusive。"
+    ],
+    "stop_conditions": [
+      "缺少现有离线依赖、无法构造确定性监视器屏障、固定源码不匹配、需要真实设备/账号或需要更改产品代码时停止并记录。"
+    ],
+    "codex_review": [
+      "独立检查首次 STOP 的发布确实先于监视器释放，observer 在释放前完成；核验测试未将模拟写为真实 JNI。",
+      "逐项核验执行者独立性、命令/退出码/XML、夹具 diff、所有构建输入及前后哈希；保留旧测试证据与实际未覆盖范围。"
+    ]
+  },
+  "blockers": [],
+  "execution": {
+    "claim": null,
+    "attempts": []
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewed_at_utc": null,
+    "findings": [],
+    "decision_scope": null,
+    "decisions": []
+  },
+  "history": [
+    {
+      "at_utc": "2026-11-30T02:02:56Z",
+      "actor": "codex",
+      "event": "created",
+      "detail": "为新的非锁定 STOP 快照建立必要定向测试；Codex 未运行产品测试。"
+    },
+    {
+      "at_utc": "2026-11-30T02:16:06Z",
+      "actor": "codex",
+      "event": "baseline_refreshed",
+      "detail": "库未知失效后的真实 lease 本地拒绝实现变更了受测 Java；为尚未执行的任务追加两项当前源码固定输入，目标和验收不变。"
+    }
+  ]
+}

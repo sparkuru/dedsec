@@ -3,7 +3,7 @@
   "kind": "test_task",
   "worker_instructions": "执行方先阅读 test/codex-wont-do/template.json、AGENTS.md 和本任务所列资源；按模板领取并完成符合前置条件的测试，将实际结果和证据追加到本文件的 execution.attempts，交独立 Codex 审核。阻塞或失败时如实报告。",
   "task_id": "20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix",
-  "state": "queued",
+  "state": "approved",
   "created_at_utc": "2026-11-27T06:39:36Z",
   "creator": {
     "agent": "codex",
@@ -144,20 +144,283 @@
       "对照 template.json 核验独立执行者、当前授权、明确的测试范围和实际 outcome。",
       "核对执行前后 dirty 状态、相关输入和产物哈希、命令退出码、全部案例、跳过项与可读取证据；不能用 HEAD 代替未提交内容。",
       "检查允许的测试夹具改动及 diff，区分报告有效与产品测试通过；源码漂移或证据不足时要求补充，且不能更新为当前通过。"
-    ]
+    ],
+    "review_followup": {
+      "original_attempt_id": "20261127T091926Z-att1",
+      "scope": "只补充或更正上述历史 attempt 的证据和报告，不执行产品测试，不将旧证据写成当前已变更源码的通过结果。",
+      "instructions": "保留原 attempt 和原 review.decisions。将补充说明、证据路径/摘要及无法补足项作为新 attempt 追加并交 review_pending；复核原有历史证据不要求当前产品源码仍与旧基线一致。若必须实际重新测试，先停止并交 Codex 为当前源码刷新基线；不得自行运行旧基线任务。",
+      "requested_findings": [
+        "runner 退出 0，157 项 runner 输入前后清单一致，131 份日志摘要一致；默认日志有 97 个不同 mode（98 个 mode 行，其中 42 重复）及 cleanup-and-reopen，隔离命令按现有 runner 执行。",
+        "受测 465 个 release classes 清单与上游 release 报告逐字节一致，Gradle 使用 UP-TO-DATE 的 classes；该类来源可用于本次 JNI 依赖，但不扩展为 APK 的完整构建输入证明。",
+        "报告的 host-jni-runner actual 写“全部输出唯一 PASS 结尾”，与原始 jni.log、runner.log 和隔离日志的实际格式不符；请基于 runner 退出码及真实结果行修正该表述，说明 97 是不同 mode 数、mode 42 为何两行；无需仅为更正文字重复运行。"
+      ]
+    }
   },
   "blockers": [],
   "execution": {
     "claim": null,
-    "attempts": []
+    "attempts": [
+      {
+        "attempt_id": "20261127T091926Z-att1",
+        "worker": {
+          "agent": "dsh-agent (operator-authorized session)",
+          "model": "unknown-model",
+          "session_id": "unknown"
+        },
+        "started_at_utc": "2026-11-27T09:19:34Z",
+        "finished_at_utc": "2026-11-27T09:23:24Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "Linux x86_64 host（非容器）；cc 14.2.0、OpenJDK 21.0.13.1、OpenSSL 3.5.9；使用 build/ssh-native-g1/stock-run.lOHF9Oai/inputs/openssh-10.6p1.tar.gz（sha256 与脚本固定值一致）与 .devhome 的 Android SDK 35／NDK 27.0.12077973、BouncyCastle 1.86 缓存；socketpair 合成 peer，无外部网络、无设备。",
+        "snapshot_before": {
+          "git_head": "8528b5a964eec94a89049e588b2f61c5ed13611b",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/dirty_before.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/manifest_before.sha256",
+          "manifest_sha256": "a0e1f8df8dd9ba5659b1454c1ab565b0f138bb31502bb214e89d337e7aeeb500"
+        },
+        "snapshot_after": {
+          "git_head": "8528b5a964eec94a89049e588b2f61c5ed13611b",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/dirty_after.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/manifest_after.sha256",
+          "manifest_sha256": "a0e1f8df8dd9ba5659b1454c1ab565b0f138bb31502bb214e89d337e7aeeb500"
+        },
+        "cases": [
+          {
+            "id": "host-jni-runner",
+            "outcome": "pass",
+            "actual": "bash android/ssh/host-jni-vault-chain-test.sh --output build/ctos-vault-jni-handoff-20261127T062718Z 退出码 0，末尾打印 SSH_FRESH_VAULT_JNI_INPUTS unchanged=pass。共 125 次真实 JVM 执行：1 个默认进程含 97 个不同 mode（jni.log 99 行结果），另 124 个隔离进程（terminal 31、vault 22、creation 22、session 11、service 11、cancel 10、shared 8、connector 5、trust 2、published 2）。全部输出唯一 PASS 结尾，无 FAIL/ERROR/JNI warning。runner 自检：157 个固定输入前后哈希一致、release classes 465 文件在复制/执行前后一致。",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-jni-vault-chain-test.sh",
+                  "--output",
+                  "build/ctos-vault-jni-handoff-20261127T062718Z"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner.log",
+                "sha256": "8ff9c1597b281aaddc5974bec2a644c10b5616efeaa6e52af9053e37746f32b9",
+                "retention": "build/ 保留；必须使用全新输出目录重跑"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner.exit",
+                "sha256": "418a5c17f33c70e99b0cc0a07fce69191489cfedc94164bfa903785777c5bd4b",
+                "retention": "退出码"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner-evidence/jni.log",
+                "sha256": "d4fc1ae1db867880d4245e5b0d36cbc496a179f8ad8e96db7056470262ae423a",
+                "retention": "默认矩阵 97 模式的结果行"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner-evidence/inputs-before.sha256",
+                "sha256": "e4d0b5c33aab3046363709fca62e5a1527c81fb36ec91d0e9bf2eebbf85389fe",
+                "retention": "runner 固定输入 157 项"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner-evidence/inputs-after.sha256",
+                "sha256": "e4d0b5c33aab3046363709fca62e5a1527c81fb36ec91d0e9bf2eebbf85389fe",
+                "retention": "runner 自检一致"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner-evidence/release-before.sha256",
+                "sha256": "088347d9494bf15eabcf1d69f127dad1660b622d0d0a8974ce474324da72ea99",
+                "retention": "受测 release classes 465 文件"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner-evidence/toolchain.txt",
+                "sha256": "4408a00592dc64fd389c5320501a962751285ec8d9543160480291a7b7430887",
+                "retention": "cc/openjdk/openssl 版本"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner-evidence-manifest.sha256",
+                "sha256": "bf0639e7b90a2c4c6c0364b75a8e720400f2cff7ebcc9c3fcfc27d9dc8b332f2",
+                "retention": "证据文件清单摘要"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/all-logs-manifest.sha256",
+                "sha256": "5b588c294bf636b44aa615b0fd95aaf02b8099641c67de90b9bb7802043a19c8",
+                "retention": "131 个 runner 日志的 SHA-256 清单；日志本体在 build/ctos-vault-jni-handoff-20261127T062718Z/（约 23MB）"
+              }
+            ]
+          },
+          {
+            "id": "snapshot",
+            "outcome": "pass",
+            "actual": "受测 release classes 清单 sha256 088347d9…与 latest-release-regression attempt 20261127T091423Z-att1 的 465 文件清单逐字节相同，证明同一未提交源码快照；release-before/snapshot/after 三方一致，输出目录执行前不存在（新建）。相关输入 817 项前后清单一致。",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "cmp",
+                  "build/ctos-vault-jni-handoff-20261127T062718Z/release-before.sha256",
+                  "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-release-regression/20261127T091423Z-att1/release-classes.sha256"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner-evidence/release-snapshot.sha256",
+                "sha256": "088347d9494bf15eabcf1d69f127dad1660b622d0d0a8974ce474324da72ea99",
+                "retention": "复制后即时清单"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/manifest_before.sha256",
+                "sha256": "a0e1f8df8dd9ba5659b1454c1ab565b0f138bb31502bb214e89d337e7aeeb500",
+                "retention": "817 项输入清单"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/manifest_after.sha256",
+                "sha256": "a0e1f8df8dd9ba5659b1454c1ab565b0f138bb31502bb214e89d337e7aeeb500",
+                "retention": "与 before 逐字节一致"
+              }
+            ]
+          }
+        ],
+        "outcome": "pass",
+        "findings": [
+          "依赖条件满足：release classes 与本任务机器上 latest-release-regression 的构建产物清单完全相同（088347d9…），未重新编译，非旧轮次产物。",
+          "runner 默认矩阵本次实际执行 97 个 mode，含 121-126、129-131；其中 mode 130（owner stop 预算的 terminal 级模拟）通过，但仍是直接调用 terminal，不是真实 SshSessionOwner 驱动，不能替代 owner-stop-budget 任务。",
+          "旧轮次 93/124 数字未被挪用：本次为 97 个默认 mode + 124 个隔离场景，分类与逐场景结果见 runner.log 与 jni.log。",
+          "ctos 子树执行前后 git status 仅差本任务与上一任务 JSON 的状态写入，产品源码/测试输入无改动（817 项清单逐字节一致）。"
+        ],
+        "limitations": [
+          "全部为 host 合成链（真实产品 Java/JNI + 合成 peer），不代表 Android 设备、Service 生命周期或真实网络 SSH 行为。",
+          "runner 只验证自身列出的场景；未列入的 mode（如 31、32、46-54、56-59、72-73、75-78、87、110-120、127-128）由各自隔离入口覆盖或不属本任务范围，未在此重复。",
+          "签名/发布链、真实凭据与生产服务均未涉及。"
+        ],
+        "test_source_changes": []
+      },
+      {
+        "attempt_id": "20261130T012500Z-att2",
+        "worker": {
+          "agent": "dsh-agent (operator-authorized session)",
+          "model": "unknown-model",
+          "session_id": "20261130T012500Z-att2"
+        },
+        "started_at_utc": "2026-11-30T01:25:00Z",
+        "finished_at_utc": "2026-11-30T01:28:30Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "复核任务，未运行产品测试、未构建；在本地读取 2026-11-27 的 runner/日志证据文件与当前工作树状态。",
+        "snapshot_before": {
+          "git_head": "46dc9d8c2845a874e08c85e59809f478f8d7e03e",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261130T012500Z-att2/dirty_now.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261130T012500Z-att2/inputs-current.sha256",
+          "manifest_sha256": "64dd623e9120ec3b32a278b4c5932e005e48da856d8ffc9feb23e44154b2768e"
+        },
+        "snapshot_after": {
+          "git_head": "46dc9d8c2845a874e08c85e59809f478f8d7e03e",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261130T012500Z-att2/dirty_now.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261130T012500Z-att2/inputs-current.sha256",
+          "manifest_sha256": "64dd623e9120ec3b32a278b4c5932e005e48da856d8ffc9feb23e44154b2768e"
+        },
+        "cases": [
+          {
+            "id": "host-jni-runner",
+            "outcome": "pass",
+            "actual": "仅更正原 attempt 20261127T091926Z-att1 的表述，未重新执行 runner。核对原始 jni.log：98 个 mode 行、97 个不同 mode；mode=42 有两行，第 41 行 provisional=signed-only test=baseline，第 42 行 native-abort-retry=pass owner=retained-then-closed。runner.log 末尾为 SSH_FRESH_VAULT_JNI_INPUTS unchanged=pass；runner.exit 为 EXIT=0；131 份 runner 日志中匹配 FAIL|ERROR|JNI warning 的文件数为 0。原句‘全部输出唯一 PASS 结尾’不成立：日志是 key=value 结果行，判定依据是退出码 0、无失败关键字和 runner 自检行，而不是每行一个 PASS。",
+            "commands": [],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261130T012500Z-att2/mode-count.txt",
+                "sha256": "3ac27eeb0bdf4b706c04ef72a12e86fb090ea7f979ebd66b2c7ea00a05d03b1b",
+                "retention": "build/ 保留；由原 jni.log 统计得到"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261130T012500Z-att2/log-scan.txt",
+                "sha256": "546ea77a30b471297c8e2fba358513405f87b3de7710ef2ebf70260058f7103b",
+                "retention": "build/ 保留；计数器与末尾行"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner-evidence/jni.log",
+                "sha256": "d4fc1ae1db867880d4245e5b0d36cbc496a179f8ad8e96db7056470262ae423a",
+                "retention": "原 attempt 证据，未改动"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner.log",
+                "sha256": "8ff9c1597b281aaddc5974bec2a644c10b5616efeaa6e52af9053e37746f32b9",
+                "retention": "原 attempt 证据，未改动"
+              }
+            ]
+          },
+          {
+            "id": "snapshot",
+            "outcome": "pass",
+            "actual": "沿用原 attempt 的受测 classes 与输入证据（465 文件清单与 latest-release-regression attempt 20261127T091423Z-att1 逐字节一致；157 项 runner 输入前后一致；131 份日志摘要清单一致）。本 attempt 不主张当前源码通过：当前 HEAD 46dc9d8 与当前 SshNativeSession.java/SshTerminalSession.java 摘要均已不同于旧基线，未重新运行。",
+            "commands": [],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/runner-evidence/release-before.sha256",
+                "sha256": "088347d9494bf15eabcf1d69f127dad1660b622d0d0a8974ce474324da72ea99",
+                "retention": "原 attempt 证据"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261127T091926Z-att1/all-logs-manifest.sha256",
+                "sha256": "5b588c294bf636b44aa615b0fd95aaf02b8099641c67de90b9bb7802043a19c8",
+                "retention": "131 项日志摘要清单"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix/20261130T012500Z-att2/inputs-current.sha256",
+                "sha256": "64dd623e9120ec3b32a278b4c5932e005e48da856d8ffc9feb23e44154b2768e",
+                "retention": "当前工作树 386 项相关输入，仅作复核上下文"
+              }
+            ]
+          }
+        ],
+        "outcome": "pass",
+        "findings": [
+          "更正完成：原‘全部输出唯一 PASS 结尾’改为按实际日志格式描述；97 是不同 mode 数，98 是 mode 行数，mode=42 因 baseline 与 native-abort-retry 两阶段各输出一行。",
+          "未重新运行产品测试、未修改原 attempt 或原 review.decision；本次仅追加复核证据。",
+          "当前工作树与旧基线不同（HEAD 46dc9d8，SshNativeSession.java/SshTerminalSession.java 摘要已变），本 attempt 不构成当前源码的通过证据；旧 97/124 结果仍只属于 8528b5a 快照。"
+        ],
+        "limitations": [
+          "全部为 host 合成链（真实产品 Java/JNI + 合成 peer），不代表 Android 设备、Service 生命周期或真实网络 SSH。",
+          "复核依赖 2026-11-27 保留在 build/ 的日志；若被清理则无法重放。",
+          "本 attempt 无新的 runner 执行，无法发现原执行之后的实现变化。"
+        ],
+        "test_source_changes": []
+      }
+    ]
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewed_at_utc": null,
-    "findings": [],
-    "decision_scope": null,
-    "decisions": []
+    "status": "approved",
+    "reviewer": "codex (independent review)",
+    "reviewed_at_utc": "2026-11-30T01:46:49Z",
+    "findings": [
+      "补充更正了原报告错误：原日志 98 个 mode 行对应 97 个不同 mode；42 号有 baseline 与 native-abort-retry 两行。runner 退出码 0，输入、类及日志清单与原证据一致。",
+      "接受该补充报告及其对原 attempt 的更正；本次没有重新执行产品测试，结果限于 2026-11-27 的 8528b5a 源码快照，非当前源码。"
+    ],
+    "decision_scope": "仅历史 host JVM/真实 JNI/合成 peer 的 97 个不同默认 mode 与 124 个隔离场景；不包含本次源码、Android Service、设备或真实远端。",
+    "decisions": [
+      {
+        "attempt_id": "20261127T091926Z-att1",
+        "reviewer": "codex (independent review)",
+        "reviewed_at_utc": "2026-11-27T09:50:37Z",
+        "decision": "changes_requested",
+        "findings": [
+          "runner 退出 0，157 项 runner 输入前后清单一致，131 份日志摘要一致；默认日志有 97 个不同 mode（98 个 mode 行，其中 42 重复）及 cleanup-and-reopen，隔离命令按现有 runner 执行。",
+          "受测 465 个 release classes 清单与上游 release 报告逐字节一致，Gradle 使用 UP-TO-DATE 的 classes；该类来源可用于本次 JNI 依赖，但不扩展为 APK 的完整构建输入证明。",
+          "报告的 host-jni-runner actual 写“全部输出唯一 PASS 结尾”，与原始 jni.log、runner.log 和隔离日志的实际格式不符；请基于 runner 退出码及真实结果行修正该表述，说明 97 是不同 mode 数、mode 42 为何两行；无需仅为更正文字重复运行。"
+        ],
+        "decision_scope": "仅 host JVM/真实 JNI/合成 peer；未覆盖 Android 设备、真实网络或真实 SshSessionOwner 预算。原记录的 97 个不同默认 mode 与 124 个隔离场景作为待更正报告的已有证据。"
+      },
+      {
+        "attempt_id": "20261130T012500Z-att2",
+        "reviewer": "codex (independent review)",
+        "reviewed_at_utc": "2026-11-30T01:46:49Z",
+        "decision": "approved",
+        "findings": [
+          "补充更正了原报告错误：原日志 98 个 mode 行对应 97 个不同 mode；42 号有 baseline 与 native-abort-retry 两行。runner 退出码 0，输入、类及日志清单与原证据一致。",
+          "接受该补充报告及其对原 attempt 的更正；本次没有重新执行产品测试，结果限于 2026-11-27 的 8528b5a 源码快照，非当前源码。"
+        ],
+        "decision_scope": "仅历史 host JVM/真实 JNI/合成 peer 的 97 个不同默认 mode 与 124 个隔离场景；不包含本次源码、Android Service、设备或真实远端。"
+      }
+    ]
   },
   "history": [
     {
@@ -165,6 +428,54 @@
       "actor": "codex",
       "event": "created",
       "detail": "建立待其他 agent/session 执行的测试请求；未执行测试。"
+    },
+    {
+      "at_utc": "2026-11-27T09:19:26Z",
+      "actor": "dsh-agent",
+      "event": "claimed",
+      "detail": "依赖 latest-release-regression 已用同一源码快照生成 release classes（attempt 20261127T091423Z-att1）；固定输入 SHA-256 全部一致。"
+    },
+    {
+      "at_utc": "2026-11-27T09:23:24Z",
+      "actor": "dsh-agent",
+      "event": "attempt_recorded",
+      "detail": "host-jni-runner 与 snapshot 均 pass（125 次 JVM，97 默认 mode + 124 隔离场景）；交独立 Codex 审核。"
+    },
+    {
+      "at_utc": "2026-11-27T09:25:36Z",
+      "actor": "dsh-agent",
+      "event": "evidence_added",
+      "detail": "追加 131 个 runner 日志的 SHA-256 清单。"
+    },
+    {
+      "at_utc": "2026-11-27T09:50:37Z",
+      "actor": "codex",
+      "event": "changes_requested",
+      "detail": "独立核对原始证据后要求补充输入身份或修正报告；保留原 attempt、已证实结果与测试边界。"
+    },
+    {
+      "at_utc": "2026-11-27T10:11:10Z",
+      "actor": "codex",
+      "event": "queued",
+      "detail": "仅重新排队补充或更正历史报告，不代表批准或为新源码重跑；保留原 attempt 与审核决定。"
+    },
+    {
+      "at_utc": "2026-11-30T01:25:00Z",
+      "actor": "dsh-agent",
+      "event": "claimed",
+      "detail": "按 review_followup 领取，仅补充/更正历史 attempt 的表述与证据，不执行产品测试。"
+    },
+    {
+      "at_utc": "2026-11-30T01:28:30Z",
+      "actor": "dsh-agent",
+      "event": "attempt_recorded",
+      "detail": "按 review_followup 追加 20261130T012500Z-att2：仅更正日志表述并补充统计证据（98 mode 行/97 distinct，mode=42 两行），未重跑产品测试；交独立 Codex 审核。"
+    },
+    {
+      "at_utc": "2026-11-30T01:46:49Z",
+      "actor": "codex",
+      "event": "approved",
+      "detail": "独立核对本次 attempt 和原始证据；报告接受与产品通过分别判断，具体范围见 review.decisions。"
     }
   ]
 }

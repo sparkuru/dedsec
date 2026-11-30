@@ -6,7 +6,7 @@ A vault lock, background transition or trust epoch change can fail while the sha
 
 ## 2. Signatures
 
-`VaultSession.lock()`, `foreground(false)` and `advanceTrustEpoch(...)` use the checked effect begin. `VaultSession.Revocation.revocationConfirmed()` defaults to false; the real `SshPublicFileLease` returns true only after the native handle accepts revocation. `SshPublicFileLease.revoke()` propagates unconfirmed cleanup; `close()` retains its typed `SSH_FILE_VIEW` result for native destroy failure.
+`VaultSession.lock()`, `foreground(false)` and `advanceTrustEpoch(...)` use the checked effect begin. `VaultSession.Revocation.revocationConfirmed()` defaults to false; the real `SshPublicFileLease` returns true only after the native handle accepts revocation. `denyNewUseAfterFailure()` defaults to no-op; the real lease implements it as a nonblocking, one-way local gate. `SshPublicFileLease.revoke()` propagates unconfirmed cleanup; `close()` retains its typed `SSH_FILE_VIEW` result for an unconfirmed destroy or denied cleanup.
 
 ## 3. Contracts
 
@@ -14,7 +14,9 @@ On the normal path, keep the existing session monitor and native effect ordering
 
 Background-transition failure also records the background state. Trust-epoch failure locks locally rather than leaving the old key usable. A native lease revokes Java use locally, retains its token on unconfirmed begin/end/destroy, and reports destroy failure to shared owners; its own checked `-1` is currently conservatively non-retryable. `revocationConfirmed()` waits for a concurrent real lease revoke on the existing session-to-lease lock order. This wait distinguishes an in-flight revoke from a returned unknown result; do not infer a broader lock-order proof.
 
-Native destroy acceptance prevents new borrows but can leave existing borrows holding the backing. It is not proof of physical release. When the outer vault begin itself fails, the original lease may remain locally active and native effects already admitted or not ordered by this Java lock can still complete; separate role/view and chain admission is required.
+For an unknown outer begin/end or attached revoke result, the session publishes local denial on the exact retained lease. New checks by that real lease's `active()`, `nativeToken()` and `summary()` reject use; an unconfirmed lease's own subsequent `revoke()`/`close()` must stop before that lease enters native cleanup. If revocation was already confirmed, repeated lease cleanup may return without JNI. This gate is not set for the outer checked `-1`, whose original session retains its existing retry path. A failure in the local denial callback is suppressed behind the original failure, and an already begun outer invalidation is still ended once. The gate is not an acknowledgement of native revocation and does not clear its token.
+
+Native destroy acceptance prevents new borrows but can leave existing borrows holding the backing. It is not proof of physical release. A call admitted before local denial can finish afterward; previously issued native tokens, existing native borrows and effects not ordered by this Java gate are not revoked by it. `VaultOperation.cancel()` can enter its own invalidation before asking the lease to revoke; do not infer that independent operation's JNI or the full role/view and chain cleanup is protected by the lease gate.
 
 If an actual store reports `VAULT_COMMIT_UNCERTAIN`, keep that result as the primary error even when session lock or independent preview cleanup throws. Retain the operation registry when lock is unconfirmed, and do not retry unknown native cleanup while preserving the receipt.
 
@@ -26,9 +28,11 @@ For an uncertain SSH result, `AppSecrets.lockForUncertainSshResult()` captures t
 
 | Condition | Required behavior |
 | --- | --- |
-| Outer checked begin returns `-1` | Erase key, retain owner and permit same-session explicit retry |
-| Begin/end throws or has invalid result | Erase key, retain owner and prohibit repeated uncertain JNI |
-| Attached revoke throws or lacks confirmation | Preserve exact lease and reject unlock/replacement |
+| Outer checked begin returns `-1` | Erase key, retain owner and the real lease's prior local state, and permit same-session explicit retry |
+| Begin/end throws or has invalid result | Erase key, retain owner, publish real lease's local gate and prohibit that owner's repeated uncertain JNI |
+| Attached revoke throws or lacks confirmation | Preserve exact lease, publish its local gate and reject unlock/replacement |
+| Lease gate is published, no native acknowledgement | Later Java lease checks and its own cleanup reject; preserve the token and do not enter its cleanup JNI |
+| Lease gate is published after confirmed revocation | Later lease cleanup may return idempotently without JNI; retain the distinct confirmation state |
 | Lease revoke is still running | Order confirmation behind that revoke; do not infer unknown from its transient inactive state |
 | Native handle destroy returns false or throws | Report failure to the shared owner, retain the token, and do not repeat the unknown destroy |
 | Store reports uncertain while lock fails | Preserve uncertain receipt and its cleanup cause; retain registered operations |
@@ -40,7 +44,7 @@ Good: checked begin explicitly did not run, the original session retries, and th
 
 ## 6. Tests Required
 
-Use controlled JVM barriers for a concurrent revoke versus lock and replacement, retryable outer begin, unknown begin/end, nested failures, foreground and trust-epoch failures, and retention of the exact lease and operation registry. Run actual host JNI in isolated JVMs for begin/end before and after native mutation and for native destroy before/after failure; assert the original key is wiped, unknown calls are not repeated, shared cancellation cannot report success, and the token/owner is retained. Include a native effect drain and a successful real lease reopen with no outstanding borrow. Exercise a real encrypted vault with an explicitly identified memory store for the uncertain receipt. Keep fake view/store, host JNI, Android lifecycle and real-server evidence separate.
+Use controlled JVM barriers for a concurrent revoke versus lock and replacement, retryable outer begin, unknown begin/end, nested failures, foreground and trust-epoch failures, and retention of the exact lease and operation registry. Verify exception/suppressed ordering, gate publication, already-admitted calls and the no-gate checked `-1` retry. Run actual host JNI in isolated JVMs for begin/end before and after native mutation and for native destroy before/after failure; assert the original key is wiped, the real lease denies later Java admission and its own uncertain cleanup is not repeated, and an unconfirmed token/owner is retained. Shared cancellation must not report success; independent `VaultOperation` JNI needs its own evidence. Include a native effect drain and a successful real lease reopen with no outstanding borrow. Exercise a real encrypted vault with an explicitly identified memory store for the uncertain receipt. Keep fake view/store, host JNI, Android lifecycle and real-server evidence separate.
 
 ## 7. Wrong vs Correct
 
