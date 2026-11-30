@@ -1,5 +1,17 @@
 # SSH 终端规划入口
 
+## 2026-11-30 测试审核后的终端待办
+
+OpenCode 的 terminal JVM 场景仅覆盖 fake Port／Scheduler；真实 owner 预算尝试尚未进入预算断言。先检查合成 peer 和 session 在认证完成后的实际状态，解释 event-loop 线程错误、前置 invalidation 失败与后续 `synthetic peer pump failed`，再修复专用夹具，让 session／terminal 由真实 `SshSessionOwner` 的 executor 创建并在实际取消线程注入故障。随后验证单次 Stop 的三轮有界重试、预算耗尽后独立显式 Stop、在途等待和未知结果保留原 owner；不能以模式 130 的内联 scheduler 充当真实 owner。[失败日志与审核](verification.md#20261130-opencode-independent-review)。
+
+首次取消与已准入 close 的后续验证仍需分别构造真实 session JNI 的 close-first 和 callback／role／view 后续阶段失败、真实 `SshPasswordConnector.close()` 的取消回调重入、completion CAS 两侧的 STOP 顺序、输出 acknowledgement 尚未完成以及多跳混合未知。fake Port 的最终通过不能证明这些交错。工厂自己发布 STOP 后关闭抛错可能保守保留 owner；需先按 [factory 恢复研究](ssh-factory-close-recovery.md)补齐精确未开始／已确认／未知回执及内部／外部事件顺序，再决定能否安全续接，不能单凭异常码重试。
+
+native 在途效果需要测试夹具能在 root 和 child 的实际效果**取得准入之后**、敏感复制／建包／发送之前等待确定性屏障；现有可阻塞钩子在准入前，jump send 的唯一后置钩子也缺 Java 事件屏障。后续需审阅并在测试宏隔离范围内补钩子、更新 runner／固定输入，再分别验证 STOP 后新效果被拒、已准入效果排空、许可归还及异常时原 owner／敏感材料的状态。完整 callback／session／vault 独立撤销和部分创建后的逆序清理仍需先统一合同和实现。
+
+规划内的 `LocalForward`、固定目标 `RemoteForward` 和 `DynamicForward` 尚无产品转发数据通路；配置解析或 summary 不能代替实现。实现及审核后需检查三类转发的双向数据、SOCKS4／5 动态转发、地址族、默认 loopback、对外监听的确认／取消、端口冲突／服务器拒绝／目标不可达、`ExitOnForwardFailure`、后台恢复和 Stop 回收。config 导入现有 JVM 套件不等于最终安全矩阵：执行型配置、越界 Include／IdentityFile、外部内容与版本变化、信任替换和秘密／日志边界需先明确合同及矩阵，再按对应输入验证。
+
+本轮没有真实 Android Service／Looper、屏锁／后台生命周期、设备或 APK 验证。后续设备测试需当次明确目标 serial、APK 身份、连接／安装／测试／清理动作及合成服务范围；既往板卡和真实服务器的结果仅适用于各自记录的快照和授权。
+
 2026-11-16：配置 `RequestTTY no`／`false` 走无 PTY shell，手动和其他配置保留原行为；
 无 PTY 可能没有回显或终端控制语义。[设计与验证范围](ssh-request-tty.md)。
 

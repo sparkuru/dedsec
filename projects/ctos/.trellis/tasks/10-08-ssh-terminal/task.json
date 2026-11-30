@@ -38,12 +38,12 @@
     "latest_progress": {
       "date": "2026-11-30",
       "status": "in_progress",
-      "scope": "首次取消与在途关闭顺序、跳板 STOP 快照及库失效未知后的真实文件视图本地拒绝；保留未确认 owner。",
-      "validation": "新增实现仅经静态复核，定向产品测试由用户安排的其他 agent/session 执行；既有结果只适用于其记录的源码快照。",
-      "test_report_review": "181 项历史定向 JVM 最终 XML 零失败/错误/跳过，但竞态报告需补充中间失败和覆盖范围；历史 host JNI 与 release 证据按各自范围记录。",
-      "remaining": "独立 operation JNI 与 owner 保留、工厂清理恢复、首次信任/重连、整链清理及对应测试和设备验收仍开放。",
+      "scope": "首次取消与在途关闭顺序、跳板 STOP 快照、库失效未知后的真实文件视图本地拒绝及独立 operation 取消的未知结果；保留未确认 owner。",
+      "validation": "OpenCode 独立测试的 70 套/1206 项 JVM 最终结果可核对；host JNI runner 退出码与场景数可核对，但受测夹具源码和独立场景命令、退出码及计数不完整。",
+      "test_report_review": "OpenCode 的 JNI 断言仅为部分证据，真实 owner 预算受夹具失败阻塞；181 项历史 JVM 的首次失败源码缺失，历史 host JNI 与 release 按原审核范围保留。现有测试单状态不因独立报告改变。",
+      "remaining": "恢复或重验 JNI 测试快照、真实 owner Stop 预算、native 在途效果、factory 清理恢复、独立 role/callback、信任写入、首次信任/重连、整链清理与设备验收仍开放。",
       "implementation": ".trellis/tasks/10-08-ssh-terminal/implement.md",
-      "verification": "design/verification.md#20261130-ssh-vault-local-denial",
+      "verification": "design/verification.md#20261130-opencode-independent-review",
       "test_handoff": "test/codex-wont-do/"
     },
     "latest_ux_feedback": {

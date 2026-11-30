@@ -1,10 +1,20 @@
 # SSH 终端实施计划
 
+## 2026-11-30 测试审核后的接续
+
+OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复条件见[验证审核](../../../design/verification.md#20261130-opencode-independent-review)。先尝试恢复 run2 的精确 JNI 测试源码与单场命令／计数，再按实际缺口安排后续验证；真实 owner Stop 预算先排查并修复测试夹具。下方各专项测试单仍按自身状态和合同处理，不以 OpenCode 结果代填 attempt。
+
+## 2026-11-30 接续：独立 operation 取消的未知结果（实现待测）
+
+- [x] `VaultOperation.cancel()` 先发布本地取消，再至多一次执行自身 effect begin／end 和精确 lease 撤销；未知结果保留原 owner 与登记项，后续 `cancel()`／`retire()` 不重复。`retire()` 复用同一路径但不执行自身 effect begin；`AppSecrets` 清理路径保留未确认项。[实现与限制](../../../design/verification.md#20261130-ssh-operation-cancel-ownership)。
+- [ ] 由用户安排的执行方按[专项测试单](../../../test/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown.json)验证 begin／end／revoke 抛错、后续不重入、登记保留及与真实 lease 的组合；编译通过不代替运行时顺序。
+- [ ] 独立 operation 的未知 begin 不补发 end，因此全局 invalidation 计数可能保持非零；factory 内部 STOP 后的可恢复路径、角色／整链清理仍分别处理。
+
 ## 2026-11-30 接续：库失效未知后的视图本地拒绝（实现待测）
 
 - [x] 对原真实 `SshPublicFileLease` 增加单向本地拒绝；未知外层失效／附着撤销后保留 token 与原 owner，外层明确未开始时保留既有重试。[实现与限制](../../../design/verification.md#20261130-ssh-vault-local-denial)。
 - [ ] 由用户安排的执行方按[专项测试单](../../../test/codex-wont-do/20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial.json)验证故障顺序、真实 lease 的拒绝及重试；独立 operation JNI、native borrow 和整链清理继续分别处理。
-- [ ] 单独处理 `VaultOperation.cancel()` 的 begin 未知及重入：该分支可能重复 JNI，而登记清理按 `cancelled`／epoch／期限移除 operation；须一起保留未确认原 owner，并检查 `retire()` 和其他清理入口。[源码分析](../../../design/verification.md#20261130-ssh-vault-local-denial)。
+- [x] 单独处理 `VaultOperation.cancel()` 的 begin 未知及重入：该分支不再重复 JNI，未确认 owner 与登记项保留；见上方新切片。仍须由执行方验证运行时顺序，并检查 `retire()` 和其他清理入口。[实现](../../../design/verification.md#20261130-ssh-operation-cancel-ownership)。
 
 ## 2026-11-30 接续：跳板 STOP 快照读取（实现待测）
 

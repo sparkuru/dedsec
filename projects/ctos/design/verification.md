@@ -1,18 +1,107 @@
 # Verification
 
+<a id="20261130-opencode-independent-review"></a>
+## 2026-11-30 OpenCode SSH／公共秘密库测试的独立审核
+
+**结论：JVM 最终结果可核对；host JNI runner 成功和场景数量可核对，但受测 JNI 测试源码无法完整还原，新增 JNI 断言及独立 operation 场景只能作为部分证据。** 本节审核 [OpenCode 报告](20261130T032707Z-opencode-test-report.md)及其引用的[证据目录](../build/opencode-20261130T1120Z/)；审核者为独立 Codex。OpenCode 称测试由其独立 session 于 2026-11-30 执行，报告时间为 03:27:07 UTC；它没有领取任何 Codex 测试单。以下结论不改变测试单状态，不代表完整功能或项目验收。
+
+### 执行身份与输入
+
+- 报告自述开始 HEAD 为 `e584855b187a27715914eacb0c4ad5fa76959e0c`，结束为 `43971de38e2e7c67e9c9ecdcf760d2b8f7f63413`；保存的 `snapshots/start.txt` 在 03:07:09 UTC 已是后者，`end.txt` 在 03:26:56 UTC 也是后者。两提交间 ctOS 子树无 Git 差异，但保存的 start 快照不能独立证明更早的 HEAD／dirty 时点。测试前后 dirty 记录包括 `AppSecrets.java`、`VaultOperation.java` 的未提交修改，HEAD 不能代替这些内容的身份。
+- 真实工作树 [inputs_before.sha256](../build/opencode-20261130T1120Z/snapshots/inputs_before.sha256) 与 `inputs_after.sha256` 均为 302 项、清单 SHA-256 `04a16e5441f1aa2a2ba82234ebc3b79a6e74917d613e7e7afd5419d1af74f3f6`；审核时 302 项均与当前对应文件一致。隔离副本中 297 项一致，另外 5 项为报告列出的测试文件；其中 4 份 JVM 测试补丁与当前副本的差异吻合。该清单是**真实工作树**清单，不是隔离副本各次运行的完整冻结清单；它未列 Gradle wrapper JAR／properties、`android/gradle.properties`、`pubspec.yaml`／lock、`.dart_tool` 及忽略的原生构建输入，不能仅据此证明隔离构建或测试期间所有输入均未变化。
+- `evidence-manifest.sha256` 自身 SHA-256 为 `226d9cad700a8da9cff592c4dcad8311e49d71793c194808b6033092a3ae5bcf`，列出的 248 个文件在本次审核时均存在且摘要匹配。清单一致只能证明列出文件目前未变，不能补足没有被列入的执行时测试源码。证据和隔离副本均在被忽略的 `build/` 下，可能被后续构建清理。
+
+### 结果与范围
+
+| 项目 | 审核分类 | 可核对的范围及未覆盖边界 |
+| --- | --- | --- |
+| `:app:testReleaseUnitTest` JVM | **已验证：保存的运行结果** | [full-1.log](../build/opencode-20261130T1120Z/jvm/full-1.log) 记录离线 `:app:testReleaseUnitTest --rerun`、`EXIT=0`；70 份 [full-xml](../build/opencode-20261130T1120Z/jvm/full-xml/) 共 **1206 项、0 失败、0 错误、0 跳过**。日志中 release Java classes 为 `UP-TO-DATE`，不是本次重新编译；隔离副本的全部构建输入及 JVM 夹具未留单独的运行前后冻结清单。结果限于该次任务与可追溯输入，不证明全部 Android 测试变体、APK、真实 JNI、设备或网络。 |
+| 四套定向 JVM | **已验证：保存的运行结果；功能部分覆盖** | `jvm/targeted-5.log` 为 `EXIT=0`，4 份 XML 共 92 项（owner 30、terminal 33、operation 7、session 22），失败／错误／跳过均为 0；全量 XML 也包含这些测试名。owner 新增两例覆盖 Cancellation 监视器持有且 STOP 已发布时的非等待快照，以及旧快照不授予后续 I/O／output／factory 准入；不覆盖 STOP 发布前 owner 锁、真实 JNI 排空或整链。 |
+| 秘密库局部拒绝／operation | **部分验证** | 两个新增 `VaultSessionTest` 用的是 `Invalidation`／`DenyingLease` 替身；四个新增 `VaultOperationTest` 用的是计数 lease、反射或关闭 fence 的 JVM 场景，覆盖已记录的局部取消、未知保留和 lock／prune。它们不证明真实 lease 的完整 JNI 故障矩阵、并发 cancel、成功写入／新请求发布清理或既有 native borrow 的物理释放。真实 host JNI 的 `summary()` 断言及 operation 场景受下述测试源码缺口限制。 |
+| 首次取消与 close 竞态 | **部分验证／关键交错尚未测试** | 新的 terminal 33 项是此次独立 JVM 结果，含 fake Port 的迟到 Stop；不能替代真实 JNI session 的 close-first 及 callback／role／view 后续故障、真实 `SshPasswordConnector.close()` 回调重入、completion CAS 两侧精确交错或多跳混合未知。工厂自发 STOP 后的安全恢复仍未实现，见 [研究](ssh-factory-close-recovery.md)。 |
+| host 测试 JNI runner | **部分验证** | [run2.log](../build/opencode-20261130T1120Z/host-jni/run2.log) 记录 `EXIT=0` 及输入未变；[jni.log](../build/opencode-20261130T1120Z/host-jni/run2-logs/jni.log) 有 **97 个不同默认 mode、98 条 mode 行**（42 号两行）和 1 条 cleanup-and-reopen，共 99 行；runner 另列 108 + 5 + 11 = **124 个隔离场景**。这是产品 Java／host 测试 JNI、故障钩子与合成 peer 的组合，不是 Android JNI 或真实服务器。下述测试源码缺口使报告所称各新增断言不能全部独立确认。 |
+| 独立 operation 的 4 个 host JNI 场景 | **部分覆盖／证据不足** | `host-jni/run2-operation-cancel-{normal,begin-before,end-throws,revoke-unknown}.log` 各有结果行；报告称均退出 0，但这些单独日志没有完整命令和退出码，也没有 begin／end／destroy 全部计数。旧补丁展示了对应的预期断言，run2 所记夹具摘要却与该补丁及现存副本均不一致，不能据此把四项逐一确认通过。 |
+| 真实 owner Stop 预算 | **阻塞；尝试失败** | `host-jni/owner-stop-budget.log` 显示跨 event-loop 线程创建失败；`owner-stop-budget-2.log` 显示前置阶段 `Vault invalidation did not begin`；`owner-stop-budget-3.log`／`run2-owner-stop-budget.log` 显示 `synthetic peer pump failed`；`root-shell-probe.log` 显示 `admitted=false`、session unusable。预算、后续显式 Stop 和未知分支没有到达有效断言。以上现象不足以单独证明根因为 peer 不支持认证后 shell，也可能涉及夹具状态；须先诊断并修复测试夹具。mode 130 仍是测试内联 scheduler，不是真实 owner。 |
+| native 在途效果 | **阻塞** | 现有阻塞钩子位于准入前；唯一准入后钩子只覆盖 jump `CHANNEL_OPEN` 发送并缺 Java 事件屏障。STOP 先于效果被拒不能替代对已准入效果排空的检查。 |
+| 独立撤销及创建期／整链清理 | **部分验证，其余阻塞** | 局部 operation 和若干合成 JNI 场景有结果；独立 callback／session／vault、部分创建时原 owner 和父子链逆序清理仍需统一合同与实现，再做故障顺序验证。 |
+| 实际信任写入／STOP 回执 | **部分验证，其余阻塞** | 历史结果覆盖局部回执确认排序，实际信任写入与 STOP／mutation／operation 的共同排序及不确定回执尚未统一实现和验证。 |
+| ProxyJump 逐跳认证、首次信任和多跳 | **部分实现；其余尚未实现** | 已知主机受限单跳有历史本机双 sshd 产品路径证据；逐跳临时密码／私钥／KBI、NEW／CHANGED 信任与重连、多跳产品编排仍未实现。见 [ProxyJump](ssh-proxyjump.md)。 |
+| TCP 转发 | **尚未实现** | 配置解析和 summary 不等于 `LocalForward`／固定目标 `RemoteForward`／`DynamicForward` 数据通路；实现与验收范围见 [SSH 终端](ssh-terminal.md)。 |
+| config 导入安全矩阵 | **阻塞** | 既有 config JVM 套件不等于执行型配置、路径越界、外部变动、信任替换和秘密边界的最终批准矩阵；需先确认合同及相应实现。 |
+| Android Service／设备及当前 APK | **阻塞／尚未测试** | 本轮没有真实 Service／Looper、设备、安装或真实服务器／账号测试，也没有当前源码的完整 release APK 构建验证；设备操作需当次明确授权。`testSecretsFixtureReleaseUnitTest`、Flutter 测试、lint 和 `assembleRelease` 也没有本轮执行证据。公共库其他平台关卡见 [公共秘密库](app-authentication.md)。 |
+
+### JNI 夹具与独立命令的证据缺口
+
+`host-jni/run2-logs/inputs-before.sha256` 与 `inputs-after.sha256` 相同，共 157 项；466 项 release class 前后清单也相同，当前保存的 runner 类副本与 release classes 各有 466 项匹配该清单，测试 JNI 库实际摘要与记录的 `b1586b2cee775bce7fc9bd2a209bee253645dbd77fb2c6ebb022d7bfb2de915b` 一致。但 157 项中 156 项现在与保存路径一致，`SshFreshVaultRealJniTest.java` 的 run2 记录摘要是 `81f8beaefec0374b42a5e8d30b5058f11a26212e826dad8407b5df958a25a86c`，目前隔离副本为 `5fb0188cd6a1dcdbeda218f73a552a9af8f1a06d330309867cff6f3d83fe47ef`；将报告所附 JNI 补丁应用于原始文件重建出的内容摘要为 `c1cd31e4bd7a5f9b2660a092cc1a448351500bb91f6cd052247b4be9d2392102`，也不是 run2 输入。该补丁未包含报告所列 owner／shell 诊断代码。当前保留的 run2 测试 class 含 operation 和 `summary()` 检查字符串，但当时没有保存该测试 class 的独立摘要，不能以此恢复精确源码或证明运行后没有改变。
+
+此前 `host-jni/run1.log` 末尾为 `source inputs changed during the test`、`EXIT=1`；该运行目录的前后清单显示同一测试文件从 `c1cd31e4…` 变为 `3e6ba0ac…`。run2 清单自身前后一致，但其受测文件现已变为另一版本。这保留了“首轮失败、修改夹具、冻结后重跑”和“最终副本再次变化”的区别，不能用真实工作树的 302 项不变证明所有隔离夹具未变。
+
+恢复条件：优先取得 SHA-256 为 `81f8bea…` 的 run2 原始测试源码及相对原文件的完整补丁、独立四场的实际命令／退出码和 native begin／end／destroy 计数；同时确认最终夹具与运行期间身份。如果无法恢复，只能保留 runner 和结果行作为有限历史证据，后续由执行方在冻结完整产品／测试／构建输入的快照上验证缺失范围，不凭当前补丁倒推当时断言。
+
+### 中间失败与历史尝试
+
+- OpenCode 的 `jvm/targeted-1..3.log` 先后因缺原生构建输入、缺 `.dart_tool/package_config.json`、新增测试继承 final 类编译失败而退出 1；[targeted-4.log](../build/opencode-20261130T1120Z/jvm/targeted-4.log) 为 92 项中 `unknownOuterBeginDeniesNewLeaseUseButRetainsOriginalOwner` 和 `explicitlyUnstartedInvalidationDoesNotDenyLeaseAndAllowsSameSessionRetry` 失败、退出 1；修正夹具后 `targeted-5.log` 退出 0。报告称前者期望 `VAULT_LOCKED`、实际为 `VAULT_CHANGED`，后者是测试替身未标记 revoke 确认；失败轮的测试源码和详细断言值未随该日志保存，本次只能核对失败名称／行号／异常类型，不能独立判定迭代是否只修复夹具假设、排除产品问题或精确重现该轮。
+- 较早 `first-cancel-close-race` 的 `20261130T011211Z-att1` 并非本次 OpenCode 尝试：[原始失败日志](../build/codex-wont-do/20261127T062718Z-gpt-6-ssh-first-cancel-close-race/20261130T011211Z-att1/iteration/terminal-only.log) 为 32 项中 `factoryClosePublishingStopInCloseDoesNotDeadlockOrRepeatClose`、`closeAdmittedFirstDefersInitialStopAndSettlesOnce`、`unknownSharedInvalidationBeforeCancellationRetainsOwnerWithoutRetry`、`closeAdmittedFirstThenFailureAfterStopRetainsUnconfirmedOwner` 共 4 失败／退出 1，后续 `terminal-only-2.log` 退出 0，最终 terminal XML 为 32 项零失败。首次失败的测试源码未保存，386 项清单又缺当时 Gradle／wrapper／hako 输入；不能确认两轮断言变化、完整构建身份或精确重现首轮。原独立审核的 `changes_requested` 已保留，测试单现为 `queued` 用于补证，OpenCode 的 33 项不能代填该单的 attempt。
+- 两张历史 release／host JNI 单当前为 `approved`：后者接受的是 `8528b5a` 快照的日志更正；前者接受的是 APK 构建输入缺失的 `inconclusive` 补证，旧 JVM XML 仅限旧快照。`approved` 表示报告被接受，不代表旧 APK 身份、当前构建或项目通过。
+
+### 现有测试单和后续条件
+
+审核时共有 17 张测试单：5 张 `queued`、10 张 `blocked`、2 张 `approved`，无 `review_pending`。排队的分别是历史 close 竞态补证、真实 owner Stop 预算、跳板快照、库失效本地拒绝及 operation 取消；OpenCode 的独立结果没有作为任何测试单 attempt，owner 单虽然仍为 `queued`，上述独立尝试已暴露夹具阻塞。测试单的领取条件、原验收、既有 attempt 和审核决定均未修改。
+
+对 5 张排队单逐项比较现存 pinned 文件：owner、jump、vault 和 operation 单的最低固定输入目前匹配，但这不等于完整环境、授权和测试夹具已就绪；历史 close 单的 `SshSessionOwner.java`（固定 `fffd8ebd…`，当前 `06d9bed5…`）及 `SshTerminalSessionTest.java`（固定 `9893e360…`，当前 `3b28cd5e…`）已变化。该单的 `review_followup` 只要求补历史报告，不要求当前源码回到旧快照；若需要重新运行产品测试，须先按原单说明由 Codex 固定新基线，不得按旧固定值直接重跑。
+
+| 现有测试单 | 状态与已有尝试 | 目标、阻塞或恢复条件 |
+| --- | --- | --- |
+| [first-cancel-close-race](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-first-cancel-close-race.json) | `queued`；1 次 `inconclusive`，曾被 `changes_requested` | `SshTerminalSession`／`SshNativeSession` 的 close／STOP 精确排序；当前排队仅为补历史失败源码、构建身份和覆盖说明，两个固定输入与当前工作树不同。 |
+| [owner-stop-budget](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-owner-stop-budget.json) | `queued`；无单内 attempt，先前夹具阻塞已记录后重排 | 真实 `SshSessionOwner` 驱动 terminal／JNI 的预算与后续 Stop；OpenCode 独立尝试仍在夹具中失败，需先解决上述真实线程与 shell 前置条件。 |
+| [jump-stop-liveness](../test/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness.json) | `queued`；无单内 attempt | `SshSessionOwner.Cancellation` 监视器与 STOP 快照；OpenCode 有两个独立 JVM 场景，但不能代替该单的报告和审核。 |
+| [vault-unknown-local-denial](../test/codex-wont-do/20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial.json) | `queued`；无单内 attempt | `VaultSession`／`SshPublicFileLease` 的真实 lease 未知结果与本地准入；JVM 替身仅部分覆盖，JNI 夹具身份及详细边界待补。 |
+| [operation-cancel-unknown](../test/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown.json) | `queued`；无单内 attempt | `VaultOperation`／`AppSecrets` 的取消、登记和 JNI 调用计数；OpenCode JVM 局部结果与四条 JNI 结果行不等于该单完整验收。 |
+| [latest-host-jni-matrix](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-host-jni-matrix.json) | `approved`；2 次 attempt，第二次为日志更正且未重跑 | 接受的是 `8528b5a` 的历史 host JNI／合成 peer 更正，不证明当前源码或真实 owner。 |
+| [latest-release-regression](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-latest-release-regression.json) | `approved`；2 次 attempt，第二次 `inconclusive` 已接受 | 历史 1189 项 JVM 与 APK 构建；原 APK 的 native 构建输入身份缺失，报告被接受不等于 APK 验证通过。 |
+| [native-stop-inflight](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-native-stop-inflight.json) | `blocked`；无 attempt | `ssh_native_client.c` 准入后的 root／child 效果缺可控屏障；需审阅测试钩子方案并刷新固定输入。 |
+| [independent-revocation](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-independent-revocation.json) | `blocked`；无 attempt | `VaultSession`、lease／role、callback／session 和 operation 独立撤销需统一未知结果合同及实现。 |
+| [partial-create-chain-cleanup](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-partial-create-chain-cleanup.json) | `blocked`；无 attempt | 创建、attach、发布和多跳逆序清理的原 owner／回执合同及实现尚不完整。 |
+| [trust-write-stop-receipt](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-trust-write-stop-receipt.json) | `blocked`；无 attempt | 实际信任写入须与 STOP／mutation／operation 共同排序并处理不确定回执，不能只测回执确认。 |
+| [proxyjump-auth-modes](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-auth-modes.json) | `blocked`；无 attempt | `SshPasswordConnector` 逐跳当次密码、私钥／口令、KBI 和角色绑定先实现并审阅。 |
+| [proxyjump-first-trust-reconnect](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-first-trust-reconnect.json) | `blocked`；无 attempt | 产品 NEW／CHANGED 证明、审批、受控写入／不确定回执和关闭旧链后的新请求先实现。 |
+| [proxyjump-multihop-route](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-multihop-route.json) | `blocked`；无 attempt | 产品多跳路由、祖先失效、逐跳身份和逆序清理先实现。 |
+| [tcp-forwarding](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding.json) | `blocked`；无 attempt | 三类基础转发的数据通路、监听确认、失败策略和 Stop 回收先实现。 |
+| [config-import-security](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security.json) | `blocked`；无 attempt | 先确认最终安全矩阵、合同和适用实现，再验证执行型配置、路径、来源／信任变化与秘密边界。 |
+| [android-service-lifecycle](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-android-service-lifecycle.json) | `blocked`；无 attempt | 先获得当次设备、APK、测试／清理和合成服务授权，补齐专属资源锁及受测基线。 |
+
+阻塞单分别为 native 在途效果、独立撤销、创建期整链清理、信任写入回执、ProxyJump 三类能力、TCP 转发、config 导入安全及 Android Service。恢复条件依次为：实现并审阅缺失合同／产品路径，或为 native 准入后与 owner 线程增加可控测试屏障并冻结输入；明确 config 最终安全矩阵；Android 任务获得本轮目标 serial、APK、连接／安装／测试／清理及合成服务范围授权。后续还需分别检查公共库 API 级别、生物认证、真实进程死亡和非空混合恢复等既有开放关卡；本轮 JVM 不替代它们。
+
+本审核对 17 张测试单的 123 个 `resources.read` 路径做了存在性检查，对已有 attempt 中同时列出 `path`／SHA-256 的 47 条证据逐项核对，均存在且摘要匹配；这不替代对未列入记录或仅以目录引用的输入的核查。本轮只进行了文件、Git、JSON、源码／夹具差异、日志、XML、路径及 SHA-256 只读检查；没有运行产品测试、构建、设备或外部服务，也未创建测试单、提交、归档或修改产品代码。
+
+<a id="20261130-ssh-operation-cancel-ownership"></a>
+## 2026-11-30 SSH：独立 operation 取消的未知结果（实施时记录）
+
+以下为实现时记录；后续 OpenCode 局部测试及其证据缺口见[独立审核](#20261130-opencode-independent-review)。
+
+`VaultOperation.cancel()` 现在先在对象锁内发布 `cancelled`，因此自身 effect begin 抛错后既不会留下可继续使用的 operation，也不会在下一次 `cancel()` 重新进入同一 begin。已绑定的 shared effect begin／end 与精确附着的 lease 撤销在专用取消锁内各至多尝试一次；任一异常记录为未确认，保留原 lease 和 token，并让后续 `cancel()`／`retire()` 返回“未确认”且不再进入该 native 步骤。`retire()` 复用同一路径，但不执行自身 effect begin。
+
+`AppSecrets.cancelOperation()`／`retireOperation()` 仅在确认完成后移除登记；operation 清理、`cleanupInvalidatedContexts()`、`lock()` 及成功写入后的清理都会保留未确认项。这个本地状态不是 native 完成的证明：未知 begin 之后不会补发 end，全局 invalidation 计数可能仍非零；已经准入的 effect、已发出的 token／borrow 以及角色和整链清理都不由该门禁撤销。未确认 `retire()` 仍保留原 owner，但调用方目前只看到返回值而不收到异常，错误保存在 operation 内。[合同](../.trellis/spec/backend/ssh-vault-revocation-ownership.md)。
+
+本轮只做了静态复核和 Java 编译（`./hako bash -lc 'cd android && ./gradlew :app:compileDebugJavaWithJavac --console=plain'`，`BUILD SUCCESSFUL in 1m 13s`）；没有运行产品测试、lint、JNI、设备或网络操作，编译通过不代表运行时顺序已成立。[定向测试单](../test/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown.json)等待用户安排的执行方。原[视图本地拒绝测试单](../test/codex-wont-do/20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial.json)的 `VaultOperation.java` 固定摘要已随此源码变更刷新，目标、案例和验收不变。
+
 <a id="20261130-ssh-vault-local-denial"></a>
-## 2026-11-30 SSH：未知库失效后的文件视图本地拒绝（待测试）
+## 2026-11-30 SSH：未知库失效后的文件视图本地拒绝（实施时记录）
+
+以下为实现时记录；后续 OpenCode 局部测试及其证据缺口见[独立审核](#20261130-opencode-independent-review)。
 
 库的外层失效 begin／end 或附着的文件视图撤销结果未知时，`VaultSession` 对保留的原 `SshPublicFileLease` 发布单向本地拒绝。该视图后续的 `active()`、`nativeToken()`、`summary()` 检查拒绝新用；其自身 `revoke()`／`close()` 在未确认撤销时不再进入自己的 JNI，保留 token 和未确认状态。已确认撤销的视图可无 JNI 幂等返回；异常仍以原故障为首，已开始的外层失效仍要配对结束。通用 `Revocation` 的拒绝钩子默认不操作，实际效果依赖真实 lease 的实现。[合同](../.trellis/spec/backend/ssh-vault-revocation-ownership.md)。
 
-外层 checked `-1` 仍代表未开始：不设置本地拒绝，保留原 session 的重试路径；重试前独立持有原 lease 的调用仍可能见到它处于 active 状态。该值目前由测试钩子构造，不表示生产中已发生。此本地门禁不撤销此前交出的 token 或已有 native borrow；已通过检查的操作仍可能随后完成。`VaultOperation.cancel()` 可以先执行自己的 invalidation，再调用 lease，故不能据此声称独立 operation 的 JNI、角色或整链清理已受保护。
+外层 checked `-1` 仍代表未开始：不设置本地拒绝，保留原 session 的重试路径；重试前独立持有原 lease 的调用仍可能见到它处于 active 状态。该值目前由测试钩子构造，不表示生产中已发生。此本地门禁不撤销此前交出的 token 或已有 native borrow；已通过检查的操作仍可能随后完成。`VaultOperation.cancel()` 可以先执行自己的 invalidation，再调用 lease；其自身未知结果和登记保留已由[独立 operation 切片](#20261130-ssh-operation-cancel-ownership)处理，但仍不能据此声称独立 operation 的 JNI、角色或整链清理已受保护。
 
-源码进一步显示：`VaultOperation.cancel()` 在自身 begin 返回后才设置 `cancelled`；若 begin 抛错，后续调用可能重新进入该 JNI。不能只将 `cancelled` 提前置位作为完整修复，因为 `AppSecrets` 的部分登记清理还会按 `cancelled`、epoch 或期限移除 operation；需要同时保留未确认 owner 并梳理 `cancel()`／`retire()` 和其他清理入口的顺序。这是源码分析，尚未构造运行时复现。
+此前的源码显示：`VaultOperation.cancel()` 在自身 begin 返回后才设置 `cancelled`；若 begin 抛错，后续调用可能重新进入该 JNI。当前实现已先设置本地取消并以专用锁记录未知结果，不重复 begin／end 或 lease 撤销，同时保留未确认 operation；仍然没有证明全局 invalidation 计数或已准入效果已恢复。这是源码与静态复核结论，运行时顺序待执行方验证。
 
 本轮对两处生产源码做静态复核，未运行产品测试、构建、lint、设备或网络操作，历史测试结果不覆盖当前改动；用户安排的执行方可按[定向测试单](../test/codex-wont-do/20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial.json)验证真实 lease／host JNI、失败顺序及受控竞态。SSH 父任务仍为 `in_progress`。
 
 <a id="20261130-ssh-jump-stop-snapshot"></a>
-## 2026-11-30 SSH：跳板 STOP 存活快照不等待取消监视器（待测试）
+## 2026-11-30 SSH：跳板 STOP 存活快照不等待取消监视器（实施时记录）
+
+以下为实现时记录；后续 OpenCode JVM 结果见[独立审核](#20261130-opencode-independent-review)。
 
 `SshSessionOwner.Cancellation.cancel()` 在获取自己的监视器并等待 native invalidation 排空之前先发布共享 STOP。此前 `liveForJumpEffect()` 虽只读取原子 STOP，却也获取该监视器，可能在 STOP 已发布后仍等待排空。现改为直接读取同一 `AtomicInteger`，不等待该监视器；读取为 true 仅是时点快照，后续实际效果仍须经过原连接的 STOP CAS 和适用的 native generation／期限检查。[合同](../.trellis/spec/backend/ssh-native-stop-admission.md)。
 

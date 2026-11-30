@@ -1,0 +1,231 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "test_task",
+  "worker_instructions": "执行方先读 AGENTS.md、test/codex-wont-do/template.json、指定测试单与所列合同；按模板获取任务及资源锁、核对当前授权和源码、执行必要测试并追加证据，交独立 Codex 审核。保留用户现有测试改动。",
+  "task_id": "20261130T024900Z-gpt-6-ssh-operation-cancel-unknown",
+  "state": "queued",
+  "created_at_utc": "2026-11-30T02:49:00Z",
+  "creator": {
+    "agent": "codex",
+    "model": "gpt-6",
+    "model_precision": "family_only",
+    "start_timestamp_utc": "2026-11-30T02:49:00Z"
+  },
+  "request": {
+    "title": "独立 operation 取消的未知结果与 owner 保留",
+    "goal": "验证 VaultOperation.cancel()／retire() 在任何 native 清理前发布本地取消；自身 effect begin／end 与精确 lease 撤销失败时只保留未确认结果，后续调用不重复该 native 步骤，且登记项不被清理路径移除。",
+    "baseline": {
+      "git_head": "271025be72e0c6c6efae0d55b6eba04378d57960",
+      "dirty_worktree": true,
+      "pinned_files": [
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/VaultOperation.java",
+          "sha256": "be3ea9006f20aa422fd087e31ae6b71879b4f826005e66c1bbd13fe07d0717c9"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/AppSecrets.java",
+          "sha256": "c3e96eaea15d5fbe3511b1a2a1eb45dede692b436ae2ae6c2f5c56b51335f3a0"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/VaultSession.java",
+          "sha256": "098abc5b3114d3a21471bff39626628633b2842c8a7c1ebf4908905b35cd831f"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java",
+          "sha256": "59e828f8645e467fff0ee8e9616159cd3bdd492bec93c86fd6d9710c9c70ee07"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java",
+          "sha256": "3ccdaa7ad41d022ac13823c5a6919398737b1d8a31c01ef6260bc13e29f2c876"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/VaultOperationTest.java",
+          "sha256": "ef118cf73eb21a0bbf5d1cc293713e35cf4a29cec0db2776cf0726d558659ece"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/VaultSessionTest.java",
+          "sha256": "fede2a89551f2967613418e082e9589ad8beb41076a4b970111e35650c65f4e4"
+        },
+        {
+          "path": "android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java",
+          "sha256": "adf5173c257250a16f3d225bda6aa3118894aa8e4d5145021da1d3446ce8ca22"
+        },
+        {
+          "path": "android/app/src/test/cpp/ssh_fresh_vault_jni_test.c",
+          "sha256": "919a7220d1eac85d1178554ac72e0a5ea543564c999e0f2d61c99cbee0df6ef8"
+        },
+        {
+          "path": "android/ssh/host-jni-vault-chain-test.sh",
+          "sha256": "eea66b42b3039c0e620cce22a5588cf88016e8c637b8a800b92d6fae707ce7fd"
+        },
+        {
+          "path": "android/app/build.gradle",
+          "sha256": "41a2db98eff058b871f39b7a1d0b70dcecffab35526fefd47c7fa54b20280a6f"
+        },
+        {
+          "path": "android/gradlew",
+          "sha256": "51c3007925ce81a9698a63373a4cd3f62083a5a2f43d851a7671300974e07498"
+        },
+        {
+          "path": "hako",
+          "sha256": "0b484a967cbc31b705f4813fd39e7e8671054d264f81d7175cacd5172f5e6ab5"
+        },
+        {
+          "path": "hako-env.sh",
+          "sha256": "97ceb7ccc33eb4a16fba7ef1b49026d012afa30e6442ea1c0ca34b2170834138"
+        }
+      ],
+      "capture_policy": "固定文件是创建时的最低输入；创建方只做过静态复核和 debug Java 编译，未运行下列测试。执行方须在准备夹具前核对当前内容，并在执行前后记录工作树状态及完整相关输入的 SHA-256 清单；源码变化时如实标记结论范围。"
+    },
+    "resources": {
+      "read": [
+        {
+          "path": "design/agent-test-handoff.md",
+          "why": "锁与证据协议"
+        },
+        {
+          "path": "design/codex-test-management.md",
+          "why": "独立审核与结果范围"
+        },
+        {
+          "path": "design/verification.md",
+          "why": "本轮实现、编译结果及未验证限制"
+        },
+        {
+          "path": ".trellis/spec/backend/ssh-vault-revocation-ownership.md",
+          "why": "operation 取消、原 owner 与未知结果合同"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/VaultOperation.java",
+          "why": "被测 cancel／retire 状态机"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/AppSecrets.java",
+          "why": "登记移除与各清理入口"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java",
+          "why": "effect begin／end 与测试命名的 native 入口"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java",
+          "why": "精确 lease 与真实 native destroy"
+        },
+        {
+          "path": "android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java",
+          "why": "现有真实 JNI 与 fault hook 夹具"
+        },
+        {
+          "path": "android/app/src/test/cpp/ssh_fresh_vault_jni_test.c",
+          "why": "effect begin／end 故障注入及计数"
+        },
+        {
+          "path": "android/ssh/host-jni-vault-chain-test.sh",
+          "why": "真实 host 测试 JNI 构建与隔离执行入口"
+        }
+      ],
+      "environment": [
+        "本机离线 Gradle/JVM 与本机 host 测试 JNI；仅合成数据，不连接设备、真实账号、外部服务或联网下载。",
+        "未知 begin 可能保留全局 invalidator 计数并使后续 effect 准入失败；每个未知 begin 案例使用独立 JVM，不与需要正常准入的案例共享进程。",
+        "允许使用现有测试 fault hook 和反射启用 jump effect fence；不得把测试 hook 的异常当作生产 JNI 会自行产生的状态。"
+      ],
+      "allowed_writes": [
+        "build/codex-wont-do/<task_id>/<attempt_id>/ 下的专属 runner 副本、日志、清单和无秘密证据；记录原始与副本 diff。",
+        "现有 Gradle build/ 输出、host 编译所需专属临时目录及本地容器构建缓存；不清理其他尝试。",
+        "允许在 android/app/src/test/java/im/majo/ctos/VaultOperationTest.java、android/app/src/test/java/im/majo/ctos/VaultSessionTest.java、android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java 和 android/app/src/test/cpp/ssh_fresh_vault_jni_test.c 中追加测试专用夹具；保留全部既有测试和其他执行方的测试文件。不得修改产品源码或降低既有断言。"
+      ],
+      "exclusive_locks": [
+        "android-release-build",
+        "ssh-test-inputs"
+      ],
+      "secrets_policy": "仅使用合成测试数据；禁止记录真实凭据、私钥、令牌和用户数据。"
+    },
+    "dependencies": [],
+    "preconditions": [
+      "领取前核对固定输入；如需 release classes 和测试 JNI，离线生成并保存可追溯的来源与前后清单。",
+      "用专用取消锁或显式线程屏障构造并发 cancel，不用 sleep 或概率碰撞；如果无法可靠构造，如实标 blocked。",
+      "对需要真实 native 计数的案例使用隔离 JVM，并在每条日志中记录 begin／end／destroy 的实际调用次数和 invalidator 可用性。"
+    ],
+    "cases": [
+      {
+        "id": "C1-bound-begin-throws-before-native",
+        "exercise": "绑定 jumpEffect 的 operation，启用 fence 并令 effectInvalidateBegin 在进入 native 前抛 LinkageError；第一次 cancel 后再次 cancel。",
+        "pass": "cancel 前 cancelled 已为 true；begin 调用计数为 1 且未执行 end；返回未确认；原 lease 仍被撤销或明确保留；第二次 cancel 不再次进入 begin；登记项未被移除。"
+      },
+      {
+        "id": "C2-known-begin-end-throws",
+        "exercise": "令真实或受控 begin 成功，使 end 在 native end 前或后抛错；观察后续 cancel／retire。",
+        "pass": "begin 和 end 各只调用一次；失败记录为未确认；token／lease 保留且后续调用不重复 begin／end。"
+      },
+      {
+        "id": "C3-lease-revoke-throws",
+        "exercise": "使用计数 lease，使第一次 revoke 抛错；再次 cancel；再调用 retire。",
+        "pass": "revoke 只调用一次；operation 保持未确认且登记项保留；后续 cancel／retire 不再调用 revoke，也不声称完成。"
+      },
+      {
+        "id": "C4-confirmed-cleanup",
+        "exercise": "无 fence 或 begin／end 成功且 lease revoke 成功时 cancel；另测完成后的 retire。",
+        "pass": "返回确认；登记项被移除；lease 只撤销一次；重复调用保持幂等且不再进入 native。"
+      },
+      {
+        "id": "C5-prune-and-lock-retention",
+        "exercise": "制造未确认 operation 后触发新 operation 发布清理、cleanupInvalidatedContexts、lock 和成功写入后的清理路径。",
+        "pass": "未确认 operation 仍被保留；已确认或被消费的 operation 仍按原逻辑移除；不因此放宽 64 项上限或错误复用旧 operation。"
+      },
+      {
+        "id": "C6-real-jni-begin-end-and-lease",
+        "exercise": "在真实 host JNI 与真实 SshPublicFileLease 上重复 C1／C2／C3 的关键顺序，记录 begin／end／destroy 的真实计数和 token 状态。",
+        "pass": "未确认结果不重复真实 JNI；真实 token 按合同保留或仅在明确成功的 destroy 后清除；不把编译或 fake 结果等同于该案例。"
+      }
+    ],
+    "commands": [
+      {
+        "cwd": ".",
+        "argv": [
+          "bash",
+          "android/ssh/host-jni-vault-chain-test.sh",
+          "--output",
+          "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/<attempt_id>"
+        ],
+        "purpose": "构建并运行当前源码的真实 host 测试 JNI；执行方按需要裁剪或新增本单声明的测试场景。"
+      }
+    ],
+    "acceptance": [
+      "所有列出的案例均有实际命令、退出码、案例结果和可访问证据；C1、C2、C3 的未确认路径不得以异常被吞或第二次调用成功来判定。",
+      "C4 的确认路径必须证明登记移除和幂等；C5 的保留不得依赖 sleep，必须用可观察的 map／operation 状态或计数。",
+      "C6 必须区分真实 JNI 与 fake；不能把 Java 编译通过、历史 181 项或旧 host JNI 结果当作本单通过。",
+      "源码、测试夹具或输入漂移无法解释时标 inconclusive；失败、阻塞和不覆盖项照实保留。"
+    ],
+    "stop_conditions": [
+      "固定输入与当前工作树不符且无法解释时停止并标 inconclusive。",
+      "未知 begin 案例使同一 JVM 无法继续正常 effect 准入时，记录后改用新的隔离 JVM，不在污染进程中继续判定其他案例。",
+      "需要设备、真实账号或超出合成资源的操作时停止并标 blocked。"
+    ],
+    "codex_review": [
+      "核对执行者独立性、授权、允许写入范围、实际源码和产物身份、测试夹具 diff、命令退出码及案例计数。",
+      "逐项区分本地取消、未确认 begin／end、未确认 lease revoke、真实 token 保留和登记项保留；不接受以异常码或单次返回值推断完整清理。",
+      "不得将本单结果外推到 factory 内部 STOP、独立 role／callback、创建期或整链清理、Android Service 和设备。"
+    ]
+  },
+  "blockers": [],
+  "execution": {
+    "claim": null,
+    "attempts": []
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewed_at_utc": null,
+    "findings": [],
+    "decision_scope": null,
+    "decisions": []
+  },
+  "history": [
+    {
+      "at_utc": "2026-11-30T02:49:00Z",
+      "actor": "codex",
+      "event": "created",
+      "detail": "为独立 operation 取消的未知结果建立定向测试；Codex 仅做静态复核和 Java 编译，未运行产品测试。"
+    }
+  ]
+}

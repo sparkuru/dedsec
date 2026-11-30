@@ -23,7 +23,7 @@ general database. Use these guides for work below the Flutter presentation layer
 | [SSH ProxyJump Retained Transport](./ssh-proxyjump-retained-transport.md) | Deepest-first native jump promotion, exact retained descendant proofs, auth retirement and shared-owner limits |
 | [SSH View-borrow Ownership](./ssh-view-borrow-ownership.md) | Exclusive native claims and internal Java shared-lease owner; retryable release and linear-pointer limits |
 | [SSH Shared-view Cancellation](./ssh-shared-view-cancellation.md) | Shared lease cancellation, confirmed pre-begin retry, unknown invalidation and close/revoke ownership |
-| [Vault and SSH View Revocation](./ssh-vault-revocation-ownership.md) | Local key/epoch and real lease admission denial, checked native outcomes, exact owner retention and uncertain store receipts |
+| [Vault and SSH View Revocation](./ssh-vault-revocation-ownership.md) | Local key/epoch and real lease admission denial, checked native outcomes, operation cancel/retire retention, exact owner and uncertain store receipts |
 | [SSH Session Cancellation](./ssh-session-cancellation-ownership.md) | Per-session native cancellation, in-flight close joining and exact owner retention |
 | [SSH Trust Commit Acknowledgement](./ssh-trust-commit-ack.md) | NEW/CHANGED durable receipt, native confirmation, cancellation ordering and in-flight screen-lock result |
 | [SSH Terminal Output Cancellation](./ssh-terminal-output-cancellation.md) | Owner/generation-bound data and replay-snapshot admission versus cancellation; listener completion limits |

@@ -1,6 +1,6 @@
 # SSH 终端与 App 公共用户认证
 
-2026-11-30 当前进度：父任务仍为 `in_progress`。首次取消与在途关闭、跳板 STOP 快照以及库失效未知后的文件视图本地拒绝已实施并静态复核；专项测试等待用户安排的执行方，旧测试仅适用于各自的源码快照。独立 operation／工厂清理恢复、首次信任与重连、整链清理及完整父验收仍开放。实施顺序见[任务计划](implement.md)，实际验证与边界见[验证记录](../../../design/verification.md#20261130-ssh-vault-local-denial)。
+2026-11-30 当前进度：父任务仍为 `in_progress`。首次取消与在途关闭、跳板 STOP 快照、库失效未知后的文件视图本地拒绝以及独立 operation 取消的未知结果已实施。OpenCode 后续独立执行了 JVM 和 host JNI 测试；JVM 结果可核对，JNI 夹具身份和部分场景证据不足，具体范围以[审核](../../../design/verification.md#20261130-opencode-independent-review)为准。现有专项测试单的状态不因独立测试自动改变；factory 清理恢复、首次信任与重连、整链清理及完整父验收仍开放。实施顺序见[任务计划](implement.md)。
 
 2026-11-18：用户确认指定开发板上当前服务器驱动连接流程通过逻辑验收，并要求继续。沿 R10 推进自动提示内可选的密码与私钥口令保存及复用。完整父任务验收范围沿用下文。[用户反馈](../../../design/verification.md#20261118-ssh-server-driven-acceptance)。
 

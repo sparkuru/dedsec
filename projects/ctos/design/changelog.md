@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-11-30 SSH／公共秘密库测试结果审核
+
+- 独立核对 OpenCode 的 JVM XML、host JNI 日志与场景数量、工作树和夹具摘要、历史失败及 17 张现有测试单；记录 run2 测试源码无法匹配报告补丁或现存副本，以及单独 operation 日志缺退出码等证据不足。[结果与恢复条件](verification.md#20261130-opencode-independent-review)。
+- 更新 SSH 终端、ProxyJump、公共秘密库和接管说明，将真实 owner 预算夹具失败、native 在途屏障、真实写入及撤销、设备／安全矩阵等后续事项归入对应功能；原 SSH 父任务同步引用审核，仍为 `in_progress`。审核阶段未修改产品源码或测试单，也未运行产品测试、构建、设备操作或归档。
+
+## 2026-11-30 明确 Codex 测试交接适用范围
+
+- 测试交接仅针对 Codex 发起的测试；其他 agent 可按授权直接测试自己的工作，无须为此创建交接单、使用交接锁或等待 Codex 审核。接受具体 Codex 测试单的执行方仍按该单和模板参与交接。[流程与边界](agent-test-handoff.md)。
+- 明确交接锁只协调参与者，不保证其他 agent 的独立工作不会并发使用资源；Codex 根据证据核对源码、产物和环境，不能在并发影响无法确认时声称通过。本次修改为流程文档及模板说明，不改变现有测试单和历史结果。
+- 已检查模板 JSON、原有任务示例结构、相关引用目标和差异空白；未运行产品测试。
+
+## 2026-11-30 SSH：独立 operation 取消的未知结果
+
+- `VaultOperation.cancel()` 在任何 native 清理前发布本地取消，对自身跳板 effect begin／end 和精确 lease 撤销各至多尝试一次；任一步失败记录为未确认并保留原 owner，后续 `cancel()`／`retire()` 不重复该 native 调用。`retire()` 走同一路径但不执行自身 effect begin。
+- `AppSecrets` 只移除已确认完成的 operation；登记清理、锁定和成功写入后的清理保留未确认项。未知 begin 不补发 end，也不证明全局 invalidation 计数或已准入效果已恢复。[实现与限制](verification.md#20261130-ssh-operation-cancel-ownership)。
+- 本轮完成 Java 编译（`:app:compileDebugJavaWithJavac`，BUILD SUCCESSFUL）；未运行产品测试、lint 或设备验证，专项测试等待执行方。
+
 ## 2026-11-30 SSH：库失效未知后的视图本地拒绝
 
 - 外层失效或附着撤销结果未知时，原真实文件视图拒绝后续 Java 新用并保留未确认 token；明确未开始的外层 `-1` 保持同一 session 的重试。独立 operation JNI、先前准入的动作与 native borrow 仍需分别处理。[实现与边界](verification.md#20261130-ssh-vault-local-denial)。

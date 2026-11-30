@@ -1,8 +1,14 @@
 # ctOS 信息入口
 
-2026-11-30：SSH 库失效结果未知时，原真实文件视图拒绝 Java 侧新用并保留未确认 token；实现静态复核，定向测试待执行。[范围和限制](verification.md#20261130-ssh-vault-local-denial)。
+2026-11-30：独立审核了 [OpenCode SSH／公共秘密库测试报告](20261130T032707Z-opencode-test-report.md)。全量 JVM 70 套／1206 项的最终结果及 host JNI runner 的 97 个默认 mode／124 个隔离场景和退出码可核对；JNI 的运行时测试源码与保存的补丁、副本均不一致，具体新增断言和四个单独场景的完整通过证据不足。真实 owner Stop 预算尝试受夹具失败阻塞，根因尚未确定。中间失败、完整范围与后续恢复条件见[独立审核](verification.md#20261130-opencode-independent-review)。
 
-2026-11-30：SSH 跳板 STOP 存活快照移除 Cancellation 监视器等待，已做独立源码复核；运行时测试待执行。[实现和边界](verification.md#20261130-ssh-jump-stop-snapshot)。
+2026-11-30：测试交接仅针对 Codex 发起的测试；其他 agent 可按授权直接测试自己的工作，接受具体 Codex 测试单时按该单参与。[适用范围与并发边界](agent-test-handoff.md)。
+
+2026-11-30 实施时：SSH 独立 operation 取消先发布本地拒绝，再至多一次执行自身 effect begin／end 和精确 lease 撤销；未知结果保留 owner 与登记项。当时仅静态复核和 Java 编译通过；后续局部测试见上方审核。[实施记录](verification.md#20261130-ssh-operation-cancel-ownership)。
+
+2026-11-30 实施时：SSH 库失效结果未知时，原真实文件视图拒绝 Java 侧新用并保留未确认 token；当时只做实现静态复核，后续局部测试见上方审核。[实施记录](verification.md#20261130-ssh-vault-local-denial)。
+
+2026-11-30 实施时：SSH 跳板 STOP 存活快照移除 Cancellation 监视器等待，已做独立源码复核；后续 JVM 测试见上方审核。[实施记录](verification.md#20261130-ssh-jump-stop-snapshot)。
 
 2026-11-30：独立审核执行方的新 JVM 竞态测试和两份历史补证；181 项最终 XML 可核对，报告仍需说明中间失败及未覆盖边界。[审核结果](verification.md#20261130-ssh-handoff-review)／[工厂关闭恢复研究](ssh-factory-close-recovery.md)。
 
@@ -696,7 +702,7 @@ NEWKEYS proof 及完整 SSH 仍开放，task 保持 `in_progress`/未完成。
 | [App 统一秘密库与公共认证](app-authentication.md) | 先行底座：主口令、加密库/会话/设置/设备快捷/备份/隐私配套；2026-10-12 恢复推进，API30凭证快捷实测通过，保留 in_progress/其余待测关卡，TOTP 与 SSH 共同依赖 |
 | [SSH 终端规划](ssh-terminal.md) | APK 内客户端、OpenSSH config/一键连接和统一秘密库接入；in_progress，managed AppSecrets known_hosts CAS provider、production native C caller、native-owned session/view handle、合成 JNI lifecycle 与 bounded step error gate 已接入，完整 SSH 仍开放 |
 | [SSH 终端接管档案](handoff-ssh-terminal-client.md) | 下一 session 的当前提交、证据、授权边界、阻塞与可执行接管步骤 |
-| [Agent 间测试交接](agent-test-handoff.md) | 文件式测试单、执行与独立审核职责、证据和协作协议 |
+| [Codex 测试交接](agent-test-handoff.md) | Codex 发起的文件式测试单、执行与独立审核职责、证据和协作协议；其他 agent 的独立测试不要求交接 |
 | [Codex 测试分发与成果使用](codex-test-management.md) | 测试需求编排、领取协调、报告审核、结果复用和项目状态更新 |
 | [第三方 Authenticator](authenticator.md) | 离线 SHA1/6位/30秒 TOTP、工作台入口与公共秘密库；修复版已安装当前开发板，本轮非copy隔离自动验收完成，账号及未测平台关卡保留 |
 | [兼容性](compatibility.md) | 设备差异、已验证范围与未验证项 |

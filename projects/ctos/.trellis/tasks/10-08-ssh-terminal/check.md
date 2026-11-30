@@ -1,5 +1,13 @@
 # 初步规划检查
 
+## 2026-11-30 OpenCode 独立测试审核（父任务进行中）
+
+OpenCode 的 70 套／1206 项 JVM 最终 XML 可核对；host JNI runner 的退出码和场景数量可核对，但受测测试源码与保存的补丁／副本不一致，四个独立 operation 场景缺各自完整命令、退出码和调用计数。真实 owner 预算尝试在夹具阶段失败。详细证据、历史失败和未覆盖范围以[独立审核](../../../design/verification.md#20261130-opencode-independent-review)为准；以下实施时检查点不代表最新完整测试状态。
+
+## 2026-11-30 独立 operation 取消的未知结果（静态复核与编译）
+
+复核范围为 `VaultOperation.cancel()`／`retire()` 的状态机，以及 `AppSecrets` 的登记移除、清理、锁定和成功写入路径。取消先发布本地拒绝；自身 effect begin／end 与精确 lease 撤销至多尝试一次，未知结果保留 owner 与登记项。只运行了 `:app:compileDebugJavaWithJavac`（`BUILD SUCCESSFUL`），未运行产品测试、lint、JNI、设备或网络操作；运行时顺序由执行方按[专项测试单](../../../test/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown.json)验证，见[范围](../../../design/verification.md#20261130-ssh-operation-cancel-ownership)。
+
 ## 2026-11-30 库失效未知后的视图本地拒绝（静态复核）
 
 源码静态复核范围为 `VaultSession` 和 `SshPublicFileLease` 的失败、重试与本地拒绝；产品测试、构建、lint、设备和网络操作均未执行。运行时效果由执行方的专项测试验证，既有测试不覆盖新改动。[范围](../../../design/verification.md#20261130-ssh-vault-local-denial)。

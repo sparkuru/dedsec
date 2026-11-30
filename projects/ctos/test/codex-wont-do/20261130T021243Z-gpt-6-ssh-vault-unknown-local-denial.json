@@ -28,7 +28,7 @@
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/VaultOperation.java",
-          "sha256": "e5c0cc0b7f633f4d06eae6106e5f4e644a7b4a3e6c1842df7435829b8f966c28"
+          "sha256": "be3ea9006f20aa422fd087e31ae6b71879b4f826005e66c1bbd13fe07d0717c9"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java",
@@ -207,6 +207,12 @@
       "actor": "codex",
       "event": "created",
       "detail": "为库失效未知时真实 lease 的本地拒绝建立定向测试交接；Codex 未执行产品测试。"
+    },
+    {
+      "at_utc": "2026-11-30T10:45:00Z",
+      "actor": "codex",
+      "event": "baseline_refreshed",
+      "detail": "独立 operation 取消的未知结果变更了 VaultOperation.java；为尚未执行的任务刷新该固定摘要，目标、案例、验收和允许写入范围不变。"
     }
   ]
 }

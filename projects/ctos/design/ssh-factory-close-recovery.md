@@ -1,6 +1,8 @@
 # SSH 工厂关闭后的安全恢复研究
 
-状态：2026-11-30 源码研究，**未实现、未运行专项测试**。本页接续 [SSH 接管档案](handoff-ssh-terminal-client.md) 和 [首次取消与关闭的当前实现](verification.md#20261127-ssh-first-cancel-close)，不改变已有关闭或取消合同。
+状态：2026-11-30 源码研究，**安全恢复未实现，真实工厂恢复专项未验证**。本页接续 [SSH 接管档案](handoff-ssh-terminal-client.md) 和 [首次取消与关闭的当前实现](verification.md#20261127-ssh-first-cancel-close)，不改变已有关闭或取消合同。
+
+后续 OpenCode 的 terminal JVM 测试增加了 fake Port 的迟到 Stop 场景；另一次历史 fake 夹具先有 4 项失败，最终 32 项通过但首次失败时的测试源码缺失。两者都没有构造真实 `SshPasswordConnector.close()` 的取消回调、可恢复的精确资源回执或 completion CAS 两侧竞争，不能证明本页方案或关闭该问题。[独立审核](verification.md#20261130-opencode-independent-review)。
 
 ## 当前问题
 

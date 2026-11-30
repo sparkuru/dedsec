@@ -1,5 +1,15 @@
 # App 统一秘密库与公共认证规划
 
+## 2026-11-30 SSH 文件视图与 operation 测试后的待办
+
+当前 `VaultSession`／`SshPublicFileLease` 的合同是在外层失效结果未知时拒绝原视图的新 Java 使用，保留尚未确认的精确 owner／token；checked `-1` 的明确未开始分支可由同一 session 重试。OpenCode 的两个新增 JVM 测试使用 fake invalidation 和 fake lease，能说明该夹具中的局部顺序，不能替代真实 lease 的完整 JNI 结果；`-1` 是测试故障钩子构造，不能推定现有生产 JNI 会返回它。[审核和原始证据](verification.md#20261130-opencode-independent-review)。
+
+`VaultOperation.cancel()`／`retire()` 在 JVM 的计数替身上有未知 begin、lease 撤销失败、确认幂等及 lock／prune 保留登记的局部结果。四条独立 host JNI 结果行虽存在，但 runner 的受测测试源码与保留补丁、副本的摘要均不匹配；这些单独日志也缺命令／退出码和完整 begin／end／destroy 计数，不能独立确认每条结果与 runner 夹具的关联。先按[恢复条件](verification.md#20261130-opencode-independent-review)补证，不能把这些行视为完整通过。未知 begin 不补发 end，也不证明全局 invalidator 已恢复；已发出的 token、先前准入效果和已有 native borrow 的排空／物理释放不由 Java 本地拒绝证明。
+
+后续验证应冻结真实产品源码、完整测试夹具和 native／Gradle 输入，以隔离 JVM 和确定性屏障分别检查外层 begin／end 的前后未知、原真实 lease 的 `active()`／`nativeToken()`／`summary()`／`revoke()`／`close()`、checked 未开始的同 session 重试、附着撤销与外层结束同时异常、门禁发布前已准入的调用以及原 owner／token 保留。operation 还需覆盖并发 cancel／retire、各 native begin／end 前后故障与精确调用计数，以及新请求发布、成功写入和 lock／prune 所有登记清理路径；已确认步骤与未知步骤不得混为一谈。独立 role／callback／session／vault 撤销和创建期整链清理仍需先完成统一合同及实现。
+
+公共底座原有 API 级别、系统生物认证、真实进程死亡、跨设备及非空混合 SSH／TOTP 恢复等关卡，仍需按既有任务和对应平台证据逐项核证；本次 SSH 局部 JVM 结果不构成底座验收，也不覆盖 Android 存储故障或真实用户库。
+
 2026-10-26：[Android真实界面验收](verification.md#20261026-password-android)通过：实际
 创建共享秘密库、受保护SSH表单输入、完整主机指纹确认、密码认证及终端输出。敏感表单
 的原生FLAG_SECURE与成功交接后的释放均有实际断言；bridge首次NEW保存与KNOWN重连

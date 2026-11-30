@@ -1,8 +1,12 @@
 # ctOS 产品与实施规划
 
-2026-11-30：SSH 库失效未知时增加原文件视图的本地拒绝；不覆盖独立 operation JNI 或已准入 native 动作，定向测试待执行。[范围](verification.md#20261130-ssh-vault-local-denial)。
+2026-11-30：OpenCode 的全量 JVM 结果和 host JNI runner 退出／计数已核对，但后者受测夹具源码留存不完整，四个独立 operation 场景缺逐项退出码和完整调用计数。真实 owner 预算被夹具失败阻塞，native 在途效果、独立撤销、信任写入、ProxyJump 和 TCP 转发的剩余路径、config 安全矩阵及 Android 生命周期继续开放。后续按[证据审核与恢复条件](verification.md#20261130-opencode-independent-review)执行；既有测试单状态及父任务状态不因独立报告自动改变。
 
-2026-11-30：SSH 跳板 STOP 存活快照已改为直接读取原子状态，取消排空期间不再等待同一个 Cancellation 监视器；仅完成静态复核，定向测试待执行。[范围和限制](verification.md#20261130-ssh-jump-stop-snapshot)。
+2026-11-30 实施时：SSH 独立 operation 的取消改为先发布本地拒绝，再至多一次执行自身 effect begin／end 和精确 lease 撤销；未知结果保留 owner 与登记项，不重复 native 调用。当时仅完成静态复核和 Java 编译；后续局部测试见上方审核。[范围与限制](verification.md#20261130-ssh-operation-cancel-ownership)。
+
+2026-11-30 实施时：SSH 库失效未知时增加原文件视图的本地拒绝；不覆盖独立 operation JNI 或已准入 native 动作，后续局部测试见上方审核。[范围](verification.md#20261130-ssh-vault-local-denial)。
+
+2026-11-30 实施时：SSH 跳板 STOP 存活快照已改为直接读取原子状态，取消排空期间不再等待同一个 Cancellation 监视器；当时仅完成静态复核，后续 JVM 测试见上方审核。[范围和限制](verification.md#20261130-ssh-jump-stop-snapshot)。
 
 2026-11-30：SSH 父任务的 181 项定向 JVM 最终结果可核对，但新增竞态测试报告仍需补充中间失败、输入身份和未覆盖范围；历史 host JNI 与 release 补证分别按其范围接受。[审核结果](verification.md#20261130-ssh-handoff-review)／[工厂关闭恢复研究](ssh-factory-close-recovery.md)。
 

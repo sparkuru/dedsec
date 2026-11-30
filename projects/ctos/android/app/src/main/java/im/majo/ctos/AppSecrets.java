@@ -1108,7 +1108,7 @@ final class AppSecrets {
         } finally { VaultCodec.wipe(plaintext); }
     }
 
-    synchronized void lock() { session.lock(); cancelPreview(); operations.clear(); }
+    synchronized void lock() { session.lock(); cancelPreview(); operations.values().removeIf(o -> !o.cleanupUnconfirmed()); }
 
     /** Retire only the preview observed by this session lock, even if revocation is unconfirmed. */
     void lockForUncertainSshResult() {
@@ -1143,7 +1143,8 @@ final class AppSecrets {
             synchronized (session) {
                 long currentEpoch = session.cleanupEpoch();
                 if (!session.invalidationUnconfirmed())
-                    operations.values().removeIf(operation -> operation.epoch != currentEpoch);
+                    operations.values().removeIf(operation -> operation.epoch != currentEpoch
+                            && !operation.cleanupUnconfirmed());
                 retirePreview = pending != null && (pending.epoch != currentEpoch || now >= pending.deadline);
             }
             if (retirePreview && preview == pending) cancelPreview();
@@ -1336,8 +1337,9 @@ final class AppSecrets {
                     checkTotpRead(work);
                     unchangedTotpRead(work);
                     checkTotpRead(work);
-                    operations.values().removeIf(o -> o.consumed || o.cancelled || o.epoch != context.epoch
-                            || clock.now() >= o.deadline);
+                    operations.values().removeIf(o -> !o.cleanupUnconfirmed()
+                            && (o.consumed || o.cancelled || o.epoch != context.epoch
+                            || clock.now() >= o.deadline));
                     if (operations.size() >= 64) throw new VaultException("BUSY", "Too many secret operations");
                     context.guard.publish(() -> {
                         synchronized (publicationLock) { synchronized (session) {
@@ -1538,8 +1540,9 @@ final class AppSecrets {
                     synchronized (publicationLock) { synchronized (session) {
                         checkTotpMutationMetadata(context, work.revision, work.mixed);
                         if (context.origin.handedOff) throw denied();
-                        operations.values().removeIf(o -> o.consumed || o.cancelled || o.epoch != context.origin.epoch
-                                || clock.now() >= o.deadline);
+                        operations.values().removeIf(o -> !o.cleanupUnconfirmed()
+                                && (o.consumed || o.cancelled || o.epoch != context.origin.epoch
+                                || clock.now() >= o.deadline));
                         context.issued = result; registerOperation(result);
                     } }
                 });
@@ -1596,7 +1599,7 @@ final class AppSecrets {
                             try {
                                 unchangedTotpMutation(work); checkTotpMutation(work); guard.check();
                                 commitEncoded(encoded, quick, boundGuard(guard, () -> checkTotpMutation(work)));
-                                operations.clear(); cancelPreview(); session.unlockIfEpoch(operation.epoch, verified.key);
+                                operations.values().removeIf(o -> !o.cleanupUnconfirmed()); cancelPreview(); session.unlockIfEpoch(operation.epoch, verified.key);
                             } finally { VaultCodec.wipe(quick); }
                         }
                     } finally { VaultCodec.wipe(encoded); }
@@ -1935,8 +1938,9 @@ final class AppSecrets {
                     authorization.check();
                     synchronized (publicationLock) { synchronized (session) {
                         checkSshEntryMutationMetadata(work);
-                        operations.values().removeIf(o -> o.consumed || o.cancelled || o.epoch != context.epoch
-                                || clock.now() >= o.deadline);
+                        operations.values().removeIf(o -> !o.cleanupUnconfirmed()
+                                && (o.consumed || o.cancelled || o.epoch != context.epoch
+                                || clock.now() >= o.deadline));
                         context.issued = result;
                         registerOperation(result);
                     } }
@@ -1983,7 +1987,7 @@ final class AppSecrets {
                                 commitEncoded(encoded, quick, boundGuard(guard, () -> checkSshEntryMutation(work)));
                                 // commitEncoded advanced our revision. No stale-snapshot check after
                                 // this durable claim: late cancellation is the caller's uncertain path.
-                                operations.clear();
+                                operations.values().removeIf(o -> !o.cleanupUnconfirmed());
                                 cancelPreview();
                                 session.unlockIfEpoch(operation.epoch, verified.key);
                             } finally { VaultCodec.wipe(quick); }
@@ -2202,8 +2206,9 @@ final class AppSecrets {
                     authorization.check(); proposal.requireOpen();
                     synchronized (publicationLock) { synchronized (session) {
                         checkSshTrustMetadata(work, false);
-                        operations.values().removeIf(o -> o.consumed || o.cancelled || o.epoch != context.epoch
-                                || clock.now() >= o.deadline);
+                        operations.values().removeIf(o -> !o.cleanupUnconfirmed()
+                                && (o.consumed || o.cancelled || o.epoch != context.epoch
+                                || clock.now() >= o.deadline));
                         context.issued = result;
                         registerOperation(result);
                     } }
@@ -2250,7 +2255,7 @@ final class AppSecrets {
                                 checkSshTrustWork(work, true); guard.check();
                                 synchronized (session) {
                                     checkSshTrustMetadata(work, true);
-                                    operations.clear(); cancelPreview();
+                                    operations.values().removeIf(o -> !o.cleanupUnconfirmed()); cancelPreview();
                                     if (work.continuation == null) {
                                         if (!session.unlockIfEpoch(operation.epoch, verified.key))
                                             throw new VaultException("VAULT_CHANGED", "The trust session changed");
@@ -2482,8 +2487,9 @@ final class AppSecrets {
                                 checkBundleWork(work, proposal, null, approval);
                                 unchangedBundle(work);
                                 checkBundleWork(work, proposal, null, approval);
-                                operations.values().removeIf(o -> o.consumed || o.cancelled
-                                        || o.epoch != session.epoch() || clock.now() >= o.deadline);
+                                operations.values().removeIf(o -> !o.cleanupUnconfirmed()
+                                        && (o.consumed || o.cancelled
+                                        || o.epoch != session.epoch() || clock.now() >= o.deadline));
                                 if (operations.size() >= 64) throw new VaultException("BUSY", "Too many secret operations");
                                 context.guard.publish(() -> {
                                     synchronized (publicationLock) { synchronized (session) {
@@ -2538,7 +2544,7 @@ final class AppSecrets {
                                     // check metadata only; reopening it here can discard that write.
                                     checkBundleWork(work, proposal, operation, () -> { });
                                 }));
-                                operations.clear();
+                                operations.values().removeIf(o -> !o.cleanupUnconfirmed());
                                 cancelPreview();
                                 session.unlockIfEpoch(operation.epoch, verified.key);
                             } finally { VaultCodec.wipe(quick); }
@@ -2832,8 +2838,9 @@ final class AppSecrets {
                 context.guard.publish(() -> {
                     synchronized (publicationLock) { synchronized (session) {
                         checkSshSecretMetadata(work);
-                        operations.values().removeIf(o -> o.consumed || o.cancelled || o.epoch != context.epoch
-                                || clock.now() >= o.deadline);
+                        operations.values().removeIf(o -> !o.cleanupUnconfirmed()
+                                && (o.consumed || o.cancelled || o.epoch != context.epoch
+                                || clock.now() >= o.deadline));
                         if (operations.size() >= 64) throw new VaultException("BUSY", "Too many secret operations");
                         context.issued = result;
                         registerOperation(result);
@@ -3085,8 +3092,9 @@ final class AppSecrets {
                     checkSshPublicRead(work);
                     unchangedSshPublicRead(work);
                     checkSshPublicRead(work);
-                    operations.values().removeIf(o -> o.consumed || o.cancelled || o.epoch != context.epoch
-                            || clock.now() >= o.deadline);
+                    operations.values().removeIf(o -> !o.cleanupUnconfirmed()
+                            && (o.consumed || o.cancelled || o.epoch != context.epoch
+                            || clock.now() >= o.deadline));
                     if (operations.size() >= 64) throw new VaultException("BUSY", "Too many secret operations");
                     context.guard.publish(() -> {
                         synchronized (publicationLock) { synchronized (session) {
@@ -3343,14 +3351,16 @@ final class AppSecrets {
 
     void cancelOperation(VaultOperation operation) {
         if (operation == null) return;
-        operation.cancel();
-        if (operations.get(operation.requestId) == operation) operations.remove(operation.requestId);
+        boolean confirmed = operation.cancel();
+        if (confirmed && operations.get(operation.requestId) == operation)
+            operations.remove(operation.requestId);
     }
 
     void retireOperation(VaultOperation operation) {
         if (operation == null) return;
-        operation.retire();
-        if (operations.get(operation.requestId) == operation) operations.remove(operation.requestId);
+        boolean confirmed = operation.retire();
+        if (confirmed && operations.get(operation.requestId) == operation)
+            operations.remove(operation.requestId);
     }
 
     private static VaultManifest.Entry findEntry(VaultManifest manifest, String id, VaultManifest.EntryType type)
@@ -3441,7 +3451,7 @@ final class AppSecrets {
             if (error.code.equals("VAULT_COMMIT_UNCERTAIN")) {
                 try {
                     session.lock();
-                    operations.clear();
+                    operations.values().removeIf(o -> !o.cleanupUnconfirmed());
                 } catch (Throwable cleanup) { error.addSuppressed(cleanup); }
                 // Preview material is independent of native revocation and can always be retired.
                 try { cancelPreview(); }
