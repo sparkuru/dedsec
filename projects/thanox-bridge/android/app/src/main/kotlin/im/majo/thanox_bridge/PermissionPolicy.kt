@@ -103,12 +103,12 @@ internal object PermissionPolicy {
 
     fun validateOperation(
         permission: String?,
-        declared: Set<String>,
+        requestedPermissions: Set<String>,
         info: OperationInfo,
         mode: String,
         verifiedStates: Set<String>,
     ) {
-        require(permission == null || permission in declared) { "此应用未声明该权限" }
+        require(permission == null || permission in requestedPermissions) { "Android 未报告此应用请求该权限" }
         require(mode in allowedStates(info, verifiedStates)) { "该状态尚未验证或当前权限不支持" }
     }
 }

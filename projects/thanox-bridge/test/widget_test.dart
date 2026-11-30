@@ -225,7 +225,7 @@ void main() {
     await tester.tap(find.text('查询目标'));
     await tester.pumpAndSettle();
     expect(methods, ['findApp', 'getAppDetails']);
-    expect(find.text('Android 声明权限'), findsOneWidget);
+    expect(find.text('Android 记录的权限'), findsOneWidget);
   });
 
   testWidgets('an initial exact lookup cannot replace a newer query', (
@@ -365,7 +365,7 @@ void main() {
     expect(find.text('身份测试目标'), findsOneWidget);
     await tester.tap(find.text('身份测试目标'));
     await tester.pumpAndSettle();
-    expect(find.text('Android 声明权限'), findsOneWidget);
+    expect(find.text('Android 记录的权限'), findsOneWidget);
   });
 
   testWidgets('exact lookup remains visible alongside partial matches', (
@@ -643,31 +643,61 @@ void main() {
     },
   );
 
-  testWidgets('permission details fit a narrow screen with large text', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(375, 812);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-      tester.platformDispatcher.clearTextScaleFactorTestValue();
-    });
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          if (call.method == 'listApps') return catalog([app()]);
-          expect(call.method, 'getAppDetails');
-          return details(serviceError: '服务未连接');
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'permission details fit a narrow screen with large text in $brightness',
+      (tester) async {
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          tester.platformDispatcher.clearTextScaleFactorTestValue();
+          tester.platformDispatcher.clearPlatformBrightnessTestValue();
         });
-    await openDetails(tester);
-    expect(find.text('Android 声明权限'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'listApps') return catalog([app()]);
+              expect(call.method, 'getAppDetails');
+              return details(serviceError: '服务未连接');
+            });
+        await openDetails(tester);
+        await revealDetail(tester, find.text('Android 记录的权限'));
+        expect(find.text('Android 记录的权限'), findsOneWidget);
+        final explanation = find.textContaining('系统可能补充兼容性权限');
+        await revealDetail(tester, explanation);
+        expect(explanation, findsOneWidget);
+        expect(find.textContaining('实际使用还可能受 AppOps 等限制'), findsOneWidget);
+        expect(Theme.of(tester.element(explanation)).brightness, brightness);
+        await tester.ensureVisible(explanation);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(explanation).top, greaterThanOrEqualTo(0));
+        expect(tester.getRect(explanation).bottom, lessThanOrEqualTo(812));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('Android permissions remain visible without Thanox', (
     tester,
   ) async {
+    final reportedDetails = details(serviceError: '服务未连接')
+      ..['permissions'] = [
+        {
+          'name': 'android.permission.ACCESS_FINE_LOCATION',
+          'label': '精确位置',
+          'granted': true,
+          'protection': 'dangerous',
+        },
+        {
+          'name': 'android.permission.ACCESS_COARSE_LOCATION',
+          'label': '大致位置',
+          'granted': false,
+          'protection': 'dangerous',
+        },
+      ];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           if (call.method == 'listApps') return catalog([app()]);
@@ -677,15 +707,39 @@ void main() {
             'userId': 0,
             'uid': 10123,
           });
-          return details(serviceError: '服务未连接');
+          return reportedDetails;
         });
     await openDetails(tester);
-    expect(find.text('Android 声明权限'), findsOneWidget);
-    expect(find.text('相机'), findsOneWidget);
+    expect(find.text('Android 记录的权限'), findsOneWidget);
     expect(find.text('Thanox 不可用：服务未连接'), findsOneWidget);
+    expect(find.textContaining('系统可能补充兼容性权限'), findsOneWidget);
+    expect(find.textContaining('实际使用还可能受 AppOps 等限制'), findsOneWidget);
+    await revealDetail(tester, find.text('精确位置'));
+    expect(find.textContaining('ACCESS_FINE_LOCATION\n已授予'), findsOneWidget);
+    await revealDetail(tester, find.text('大致位置'));
+    expect(find.textContaining('ACCESS_COARSE_LOCATION\n未授予'), findsOneWidget);
     await revealDetail(tester, find.text('Thanox AppOps'));
     expect(find.text('Thanox AppOps'), findsOneWidget);
     expect(find.byKey(const ValueKey('op-26-change')), findsNothing);
+  });
+
+  testWidgets('an empty Android permission result is described neutrally', (
+    tester,
+  ) async {
+    final emptyDetails = details()
+      ..['permissions'] = <Object?>[]
+      ..['ops'] = <Object?>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'listApps') return catalog([app()]);
+          expect(call.method, 'getAppDetails');
+          return emptyDetails;
+        });
+    await openDetails(tester);
+    expect(find.text('Android 记录的权限'), findsOneWidget);
+    await revealDetail(tester, find.text('Android 未报告此应用请求的权限。'));
+    expect(find.text('Android 未报告此应用请求的权限。'), findsOneWidget);
+    expect(find.text('此应用没有声明权限。'), findsNothing);
   });
 
   testWidgets('a stale identity error prevents editing', (tester) async {

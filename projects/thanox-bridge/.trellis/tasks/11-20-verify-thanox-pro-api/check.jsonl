@@ -70,3 +70,6 @@
 {"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/canary/LocationCanaryActivity.java", "reason": "Location probe caller restriction verification"}
 {"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/location-probe/initial-probe.patch", "reason": "Reconstruct probe used for earlier location observations"}
 {"file": "android/app/src/test/kotlin/im/majo/thanox_bridge/PermissionPolicyTest.kt", "reason": "Location read-only policy regression"}
+{"file": "lib/main.dart", "reason": "Permission-list provenance presentation"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "Flutter layer guidance index"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/permission-provenance-20261130.md", "reason": "Android permission-list provenance and board verification"}

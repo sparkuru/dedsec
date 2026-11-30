@@ -10,7 +10,7 @@ The first permission bridge checks the Android and Thanox versions and Binder de
 
 ## Identity and permissions
 
-Identify an app by package and Android user/profile, not package name alone; retain UID and effective identity where relevant. Permission enumeration and changes must distinguish declared/runtime permissions, AppOps and other platform controls rather than treating their state names as interchangeable. Determine actual availability per Android/ROM/Thanox version; list unsupported operations separately.
+Identify an app by package and Android user/profile, not package name alone; retain UID and effective identity where relevant. Permission enumeration and changes must distinguish Android-reported requested permissions and grant flags, AppOps and other platform controls rather than treating their state names as interchangeable. Determine actual availability per Android/ROM/Thanox version; list unsupported operations separately.
 
 Root does not by itself prove that a probe has the target app's UID, SELinux domain, process context, attribution or effective permission. For each supported access test, establish the actual execution identity and observable action, compare expected and observed outcomes, and report unsupported, denied or inconclusive conditions. Do not equate a successful Root action, permission flag, mock or `checkSelfPermission` result with proof that the target application can exercise the underlying capability.
 
@@ -40,7 +40,9 @@ The service connection resolves a verified compatibility profile. The phone prof
 
 ### 3. Contracts
 
-Package names, modes and identity tokens are nonempty strings; user ID, UID and operation code are integers. `listApps` returns an `apps` array and coverage `notice` using only Android's current-user package enumeration; each app carries `label`, `packageName`, `uid`, `userId` and `sources`. Do not automatically supplement an empty, filtered or failed Android list using a privileged Thanox catalog: the user may have made a separate app-list access decision that the Android permission check cannot reveal. Do not infer such a decision or list completeness from the count. The notice can explain that device-specific access settings affect coverage. `findApp` performs an explicit exact Android package lookup and returns one current-user app or null. `getAppDetails` returns the identity token, Android declared-permission grant states, Thanox operations, and any service error or coverage note. Each operation includes its name, code, permission, observed state, runtime flag and allowed states. A write returns the requested state, observed state and whether they match; a returned match is based on Thanox readback, not a separate capability-use test.
+Package names, modes and identity tokens are nonempty strings; user ID, UID and operation code are integers. `listApps` returns an `apps` array and coverage `notice` using only Android's current-user package enumeration; each app carries `label`, `packageName`, `uid`, `userId` and `sources`. Do not automatically supplement an empty, filtered or failed Android list using a privileged Thanox catalog: the user may have made a separate app-list access decision that the Android permission check cannot reveal. Do not infer such a decision or list completeness from the count. The notice can explain that device-specific access settings affect coverage. `findApp` performs an explicit exact Android package lookup and returns one current-user app or null. `getAppDetails` returns the identity token, Android-reported requested permissions and grant flags, Thanox operations, and any service error or coverage note. Each operation includes its name, code, permission, observed state, runtime flag and allowed states. A write returns the requested state, observed state and whether they match; a returned match is based on Thanox readback, not a separate capability-use test.
+
+The `permissions` names come from `PackageInfo.requestedPermissions`, and each `granted` Boolean comes from the corresponding `requestedPermissionsFlags` `REQUESTED_PERMISSION_GRANTED` bit. Android can add compatibility permissions to that returned set; it is not an independently parsed copy of the signed manifest. The UI and empty state identify it as Android-reported, explain possible compatibility additions and do not present a grant flag as proof of actual access. The existing write guard checks membership in this Android-reported set; it does not independently prove an explicit manifest declaration. Keep that membership check and the separately verified operation allowlists, and describe a missing member as not reported by Android. See `.trellis/tasks/11-20-verify-thanox-pro-api/research/permission-provenance-20261130.md`.
 
 The UI keeps exact lookup available when the list fails or when a different listed package only partially matches the entered package name. Display the list failure separately, and discard lookup results for superseded search text. After a write, if a fresh detail read has a changed or missing identity token, a missing operation, or a state different from the immediate readback, replace a success message with an uncertain outcome. A manual refresh clears stale success messages while retaining failure or uncertainty messages.
 
@@ -66,7 +68,7 @@ On the verified API 36 device, `PermInfo` is decoded as a 0/1 presence integer f
 
 | Condition | Result |
 | --- | --- |
-| Other user, invalid UID, changed identity token, undeclared permission or unsupported state | Omit an invalid list entry or reject the write |
+| Other user, invalid UID, changed identity token, permission absent from Android's reported requested set, or unsupported state | Omit an invalid list entry or reject the write |
 | Android/device/service/package combination outside a verified profile, incompatible descriptor, or failed Binder call | Report an error; retain separately readable Android permissions |
 | Android list retrieval fails | Report the error; do not substitute another authority's list |
 | Android returns an empty or filtered list | Show its result and coverage guidance; do not infer whether access was denied or silently fetch a privileged catalog |
@@ -89,7 +91,7 @@ The bridge checks package/user/UID and the identity token before the write and a
 
 ### 5. Good / Base / Bad Cases
 
-On the verified device for user 0, a non-system target-SDK-35 app declaring CAMERA or RECORD_AUDIO may request the proven foreground, ask, ignore and deny states when operation, permission and capability fields match. VIBRATE may request allow or ignore. Other operations remain visible where returned but read-only. CAMERA and RECORD_AUDIO `ALLOW_ALWAYS` requests are rejected: on the tested device Thanox returned foreground-only for those requests.
+On the verified device for user 0, the current policy can expose the proven foreground, ask, ignore and deny states to a non-system target-SDK-35 app for which Android reports CAMERA or RECORD_AUDIO as requested, when operation, permission and capability fields match. VIBRATE may request allow or ignore. The fixtures underlying those observations explicitly declared the tested permissions; separate behavior for a system-added CAMERA, RECORD_AUDIO or VIBRATE request has not been established. Other operations remain visible where returned but read-only. CAMERA and RECORD_AUDIO `ALLOW_ALWAYS` requests are rejected: on the tested device Thanox returned foreground-only for those requests.
 
 The preceding writable cases apply only when the package does not declare a shared user ID. A shared-UID package is read-only even if Android currently reports only one visible member; a direct channel request must not bypass this restriction.
 
@@ -107,6 +109,8 @@ Test profile selection for both accepted combinations and rejection of wrong pro
 
 Assert that the actual location operation codes, names, permissions and observed capability fields expose no allowed states and that direct mode validation rejects every candidate state on both existing profiles. A later intentional enablement needs revised assertions and separate device evidence for companion permissions, Android flags and AppOps, not only the selected operation's readback.
 
+For the Android permission section, test populated and empty reported sets, Thanox-unavailable presentation, and readable explanation at a narrow viewport with increased text size. On the board, a code-free fine-only manifest was returned with both fine and coarse requests; verify the product presents both as Android-reported and leaves both location operations read-only. Recheck fixture permission flags and named AppOps after the read and clean up the temporary apps. This does not establish actual location access or manifest provenance for arbitrary packages.
+
 Test that one logical request derives IOps and UID checks from the same root connection and handles child/UID failures on both sides of a write without reporting stale success. Exercise the resulting product and shared-UID write rejection on the designated board with independently verified disposable targets; these tests cannot prove server resolver equivalence or atomicity.
 
 Test normal queue ordering and capacity, an active timeout with queued writes, delayed or racing start/completion notifications, a late result, Activity destruction before and after execution begins, failures delivering replies, ordinary execution failures, and an `Error` both before and after a timeout. Check that each live caller receives at most one result, that rejected writes never start, that a late fatal error keeps the gate closed, and that the Flutter interface retains uncertainty without exposing stale write controls while the coordinator is busy. A controlled test of an unresponsive call does not prove that a live Thanox service can be canceled.
@@ -116,6 +120,8 @@ For Android runtime coverage, the opt-in `-PrequestCoordinatorTest=true` instrum
 ### 7. Wrong vs Correct
 
 Wrong: treat a successful Binder transaction as proof that Android granted the requested capability. Correct: read and display the actual Thanox state, keep Android's grant state separate, and report differences.
+
+Wrong: label every `requestedPermissions` entry as explicitly present in the signed manifest or treat its grant flag as proof of usable access. Correct: identify the list and flag as Android-reported, acknowledge possible compatibility additions, and retain separate AppOps and capability checks.
 
 Wrong: when Android returns a small list, assume permission was denied and silently use Thanox to fill it. Correct: retain Android's visible result, give neutral coverage guidance, and leave any separate device access choice to the user.
 

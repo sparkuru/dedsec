@@ -282,7 +282,7 @@ class PermissionPolicyTest {
     }
 
     @Test
-    fun targetAndDeclaredPermissionAreValidated() {
+    fun targetAndAndroidReportedPermissionAreValidated() {
         val info = OperationInfo("DENY", false, true, false)
         PermissionPolicy.validateTarget(0, 0, 10501, 10501)
         PermissionPolicy.validateOperation("android.permission.CAMERA", setOf("android.permission.CAMERA"), info, "ALLOW_ALWAYS", allStates)
@@ -294,9 +294,10 @@ class PermissionPolicyTest {
         assertThrows(IllegalArgumentException::class.java) {
             PermissionPolicy.validateTarget(0, 0, 10501, 10502)
         }
-        assertThrows(IllegalArgumentException::class.java) {
+        val missingPermission = assertThrows(IllegalArgumentException::class.java) {
             PermissionPolicy.validateOperation("android.permission.CAMERA", emptySet(), info, "ALLOW_ALWAYS", allStates)
         }
+        assertEquals("Android 未报告此应用请求该权限", missingPermission.message)
         assertThrows(IllegalArgumentException::class.java) {
             PermissionPolicy.validateOperation("android.permission.CAMERA", setOf("android.permission.CAMERA"), info, "ALLOW_ALWAYS", emptySet())
         }

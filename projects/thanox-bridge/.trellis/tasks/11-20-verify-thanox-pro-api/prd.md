@@ -43,7 +43,7 @@ The user requested reusing this task to initialize `dev-it-in-docker`. The produ
 
 The user selected application permission viewing and individual operations as the first product work after initialization. Build the required Flutter Android and Kotlin foundation and provide an on-demand flow for choosing an installed app, inspecting its requested Android permissions and applicable AppOps separately, and changing one supported control through the verified Thanox interface. The initial scope is the current Android user; package and user identity must remain explicit.
 
-- [x] Show installed apps and their declared Android permission grant states, including readable labels or names and explicit unavailable or immutable states. Use the Android-visible app list rather than silently substituting a Thanox catalog when an independently controlled app-list prompt may have been declined. Explain that device-specific app-list access may affect coverage, without inferring a grant or denial from the returned count. Keep explicit Android exact-package lookup and validate a selected target's identity before operations.
+- [x] Show installed apps and their Android-reported requested permissions and grant flags, including readable labels or names and explicit unavailable or immutable states. Use the Android-visible app list rather than silently substituting a Thanox catalog when an independently controlled app-list prompt may have been declined. Explain that device-specific app-list access may affect coverage, without inferring a grant or denial from the returned count. Keep explicit Android exact-package lookup and validate a selected target's identity before operations.
 - [x] On first opening the app-list screen, let the user explicitly start the initial list read after a brief explanation that the device may ask for access. The tested device's startup-triggered prompt disappeared before the user could choose; the list must not be queried merely by constructing the screen. Keep exact-package search available without first reading the full list. The user successfully chose Allow after the explicit read action on the designated device.
 - [x] Show applicable AppOps separately, including their observed Thanox state and whether an operation is associated with a runtime permission.
 - [x] Offer individual changes only for verified supported operations; display errors or unsupported states explicitly and read the resulting state back instead of assuming success.
@@ -88,6 +88,12 @@ The security review identified an untimed wait in an inspected Thanox write path
 - [x] Establish whether a single requested operation changes other location permissions or operations, including differences for coarse-only, fine-only, foreground-pair and background-declaring targets. Restore effective initial states where possible and verify removal of every task-created package and key; exact flags and AppOps restoration was not achieved.
 - [x] Retain location as read-only because of observed linked effects and incomplete restoration. Record the evidence without changing the existing shared-UID, identity, user, device, version or target-SDK guards.
 - [x] Add a focused policy regression covering the real location operation metadata and rejection by direct policy-mode validation in both profiles. No location mode was enabled, so no location write through the product UI is claimed.
+
+## Android permission-list provenance
+
+- [x] Present the permissions and grant flags returned by Android without describing the list as the exact contents of the app's manifest. Explain that Android may add compatibility permissions and that the reported grant alone does not establish actual access.
+- [x] Give the empty state and rejected-write message the same provenance: they describe what Android returned, not an independently inspected manifest. Preserve the existing Android/Thanox separation, method-channel data and writable allowlists.
+- [x] Check nonempty and empty lists, unavailable Thanox, and readable text at a narrow viewport and increased text size. Verify the presentation on the designated board with a separately signed, read-only fine-location fixture and remove all task-installed packages afterward. See `research/permission-provenance-20261130.md`.
 
 ## Out of scope for the original device investigation
 

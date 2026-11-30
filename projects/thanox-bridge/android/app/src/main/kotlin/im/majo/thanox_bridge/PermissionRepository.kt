@@ -112,7 +112,7 @@ internal class PermissionRepository(context: Context) {
         PermissionPolicy.validateUnsharedUserId(packageInfo.sharedUserId)
         val app = packageInfo.applicationInfo!!
         require(code in 0 until ThanoxOps.OP_COUNT) { "不支持的权限操作" }
-        val declared = packageInfo.requestedPermissions?.toSet() ?: emptySet()
+        val requestedPermissions = packageInfo.requestedPermissions?.toSet() ?: emptySet()
         val ops = ThanoxOps.connect(appContext)
         requireThanoxUid(packageName, userId, app.uid, ops)
         val name = ops.opName(code)
@@ -120,18 +120,18 @@ internal class PermissionRepository(context: Context) {
         val before = ops.info(code, packageName, userId)
             ?: throw IllegalStateException("Thanox 未返回此操作的状态")
         val verifiedStates = verifiedStates(ops.profile, app, code, name, permission, before)
-        PermissionPolicy.validateOperation(permission, declared, before, mode, verifiedStates)
+        PermissionPolicy.validateOperation(permission, requestedPermissions, before, mode, verifiedStates)
         val after = PermissionPolicy.guardedWrite(
             verify = {
                 val current = checkedPackage(packageName, userId, uid)
                 requireIdentity(identityToken, current, userId)
                 PermissionPolicy.validateUnsharedUserId(current.sharedUserId)
                 val currentApp = current.applicationInfo!!
-                val currentDeclared = current.requestedPermissions?.toSet() ?: emptySet()
+                val currentRequestedPermissions = current.requestedPermissions?.toSet() ?: emptySet()
                 val currentName = ops.opName(code)
                 val currentPermission = ops.opPermission(code)
                 PermissionPolicy.validateOperation(
-                    currentPermission, currentDeclared, before, mode,
+                    currentPermission, currentRequestedPermissions, before, mode,
                     verifiedStates(ops.profile, currentApp, code, currentName, currentPermission, before),
                 )
                 requireThanoxUid(packageName, userId, currentApp.uid, ops)
@@ -153,7 +153,7 @@ internal class PermissionRepository(context: Context) {
         ops: ThanoxOps,
         app: ApplicationInfo,
         userId: Int,
-        declared: Set<String>,
+        requestedPermissions: Set<String>,
         identityAvailable: Boolean,
         sharedUserId: String?,
     ): Pair<List<Map<String, Any?>>, String> {
@@ -163,7 +163,7 @@ internal class PermissionRepository(context: Context) {
         for (code in 0 until ThanoxOps.OP_COUNT) {
             try {
                 val permission = ops.opPermission(code)
-                if (permission != null && permission !in declared) continue
+                if (permission != null && permission !in requestedPermissions) continue
                 val info = ops.info(code, app.packageName, userId)
                 successfulReads++
                 if (info != null) {

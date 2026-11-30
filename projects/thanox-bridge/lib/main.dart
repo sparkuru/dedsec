@@ -53,8 +53,8 @@ class AppCatalog {
   final String notice;
 }
 
-class DeclaredPermission {
-  DeclaredPermission.fromMap(Map<Object?, Object?> value)
+class AndroidReportedPermission {
+  AndroidReportedPermission.fromMap(Map<Object?, Object?> value)
     : name = value['name'] as String,
       label = value['label'] as String,
       granted = value['granted'] as bool,
@@ -88,7 +88,7 @@ class AppDetails {
     : app = InstalledApp.fromMap(value),
       identityToken = value['identityToken'] as String?,
       permissions = (value['permissions'] as List)
-          .map((item) => DeclaredPermission.fromMap(_map(item)))
+          .map((item) => AndroidReportedPermission.fromMap(_map(item)))
           .toList(),
       operations = (value['ops'] as List)
           .map((item) => AppOperation.fromMap(_map(item)))
@@ -98,7 +98,7 @@ class AppDetails {
 
   final InstalledApp app;
   final String? identityToken;
-  final List<DeclaredPermission> permissions;
+  final List<AndroidReportedPermission> permissions;
   final List<AppOperation> operations;
   final String? serviceError;
   final String? coverageNote;
@@ -559,13 +559,16 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
                           ),
                         const SliverToBoxAdapter(
                           child: _SectionHeading(
-                            title: 'Android 声明权限',
-                            subtitle: 'Android 报告的授权状态；单项操作见下方 AppOps。',
+                            title: 'Android 记录的权限',
+                            subtitle:
+                                '授权状态由 Android 报告，系统可能补充兼容性权限；实际使用还可能受 AppOps 等限制。',
                           ),
                         ),
                         if (details.permissions.isEmpty)
                           const SliverToBoxAdapter(
-                            child: _EmptySection(message: '此应用没有声明权限。'),
+                            child: _EmptySection(
+                              message: 'Android 未报告此应用请求的权限。',
+                            ),
                           ),
                         SliverList.builder(
                           itemCount: details.permissions.length,
