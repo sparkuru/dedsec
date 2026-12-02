@@ -477,3 +477,39 @@ Added identity-checked application of saved local rules to a newly selected app;
 ### Next Steps
 
 - Resume Android 11 board batch validation when the user can release it; native template behavior and Root identity tests remain open.
+
+
+## Session 14: Investigate root camera identity
+<!-- trellis-session: v=2 fp=0ca6a63905fddb5c -->
+
+**Date**: 2026-12-02
+**Task**: Investigate root camera identity
+**Branch**: `antitrust`
+
+### Summary
+
+Partial investigation: built reviewed camera fixtures, observed a real foreground open and a distinct UID-switched context; Root camera and denied cases remain pending while the phone is in use.
+
+### Main Changes
+
+- Added an opt-in bounded camera fixture, protected canary, Root comparison program and source-backed identity research.
+- Independently reviewed and fixed process-importance defaults, asynchronous late callbacks and foreground continuity.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `da2b881` | Add root camera identity feasibility fixture |
+
+### Testing
+
+- [OK] Offline SDK builds and callback regressions passed; DUMP canary was denied and granted foreground fixture opened and closed the camera.
+- [OK] On the test phone, the switched UID had different groups and SELinux context; task-created apps and staged file were removed after effective restoration.
+
+### Status
+
+**In progress** — Root camera and denied-state device comparisons remain pending.
+
+### Next Steps
+
+- When an authorized device is free, rebuild and run the Root camera and denied-state arms; keep the feature unsupported until identity scope is evidenced.
