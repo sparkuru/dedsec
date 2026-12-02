@@ -403,3 +403,41 @@ Verified a mixed permission batch and restoration on the user-authorized Android
 ### Next Steps
 
 - Keep the broader task in progress; board batch behavior and real hung-write/lifecycle paths remain unverified, and later product slices have not been selected.
+
+
+## Session 12: Implement cross-application permission profiles
+<!-- trellis-session: v=2 fp=14a89f0b57e46c32 -->
+
+**Date**: 2026-12-02
+**Task**: Implement cross-application permission profiles
+**Branch**: `antitrust`
+
+### Summary
+
+Added reusable cross-app permission configurations and verified mixed and deny-only flows on xagapro.
+
+### Main Changes
+
+- Added app-private profile storage, fresh-target preview, guarded sequential execution, and per-item outcomes.
+- Independent review fixed persistence uncertainty and malformed storage responses; updated shared contract and context order.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6d28f96` | feat(thanox-bridge): add cross-app permission profiles |
+
+### Testing
+
+- [OK] Flutter full suite 112/112 before two final test additions; final focused profile suite 14/14; analyze and format passed.
+- [OK] Android unit 54/54, lint 0 errors/5 warnings, offline debug APK built and independently verified on Android 15 with two fixtures.
+- [OK] Both fixtures and the debug app were removed; effective states were restored but original permission flags and AppOps representation were not exact.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- When the Android 11 board is available for independent use, verify its pending batch flows; keep the broader task in progress.
+- Select the next product slice among Thanox template reuse, Root permission-use tests and extension work.
