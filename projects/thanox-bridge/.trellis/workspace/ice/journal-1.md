@@ -441,3 +441,39 @@ Added reusable cross-app permission configurations and verified mixed and deny-o
 
 - When the Android 11 board is available for independent use, verify its pending batch flows; keep the broader task in progress.
 - Select the next product slice among Thanox template reuse, Root permission-use tests and extension work.
+
+
+## Session 13: Apply saved permission rules to a selected app
+<!-- trellis-session: v=2 fp=9e73b3dadf0e8b3f -->
+
+**Date**: 2026-12-02
+**Task**: Apply saved permission rules to a selected app
+**Branch**: `antitrust`
+
+### Summary
+
+Added identity-checked application of saved local rules to a newly selected app; verified on xagapro and retained native-template uncertainty.
+
+### Main Changes
+
+- Added a read-only profile chooser, single-target preview, current-route guard and existing guarded sequential execution.
+- Recorded native template source boundaries and the Android 15 fixture evidence and restoration limits.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2743a01` | Apply saved permission rules to a selected app |
+
+### Testing
+
+- [OK] Flutter analyze and 124 tests passed; offline debug build and independent agent security review passed.
+- [OK] On xagapro, source A remained unchanged, new B received CAMERA foreground, unsupported VIBRATE was skipped, effective state restored, and all task packages removed.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Resume Android 11 board batch validation when the user can release it; native template behavior and Root identity tests remain open.

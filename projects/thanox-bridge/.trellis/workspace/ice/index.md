@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 12
+- **Total Sessions**: 13
 - **Last Active**: 2026-12-02
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~443 | Active |
+| `journal-1.md` | ~479 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 13 | 2026-12-02 | Apply saved permission rules to a selected app | `2743a01` | `antitrust` |
 | 12 | 2026-12-02 | Implement cross-application permission profiles | `6d28f96` | `antitrust` |
 | 11 | 2026-12-02 | Verify single-app batches on xagapro | `267fe28` | `antitrust` |
 | 10 | 2026-12-02 | Retry single-app batch board verification | `d7f6ca0` | `antitrust` |
