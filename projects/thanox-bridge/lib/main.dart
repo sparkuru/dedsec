@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import 'permission_batch.dart';
 import 'permission_batch_page.dart';
+import 'permission_profiles.dart';
+import 'permission_profiles_page.dart';
 
 void main() => runApp(const ThanoxBridgeApp());
 
@@ -273,6 +275,66 @@ class _AppListPageState extends State<AppListPage> {
       title: const Text('Thanox Bridge'),
       actions: [
         IconButton(
+          tooltip: '跨应用权限配置',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => PermissionProfilesPage(
+                listApps: () async {
+                  final catalog = await _loadApps();
+                  return catalog.apps.map(_profileApp).toList();
+                },
+                resolve: (packageName) async {
+                  final value = await _channel.invokeMethod<Object?>(
+                    'findApp',
+                    {'packageName': packageName},
+                  );
+                  return value == null
+                      ? null
+                      : _profileApp(InstalledApp.fromMap(_map(value)));
+                },
+                read: (app) async {
+                  final value = await _channel
+                      .invokeMethod<Object?>('getAppDetails', {
+                        'packageName': app.packageName,
+                        'userId': app.userId,
+                        'uid': app.uid,
+                      });
+                  return _batchSnapshot(AppDetails.fromMap(_map(value)));
+                },
+                write: (app, identity, code, mode) async {
+                  final value = _map(
+                    await _channel.invokeMethod<Object?>('setOpMode', {
+                      'packageName': app.packageName,
+                      'userId': app.userId,
+                      'uid': app.uid,
+                      'identityToken': identity,
+                      'code': code,
+                      'mode': mode,
+                    }),
+                  );
+                  final requested = value['requestedState'];
+                  final observed = value['observedState'];
+                  final matched = value['matched'];
+                  if (requested is! String ||
+                      requested.trim().isEmpty ||
+                      observed is! String ||
+                      observed.trim().isEmpty ||
+                      matched is! bool) {
+                    throw const FormatException('Invalid write response');
+                  }
+                  return BatchWriteResult(
+                    requestedState: requested,
+                    observedState: observed,
+                    matched: matched,
+                  );
+                },
+                stateLabel: _stateLabel,
+              ),
+            ),
+          ),
+          icon: const Icon(Icons.playlist_add_check),
+        ),
+        IconButton(
           tooltip: '刷新应用列表',
           onPressed: _reload,
           icon: const Icon(Icons.refresh),
@@ -369,6 +431,13 @@ class _AppListPageState extends State<AppListPage> {
     ),
   );
 }
+
+ProfileApp _profileApp(InstalledApp app) => ProfileApp(
+  label: app.label,
+  packageName: app.packageName,
+  userId: app.userId,
+  uid: app.uid,
+);
 
 class AppDetailsPage extends StatefulWidget {
   const AppDetailsPage({super.key, required this.app});

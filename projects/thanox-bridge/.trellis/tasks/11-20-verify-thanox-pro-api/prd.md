@@ -59,7 +59,7 @@ On 2026-11-23 a task-owned probe reproduced a separate phone prompt asking wheth
 
 The user selected `im.majo.thanox_bridge` as the Android application ID after confirming that the originally requested `im.majo.thanox-bridge` is not valid for Android packages. Historical device probes retain their original package names in the evidence.
 
-Multi-application profiles, templates, Root impersonation, and polished visual design remain future product work. On 2026-11-30 the user selected single-application batch permission changes as the next product slice. An Android permission without a verified corresponding Thanox operation must remain visible without presenting a fabricated write capability.
+On 2026-11-30 the user selected single-application batch permission changes, and on 2026-12-02 selected cross-application configurations. Thanox template integration, Root impersonation and polished visual design remain future product work. An Android permission without a verified corresponding Thanox operation must remain visible without presenting a fabricated write capability.
 
 ## Development-board continuation
 
@@ -120,6 +120,17 @@ The security review identified an untimed wait in an inspected Thanox write path
 
 - [x] Accept only the observed xagapro / Android 15 / Thanox 9.4-row combination and expose only the independently verified CAMERA foreground/deny and VIBRATE allow/ignore modes for eligible SDK-35 targets. Keep RECORD_AUDIO and location read-only.
 - [x] Independently review the probe and product profile, exercise a mixed product batch and restoration, document non-exact fixture flag/AppOps restoration, and remove the task-installed phone packages. See `research/xagapro-compatibility-20261202.md`.
+
+## Cross-application permission configurations
+
+On 2026-12-02 the user selected this product slice while the Android 11 board remained in concurrent use. A reusable local configuration combines a user-named selection of current-user applications with selected Thanox operation/state pairs. It supports a mixture of allowed and denied states and a configuration containing only denial or ignore states. No change happens merely by creating, saving, opening or editing a configuration.
+
+- [x] Let the user select and revise multiple applications and name, save, reopen, edit and delete local configurations. Preserve exact-package selection where the application catalog is filtered. Re-resolve stored packages and Android user/UID before each preview; a saved package name is not proof of the same installation.
+- [x] Before applying, display each selected app's identity and each requested operation's current state, desired state and availability. Explicitly show absent, unsupported and unreadable items; never silently convert a requested state or enable an unverified operation. Require an explicit apply action after preview.
+- [x] Apply the frozen preview sequentially using the existing guarded single-app batch path. Items already shown as missing, unsupported or unreadable during preview may be explicitly skipped when the user applies the available items. Validate every applicable app's fresh identity, current state, operation mapping and allowed modes immediately before its writes. Show a result for each selected app/operation; after application starts, stop all later submissions on failures, mismatches, uncertain or provisional results, target changes or observed interruption. Previously submitted work may still complete, and earlier changes are not automatically rolled back.
+- [x] Cover persistence and malformed stored data, filtered catalogs, mixed and deny-only configurations, unsupported operations, stale target/state, partial failure, interruption and timeouts with meaningful tests. Verify the real flow against dedicated test packages on an authorized device with independent readback, effective restoration and cleanup when that device can be used without disrupting another operation. Record unverified paths and do not claim atomicity or remote cancellation. See `research/cross-app-device-20261202.md`.
+
+Thanox's own templates, Root permission-use simulation, background monitoring and additional permission allowlist states remain outside this slice.
 
 ## Out of scope for the original device investigation
 

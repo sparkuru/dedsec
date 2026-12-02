@@ -13,6 +13,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private val requestOwner = Any()
     private lateinit var channel: MethodChannel
+    private lateinit var profiles: ProfileStorageChannel
     private lateinit var repository: PermissionRepository
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -20,6 +21,7 @@ class MainActivity : FlutterActivity() {
         repository = PermissionRepository(applicationContext)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         channel.setMethodCallHandler(::handleCall)
+        profiles = ProfileStorageChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     private fun handleCall(call: MethodCall, result: MethodChannel.Result) {
@@ -40,6 +42,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         if (::channel.isInitialized) channel.setMethodCallHandler(null)
+        if (::profiles.isInitialized) profiles.close()
         PermissionRequests.coordinator.cancelOwner(requestOwner)
         super.onDestroy()
     }
