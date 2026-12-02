@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="im.majo.thanoxbridge.test.xagapro20261202.probe">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
+    <queries>
+        <package android:name="im.majo.thanoxbridge.test.xagapro20261202.target" />
+        <package android:name="github.tornaco.android.thanos.pro" />
+    </queries>
+    <application android:allowBackup="false" android:label="Thanox Xagapro Probe">
+        <activity android:name=".PhoneProbeActivity" android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

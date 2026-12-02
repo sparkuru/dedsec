@@ -194,13 +194,7 @@ internal class PermissionRepository(context: Context) {
         if (successfulReads == 0 && failures > 0) {
             throw IllegalStateException("Thanox 无法读取应用权限操作")
         }
-        val note = buildString {
-            append("Thanox ${ops.profile.serviceVersion} 的查询范围为操作 0–120；其他操作可能未列出。")
-            if (failures > 0) append(" 有 $failures 项操作无法读取。")
-            append(" 仅已验证的相机、麦克风和振动操作可修改，限目标 SDK ${ops.profile.targetSdkDescription} 的非系统应用。")
-            if (!identityAvailable) append(" 无法核验应用安装及签名信息，当前只可查看。")
-            if (sharedUserId != null) append(" ${PermissionPolicy.SHARED_UID_READ_ONLY}")
-        }
+        val note = PermissionPolicy.coverageNote(ops.profile, failures, identityAvailable, sharedUserId)
         val sorted = result.sortedWith(
             compareBy<Map<String, Any?>> { (it["allowedStates"] as List<*>).isEmpty() }
                 .thenBy { (it["name"] as String).lowercase(Locale.getDefault()) },

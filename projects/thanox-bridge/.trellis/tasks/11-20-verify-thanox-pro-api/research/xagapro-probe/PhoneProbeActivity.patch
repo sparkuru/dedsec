@@ -1,0 +1,77 @@
+--- a/BoardProbeActivity.java
++++ b/PhoneProbeActivity.java
+@@ -1 +1 @@
+-package im.majo.thanoxbridge.test.board20261123.probe;
++package im.majo.thanoxbridge.test.xagapro20261202.probe;
+@@ -16,0 +17 @@
++import java.nio.charset.StandardCharsets;
+@@ -22,4 +23,5 @@
+-/** Runs one explicit operation against one task-owned development-board fixture. */
+-public final class BoardProbeActivity extends Activity {
+-    private static final String TARGET = "im.majo.thanoxbridge.test.board20261123.target";
+-    private static final String CALLER = "im.majo.thanoxbridge.test.board20261123.probe";
++/** Runs one explicit operation against one task-owned phone fixture. */
++public final class PhoneProbeActivity extends Activity {
++    private static final String TARGET = "im.majo.thanoxbridge.test.xagapro20261202.target";
++    private static final String CALLER = "im.majo.thanoxbridge.test.xagapro20261202.probe";
++    private static final String THANOS = "github.tornaco.android.thanos.pro";
+@@ -29 +31 @@
+-    private static final String TAG = "ThanoxBoardProbe";
++    private static final String TAG = "ThanoxXagaproProbe";
+@@ -45,0 +48 @@
++        String identityToken = "unavailable";
+@@ -55,0 +59,2 @@
++            String expectedBefore = intent.getStringExtra("expected");
++            String expectedIdentity = intent.getStringExtra("identity");
+@@ -67,0 +73,3 @@
++                    (!"READ".equals(suppliedMode) &&
++                            (expectedBefore == null || expectedIdentity == null ||
++                                    !expectedIdentity.matches("[a-f0-9]{64}"))) ||
+@@ -70 +78 @@
+-                    Build.VERSION.SDK_INT != 30 || !CALLER.equals(getPackageName())) {
++                    Build.VERSION.SDK_INT != 35 || !"xagapro".equals(Build.PRODUCT) || !CALLER.equals(getPackageName())) {
+@@ -77,0 +86 @@
++            requireExpectedThanoxVersion();
+@@ -79,0 +89,4 @@
++            identityToken = identityToken(identity, targetUid, signer);
++            if (!"READ".equals(requested) && !identityToken.equals(expectedIdentity)) {
++                throw new IllegalStateException("target identity changed since prior read");
++            }
+@@ -99,0 +113,3 @@
++                if (!before.equals(expectedBefore)) {
++                    throw new IllegalStateException("operation changed since prior read");
++                }
+@@ -127 +143 @@
+-                    + ";androidAfter=" + androidAfter);
++                    + ";androidAfter=" + androidAfter + ";identity=" + identityToken);
+@@ -153,3 +169 @@
+-        return (op == 26 || op == 27) && ("ALLOW_ALWAYS".equals(mode) ||
+-                "ALLOW_FOREGROUND_ONLY".equals(mode) || "ASK".equals(mode) ||
+-                "IGNORE".equals(mode) || "DENY".equals(mode));
++        return op == 26 && ("ALLOW_FOREGROUND_ONLY".equals(mode) || "DENY".equals(mode));
+@@ -173,0 +188,8 @@
++    private void requireExpectedThanoxVersion() throws Exception {
++        PackageInfo thanox = getPackageManager().getPackageInfo(THANOS, 0);
++        if (!THANOS.equals(thanox.packageName) || !"9.4-row".equals(thanox.versionName)
++                || thanox.getLongVersionCode() != 3395991L) {
++            throw new IllegalStateException("unexpected installed Thanox version");
++        }
++    }
++
+@@ -184 +206,2 @@
+-                !signer.equals(singleSignerDigest(info)) || info.firstInstallTime <= 0 ||
++                !signer.equals(singleSignerDigest(info)) || info.getLongVersionCode() != 2 ||
++                info.firstInstallTime <= 0 ||
+@@ -204,0 +228,9 @@
++    private static String identityToken(TargetIdentity identity, int uid, String signer) throws Exception {
++        String value = TARGET + "\n" + uid + "\n" + signer + "\n" + identity.firstInstallTime + "\n"
++                + identity.lastUpdateTime + "\n" + identity.versionCode + "\n" + identity.sourceDir;
++        byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
++        StringBuilder hex = new StringBuilder();
++        for (byte item : digest) hex.append(String.format(Locale.ROOT, "%02x", item & 0xff));
++        return hex.toString();
++    }
++
+@@ -224 +256 @@
+-                !"9.6".equals(readString(root, ROOT, 19, null)) ||
++                !"9.4".equals(readString(root, ROOT, 19, null)) ||

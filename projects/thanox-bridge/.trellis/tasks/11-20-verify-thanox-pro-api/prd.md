@@ -87,7 +87,7 @@ The security review identified an untimed wait in an inspected Thanox write path
 - [x] Protect the temporary probe's exported entry against ordinary callers, independently verify that a separate ordinary fixture is denied while ADB shell can invoke it, and document remaining privileged-caller access.
 - [x] Establish whether a single requested operation changes other location permissions or operations, including differences for coarse-only, fine-only, foreground-pair and background-declaring targets. Restore effective initial states where possible and verify removal of every task-created package and key; exact flags and AppOps restoration was not achieved.
 - [x] Retain location as read-only because of observed linked effects and incomplete restoration. Record the evidence without changing the existing shared-UID, identity, user, device, version or target-SDK guards.
-- [x] Add a focused policy regression covering the real location operation metadata and rejection by direct policy-mode validation in both profiles. No location mode was enabled, so no location write through the product UI is claimed.
+- [x] Add a focused policy regression covering the real location operation metadata and rejection by direct policy-mode validation in all profiles. No location mode was enabled, so no location write through the product UI is claimed.
 
 ## Android permission-list provenance
 
@@ -107,14 +107,19 @@ The security review identified an untimed wait in an inspected Thanox write path
 
 ## Permission detail accuracy
 
-- [x] When Android returns a newer application label during the initial detail read or a later refresh, show that label in the detail heading instead of retaining the app-list snapshot. Keep a safe fallback when details are unavailable. Focused widget regressions pass; physical-device verification remains pending.
-- [x] Do not display a successful write confirmation until the follow-up detail read confirms the same target identity and observed state. While verification is pending, retain visible progress and disabled controls; show existing failure, mismatch or uncertain outcomes without claiming cancellation. Focused widget regressions pass; physical-device verification remains pending.
+- [x] When Android returns a newer application label during the initial detail read or a later refresh, show that label in the detail heading instead of retaining the app-list snapshot. Keep a safe fallback when details are unavailable. Focused widget regressions and a same-signer label-update check on the xagapro phone passed.
+- [x] Do not display a successful write confirmation until the follow-up detail read confirms the same target identity and observed state. While verification is pending, retain visible progress and disabled controls; show existing failure, mismatch or uncertain outcomes without claiming cancellation. Focused widget regressions cover delayed reads; a completed single-write flow and its feedback were checked on the xagapro phone.
 
 ## Single-application batch permission changes
 
-- [x] Allow the user to choose supported operation/state pairs for one explicitly selected application and apply them in one requested batch, including different states for different operations. Keep unverified operations and states read-only and preserve Android-versus-Thanox distinctions. Local widget and runner tests pass; physical-device verification remains pending.
-- [x] Show an individual outcome for each selection. Stop submitting subsequent changes when an operation fails, becomes uncertain, returns a mismatched state, the target identity changes, or the app observes the workflow leaving the foreground. A previously submitted request, including one queued in the native coordinator, may still start or complete; never imply atomicity, automatic rollback, or cancellation. Local lifecycle and failure tests pass; physical-device verification remains pending.
-- [ ] Reuse and validate the existing target identity, user, shared-UID, Thanox profile, operation metadata, timeout and readback protections. Cover normal, partial failure, stale target and lifecycle paths with meaningful tests and demonstrate the resulting flow on the designated board using a disposable target with independent state checks and verified cleanup.
+- [x] Allow the user to choose supported operation/state pairs for one explicitly selected application and apply them in one requested batch, including different states for different operations. Keep unverified operations and states read-only and preserve Android-versus-Thanox distinctions. Local tests and a mixed batch on the xagapro phone passed.
+- [x] Show an individual outcome for each selection. Stop submitting subsequent changes when an operation fails, becomes uncertain, returns a mismatched state, the target identity changes, or the app observes the workflow leaving the foreground. A previously submitted request, including one queued in the native coordinator, may still start or complete; never imply atomicity, automatic rollback, or cancellation. Local lifecycle and failure tests pass; the normal final-read results were verified on the phone without inducing a real service hang or lifecycle interruption.
+- [x] Reuse and validate the existing target identity, user, shared-UID, Thanox profile, operation metadata, timeout and readback protections. Cover normal, partial failure, stale target and lifecycle paths with meaningful tests and demonstrate the normal flow on the user-authorized xagapro phone using a disposable target with independent state checks and verified cleanup. The separate board batch attempt remains unverified.
+
+## Android 15 phone continuation
+
+- [x] Accept only the observed xagapro / Android 15 / Thanox 9.4-row combination and expose only the independently verified CAMERA foreground/deny and VIBRATE allow/ignore modes for eligible SDK-35 targets. Keep RECORD_AUDIO and location read-only.
+- [x] Independently review the probe and product profile, exercise a mixed product batch and restoration, document non-exact fixture flag/AppOps restoration, and remove the task-installed phone packages. See `research/xagapro-compatibility-20261202.md`.
 
 ## Out of scope for the original device investigation
 

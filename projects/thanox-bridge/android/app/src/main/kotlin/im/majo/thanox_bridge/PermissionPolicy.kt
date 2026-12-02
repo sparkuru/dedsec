@@ -16,6 +16,30 @@ internal object PermissionPolicy {
         "DEFAULT", "NOT_SET", "DENY", "IGNORE", "ASK", "ALLOW_ALWAYS",
         "ALLOW_FOREGROUND_ONLY", "UNKNOWN",
     )
+    private val verifiedVibrationProfiles = setOf(
+        ThanoxProfile.ANDROID_16_THANOX_9_1,
+        ThanoxProfile.XAGAPRO_ANDROID_15_THANOX_9_4,
+        ThanoxProfile.BOARD_ANDROID_11_THANOX_9_6,
+    )
+
+    fun coverageNote(
+        profile: ThanoxProfile,
+        failures: Int,
+        identityAvailable: Boolean,
+        sharedUserId: String?,
+    ): String = buildString {
+        append("Thanox ${profile.serviceVersion} 的查询范围为操作 0–120；其他操作可能未列出。")
+        if (failures > 0) append(" 有 $failures 项操作无法读取。")
+        val operations = when (profile) {
+            ThanoxProfile.XAGAPRO_ANDROID_15_THANOX_9_4 -> "相机和振动"
+            ThanoxProfile.ANDROID_16_THANOX_9_1,
+            ThanoxProfile.BOARD_ANDROID_11_THANOX_9_6 -> "相机、麦克风和振动"
+        }
+        append(" 仅已验证的${operations}操作可修改，限目标 SDK ${profile.targetSdkDescription} 的非系统应用。")
+        if (profile == ThanoxProfile.XAGAPRO_ANDROID_15_THANOX_9_4) append(" 麦克风操作目前只可查看。")
+        if (!identityAvailable) append(" 无法核验应用安装及签名信息，当前只可查看。")
+        if (sharedUserId != null) append(" $SHARED_UID_READ_ONLY")
+    }
 
     fun verifiedStates(
         profile: ThanoxProfile,
@@ -40,7 +64,12 @@ internal object PermissionPolicy {
                 profile == ThanoxProfile.BOARD_ANDROID_11_THANOX_9_6 &&
                 !info.hasBackgroundPermission ->
                 setOf("ALLOW_ALWAYS", "ASK", "IGNORE", "DENY")
+            verifiedRuntimeOperation && code == 26 &&
+                profile == ThanoxProfile.XAGAPRO_ANDROID_15_THANOX_9_4 &&
+                info.hasBackgroundPermission ->
+                setOf("ALLOW_FOREGROUND_ONLY", "DENY")
             code == 3 && name == "VIBRATE" && permission == "android.permission.VIBRATE" &&
+                profile in verifiedVibrationProfiles &&
                 !info.isRuntimePermission && !info.hasBackgroundPermission && !info.supportsOneTime ->
                 setOf("ALLOW_ALWAYS", "IGNORE")
             else -> emptySet()

@@ -1,6 +1,7 @@
 package im.majo.thanox_bridge
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,6 +9,7 @@ import org.junit.Test
 class PermissionPolicyTest {
     private val legacy = ThanoxProfile.ANDROID_16_THANOX_9_1
     private val board = ThanoxProfile.BOARD_ANDROID_11_THANOX_9_6
+    private val xagapro = ThanoxProfile.XAGAPRO_ANDROID_15_THANOX_9_4
     private val allStates = setOf("ALLOW_ALWAYS", "ALLOW_FOREGROUND_ONLY", "ASK", "IGNORE", "DENY")
 
     private fun verifiedStates(
@@ -144,15 +146,64 @@ class PermissionPolicyTest {
     }
 
     @Test
-    fun bothProfilesRequireTheSameVerifiedVibrationCapabilities() {
+    fun verifiedProfilesRequireTheSameObservedVibrationCapabilities() {
         val vibrate = OperationInfo("ALLOW_ALWAYS", false, false, false)
-        for (profile in listOf(legacy, board)) {
+        for (profile in listOf(legacy, board, xagapro)) {
             val verified = verifiedStates(profile, 3, "android.permission.VIBRATE", vibrate, 35, false)
             assertEquals(setOf("ALLOW_ALWAYS", "IGNORE"), verified)
             assertTrue(verifiedStates(profile, 3, "android.permission.VIBRATE", vibrate.copy(hasBackgroundPermission = true), 35, false).isEmpty())
             assertTrue(verifiedStates(profile, 3, "android.permission.VIBRATE", vibrate.copy(isRuntimePermission = true), 35, false).isEmpty())
             assertTrue(verifiedStates(profile, 3, "android.permission.VIBRATE", vibrate.copy(supportsOneTime = true), 35, false).isEmpty())
         }
+    }
+
+    @Test
+    fun xagaproExposesOnlyIndividuallyVerifiedCameraAndVibrationModes() {
+        val camera = OperationInfo("NOT_SET", true, true, true)
+        val permission = "android.permission.CAMERA"
+        val states = verifiedStates(xagapro, 26, permission, camera, 35, false)
+        assertEquals(setOf("ALLOW_FOREGROUND_ONLY", "DENY"), states)
+        assertEquals(listOf("ALLOW_FOREGROUND_ONLY", "DENY"), PermissionPolicy.allowedStates(camera, states))
+        for (mode in listOf("ALLOW_ALWAYS", "ASK", "IGNORE")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                PermissionPolicy.validateOperation(permission, setOf(permission), camera, mode, states)
+            }
+        }
+        assertTrue(PermissionPolicy.allowedStatesForTarget(camera, states, false, null).isEmpty())
+        assertTrue(PermissionPolicy.allowedStatesForTarget(camera, states, true, "shared.uid").isEmpty())
+        for (sdk in listOf(0, 30, 34, 36, 100)) {
+            assertTrue(verifiedStates(xagapro, 26, permission, camera, sdk, false).isEmpty())
+        }
+        assertTrue(verifiedStates(xagapro, 26, permission, camera, 35, true).isEmpty())
+        assertTrue(verifiedStates(xagapro, 26, permission, camera.copy(hasBackgroundPermission = false), 35, false).isEmpty())
+        assertTrue(verifiedStates(xagapro, 26, permission, camera.copy(isRuntimePermission = false), 35, false).isEmpty())
+        assertTrue(verifiedStates(xagapro, 26, permission, camera.copy(supportsOneTime = false), 35, false).isEmpty())
+        assertTrue(verifiedStates(xagapro, 26, "android.permission.RECORD_AUDIO", camera, 35, false).isEmpty())
+        assertTrue(verifiedStates(xagapro, 27, "android.permission.RECORD_AUDIO", camera, 35, false).isEmpty())
+        for (name in listOf(null, "", "camera", "RECORD_AUDIO")) {
+            assertTrue(PermissionPolicy.verifiedStates(xagapro, 26, name, permission, camera, 35, false).isEmpty())
+        }
+        val vibration = OperationInfo("ALLOW_ALWAYS", false, false, false)
+        assertEquals(setOf("ALLOW_ALWAYS", "IGNORE"), verifiedStates(xagapro, 3, "android.permission.VIBRATE", vibration, 35, false))
+        assertTrue(verifiedStates(xagapro, 3, "android.permission.VIBRATE", vibration, 30, false).isEmpty())
+        assertTrue(verifiedStates(xagapro, 3, "android.permission.VIBRATE", vibration, 35, true).isEmpty())
+    }
+
+    @Test
+    fun coverageNoteDescribesEachProfilesActualWritableOperations() {
+        val phoneNote = PermissionPolicy.coverageNote(xagapro, 2, true, null)
+        assertTrue(phoneNote.contains("仅已验证的相机和振动操作可修改"))
+        assertTrue(phoneNote.contains("麦克风操作目前只可查看"))
+        assertTrue(phoneNote.contains("有 2 项操作无法读取"))
+        assertFalse(phoneNote.contains("相机、麦克风和振动操作可修改"))
+        for (profile in listOf(legacy, board)) {
+            val note = PermissionPolicy.coverageNote(profile, 0, true, null)
+            assertTrue(note.contains("仅已验证的相机、麦克风和振动操作可修改"))
+            assertFalse(note.contains("麦克风操作目前只可查看"))
+        }
+        val restricted = PermissionPolicy.coverageNote(xagapro, 0, false, "shared.uid")
+        assertTrue(restricted.contains("无法核验应用安装及签名信息"))
+        assertTrue(restricted.contains(PermissionPolicy.SHARED_UID_READ_ONLY))
     }
 
     @Test
@@ -216,7 +267,7 @@ class PermissionPolicyTest {
             Triple(0, "COARSE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"),
             Triple(1, "FINE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"),
         )
-        val profiles = listOf(legacy to setOf(35), board to setOf(30, 35))
+        val profiles = listOf(legacy to setOf(35), board to setOf(30, 35), xagapro to setOf(35))
         for ((profile, targetSdks) in profiles) {
             assertEquals(targetSdks, profile.targetSdks)
             for (targetSdk in targetSdks) {
