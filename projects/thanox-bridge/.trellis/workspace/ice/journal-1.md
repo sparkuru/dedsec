@@ -367,3 +367,39 @@ Board validation remains pending because the device is still in parallel use.
 ### Next Steps
 
 - When the board is available for independent use, verify the updated-label flow and mixed batch with independent readback, restoration and cleanup.
+
+
+## Session 11: Verify single-app batches on xagapro
+<!-- trellis-session: v=2 fp=24cb70af4b631bc6 -->
+
+**Date**: 2026-12-02
+**Task**: Verify single-app batches on xagapro
+**Branch**: `antitrust`
+
+### Summary
+
+Verified a mixed permission batch and restoration on the user-authorized Android 15 phone; added a narrowly matched Thanox 9.4 profile.
+
+### Main Changes
+
+- Added xagapro-only CAMERA foreground/deny and VIBRATE allow/ignore modes, retained microphone and location as read-only, and recorded independent security review.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `267fe28` | feat(thanox-bridge): verify batches on xagapro |
+
+### Testing
+
+- [OK] Android unit tests: 52 passed; lint: 0 errors and 4 existing warnings; offline debug build passed.
+- [OK] Real product mixed batch, restoration, label refresh and completed single-write feedback passed with independent Android readback. Original fixture flags and AppOps representation were not exactly restored; all four task packages were removed.
+- [!] One unintended Android app-list read was triggered during UI navigation; no unrelated permission writes were made.
+
+### Status
+
+[OK] **Phone validation complete; broader task remains in progress.**
+
+### Next Steps
+
+- Keep the broader task in progress; board batch behavior and real hung-write/lifecycle paths remain unverified, and later product slices have not been selected.
