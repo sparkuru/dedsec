@@ -332,3 +332,38 @@ Implemented sequential single-app batch changes and corrected detail feedback; b
 ### Next Steps
 
 - When the board is available, validate the real mixed batch and label-refresh flow, independently read and restore fixture states, verify cleanup and investigate any repeated ANR.
+
+
+## Session 10: Retry single-app batch board verification
+<!-- trellis-session: v=2 fp=602ce679e861da0b -->
+
+**Date**: 2026-12-02
+**Task**: Retry single-app batch board verification
+**Branch**: `antitrust`
+
+### Summary
+
+Board validation remains pending because the device is still in parallel use.
+
+### Main Changes
+
+- Recorded the interrupted retry, retained-event ANR observation, unchanged fixture state and verified cleanup.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d7f6ca0` | chore(thanox-bridge): record interrupted board retry |
+
+### Testing
+
+- [OK] The debug product reached its initial page; no permission write was submitted. The fixture permissions and named AppOps matched their initial readings before removal.
+- [OK] Trellis context validation and git diff --check passed; existing large widget test context injection warnings remain.
+
+### Status
+
+[!] **Device validation pending.**
+
+### Next Steps
+
+- When the board is available for independent use, verify the updated-label flow and mixed batch with independent readback, restoration and cleanup.
