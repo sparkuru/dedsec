@@ -252,6 +252,154 @@ class _PermissionProfilesPageState extends State<PermissionProfilesPage> {
   );
 }
 
+/// Chooses saved rules for the app already selected on its details screen.
+class SelectedAppProfilePage extends StatefulWidget {
+  const SelectedAppProfilePage({
+    super.key,
+    required this.selected,
+    required this.targetLabel,
+    required this.resolve,
+    required this.read,
+    required this.write,
+    required this.stateLabel,
+    this.store,
+  });
+
+  final BatchTarget selected;
+  final String targetLabel;
+  final ResolveProfileApp resolve;
+  final ReadProfileApp read;
+  final WriteProfileApp write;
+  final String Function(String) stateLabel;
+  final ProfileStore? store;
+
+  @override
+  State<SelectedAppProfilePage> createState() => _SelectedAppProfilePageState();
+}
+
+class _SelectedAppProfilePageState extends State<SelectedAppProfilePage> {
+  late final ProfileStore _store = widget.store ?? ProfileStore();
+  List<PermissionProfile> _profiles = [];
+  bool _busy = true;
+  bool _storeUncertain = false;
+  bool _stale = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _profiles = [];
+      _error = null;
+    });
+    try {
+      final stored = await _store.loadState();
+      if (mounted) {
+        setState(() {
+          _profiles = stored.profiles;
+          _storeUncertain = stored.durabilityUncertain;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = '配置读取失败，请重试；现有数据未被覆盖。');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _preview(PermissionProfile profile) async {
+    if (_busy || _stale) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final preview = await prepareSelectedAppProfilePreview(
+        profile,
+        widget.selected,
+        widget.resolve,
+        widget.read,
+      );
+      // A popped route can remain mounted during its exit animation. Do not
+      // reopen the preview after the user has already left this chooser.
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => ProfilePreviewPage(
+            preview: preview,
+            read: widget.read,
+            write: widget.write,
+            stateLabel: widget.stateLabel,
+            selectedAppOnly: true,
+          ),
+        ),
+      );
+    } on SelectedProfileAppChanged {
+      if (mounted) {
+        setState(() {
+          _stale = true;
+          _error = '应用身份已变化，请返回应用详情并刷新后重试。';
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = '无法准备配置预览，请重试。');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('选择权限配置')),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            widget.targetLabel,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          SelectableText(
+            '${widget.selected.packageName}\n用户 ${widget.selected.userId} · UID ${widget.selected.uid}',
+          ),
+          const SizedBox(height: 12),
+          const Text('仅将所选配置的规则应用于此应用，不会更改配置中保存的应用组。'),
+          if (_busy) const LinearProgressIndicator(),
+          if (_storeUncertain)
+            const Text(
+              '上次保存的持久化状态未确认；当前读取可能来自进程缓存。请在配置管理中重试保存，或完全关闭应用后重新打开并核对。',
+            ),
+          if (_error != null) ...[
+            Text(_error!),
+            if (_profiles.isEmpty && !_stale)
+              TextButton(
+                onPressed: _busy ? null : _load,
+                child: const Text('重新读取'),
+              ),
+          ],
+          if (!_busy && _profiles.isEmpty && _error == null)
+            const Text('尚无配置。请先在跨应用权限配置中创建。'),
+          for (final profile in _profiles)
+            Card(
+              child: ListTile(
+                title: Text(profile.name),
+                subtitle: Text('${profile.rules.length} 个操作'),
+                trailing: const Icon(Icons.chevron_right),
+                enabled: !_busy && !_stale,
+                onTap: _busy || _stale ? null : () => _preview(profile),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
 class ProfileEditorPage extends StatefulWidget {
   const ProfileEditorPage({
     super.key,
@@ -605,11 +753,13 @@ class ProfilePreviewPage extends StatefulWidget {
     required this.read,
     required this.write,
     required this.stateLabel,
+    this.selectedAppOnly = false,
   });
   final ProfilePreview preview;
   final ReadProfileApp read;
   final WriteProfileApp write;
   final String Function(String) stateLabel;
+  final bool selectedAppOnly;
   @override
   State<ProfilePreviewPage> createState() => _ProfilePreviewPageState();
 }
@@ -686,6 +836,7 @@ class _ProfilePreviewPageState extends State<ProfilePreviewPage>
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (widget.selectedAppOnly) const Text('仅应用于所选应用；不会更改保存的应用组。'),
               const Text('配置按包名查找当前安装的应用，无法证明它与保存配置时是同一次安装。请核对以下本次读取的快照。'),
               const Text('修改依次执行，不会自动回滚；离开或切到后台会停止后续提交，已提交请求仍可能完成。'),
               for (final target in widget.preview.targets) ...[

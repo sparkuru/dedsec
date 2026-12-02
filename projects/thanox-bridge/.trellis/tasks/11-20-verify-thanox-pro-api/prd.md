@@ -132,6 +132,17 @@ On 2026-12-02 the user selected this product slice while the Android 11 board re
 
 Thanox's own templates, Root permission-use simulation, background monitoring and additional permission allowlist states remain outside this slice.
 
+## Apply a saved configuration to a selected application
+
+The user selected this next slice on 2026-12-02. From a selected app's detail screen, choose a previously saved local permission configuration and explicitly preview and apply its rules to that app, including an app not present in the saved target group. Creating a new installation is not required; no background detection or automatic application is introduced.
+
+- [x] The preview identifies only the selected package, user and UID, shows current and requested states and unsupported items, and requires explicit application. Opening, selecting and previewing make no permission writes.
+- [x] Re-resolve the package and obtain a fresh snapshot; require the same package, user, UID and installation identity as the selected detail snapshot. A replacement or changed identity requires refreshing and selecting again. Reuse the existing guarded, sequential batch runner and its per-item outcomes and interruption behavior.
+- [x] Do not change the saved profile or its target group. Report loading, empty, storage errors and uncertain persistence; no save is performed by this path.
+- [x] Test a configuration saved for other apps against a new target, stale identity, unavailable rules and invalid or empty storage. Exercise the path on the authorized test phone with disposable apps, independent readback, effective restoration and cleanup. See `research/selected-app-profile-device-20261202.md` for limits.
+
+Source investigation and the unverified boundary of the separate Thanox template API are recorded in `research/thanox-templates-20261202.md`.
+
 ## Out of scope for the original device investigation
 
 - Building the product wrapper or changing Thanox configuration and managed applications.

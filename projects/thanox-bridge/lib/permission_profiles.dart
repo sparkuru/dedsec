@@ -307,6 +307,57 @@ Future<ProfilePreview> prepareProfilePreview(
   return ProfilePreview(frozen, targets);
 }
 
+/// The application selected on the detail page no longer matches its snapshot.
+class SelectedProfileAppChanged implements Exception {
+  const SelectedProfileAppChanged();
+}
+
+/// Previews saved rules for one selected app without changing the saved group.
+Future<ProfilePreview> prepareSelectedAppProfilePreview(
+  PermissionProfile profile,
+  BatchTarget selected,
+  ResolveProfileApp resolve,
+  ReadProfileApp read,
+) async {
+  final token = selected.identityToken;
+  if (selected.packageName.trim().isEmpty ||
+      selected.userId < 0 ||
+      selected.uid < 0 ||
+      selected.uid ~/ 100000 != selected.userId ||
+      token == null ||
+      token.trim().isEmpty) {
+    throw const SelectedProfileAppChanged();
+  }
+  final singleAppProfile = PermissionProfile(
+    name: profile.name,
+    targets: [ProfileTarget(selected.packageName, selected.userId)],
+    rules: profile.rules,
+  );
+  final preview = await prepareProfilePreview(singleAppProfile, resolve, (app) {
+    if (app.packageName != selected.packageName ||
+        app.userId != selected.userId ||
+        app.uid != selected.uid) {
+      throw const SelectedProfileAppChanged();
+    }
+    return read(app);
+  });
+  final target = preview.targets.single;
+  final resolved = target.app;
+  final current = target.snapshot?.target;
+  if ((resolved != null &&
+          (resolved.packageName != selected.packageName ||
+              resolved.userId != selected.userId ||
+              resolved.uid != selected.uid)) ||
+      (current != null &&
+          (current.packageName != selected.packageName ||
+              current.userId != selected.userId ||
+              current.uid != selected.uid ||
+              current.identityToken != token))) {
+    throw const SelectedProfileAppChanged();
+  }
+  return preview;
+}
+
 class ProfileItemResult {
   const ProfileItemResult({
     required this.target,

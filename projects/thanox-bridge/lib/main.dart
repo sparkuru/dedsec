@@ -283,51 +283,9 @@ class _AppListPageState extends State<AppListPage> {
                   final catalog = await _loadApps();
                   return catalog.apps.map(_profileApp).toList();
                 },
-                resolve: (packageName) async {
-                  final value = await _channel.invokeMethod<Object?>(
-                    'findApp',
-                    {'packageName': packageName},
-                  );
-                  return value == null
-                      ? null
-                      : _profileApp(InstalledApp.fromMap(_map(value)));
-                },
-                read: (app) async {
-                  final value = await _channel
-                      .invokeMethod<Object?>('getAppDetails', {
-                        'packageName': app.packageName,
-                        'userId': app.userId,
-                        'uid': app.uid,
-                      });
-                  return _batchSnapshot(AppDetails.fromMap(_map(value)));
-                },
-                write: (app, identity, code, mode) async {
-                  final value = _map(
-                    await _channel.invokeMethod<Object?>('setOpMode', {
-                      'packageName': app.packageName,
-                      'userId': app.userId,
-                      'uid': app.uid,
-                      'identityToken': identity,
-                      'code': code,
-                      'mode': mode,
-                    }),
-                  );
-                  final requested = value['requestedState'];
-                  final observed = value['observedState'];
-                  final matched = value['matched'];
-                  if (requested is! String ||
-                      requested.trim().isEmpty ||
-                      observed is! String ||
-                      observed.trim().isEmpty ||
-                      matched is! bool) {
-                    throw const FormatException('Invalid write response');
-                  }
-                  return BatchWriteResult(
-                    requestedState: requested,
-                    observedState: observed,
-                    matched: matched,
-                  );
-                },
+                resolve: _resolveProfileApp,
+                read: _readProfileApp,
+                write: _writeProfileApp,
                 stateLabel: _stateLabel,
               ),
             ),
@@ -439,6 +397,55 @@ ProfileApp _profileApp(InstalledApp app) => ProfileApp(
   uid: app.uid,
 );
 
+Future<ProfileApp?> _resolveProfileApp(String packageName) async {
+  final value = await _channel.invokeMethod<Object?>('findApp', {
+    'packageName': packageName,
+  });
+  return value == null ? null : _profileApp(InstalledApp.fromMap(_map(value)));
+}
+
+Future<BatchSnapshot> _readProfileApp(ProfileApp app) async {
+  final value = await _channel.invokeMethod<Object?>('getAppDetails', {
+    'packageName': app.packageName,
+    'userId': app.userId,
+    'uid': app.uid,
+  });
+  return _batchSnapshot(AppDetails.fromMap(_map(value)));
+}
+
+Future<BatchWriteResult> _writeProfileApp(
+  ProfileApp app,
+  String identity,
+  int code,
+  String mode,
+) async {
+  final value = _map(
+    await _channel.invokeMethod<Object?>('setOpMode', {
+      'packageName': app.packageName,
+      'userId': app.userId,
+      'uid': app.uid,
+      'identityToken': identity,
+      'code': code,
+      'mode': mode,
+    }),
+  );
+  final requested = value['requestedState'];
+  final observed = value['observedState'];
+  final matched = value['matched'];
+  if (requested is! String ||
+      requested.trim().isEmpty ||
+      observed is! String ||
+      observed.trim().isEmpty ||
+      matched is! bool) {
+    throw const FormatException('Invalid write response');
+  }
+  return BatchWriteResult(
+    requestedState: requested,
+    observedState: observed,
+    matched: matched,
+  );
+}
+
 class AppDetailsPage extends StatefulWidget {
   const AppDetailsPage({super.key, required this.app});
   final InstalledApp app;
@@ -495,7 +502,7 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
     _load();
   }
 
-  bool _canBatch(AppDetails details) {
+  bool _canPreviewProfile(AppDetails details) {
     final app = details.app;
     final token = details.identityToken;
     final codes = details.operations.map((operation) => operation.code).toSet();
@@ -513,10 +520,39 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
         token.trim().isNotEmpty &&
         details.serviceError == null &&
         codes.length == details.operations.length &&
-        codes.every((code) => code >= 0) &&
-        details.operations.any(
-          (operation) => operation.allowedStates.isNotEmpty,
-        );
+        codes.every((code) => code >= 0);
+  }
+
+  bool _canBatch(AppDetails details) =>
+      _canPreviewProfile(details) &&
+      details.operations.any((operation) => operation.allowedStates.isNotEmpty);
+
+  Future<void> _openSavedProfile(AppDetails details) async {
+    if (!_canPreviewProfile(details)) return;
+    final selected = _batchSnapshot(details).target;
+    setState(() {
+      _batchOpen = true;
+      if (!_operationFailed) _operationMessage = null;
+    });
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => SelectedAppProfilePage(
+            selected: selected,
+            targetLabel: details.app.label,
+            resolve: _resolveProfileApp,
+            read: _readProfileApp,
+            write: _writeProfileApp,
+            stateLabel: _stateLabel,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _batchOpen = false);
+        await _load();
+      }
+    }
   }
 
   Future<void> _openBatch(AppDetails details) async {
@@ -797,19 +833,29 @@ class _AppDetailsPageState extends State<AppDetailsPage> {
                         ),
                         if (_batchResults != null)
                           SliverToBoxAdapter(child: _batchHistory(details)),
-                        if (_canBatch(details))
+                        if (_canPreviewProfile(details))
                           SliverToBoxAdapter(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                               ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _openBatch(details),
-                                  icon: const Icon(Icons.playlist_add_check),
-                                  label: const Text('批量修改权限'),
-                                ),
+                              child: Wrap(
+                                spacing: 8,
+                                children: [
+                                  if (_canBatch(details))
+                                    OutlinedButton.icon(
+                                      onPressed: () => _openBatch(details),
+                                      icon: const Icon(
+                                        Icons.playlist_add_check,
+                                      ),
+                                      label: const Text('批量修改权限'),
+                                    ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => _openSavedProfile(details),
+                                    icon: const Icon(Icons.library_add_check),
+                                    label: const Text('应用已保存配置'),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
