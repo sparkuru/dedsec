@@ -143,6 +143,16 @@ The user selected this next slice on 2026-12-02. From a selected app's detail sc
 
 Source investigation and the unverified boundary of the separate Thanox template API are recorded in `research/thanox-templates-20261202.md`.
 
+## Root and target identity: minimal CAMERA comparison
+
+The user approved starting the proposed investigation and implementation on 2026-12-02. First establish whether an explicitly authorized Root-launched process can reproduce a disposable target application's identity and its actual CAMERA access, rather than assuming that changing a UID provides an equivalent execution context. Use the authorized Android 15 test phone only when it is available; do not disturb the concurrently used Android 11 board.
+
+- [x] Research the Android camera access and identity boundaries using platform source and observed device characteristics. Distinguish the target app's foreground process from a Root-launched UID-switched process, including UID/GID/groups, SELinux domain, process and Binder identity, package/attribution and foreground status where observable. The first device observation found different groups and SELinux domains; service-side attribution and Root camera behavior remain unknown.
+- [ ] Implement a narrow, disposable fixture with an actual foreground app comparison and an independently launched Root comparison. Use denied and granted CAMERA states, capture the result of opening and closing a camera without saving images or video, and independently record Android permission/AppOps state. Treat missing hardware, privacy controls, security failures, ambiguous attribution and timeouts as inconclusive rather than permission success.
+- [ ] Do not mutate unrelated apps, system settings or production permissions. Record initial fixture state and any non-exact restoration; release camera resources, remove task-created packages and temporary files only once outstanding operations have completed, and verify cleanup.
+- [ ] Present a user-facing capability only if the actual experiment establishes a sufficiently faithful, reproducible target identity for its precisely described scope. Otherwise retain the fixture and evidence, state the differences and limits, and do not label UID-switched or Root-authorized access as target-app access.
+- [ ] Add meaningful regression checks and independent security review appropriate to the observed result. Preserve existing permission-configuration behavior and keep native Thanox template integration and a general-purpose Root command interface out of this slice.
+
 ## Out of scope for the original device investigation
 
 - Building the product wrapper or changing Thanox configuration and managed applications.

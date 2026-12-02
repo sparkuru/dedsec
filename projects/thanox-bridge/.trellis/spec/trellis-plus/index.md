@@ -10,6 +10,7 @@ At project task start, after a material interruption, and before commit/archive,
 
 - [Development principles](development-principles.md): scope, evidence, workspace and development-stage boundaries.
 - [Android capability contracts](android-capabilities.md): on-demand lifecycle, Thanox/Root separation, identity, profiles, templates and extension boundaries.
+- [Root identity and camera feasibility](root-identity-tests.md): bounded identity comparison, camera callbacks and unresolved-request handling.
 - [Cross-application configurations](cross-app-configurations.md): saved profile storage, target revalidation, sequential application and per-item outcomes.
 - [Development environment](development.md): current tool evidence, device selection and first-implementation checkpoints.
 - [Validation and human review](validation.md): stage-appropriate checks, physical-device testing and submit-ready review.

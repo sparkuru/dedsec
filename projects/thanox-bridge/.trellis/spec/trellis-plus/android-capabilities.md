@@ -14,6 +14,8 @@ Identify an app by package and Android user/profile, not package name alone; ret
 
 Root does not by itself prove that a probe has the target app's UID, SELinux domain, process context, attribution or effective permission. For each supported access test, establish the actual execution identity and observable action, compare expected and observed outcomes, and report unsupported, denied or inconclusive conditions. Do not equate a successful Root action, permission flag, mock or `checkSelfPermission` result with proof that the target application can exercise the underlying capability.
 
+For the bounded CAMERA identity investigation and its callback/cleanup rules, see [Root identity and camera feasibility](root-identity-tests.md).
+
 ## Groups, templates and changes
 
 Permission profiles describe selected apps and desired allow/deny states. Preserve the distinction between these user-requested batch presets and Thanox's event-driven Profile engine until an implementation is actually verified. Capture selected targets and prior states before mutation where the backend supports it; return per-app/per-permission success, failure and skipped results, including rollback failures. Do not claim atomicity or full reversibility without evidence.
