@@ -79,8 +79,17 @@ confirm resumed activity and Android permission/AppOps before each attempt.
 
 For the comparison arm, keep the fixture foreground, verify its target UID,
 and stage the dex jar at a unique task-owned device path readable by that UID.
-Confirm the staged hash. Invoke the device's measured `su` implementation to
-launch `app_process` as that numeric UID, using
+Verify each relevant path component and the regular JAR are not symbolic links
+and have trusted owners. Check DAC permissions and applicable ACL/SELinux
+policy so untrusted UIDs cannot write the JAR or replace it through a parent;
+group/world mode bits alone do not establish this if its owner or an ACL is
+untrusted. Confirm the switched UID can read but cannot write it. On xagapro the
+initial directory and pushed file modes were `0777` and `0666`; tightening them
+to `0755` and `0644` kept the JAR readable by the target UID. That run did not
+fully verify parent and ACL/SELinux path conditions before execution. Recheck
+the staged hash after securing the path and immediately before execution;
+do not execute if staging integrity cannot be established. Invoke the device's measured
+`su` implementation to launch `app_process` as that numeric UID, using
 `im.majo.thanoxbridge.test.rootcamera20261202.RootCameraProbe TOKEN CAMERA_ID`
 as its fixed class/arguments and the staged jar as `CLASSPATH`. Use the same
 camera ID as the ordinary arm. The exact `su` flags must be verified against
@@ -129,8 +138,10 @@ active after a timeout and closes a late `onOpened` device; the Activity may add
 terminal result and close can be established, do not assume a killed client
 canceled service-side work or immediately uninstall/reuse its UID. Wait for
 reliable external evidence that the request and camera client have ended. Once
-no operation remains unresolved, restore the disposable fixture's effective
-initial state, record any permission-flag/AppOps representation differences,
+no operation remains unresolved, a still-running task-owned Root process can
+be terminated only after confirming its exact PID, UID and command line; that
+termination is cleanup, not proof of camera settlement. Restore the disposable
+fixture's effective initial state, record any permission-flag/AppOps representation differences,
 remove only the task-created packages and staged jar, and verify cleanup.
 
 The fixture's timeout is 12 seconds. If a synchronous denial produces no callback,
