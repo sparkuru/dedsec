@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 16
+- **Total Sessions**: 17
 - **Last Active**: 2026-12-04
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~587 | Active |
+| `journal-1.md` | ~623 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 17 | 2026-12-04 | Investigate xagapro camera denial paths | `712194d` | `antitrust` |
 | 16 | 2026-12-04 | Compare granted root camera identity on xagapro | `9a29323` | `antitrust` |
 | 15 | 2026-12-04 | Harden root camera fixture offline | `dd13ac8` | `antitrust` |
 | 14 | 2026-12-02 | Investigate root camera identity | `da2b881` | `antitrust` |

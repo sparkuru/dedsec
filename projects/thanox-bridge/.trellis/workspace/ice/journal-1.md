@@ -585,3 +585,39 @@ Completed the authorized granted-state foreground and UID-switched camera open/c
 ### Next Steps
 
 - Do not expose the UID-switched result as target-app identity. Defer denied live opens until a device-specific settlement and cleanup method exists; the Android 11 board batch remains unverified.
+
+
+## Session 17: Investigate xagapro camera denial paths
+<!-- trellis-session: v=2 fp=5a7fc6e55bac7800 -->
+
+**Date**: 2026-12-04
+**Task**: Investigate xagapro camera denial paths
+**Branch**: `antitrust`
+
+### Summary
+
+Read-only static analysis of the hash-matched Android 15 camera service and framework; the denied-state device experiment remains deferred.
+
+### Main Changes
+
+- Recorded early and late camera-service denial paths and a separate SYSTEM_CAMERA code-1 path, with source-locator and hash indexes.
+- Examined framework exception mapping and found the same mapping in a pre-connection query; an independent agent reviewed both findings.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `712194d` | Research xagapro camera denial paths |
+
+### Testing
+
+- [OK] Verified device and copied-file hashes, retained evidence hashes, DEX switch targets, REA export manifests and task contexts.
+- [OK] REA did not support the DEX input; Android dexdump and JADX supplied a bounded static cross-check. No camera request or permission change was made.
+
+### Status
+
+**In progress** — denied-state camera behavior and faithful target identity remain unverified.
+
+### Next Steps
+
+- Establish a defensible request-settlement and cleanup contingency before a denied live open; the Android 11 board batch remains unverified.
