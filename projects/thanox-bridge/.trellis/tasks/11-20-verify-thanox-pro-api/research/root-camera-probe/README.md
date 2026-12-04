@@ -88,9 +88,20 @@ the installed implementation, and any UID or path inserted into a shell command
 must first be constrained to the intended numeric UID and task-owned fixed path.
 The root-launched process prints `RESULT` followed by JSON. `LATE` and
 `UNRESOLVED` lines are separate settlement evidence, not extra attempts.
+Structured output includes `camera_attempt_started`: `false` means this fixture
+did not enter `CameraAttempt.run()`, while `true` covers entry and every later
+outcome, including an exception. An absent flag is unknown. The flag alone does
+not establish global camera state, another process's status, or settlement of
+an attempt that started.
 
-Run both arms with the fixture CAMERA permission denied and again with it
-granted, using independent Android grant, flag and AppOps reads for every step.
+Compare both arms under granted and denied fixture CAMERA states, using
+independent Android grant, flag and AppOps reads for every step. Run the
+granted-state arms first. Before attempting an actual denied open, establish a
+device-specific method and contingency for demonstrating that its request and
+any client/device resources have ended. No such method has yet been established
+for xagapro; defer the denied open if the unresolved case cannot be handled.
+Permission checks alone are not an actual denied camera-open test. The AOSP 15
+source paths and their OEM limitations are in `../camera-denial-settlement.md`.
 Do not infer that a switched process is foreground because the fixture shares
 its active UID. The output records self `/proc` status and the ActivityManager
 process importance only when the returned PID and UID match this process. AOSP's
@@ -106,9 +117,14 @@ an observed loss of foreground, contradictory callback/exception evidence, or
 `openCamera` and dispatch a subsequent error or disconnect callback. Any
 exception after entering `openCamera`, including `SecurityException`, is
 recorded but does not settle the request without a closing callback. An
-exception before that entry can settle because no camera open was submitted.
-The callback handler remains active after a
-timeout and closes a late `onOpened` device; the Activity may additionally emit
+exception before open admission can settle because no camera open was
+submitted. `open_invoked=true` is recorded conservatively at admission, just
+before the platform call; the platform call may not yet have begun. If the
+coordinator's timeout or interrupted-wait decision wins before admission, a
+preflight that later returns will not start the camera and can report late
+no-device settlement. An already admitted call can still begin after that
+decision and remains potentially outstanding. The callback handler remains
+active after a timeout and closes a late `onOpened` device; the Activity may additionally emit
 `files/late-TOKEN.json`, and the standalone process may emit `LATE`. If no
 terminal result and close can be established, do not assume a killed client
 canceled service-side work or immediately uninstall/reuse its UID. Wait for
@@ -129,12 +145,15 @@ evidence that both the request and any camera client have ended before cleanup.
 The JVM test uses local Android stand-ins to drive the actual `CameraAttempt`
 code through successful closure, foreground loss, exceptions before entry,
 exceptions after entry with no callback, a callback before an exception, and
-late error/open callbacks. It also checks the PID/UID matching needed before
-accepting an ActivityManager importance value. It does not simulate a device,
+late error/open callbacks. It covers preflight blocked across timeout or wait
+interruption and an admitted call that completes late. It also checks the
+PID/UID matching needed before accepting an ActivityManager importance value.
+It does not simulate a device,
 Android Binder, camera hardware, app lifecycle or a real service hang.
 
 ```sh
 HAKO_NETWORK=none ./hako sh -c '
+  set -eu
   fixture=.trellis/tasks/11-20-verify-thanox-pro-api/research/root-camera-probe
   out=$(mktemp -d)
   trap '\''rm -rf -- "$out"'\'' EXIT
@@ -144,5 +163,27 @@ HAKO_NETWORK=none ./hako sh -c '
     "$fixture/ProcessImportance.java" "$fixture/CameraAttempt.java" \
     "$fixture/tests/CameraAttemptTest.java"
   java -cp "$out" im.majo.thanoxbridge.test.rootcamera20261202.CameraAttemptTest
+'
+```
+
+The separate Root-entry regression compiles the actual `RootCameraProbe` with
+isolated stand-ins. It covers bootstrap and identity rejection before the
+attempt, exceptions after entry, normal and late results, unresolved requests
+and unstructured fallback output. It verifies the diagnostic flag, not actual
+Root execution, framework behavior or device cleanup.
+
+```sh
+HAKO_NETWORK=none ./hako sh -c '
+  set -eu
+  fixture=.trellis/tasks/11-20-verify-thanox-pro-api/research/root-camera-probe
+  out=$(mktemp -d)
+  trap '\''rm -rf -- "$out"'\'' EXIT
+  javac --release 11 -d "$out" "$fixture"/tests/root_main/stubs/android/content/*.java \
+    "$fixture"/tests/root_main/stubs/android/os/*.java \
+    "$fixture"/tests/root_main/stubs/android/app/*.java \
+    "$fixture"/tests/root_main/stubs/org/json/*.java \
+    "$fixture"/tests/root_main/stubs/im/majo/thanoxbridge/test/rootcamera20261202/*.java \
+    "$fixture/RootCameraProbe.java" "$fixture/tests/root_main/RootCameraProbeMainTest.java"
+  java -cp "$out" im.majo.thanoxbridge.test.rootcamera20261202.RootCameraProbeMainTest
 '
 ```

@@ -15,6 +15,7 @@ public final class RootCameraProbe {
 
     public static void main(String[] args) {
         Context context = null;
+        boolean cameraAttemptStarted = false;
         try {
             if (args.length != 2 || !args[0].matches("[a-z0-9-]{1,40}")
                     || !args[1].matches("[A-Za-z0-9._-]{1,80}")
@@ -32,6 +33,7 @@ public final class RootCameraProbe {
             context = systemContext.createPackageContext(ProbeIdentity.TARGET, 0);
             JSONObject identity = ProbeIdentity.collect(context, "root_launched_uid_switched");
             identity.put("token", args[0]);
+            identity.put("camera_attempt_started", false);
             if (!ProbeIdentity.TARGET.equals(context.getPackageName())
                     || identity.optInt("package_uid", -1) != Process.myUid()) {
                 identity.put("outcome", "package_context_or_uid_mismatch");
@@ -43,6 +45,7 @@ public final class RootCameraProbe {
             CameraAttempt attempt = new CameraAttempt(context, args[1], result -> {
                 try {
                     JSONObject late = new JSONObject(identitySnapshot);
+                    late.put("camera_attempt_started", true);
                     late.put("camera", result);
                     late.put("phase", "late_settlement");
                     print("LATE", late);
@@ -50,7 +53,10 @@ public final class RootCameraProbe {
                     // Missing late output remains unresolved.
                 }
             });
-            identity.put("camera", attempt.run());
+            cameraAttemptStarted = true;
+            JSONObject camera = attempt.run();
+            identity.put("camera_attempt_started", true);
+            identity.put("camera", camera);
             identity.put("phase", "initial");
             print("RESULT", identity);
             if (!identity.getJSONObject("camera").getBoolean("request_settled")
@@ -58,6 +64,7 @@ public final class RootCameraProbe {
                 JSONObject unresolved = new JSONObject();
                 unresolved.put("token", args[0]);
                 unresolved.put("outcome", "still_unresolved");
+                unresolved.put("camera_attempt_started", true);
                 print("UNRESOLVED", unresolved);
             }
         } catch (Throwable error) {
@@ -65,6 +72,7 @@ public final class RootCameraProbe {
                 JSONObject failure = ProbeIdentity.collect(context, "root_launched_uid_switched");
                 failure.put("token", args.length > 0 ? args[0] : "invalid");
                 failure.put("outcome", "context_or_environment_error");
+                failure.put("camera_attempt_started", cameraAttemptStarted);
                 failure.put("error_class", error.getClass().getName());
                 Throwable cause = error.getCause();
                 if (cause != null) failure.put("cause_class", cause.getClass().getName());

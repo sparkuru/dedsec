@@ -36,3 +36,21 @@ Before the Root camera arm began, the phone's foreground changed to another proj
 Without switching the current foreground, the operator revoked CAMERA only from the task fixture. Android again reported the grant false, UID AppOps `ignore`, and the original `USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED` flags; this matches the recorded grant, UID mode and flags, but is not a proof about every possible internal state. The two installed APK hashes and staged JAR hash still matched. Both task packages were uninstalled and the exact staged JAR and its now-empty directory were removed. A package listing including retained records and an exact directory check confirmed absence. The other application remained in the foreground after cleanup.
 
 The Root-launched process was only tested with `id`; it was not used to open a camera. Neither the denied-state actual-app arm nor the allowed/denied Root camera arms were run. The user asked to work on other things while the phone is in use. Do not claim the four-arm comparison or a Bridge Root capability is complete; rebuild/reinstall fresh dedicated fixtures and re-establish the device state when an authorized device becomes available.
+
+## Continuation, 2026-12-04
+
+The phone reappeared with a different ADB endpoint and its foreground remained another application. Read-only checks found no task fixture packages; the user confirmed that the phone was still in use and selected other work. No package install, permission change, Root invocation or camera open was performed on this continuation.
+
+A separate AOSP 15 source investigation found that a synchronous permission denial does not identify whether the camera service rejected a request before creating a client or after initialization and a disconnect attempt. The latter call's return alone does not prove vendor HAL release. The actual phone implementation remains unverified. No device-specific method for settling a denied request without a callback was established; complete the granted comparison first when the phone is available, and defer denied live opens until a defensible device-specific settlement and cleanup plan exists. See `camera-denial-settlement.md`.
+
+The Root entry now reports whether this fixture entered its camera attempt. The open-admission gate also prevents a preflight that outlives a timeout or interrupted wait from subsequently admitting an open when that decision won the lock; a request admitted first remains potentially outstanding. Independent agent review and offline JVM tests covered these paths, late callbacks and the distinction between callback and call completion. These tests do not establish Android Binder or vendor HAL behavior.
+
+An offline Android 35 build produced the following task-local, ignored artifacts. They were not installed on any device; the signed APKs have distinct disposable signers and no signing keys were retained. The fixture APK and Root JAR contain identical `classes.dex` with SHA-256 `aa1e320c389abfc58670533107271337157ad75aa97c9f01029c550d54d54436`. Artifact hashes are:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `build/root-camera-probe-offline-20261204/camera-fixture.apk` | `054c62d1585cb46db1472e2365a6438c41063397ec536bd4935d638854078fde` |
+| `build/root-camera-probe-offline-20261204/camera-canary.apk` | `6c0b8ea6b7a95674a2a55a29bfd67e5cbc073cd0eb94906a1881ea5c55c93132` |
+| `build/root-camera-probe-offline-20261204/root-camera-probe.jar` | `f481b8800fd583f1b0f456abe3d4be3b284808457c82a0840545c30e6da07ca8` |
+
+These temporary outputs can be rebuilt; a rebuild produces new disposable signatures and hashes. The prior local stage from before the admission fix was removed to avoid confusing it with this build. The 2026-12-02 installed fixture and JAR were earlier artifacts whose observations remain limited to the foreground and `id` arms above.

@@ -40,7 +40,7 @@ final class CameraAttempt {
     private boolean closedCallback;
     private boolean terminalCallback;
     private boolean settled;
-    private boolean timedOut;
+    private boolean waitEnded;
 
     CameraAttempt(Context context, String requestedCamera, LateResult lateResult) {
         this(context, requestedCamera, lateResult, () -> true,
@@ -74,10 +74,20 @@ final class CameraAttempt {
         Thread worker = new Thread(() -> open(handler), "CameraProbeOpen");
         worker.setDaemon(true);
         worker.start();
-        boolean finished = settledLatch.await(timeoutMillis, TimeUnit.MILLISECONDS);
+        boolean finished;
+        try {
+            finished = settledLatch.await(timeoutMillis, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            synchronized (lock) {
+                waitEnded = true;
+                if (settled) reportLateResultLocked();
+            }
+            throw error;
+        }
         synchronized (lock) {
             if (!finished && !settled) {
-                timedOut = true;
+                waitEnded = true;
                 return snapshotLocked(true);
             }
             return snapshotLocked(false);
@@ -111,6 +121,12 @@ final class CameraAttempt {
                 return;
             }
             synchronized (lock) {
+                if (waitEnded) {
+                    event = "open_not_admitted";
+                    detail = "wait ended during preflight";
+                    terminalCallback = true;
+                    return;
+                }
                 cameraId = selected;
                 openInvoked = true;
             }
@@ -199,15 +215,19 @@ final class CameraAttempt {
     private void maybeSettleLocked() {
         if (settled || !openCallReturned || !terminalCallback) return;
         settled = true;
-        if (timedOut && lateResult != null) {
+        if (waitEnded) reportLateResultLocked();
+        settledLatch.countDown();
+        callbackThread.quitSafely();
+    }
+
+    private void reportLateResultLocked() {
+        if (lateResult != null) {
             try {
                 lateResult.onLateResult(snapshotLocked(false));
             } catch (Exception ignored) {
                 // The result sink is diagnostic only; resource release is unaffected.
             }
         }
-        settledLatch.countDown();
-        callbackThread.quitSafely();
     }
 
     private JSONObject snapshotLocked(boolean timeout) throws Exception {
