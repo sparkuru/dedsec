@@ -549,3 +549,39 @@ Partial continuation: researched Android 15 denial settlement and hardened the d
 ### Next Steps
 
 - When the phone is free, freshly validate the fixture identity and granted-state Root comparison with independent state reads and cleanup; defer denied live opens until a defensible device-specific settlement and cleanup method exists.
+
+
+## Session 16: Compare granted root camera identity on xagapro
+<!-- trellis-session: v=2 fp=27b1c1ecaa0f0395 -->
+
+**Date**: 2026-12-04
+**Task**: Compare granted root camera identity on xagapro
+**Branch**: `antitrust`
+
+### Summary
+
+Completed the authorized granted-state foreground and UID-switched camera open/close comparison; the measured execution identities differ.
+
+### Main Changes
+
+- Recorded camera-service client PID, UID and package, the different app and Root process credentials, and the staging-path verification limit.
+- Restored the captured fixture permission, flags and UID AppOps; removed the exact task processes, both test packages and staged JAR.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9a29323` | Record granted root camera identity comparison |
+
+### Testing
+
+- [OK] On xagapro, both arms reported onOpened, onClosed and settled camera 0 without a capture session; independent service history named the app package and android respectively.
+- [OK] Independent agent review checked the evidence and cleanup language; task context validation and git diff --check passed.
+
+### Status
+
+**In progress** — denied-state camera experiments and a sufficiently faithful target-identity method remain unverified.
+
+### Next Steps
+
+- Do not expose the UID-switched result as target-app identity. Defer denied live opens until a device-specific settlement and cleanup method exists; the Android 11 board batch remains unverified.
