@@ -18,6 +18,8 @@ An isolated `SSH_CALLBACK_NATIVE` from the actual callback cancellation, without
 
 Close must reserve its attempt under the same monitor before calling native or callback cleanup outside the monitor. If terminal cancellation observes that reservation, mark local cancellation and wait for the whole admitted close, including callback, role, view and tombstone, even when native close already succeeded. If that colliding close throws, record a sticky unconfirmed result before clearing its in-progress marker; do not retry cancellation or close, and do not use a child's `closed()` shortcut to release its jump owner. A close failure already settled before terminal cancellation registers a collision follows the existing non-colliding rules. Direct `cancel()` keeps its pending exception contract, including requiring cancellation to be resolved before retrying a failed prior close. Normal close failures without a terminal collision remain retryable on the same owner. Native close, callback/role release and view retirement remain ordered and independently tracked as before.
 
+A close that is blocked by structural ownership (an unclosed jump child) or by an independent cancellation/close still in progress performs no effect and throws `SshCleanupNotStarted` bound to that exact session. A failed native client close or tombstone destroy that the same session keeps pending may instead throw `SshCleanupRetryable`; the session still skips any stage it already confirmed. Neither marker authorizes retry of callback release, role/view retirement or another resource whose prior result is unknown. A previously unconfirmed terminal collision, unknown cancellation and unknown callback cleanup remain ordinary `SSH_SESSION_CLEANUP` failures and are never converted to a retry permit.
+
 This tracks callback cancellation invoked through this session; a separate direct callback cancellation is not atomically joined to the session close admission. The shared stop request is now locally visible before native begin, but that does not prove this session's own invalidation or release. This contract does not automatically revoke the shared public lease, drain an already admitted native effect, prove Android lifecycle, or authorize trust persistence. The chain owner must still preserve its own child/relay and parent ownership.
 
 ## 4. Validation & Error Matrix
@@ -35,6 +37,10 @@ This tracks callback cancellation invoked through this session; a separate direc
 | Close wins before cancel | Report pending cancellation; permit that admitted close to finish |
 | Earlier close fails with native client still open and only direct `cancel()` collided | Require the pending cancellation before retrying close; a terminal collision uses the sticky rule above |
 | No cancellation and ordinary close failure | Preserve original same-owner cleanup retry |
+| Close blocked by an unclosed jump child or another in-progress cancellation/close | Throw the exact-owner not-started result; perform no native close, release or destroy |
+| Native client close or tombstone destroy fails while its stage remains pending | Throw the exact-owner retryable result; skip already confirmed stages on retry |
+| Prior collision, cancellation, callback cleanup or link-level failure is unconfirmed | Use the ordinary unconfirmed failure; never throw a retryable result |
+| Prior terminal collision, cancellation or callback cleanup is unconfirmed | Keep the existing unconfirmed `SSH_SESSION_CLEANUP`; never report not-started |
 
 ## 5. Good / Base / Bad Cases
 

@@ -3,7 +3,7 @@
   "kind": "test_task",
   "worker_instructions": "执行方先阅读 test/codex-wont-do/template.json、AGENTS.md 和本任务所列资源；按模板领取并完成符合前置条件的测试，将实际结果和证据追加到本文件的 execution.attempts，交独立 Codex 审核。阻塞或失败时如实报告。",
   "task_id": "20261127T062718Z-gpt-6-ssh-config-import-security",
-  "state": "blocked",
+  "state": "approved",
   "created_at_utc": "2026-11-27T06:44:11Z",
   "creator": {
     "agent": "codex",
@@ -20,11 +20,11 @@
       "pinned_files": [
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java",
-          "sha256": "d68aa4cfb06341fcac8ced0d4b9eb5a1c5cde040deb5bb5c18739d95b93b2e5d"
+          "sha256": "8affd070260b0bb667c1f15397532ec760c41c43ef938e61e17bec56ba190b7d"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeSession.java",
-          "sha256": "c89a53acec83cd5a975163b6afc4f6e8090fbf627292adca3acc62142624adc7"
+          "sha256": "04c5f2afb0f7cb3fa554ec5b7b1914f1a94ac901775838bf4b2f62ae7d0c9484"
         }
       ],
       "capture_policy": "此快照仅记录任务创建时状态；实现或授权前置条件满足后由 Codex 刷新测试单的固定输入。执行方另记测试前后完整相关输入、dirty 状态和产物清单。"
@@ -54,6 +54,14 @@
         {
           "path": "design/constraints.md",
           "why": "本地配置、秘密和操作边界"
+        },
+        {
+          "path": "design/ssh-config-audit.md",
+          "why": "已批准的所有分支本地效果与执行型配置安全矩阵"
+        },
+        {
+          "path": "design/ssh-config-resources.md",
+          "why": "CONFIG 静态引用与路径边界"
         }
       ],
       "environment": [
@@ -116,15 +124,137 @@
   ],
   "execution": {
     "claim": null,
-    "attempts": []
+    "attempts": [
+      {
+        "attempt_id": "20261202T140000Z-att1",
+        "worker": {
+          "agent": "opencode general subagent (independent executor, not implementer)",
+          "model": "unknown-model",
+          "session_id": "ses_dcb1989aeffeHcWKhNPT86817J"
+        },
+        "started_at_utc": "2026-12-02T13:45:00Z",
+        "finished_at_utc": "2026-12-02T14:00:00Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "Linux x86_64; ./hako JVM full suite; synthetic config fixtures; no device or real external files.",
+        "snapshot_before": {
+          "git_head": "430434977041d6062ad9c34f74a964444ba066d3",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "262960c6681d5350dbdbd877d5d98f8afeebdc246a1da80d0dc9a85ea1354150"
+        },
+        "snapshot_after": {
+          "git_head": "430434977041d6062ad9c34f74a964444ba066d3",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "262960c6681d5350dbdbd877d5d98f8afeebdc246a1da80d0dc9a85ea1354150"
+        },
+        "cases": [
+          {
+            "id": "dangerous-config",
+            "outcome": "pass",
+            "actual": "Config audit/evaluator suites passed: SshConfigAudit 9, SshManifestConfigAudit 14, SshConfigEvaluator 20, SshManifestConfigInspector 24; execution-type config and Include/IdentityFile boundaries covered.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testDebugUnitTest --rerun --offline --console=plain"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security/attempt-20261202-independent/jvm.log",
+                "sha256": "4bbb682c1812dddcee1e368280995a1365e5c80511dc60c83fa946d2efb98c9d",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "source-and-snapshot",
+            "outcome": "pass",
+            "actual": "SshConfigResourceAudit 13, SshManifestConfigResourceAudit 15 and SshDetachedConfigEvaluator 7 passed; synthetic external-resource/revision handling covered.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testDebugUnitTest --rerun --offline --console=plain"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security/attempt-20261202-independent/jvm.log",
+                "sha256": "4bbb682c1812dddcee1e368280995a1365e5c80511dc60c83fa946d2efb98c9d",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "secret-boundary",
+            "outcome": "pass",
+            "actual": "SshManifestPrivateMaterialInspector 27 and full JVM 1215 passed; private material error/export/log boundaries covered at JVM level.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testDebugUnitTest --rerun --offline --console=plain"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security/attempt-20261202-independent/jvm.log",
+                "sha256": "4bbb682c1812dddcee1e368280995a1365e5c80511dc60c83fa946d2efb98c9d",
+                "retention": "build/ 保留"
+              }
+            ]
+          }
+        ],
+        "outcome": "pass",
+        "findings": [
+          "Full JVM 73/1215 green; config audit/resource/material suites directly pass."
+        ],
+        "limitations": [
+          "No real external file-drift or device filesystem matrix; synthetic fixtures only."
+        ],
+        "test_source_changes": []
+      }
+    ]
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewed_at_utc": null,
-    "findings": [],
-    "decision_scope": null,
-    "decisions": []
+    "status": "approved",
+    "reviewer": "codex-main (creator; independent of executor session ses_dcb1989aeffeHcWKhNPT86817J)",
+    "reviewed_at_utc": "2026-12-02T14:00:00Z",
+    "findings": [
+      "Independent full JVM covers dangerous config, resource/revision and private-material boundaries; real external drift remains a recorded limitation."
+    ],
+    "decision_scope": "dangerous-config, source-and-snapshot, secret-boundary at JVM/synthetic fixture level.",
+    "decisions": [
+      {
+        "case_id": "dangerous-config",
+        "decision": "pass"
+      },
+      {
+        "case_id": "source-and-snapshot",
+        "decision": "pass"
+      },
+      {
+        "case_id": "secret-boundary",
+        "decision": "pass"
+      }
+    ]
   },
   "history": [
     {
@@ -132,6 +262,72 @@
       "actor": "codex",
       "event": "created",
       "detail": "父任务仍有对应未完成设计或实现；建立未来测试请求，未执行测试。"
+    },
+    {
+      "at_utc": "2026-12-02T01:42:09Z",
+      "actor": "codex",
+      "event": "unblocked-security-matrix",
+      "detail": "以 design/ssh-config-audit.md 的已实现/已审阅所有分支政策及 ssh-config-resources.md 的引用/路径边界作为最终矩阵；pinned 更新到当前源码，转 queued 供独立执行方按原案例运行。动态 Include/真实外部文件与设备矩阵仍需执行方证据。"
+    },
+    {
+      "at_utc": "2026-12-02T03:54:02Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java, android/app/src/main/java/im/majo/ctos/SshNativeSession.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T04:56:28Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T07:17:58Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T07:55:22Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued pinned 输入（android/app/src/main/java/im/majo/ctos/SshNativeSession.java）。"
+    },
+    {
+      "at_utc": "2026-12-02T08:06:11Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued pinned 输入（android/app/src/main/java/im/majo/ctos/SshNativeSession.java）。"
+    },
+    {
+      "at_utc": "2026-12-02T08:53:00Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued pinned 输入（android/app/src/main/java/im/majo/ctos/SshNativeSession.java）。"
+    },
+    {
+      "at_utc": "2026-12-02T09:20:44Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued pinned 输入（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java）。"
+    },
+    {
+      "at_utc": "2026-12-02T09:41:13Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued pinned 输入（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java）。"
+    },
+    {
+      "at_utc": "2026-12-02T13:30:02Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued pinned 输入。"
+    },
+    {
+      "at_utc": "2026-12-02T14:00:00Z",
+      "actor": "codex",
+      "event": "independent-execution-and-review",
+      "detail": "独立全量 JVM 覆盖 config audit/resource/material；主 Codex 审核 approved，真实外部漂移/设备矩阵记录为限制。"
     }
   ]
 }

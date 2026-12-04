@@ -16,6 +16,7 @@ general database. Use these guides for work below the Flutter presentation layer
 | [Detached SSH Config](./ssh-detached-config.md) | Native supplied file collection, owned CONFIG copies and selected roots; original lifetime, unchanged live adapter, partial-only semantic scope |
 | [SSH ProxyJump Declaration](./ssh-proxyjump-declaration.md) | Native ordered explicit hops, original evaluator lifetime, `none` disambiguation and no connection grant |
 | [SSH ProxyJump Route](./ssh-proxyjump-route.md) | Same-snapshot effective jump configuration, aggregate budgets and retryable all-or-nothing ownership; no transport grant |
+| [SSH TCP Forwarding](./ssh-tcp-forwarding.md) | LocalForward/direct-tcpip, dynamic SOCKS5 and remote tcpip-forward/forwarded-tcpip channels; loopback-only services, STOP and fixture verification; product config wiring remains separate |
 | [SSH ProxyJump Channel](./ssh-proxyjump-channel.md) | Authenticated direct-tcpip channel, next-role binding and nine-role capacity; explicit retention is separate and no product bridge exists |
 | [SSH ProxyJump Relay](./ssh-proxyjump-relay.md) | Provisional bounded local stream relay, single owner and close ordering; no child or product authority |
 | [SSH ProxyJump Child](./ssh-proxyjump-child.md) | Child ownership, checked cleanup, signed-NEW fixture review, idle snapshot and bounded extension input; product review, trust-write and credential authority remain separate |

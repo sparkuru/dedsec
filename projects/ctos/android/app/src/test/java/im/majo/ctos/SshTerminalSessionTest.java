@@ -32,6 +32,8 @@ public final class SshTerminalSessionTest {
         int closes;
         int cancels;
         int failedCloses;
+        int notStartedCloses;
+        int retryableCloses;
         boolean live = true;
         boolean cancelled;
         boolean resizeAccepted = true;
@@ -76,12 +78,22 @@ public final class SshTerminalSessionTest {
             if (cancelError) throw new IOException("unconfirmed cancellation");
             cancelled = true;
         }
-        @Override public void close() throws IOException {
+        @Override public void close() throws Exception {
             closes++;
             if (closeHook != null) closeHook.run();
             if (closeError) { closeError = false; throw new AssertionError("injected close error"); }
+            if (notStartedCloses-- > 0) throw new SshCleanupNotStarted(this, "close has not started");
+            if (retryableCloses-- > 0)
+                throw new SshCleanupRetryable(this, "SSH_SESSION_CLEANUP",
+                        "close is retryable on this owner", null);
             if (failedCloses-- > 0) throw new IOException("cleanup pending");
             live = false;
+        }
+        @Override public boolean closeRetryable(Throwable failure) {
+            if (failure instanceof SshCleanupNotStarted)
+                return ((SshCleanupNotStarted)failure).owner == this;
+            return failure instanceof SshCleanupRetryable
+                    && ((SshCleanupRetryable)failure).owner == this;
         }
     }
 
@@ -788,6 +800,54 @@ public final class SshTerminalSessionTest {
         assertEquals(1, f.releases);
         for (int i = 0; i < 4 && !f.turns.turns.isEmpty(); i++) f.turns.next();
         assertEquals("A successful port close is never repeated", 1, f.port.closes);
+    }
+
+    /** factory-internal Stop plus an explicit not-started result may resume the same owner. */
+    @Test public void factoryStopWithExplicitNotStartedCloseRetriesWithoutUnknownOwner() {
+        Fixture f = new Fixture();
+        f.port.phase = SshNativeSession.ShellPhase.CLOSED;
+        f.port.closeHook = f.session::requestCancel;
+        f.port.notStartedCloses = 1;
+        while (!f.session.closed() && !f.turns.turns.isEmpty()) f.turns.next();
+        assertTrue(f.session.closed());
+        assertEquals("Only the not-started close stage is retried", 2, f.port.closes);
+        assertEquals(0, f.port.cancels);
+        assertEquals(1, f.releases);
+        assertEquals(0, f.events.unconfirmed);
+        assertEquals("closed", last(f.events.states));
+        while (!f.turns.turns.isEmpty()) f.turns.next();
+        assertEquals(2, f.port.closes);
+        assertEquals(1, f.releases);
+    }
+
+    /** A resource-declared retryable close stage resumes on the same owner. */
+    @Test public void factoryStopWithRetryableCloseResumesOnSameOwner() {
+        Fixture f = new Fixture();
+        f.port.phase = SshNativeSession.ShellPhase.CLOSED;
+        f.port.closeHook = f.session::requestCancel;
+        f.port.retryableCloses = 1;
+        while (!f.session.closed() && !f.turns.turns.isEmpty()) f.turns.next();
+        assertTrue(f.session.closed());
+        assertEquals(2, f.port.closes);
+        assertEquals(0, f.port.cancels);
+        assertEquals(1, f.releases);
+        assertEquals(0, f.events.unconfirmed);
+        assertEquals("closed", last(f.events.states));
+    }
+
+    /** A persistent not-started result is bounded, not an unlimited retry loop. */
+    @Test public void explicitNotStartedCloseRetriesAreBounded() {
+        Fixture f = new Fixture();
+        f.port.phase = SshNativeSession.ShellPhase.CLOSED;
+        f.port.closeHook = f.session::requestCancel;
+        f.port.notStartedCloses = 100;
+        int turns = 0;
+        while (!f.session.closed() && !f.turns.turns.isEmpty() && turns++ < 20) f.turns.next();
+        assertFalse(f.session.closed());
+        assertEquals(4, f.port.closes);
+        assertEquals(0, f.releases);
+        assertTrue(f.events.unconfirmed >= 1);
+        assertEquals("SSH_TERMINAL_CLEANUP_PENDING", last(f.events.reasons));
     }
 
     /** conservative-factory-limit: factory.close publishes Stop, then resource cleanup fails. */

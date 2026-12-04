@@ -1233,6 +1233,65 @@ JNIEXPORT void JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_beginShell
     if (result != 0) fail(env);
 }
 
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_beginForward(
+    JNIEnv *env, jclass type, jlong handle, jstring host, jint port) {
+    struct session_slot *slot;
+    const char *text;
+    int result;
+
+    (void)type;
+    if (host == NULL || port < 1 || port > 65535) { fail(env); return; }
+    text = (*env)->GetStringUTFChars(env, host, NULL);
+    if (text == NULL) return;
+    slot = lock_session(env, handle);
+    if (slot == NULL) { (*env)->ReleaseStringUTFChars(env, host, text); return; }
+    result = ctos_ssh_native_client_begin_forward(slot->client, text, (uint32_t)port);
+    if (result == 0 && release_fresh_hostfile_view(slot) != 0) result = -1;
+    pthread_mutex_unlock(&sessions_lock);
+    (*env)->ReleaseStringUTFChars(env, host, text);
+    if (result != 0) fail(env);
+}
+
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_beginRemoteForward(
+    JNIEnv *env, jclass type, jlong handle, jstring host, jint port) {
+    struct session_slot *slot;
+    const char *text;
+    uint32_t assigned = 0;
+    int result;
+
+    (void)type;
+    if (host == NULL || port < 0 || port > 65535) { fail(env); return; }
+    text = (*env)->GetStringUTFChars(env, host, NULL);
+    if (text == NULL) return;
+    slot = lock_session(env, handle);
+    if (slot == NULL) { (*env)->ReleaseStringUTFChars(env, host, text); return; }
+    result = ctos_ssh_native_client_begin_remote_forward(slot->client, text, (uint32_t)port, &assigned);
+    if (result == 0 && release_fresh_hostfile_view(slot) != 0) result = -1;
+    pthread_mutex_unlock(&sessions_lock);
+    (*env)->ReleaseStringUTFChars(env, host, text);
+    if (result != 0) fail(env);
+}
+
+JNIEXPORT jintArray JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_remoteForwardStatus(
+    JNIEnv *env, jclass type, jlong handle) {
+    struct session_slot *slot;
+    uint32_t port = 0;
+    jint values[2];
+    jintArray result;
+    int status;
+
+    (void)type;
+    slot = lock_session(env, handle);
+    if (slot == NULL) return NULL;
+    status = ctos_ssh_native_client_remote_forward_status(slot->client, &port);
+    pthread_mutex_unlock(&sessions_lock);
+    values[0] = status;
+    values[1] = (jint)port;
+    result = (*env)->NewIntArray(env, 2);
+    if (result != NULL) (*env)->SetIntArrayRegion(env, result, 0, 2, values);
+    return result;
+}
+
 JNIEXPORT jintArray JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_shellStatus(
     JNIEnv *env, jclass type, jlong handle) {
     struct session_slot *slot;

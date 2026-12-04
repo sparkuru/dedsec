@@ -2940,27 +2940,34 @@ supervisor, or proof that an OpenSSH connection exists.
 - Java test/production seam: `NativeRelease.release(long token, int ownerUid)`.
 - Java lifecycle: `SshNativeRoleBootstrap.release(Issued, SshRoleRegistry,
   NativeRelease) throws VaultException`.
-- `Issued` retains the opaque token, bound UID, creating registry, and Java
-  role; callers cannot replace these with an argv, pathname, descriptor, or
-  secret.
+- `Issued` retains the opaque token, bound UID, creating registry, Java role,
+  and whether native release was already confirmed; callers cannot replace
+  these with an argv, pathname, descriptor, or secret.
 
 #### 3. Contracts
 
 The JNI boundary requires a positive token and a supplied UID equal to the
 current process UID. The native registry then looks up the live token owned by
 the current PID and UID; tokens are monotonic and stale close cannot affect a
-later role. Java validates the exact `Issued`/registry pair and an active role,
-calls native cleanup first, and deregisters the Java role only after native
-close succeeds. `IOException`, linkage, or unchecked callback failure leaves
-the Java role registered so the owner can retry; no permissive fallback is
-allowed.
+later role. Java validates the exact `Issued`/registry pair. Before the first
+confirmed native release it also requires an active role, calls native cleanup
+first, and records that success in `Issued.nativeReleased`; a later retry skips
+the already confirmed native call and only resumes the Java role cleanup.
+`SshRoleRegistry.release()` closes the exact role before removing it, and
+`close()` attempts every snapshot role while retaining any whose cleanup is
+unconfirmed. `SshRoleContext.close()` becomes sticky on begin/end failure;
+`cleanupConfirmed()` is true only after an inactive role has no such failure.
+`IOException`, linkage, or unchecked callback failure leaves the Java role
+registered so the owner can retry; no permissive fallback is allowed.
 
 #### 4. Validation & Error Matrix
 
 | Condition | Required result |
 | --- | --- |
 | Non-positive token, negative UID, null record/registry/callback | `SSH_ROLE_REQUIRED`; native callback is not called |
-| Issued role belongs to another registry or is inactive | `SSH_ROLE_REQUIRED`; both native and Java role remain unchanged |
+| Issued role belongs to another registry, or is inactive before native release is confirmed | `SSH_ROLE_REQUIRED`; both native and Java role remain unchanged |
+| Native release already confirmed, Java role cleanup still pending | Retry only the exact registration/cleanup; do not repeat native release |
+| Role close begin/end fails | Sticky role cleanup failure; registry retains the exact role |
 | UID mismatch, wrong process, stale/expired token, or missing native slot | Native `IOException`; Java role remains registered |
 | Successful native close | Java registry releases exactly that role |
 | Repeated release after successful Java close | `SSH_ROLE_REQUIRED`; no second native call |

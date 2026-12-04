@@ -1,5 +1,8 @@
 #define _GNU_SOURCE
 #include <jni.h>
+#include <errno.h>
+#include <pthread.h>
+#include <stdint.h>
 
 /* Reuse only the synthetic SSH server. Java owns and steps both clients. */
 #define main ctos_unused_native_fixture_main
@@ -20,6 +23,12 @@ static JNIEnv *effect_java_env;
 static jclass effect_java_class;
 static jmethodID effect_java_method;
 static uint64_t effect_deadline;
+static pthread_mutex_t jump_send_barrier_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t jump_send_barrier_cond = PTHREAD_COND_INITIALIZER;
+static int jump_send_barrier_entered, jump_send_barrier_released;
+static pthread_mutex_t after_admission_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t after_admission_cond = PTHREAD_COND_INITIALIZER;
+static int after_admission_entered, after_admission_released, after_admission_stage;
 static ctos_ssh_callback_token target_callback;
 static int target_selected_calls, target_selected_success;
 static JNIEnv *provisional_java_env;
@@ -65,6 +74,26 @@ static void wait_for_effect_deadline(void *unused) {
     } while (1);
     effect_cancel_triggered = 1;
 }
+static void wait_for_jump_send_barrier(void *unused) {
+    (void)unused;
+    CHECK(pthread_mutex_lock(&jump_send_barrier_mutex) == 0);
+    jump_send_barrier_entered = 1;
+    CHECK(pthread_cond_broadcast(&jump_send_barrier_cond) == 0);
+    while (!jump_send_barrier_released)
+        CHECK(pthread_cond_wait(&jump_send_barrier_cond, &jump_send_barrier_mutex) == 0);
+    CHECK(pthread_mutex_unlock(&jump_send_barrier_mutex) == 0);
+}
+
+static void wait_for_after_admission(void *context) {
+    CHECK(pthread_mutex_lock(&after_admission_mutex) == 0);
+    after_admission_stage = (int)(intptr_t)context;
+    after_admission_entered = 1;
+    CHECK(pthread_cond_broadcast(&after_admission_cond) == 0);
+    while (!after_admission_released)
+        CHECK(pthread_cond_wait(&after_admission_cond, &after_admission_mutex) == 0);
+    CHECK(pthread_mutex_unlock(&after_admission_mutex) == 0);
+}
+
 static int new_candidates, changed_candidates, exact_candidate_keys;
 static int capture_child, child_view_fd = -1, child_socket_fds[2] = {-1, -1};
 
@@ -651,6 +680,113 @@ JNIEXPORT void JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_armJumpDeadlin
     effect_deadline = (uint64_t)deadline;
     if (ctos_ssh_native_client_test_before_jump_send(wait_for_effect_deadline, NULL) != 0)
         fixture_error(env, "jump deadline hook could not be armed");
+}
+
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_armJumpSendBarrier(
+    JNIEnv *env, jclass type) {
+    (void)type;
+    CHECK(pthread_mutex_lock(&jump_send_barrier_mutex) == 0);
+    jump_send_barrier_entered = 0;
+    jump_send_barrier_released = 0;
+    CHECK(pthread_mutex_unlock(&jump_send_barrier_mutex) == 0);
+    if (ctos_ssh_native_client_test_before_jump_send(wait_for_jump_send_barrier, NULL) != 0)
+        fixture_error(env, "jump send barrier could not be armed");
+}
+
+JNIEXPORT jboolean JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_awaitJumpSendBarrier(
+    JNIEnv *env, jclass type, jint timeout_ms) {
+    (void)type;
+    if (timeout_ms <= 0) { fixture_error(env, "invalid jump send barrier timeout"); return JNI_FALSE; }
+    struct timespec limit;
+    CHECK(clock_gettime(CLOCK_REALTIME, &limit) == 0);
+    limit.tv_sec += timeout_ms / 1000;
+    limit.tv_nsec += (long)(timeout_ms % 1000) * 1000000L;
+    if (limit.tv_nsec >= 1000000000L) { limit.tv_sec++; limit.tv_nsec -= 1000000000L; }
+    CHECK(pthread_mutex_lock(&jump_send_barrier_mutex) == 0);
+    while (!jump_send_barrier_entered) {
+        int result = pthread_cond_timedwait(&jump_send_barrier_cond, &jump_send_barrier_mutex, &limit);
+        if (result == ETIMEDOUT) break;
+        CHECK(result == 0);
+    }
+    jboolean entered = jump_send_barrier_entered ? JNI_TRUE : JNI_FALSE;
+    CHECK(pthread_mutex_unlock(&jump_send_barrier_mutex) == 0);
+    return entered;
+}
+
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_releaseJumpSendBarrier(
+    JNIEnv *env, jclass type) {
+    (void)env;
+    (void)type;
+    CHECK(pthread_mutex_lock(&jump_send_barrier_mutex) == 0);
+    jump_send_barrier_released = 1;
+    CHECK(pthread_cond_broadcast(&jump_send_barrier_cond) == 0);
+    CHECK(pthread_mutex_unlock(&jump_send_barrier_mutex) == 0);
+}
+
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_armAfterAdmissionBarrier(
+    JNIEnv *env, jclass type, jint stage) {
+    (void)type;
+    if (stage != 1 && stage != 2) { fixture_error(env, "invalid after-admission stage"); return; }
+    CHECK(pthread_mutex_lock(&after_admission_mutex) == 0);
+    after_admission_entered = 0;
+    after_admission_released = 0;
+    after_admission_stage = 0;
+    CHECK(pthread_mutex_unlock(&after_admission_mutex) == 0);
+    int result = stage == 1
+            ? ctos_ssh_native_client_test_after_native_secret_admission(
+                    wait_for_after_admission, (void *)(intptr_t)stage)
+            : ctos_ssh_native_client_test_after_password_admission(
+                    wait_for_after_admission, (void *)(intptr_t)stage);
+    if (result != 0) fixture_error(env, "after-admission barrier could not be armed");
+}
+
+JNIEXPORT jint JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_awaitAfterAdmissionBarrier(
+    JNIEnv *env, jclass type, jint timeout_ms) {
+    (void)type;
+    if (timeout_ms <= 0) { fixture_error(env, "invalid after-admission barrier timeout"); return 0; }
+    struct timespec limit;
+    CHECK(clock_gettime(CLOCK_REALTIME, &limit) == 0);
+    limit.tv_sec += timeout_ms / 1000;
+    limit.tv_nsec += (long)(timeout_ms % 1000) * 1000000L;
+    if (limit.tv_nsec >= 1000000000L) { limit.tv_sec++; limit.tv_nsec -= 1000000000L; }
+    CHECK(pthread_mutex_lock(&after_admission_mutex) == 0);
+    while (!after_admission_entered) {
+        int result = pthread_cond_timedwait(&after_admission_cond, &after_admission_mutex, &limit);
+        if (result == ETIMEDOUT) break;
+        CHECK(result == 0);
+    }
+    jint stage = after_admission_entered ? after_admission_stage : 0;
+    CHECK(pthread_mutex_unlock(&after_admission_mutex) == 0);
+    return stage;
+}
+
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_releaseAfterAdmissionBarrier(
+    JNIEnv *env, jclass type) {
+    (void)env;
+    (void)type;
+    CHECK(pthread_mutex_lock(&after_admission_mutex) == 0);
+    after_admission_released = 1;
+    CHECK(pthread_cond_broadcast(&after_admission_cond) == 0);
+    CHECK(pthread_mutex_unlock(&after_admission_mutex) == 0);
+}
+
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_rootPasswordFixture(
+    JNIEnv *env, jclass type) {
+    (void)type;
+    if (!fixture_active) { fixture_error(env, "synthetic root peer unavailable"); return; }
+    jump_peer.discovery_reply = 0;
+    jump_peer.discovery_methods = "password";
+    jump_peer.password_expected = 1;
+    jump_peer.password_requests = 0;
+    jump_peer.password_username = (const unsigned char *)" 用户😀 ";
+    jump_peer.password_username_length = sizeof(" 用户😀 ") - 1U;
+}
+
+JNIEXPORT jint JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_rootPasswordRequests(
+    JNIEnv *env, jclass type) {
+    (void)env;
+    (void)type;
+    return fixture_active ? (jint)jump_peer.password_requests : 0;
 }
 
 JNIEXPORT void JNICALL Java_im_majo_ctos_SshFreshVaultRealJniTest_targetNoneSuccess(

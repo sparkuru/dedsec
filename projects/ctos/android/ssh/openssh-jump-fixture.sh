@@ -3,6 +3,7 @@ set -eu
 
 readonly FIXTURE_DIR=/tmp/ctos-jump
 sshd_jump_pid=''
+sshd_other_pid=''
 sshd_target_pid=''
 
 die() {
@@ -13,10 +14,12 @@ die() {
 cleanup() {
 	status=$?
 	if [ "$status" -ne 0 ]; then
-		for log in "$FIXTURE_DIR/jump.log" "$FIXTURE_DIR/target.log" "$FIXTURE_DIR/negative.log" \
+		for log in "$FIXTURE_DIR/jump.log" "$FIXTURE_DIR/other.log" "$FIXTURE_DIR/target.log" "$FIXTURE_DIR/negative.log" \
 			"$FIXTURE_DIR/product-profiles.log" "$FIXTURE_DIR/product-gate.log" "$FIXTURE_DIR/product-direct.log" \
 			"$FIXTURE_DIR/product-direct-none.log" "$FIXTURE_DIR/product-multi-jump.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
+			"$FIXTURE_DIR/product-jump-transient-password.log" "$FIXTURE_DIR/product-jump-private-key.log" \
+			"$FIXTURE_DIR/product-jump-kbi.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
 			"$FIXTURE_DIR/product-jump-cancel.log"; do
 			if [ -f "$log" ]; then
@@ -29,6 +32,10 @@ cleanup() {
 		kill "$sshd_jump_pid" 2>/dev/null || :
 		wait "$sshd_jump_pid" 2>/dev/null || :
 	fi
+	if [ -n "$sshd_other_pid" ]; then
+		kill "$sshd_other_pid" 2>/dev/null || :
+		wait "$sshd_other_pid" 2>/dev/null || :
+	fi
 	if [ -n "$sshd_target_pid" ]; then
 		kill "$sshd_target_pid" 2>/dev/null || :
 		wait "$sshd_target_pid" 2>/dev/null || :
@@ -40,20 +47,23 @@ write_server_config() {
 	port=$2
 	forwarding=$3
 	fixture_account=$4
+	kbd=${5:-no}
+	permit_open=127.0.0.1:22222
+	[ "$name" = jump ] && permit_open='127.0.0.1:22222 127.0.0.1:22223'
 	cat >"$FIXTURE_DIR/$name.config" <<CONFIG
 Port $port
 ListenAddress 127.0.0.1
 HostKey $FIXTURE_DIR/${name}_host
 PidFile /run/sshd-$name.pid
 UsePAM yes
-KbdInteractiveAuthentication no
+KbdInteractiveAuthentication $kbd
 PasswordAuthentication yes
 PubkeyAuthentication yes
 AuthorizedKeysFile .ssh/authorized_keys
 PermitRootLogin no
 AllowUsers $fixture_account
 AllowTcpForwarding $forwarding
-PermitOpen 127.0.0.1:22222
+PermitOpen $permit_open
 UseDNS no
 PrintMotd no
 LogLevel DEBUG1
@@ -149,7 +159,7 @@ main() {
 		command -v "$tool" >/dev/null 2>&1 || die "required command not found: $tool"
 	done
 	[ -x /usr/sbin/sshd ] || die 'missing sshd'
-	for fixture_account in ctosjump ctostarget; do
+	for fixture_account in ctosjump ctosother ctostarget; do
 		if getent passwd "$fixture_account" >/dev/null; then die 'fixture account already exists'; fi
 	done
 	trap cleanup EXIT
@@ -157,7 +167,7 @@ main() {
 	export LANG=C
 	umask 077
 	mkdir -p "$FIXTURE_DIR" /run/sshd
-	for fixture_account in ctosjump ctostarget; do
+	for fixture_account in ctosjump ctosother ctostarget; do
 		useradd --create-home --shell /bin/sh "$fixture_account"
 		openssl rand -hex 24 | tr -d '\n' >"$FIXTURE_DIR/$fixture_account.password"
 		[ "$(wc -c <"$FIXTURE_DIR/$fixture_account.password")" -eq 48 ] || die 'could not generate a test password'
@@ -166,12 +176,14 @@ main() {
 	if cmp -s "$FIXTURE_DIR/ctosjump.password" "$FIXTURE_DIR/ctostarget.password"; then
 		die 'jump and target passwords must differ'
 	fi
+	cp "$FIXTURE_DIR/ctosjump.password" "$FIXTURE_DIR/ctosother.password"
+	printf '%s:%s\n' ctosother "$(cat "$FIXTURE_DIR/ctosother.password")" | chpasswd
 	cat "$FIXTURE_DIR/ctosjump.password" "$FIXTURE_DIR/ctostarget.password" >"$FIXTURE_DIR/passwords"
 	[ "$(wc -c <"$FIXTURE_DIR/passwords")" -eq 96 ] || die 'invalid combined password input'
-	for name in jump target rogue; do
+	for name in jump other target rogue; do
 		ssh-keygen -q -t ed25519 -N '' -f "$FIXTURE_DIR/${name}_host"
 	done
-	for name in jump target; do
+	for name in jump other target; do
 		fixture_account="ctos$name"
 		ssh-keygen -q -t ed25519 -N '' -f "$FIXTURE_DIR/${name}_client"
 		mkdir -p "/home/$fixture_account/.ssh"
@@ -184,20 +196,26 @@ main() {
 	awk '{print $1, $2}' "$FIXTURE_DIR/target_host.pub" >"$FIXTURE_DIR/target.public"
 	if cmp -s "$FIXTURE_DIR/jump.public" "$FIXTURE_DIR/target.public"; then die 'host keys must differ'; fi
 	awk '{print "jump.fixture", $1, $2}' "$FIXTURE_DIR/jump_host.pub" >"$FIXTURE_DIR/known_hosts"
+	awk '{print "[127.0.0.1]:22223", $1, $2}' "$FIXTURE_DIR/other_host.pub" >>"$FIXTURE_DIR/known_hosts"
 	awk '{print "target.fixture", $1, $2}' "$FIXTURE_DIR/target_host.pub" >>"$FIXTURE_DIR/known_hosts"
 	awk '{print "jump.fixture", $1, $2}' "$FIXTURE_DIR/jump_host.pub" >"$FIXTURE_DIR/wrong_hosts"
 	awk '{print "target.fixture", $1, $2}' "$FIXTURE_DIR/rogue_host.pub" >>"$FIXTURE_DIR/wrong_hosts"
-	write_server_config jump 22221 local ctosjump
-	write_server_config target 22222 no ctostarget
+	write_server_config jump 22221 all ctosjump yes
+	write_server_config other 22223 all ctosother no
+	write_server_config target 22222 no ctostarget no
 	write_client_config "$FIXTURE_DIR/client.config" "$FIXTURE_DIR/known_hosts"
 	write_client_config "$FIXTURE_DIR/wrong.config" "$FIXTURE_DIR/wrong_hosts"
 	/usr/sbin/sshd -t -f "$FIXTURE_DIR/jump.config"
+	/usr/sbin/sshd -t -f "$FIXTURE_DIR/other.config"
 	/usr/sbin/sshd -t -f "$FIXTURE_DIR/target.config"
 	/usr/sbin/sshd -D -e -f "$FIXTURE_DIR/jump.config" >"$FIXTURE_DIR/jump.log" 2>&1 &
 	sshd_jump_pid=$!
+	/usr/sbin/sshd -D -e -f "$FIXTURE_DIR/other.config" >"$FIXTURE_DIR/other.log" 2>&1 &
+	sshd_other_pid=$!
 	/usr/sbin/sshd -D -e -f "$FIXTURE_DIR/target.config" >"$FIXTURE_DIR/target.log" 2>&1 &
 	sshd_target_pid=$!
 	wait_for_server jump 22221 "$sshd_jump_pid"
+	wait_for_server other 22223 "$sshd_other_pid"
 	wait_for_server target 22222 "$sshd_target_pid"
 	result=$(timeout 60 ssh -F "$FIXTURE_DIR/client.config" target 'printf "%s\n" CTOS_JUMP_TARGET_OK')
 	[ "$result" = CTOS_JUMP_TARGET_OK ] || die 'target command returned unexpected output'
@@ -358,18 +376,107 @@ main() {
 		if tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -Eq 'Connection from|userauth-request|Accepted '; then
 			die 'ProxyJump none unexpectedly contacted the jump server'
 		fi
+		jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+		if ! run_product_jump_case local-forward; then
+			cat "$FIXTURE_DIR/product-local-forward.log" >&2 || true
+			die 'local-forward Java fixture failed'
+		fi
+		cat "$FIXTURE_DIR/product-local-forward.log"
+		grep -Fxq 'PRODUCT_DOCKER mode=local-forward outcome=local-forward-direct-tcpip-banner cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+			"$FIXTURE_DIR/product-local-forward.log" || die 'local-forward direct-tcpip banner result missing'
+		tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'ctype direct-tcpip' ||
+			die 'local-forward did not open direct-tcpip on the jump host'
+		tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'connected to 127.0.0.1 port 22222' ||
+			die 'local-forward did not connect to the target port'
+		jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+		if ! run_product_jump_case dynamic-forward; then
+			cat "$FIXTURE_DIR/product-dynamic-forward.log" >&2 || true
+			die 'dynamic-forward Java fixture failed'
+		fi
+		cat "$FIXTURE_DIR/product-dynamic-forward.log"
+		grep -Fxq 'PRODUCT_DOCKER mode=dynamic-forward outcome=dynamic-forward-socks-banner cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+			"$FIXTURE_DIR/product-dynamic-forward.log" || die 'dynamic-forward SOCKS banner result missing'
+		tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'ctype direct-tcpip' ||
+			die 'dynamic-forward did not open direct-tcpip on the jump host'
+		tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'connected to 127.0.0.1 port 22222' ||
+			die 'dynamic-forward did not connect to the target port'
+		if ! run_product_jump_case remote-forward; then
+			cat "$FIXTURE_DIR/product-remote-forward.log" >&2 || true
+			die 'remote-forward Java fixture failed'
+		fi
+		cat "$FIXTURE_DIR/product-remote-forward.log"
+		grep -Fxq 'PRODUCT_DOCKER mode=remote-forward outcome=remote-forward-tcpip-banner cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+			"$FIXTURE_DIR/product-remote-forward.log" || die 'remote-forward banner result missing'
 		if [ "$mode" = --product-open ]; then
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
-			run_product_jump_case multi-jump
-			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump outcome=multi-rejected-before-socket cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
-				"$FIXTURE_DIR/product-multi-jump.log" || die 'multi-jump rejection result missing'
-			if tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -Eq 'Connection from|userauth-request|Accepted '; then
-				die 'multi-jump rejection reached the jump server'
+			if ! run_product_jump_case multi-jump; then
+				cat "$FIXTURE_DIR/product-multi-jump.log" >&2 || true
+				die 'multi-jump Java fixture failed'
 			fi
-			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -Eq 'Connection from|userauth-request|Accepted '; then
-				die 'multi-jump rejection reached the target server'
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump outcome=multi-jump-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump.log" || die 'multi-hop target PTY result missing'
+			cat "$FIXTURE_DIR/product-multi-jump.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'multi-hop jump password was not accepted'
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'ctype direct-tcpip' ||
+				die 'multi-hop jump did not open direct-tcpip'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'Accepted password for ctosother' ||
+				die 'multi-hop other password was not accepted'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'ctype direct-tcpip' ||
+				die 'multi-hop other did not open direct-tcpip'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'multi-hop target password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'multi-hop target PTY shell was not observed'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-first-trust; then
+				cat "$FIXTURE_DIR/product-jump-first-trust.log" >&2 || true
+				die 'jump-first-trust Java fixture failed'
 			fi
+			cat "$FIXTURE_DIR/product-jump-first-trust.log"
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-first-trust outcome=jump-first-trust-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-first-trust.log" || die 'per-hop first-trust reconnect result missing'
+			cat "$FIXTURE_DIR/product-jump-first-trust.log"
+			if ! run_product_jump_case jump-transient-password; then
+				cat "$FIXTURE_DIR/product-jump-transient-password.log" >&2 || true
+				die 'jump-transient-password Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-transient-password outcome=jump-transient-password-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-transient-password.log" || die 'per-hop transient password result missing'
+			cat "$FIXTURE_DIR/product-jump-transient-password.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'per-hop transient jump password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'per-hop transient target password was not accepted'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-private-key; then
+				cat "$FIXTURE_DIR/product-jump-private-key.log" >&2 || true
+				die 'jump-private-key Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-private-key outcome=jump-private-key-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-private-key.log" || die 'per-hop private-key result missing'
+			cat "$FIXTURE_DIR/product-jump-private-key.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted publickey for ctosjump' ||
+				die 'per-hop private-key jump authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'per-hop private-key target password was not accepted'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-kbi; then
+				cat "$FIXTURE_DIR/product-jump-kbi.log" >&2 || true
+				die 'jump-kbi Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-kbi outcome=jump-kbi-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-kbi.log" || die 'per-hop KBI result missing'
+			cat "$FIXTURE_DIR/product-jump-kbi.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted keyboard-interactive/pam for ctosjump' ||
+				die 'per-hop KBI jump authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'per-hop KBI target password was not accepted'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			run_product_jump_case jump
@@ -439,12 +546,12 @@ main() {
 				die 'cancelled target received a password request or opened a session'
 			fi
 			if grep -Eqi 'WARNING in native method|WARNING.*JNI|FATAL ERROR in native method|JNI DETECTED ERROR' \
-				"$FIXTURE_DIR/product-multi-jump.log" "$FIXTURE_DIR/product-jump.log" \
+				"$FIXTURE_DIR/product-jump.log" \
 				"$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" "$FIXTURE_DIR/product-jump-unknown-root.log" \
 				"$FIXTURE_DIR/product-jump-cancel.log"; then
 				die 'JVM JNI checks reported a warning or error'
 			fi
-			cat "$FIXTURE_DIR/product-multi-jump.log" "$FIXTURE_DIR/product-jump.log" \
+			cat "$FIXTURE_DIR/product-jump.log" \
 				"$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" "$FIXTURE_DIR/product-jump-unknown-root.log" \
 				"$FIXTURE_DIR/product-jump-cancel.log"
 		fi

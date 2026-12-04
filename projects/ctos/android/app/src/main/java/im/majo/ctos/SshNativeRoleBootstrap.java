@@ -184,6 +184,7 @@ final class SshNativeRoleBootstrap {
         final int ownerUid;
         final SshRoleRegistry registry;
         final SshRoleContext role;
+        boolean nativeReleased;
 
         private Issued(long token, int ownerUid, SshRoleRegistry registry, SshRoleContext role) {
             this.token = token;
@@ -368,12 +369,15 @@ final class SshNativeRoleBootstrap {
     static void release(Issued issued, SshRoleRegistry registry, NativeRelease nativeRelease)
             throws VaultException {
         if (issued == null || issued.token <= 0 || issued.ownerUid < 0 || issued.registry != registry
-                || issued.role == null || !issued.role.active() || registry == null
-                || nativeRelease == null) throw invalid();
-        try {
-            nativeRelease.release(issued.token, issued.ownerUid);
-        } catch (IOException | LinkageError | RuntimeException failure) {
-            throw unavailable();
+                || issued.role == null || registry == null || nativeRelease == null) throw invalid();
+        if (!issued.nativeReleased) {
+            if (!issued.role.active()) throw invalid();
+            try {
+                nativeRelease.release(issued.token, issued.ownerUid);
+                issued.nativeReleased = true;
+            } catch (IOException | LinkageError | RuntimeException failure) {
+                throw unavailable();
+            }
         }
         registry.release(issued.role);
     }

@@ -317,6 +317,44 @@ public final class SshNativeRoleBootstrapTest {
         }
     }
 
+    @Test public void roleCleanupFailureKeepsRegistryOwnershipAndSkipsNativeReleaseOnRetry() throws Exception {
+        Clock clock = new Clock();
+        byte[] wire = record(19, 42, 1001, 1, 0, 22, 30_000,
+                "connection_19", "target:user@example.invalid:22", "example.invalid", "view_19",
+                4, 5);
+        SshRoleRegistry registry = new SshRoleRegistry(clock);
+        SshNativeRoleBootstrap.Issued issued = SshNativeRoleBootstrap.issue(wire, registry,
+                new View(), clock, record -> true);
+        java.lang.reflect.Field failed = SshRoleContext.class.getDeclaredField("cleanupFailed");
+        failed.setAccessible(true);
+        java.lang.reflect.Field failure = SshRoleContext.class.getDeclaredField("cleanupFailure");
+        failure.setAccessible(true);
+        failed.setBoolean(issued.role, true);
+        failure.set(issued.role, new IllegalStateException("fixture role cleanup is unconfirmed"));
+        try {
+            try { registry.release(issued.role); fail("unconfirmed role cleanup must be visible"); }
+            catch (IllegalStateException expected) { assertTrue(expected.getMessage().contains("unconfirmed")); }
+            assertEquals(1, registry.size());
+            try { registry.close(); fail("registry close must retain the unconfirmed role"); }
+            catch (IllegalStateException expected) { assertTrue(expected.getMessage().contains("unconfirmed")); }
+            assertEquals(1, registry.size());
+
+            java.lang.reflect.Field nativeReleased =
+                    SshNativeRoleBootstrap.Issued.class.getDeclaredField("nativeReleased");
+            nativeReleased.setAccessible(true);
+            nativeReleased.setBoolean(issued, true);
+            failed.setBoolean(issued.role, false);
+            failure.set(issued.role, null);
+            int[] nativeCalls = {0};
+            SshNativeRoleBootstrap.release(issued, registry, (token, ownerUid) -> nativeCalls[0]++);
+            assertEquals("confirmed native release must not be repeated", 0, nativeCalls[0]);
+            assertEquals(0, registry.size());
+            assertFalse(issued.role.active());
+        } finally {
+            registry.close();
+        }
+    }
+
     @Test public void openRejectsInvalidBootstrapBeforeNativeBoundary() throws Exception {
         SshRoleContext.Bootstrap invalid = new SshRoleContext.Bootstrap(
                 SshRoleContext.Program.CLIENT, 1001, 0, "connection_15",

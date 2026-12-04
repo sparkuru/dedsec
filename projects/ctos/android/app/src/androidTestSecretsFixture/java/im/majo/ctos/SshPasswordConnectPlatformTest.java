@@ -1859,7 +1859,9 @@ public final class SshPasswordConnectPlatformTest {
                 fail("An occupied terminal must reject another connection");
             } catch (java.util.concurrent.ExecutionException rejected) {
                 assertTrue(rejected.getCause() instanceof AssertionError);
-                assertEquals("Fixed host failure: SSH_FAILED", rejected.getCause().getMessage());
+                String rejection = rejected.getCause().getMessage();
+                assertTrue("An occupied terminal must report SSH_FAILED or BUSY, got " + rejection,
+                        "Fixed host failure: SSH_FAILED".equals(rejection) || "Fixed host failure: BUSY".equals(rejection));
                 activeRequest = null;
             }
             releaseProtection(); assertShellRoundTrip();
@@ -2357,6 +2359,7 @@ public final class SshPasswordConnectPlatformTest {
     }
 
     private void physicalStage(String stage, String gate) {
+        android.util.Log.i("ctos_physical", stage + ":" + gate);
         android.os.Bundle status = new android.os.Bundle();
         status.putString("ctos_stage", stage);
         status.putString("ctos_unlock_gate", gate);

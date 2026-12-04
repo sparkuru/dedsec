@@ -80,6 +80,32 @@ final class SshTransientKey implements AutoCloseable {
         } finally { if (!installed) VaultCodec.wipe(candidate); }
     }
 
+    /** Bind one explicit per-hop key; jumps use a non-zero hop and endpoint target. */
+    void bindJump(SshRoleContext candidate, SshAuthenticationSelection chosen) throws VaultException {
+        try {
+            origin.check(); candidate.requireActive(clock);
+            chosen.requireMatches(candidate, SshCredentialBridge.Kind.PRIVATE_KEY, clock);
+            byte[] expected = key.publicBlob(), actual = chosen.publicKeyBlob();
+            try {
+                if (candidate.deadline > deadline || candidate.hop < 0
+                        || !account.target.equals(candidate.targetIdentity)
+                        || !account.profile.host.equals(candidate.host) || account.profile.port != candidate.port
+                        || !account.profile.username.equals(chosen.username) || !entryId.equals(chosen.entryId)
+                        || !key.path.equals(chosen.path) || !key.identity.equals(chosen.keyIdentity)
+                        || !MessageDigest.isEqual(expected, actual)) throw invalid();
+            } finally { VaultCodec.wipe(expected); VaultCodec.wipe(actual); }
+            synchronized (this) {
+                if (closed || attempted || role != null || selection != null) throw invalid();
+                role = candidate; selection = chosen; owner = Thread.currentThread();
+            }
+        } catch (VaultException failure) { throw failure; }
+        catch (RuntimeException | Error failure) { throw invalid(); }
+    }
+
+    synchronized boolean boundTo(SshRoleContext candidate, SshAuthenticationSelection chosen) {
+        return !closed && !attempted && role == candidate && selection == chosen;
+    }
+
     void bind(SshRoleContext candidate, SshAuthenticationSelection chosen) throws VaultException {
         try {
             origin.check(); candidate.requireActive(clock);

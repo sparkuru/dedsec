@@ -1,5 +1,23 @@
 # ctOS 产品与实施规划
 
+2026-12-02：SSH 独立执行与审核收尾：17 张测试单全部 approved、无 queued／blocked。真实 sshd 通过 LocalForward／DynamicForward(SOCKS5)／RemoteForward、ProxyJump 临时密码／私钥／KBI、真实三跳路由与跳板首次信任写入＋重连；JVM 73 套／1215 项、host JNI 93 模式、真实转发 fixture EXIT=0。产品仍缺跳板凭据 UI 来源、target-hop NEW/CHANGED、转发配置驱动的产品接线、设备 Service／真实服务器与完整父验收，父任务保持 `in_progress`。[审核](verification.md#20261202-ssh-stop-cancel-approval)／[转发](verification.md#20261202-ssh-tcp-forward-parser)。
+
+2026-12-02：SSH ProxyJump 连接器逐跳认证、首次信任与多跳已实现：临时密码、私钥/口令、KBI、精确 hop/target 绑定、per-hop mailbox/commit；真实三 sshd 路由与 jump-hop 首次信任重连通过。产品配置列表仍限一跳，UI 凭据来源与 target-hop NEW/CHANGED 未接入。[实现与边界](verification.md#20261202-ssh-proxyjump-per-hop-auth)。
+
+2026-12-02：SSH root/child selected credential copy 的准入后测试钩子与屏障已实现，host JNI mode 133／134 通过，mode 132 jump send 保持通过；`native-stop-inflight` 测试单已更新 pinned 输入并改为 queued，等待独立执行。password packet 准入后钩子已实现但未单独作为用例运行；多跳混合、Android Service 仍开放。[证据与范围](verification.md#20261202-ssh-root-child-after-admission)。
+
+2026-11-30：SSH jump CHANNEL_OPEN 的准入后测试屏障已实现并运行：已准入发送在 STOP 发布后安全失败，新 beginJump 被拒；host JNI mode 132 与脚本退出 0。root/child 的凭据复制／密码包仍缺准入后产品钩子，原 `native-stop-inflight` 完整验收仍阻塞。`verification.md#20261130-ssh-jump-send-inflight`。
+
+2026-11-30：SSH role／registry 关闭回执与保留顺序实现：角色 begin/end 失败粘性保留，registry 关闭成功后才移除，`Issued.nativeReleased` 防止重复 native release；JVM 全量 70 套／1203 项、宿主 JNI 与指定板隔离通过。真实 `SshPasswordConnector.close()` 的合成 TCP 故障注入随后完成（JVM 全量 70 套／1204 项）；独立库失效与整链排序、callback／native session 故障、Android Service 仍开放，父任务保持 `in_progress`。[实现、证据与边界](verification.md#20261130-ssh-role-registry-close-receipt)／[connector close 测试](verification.md#20261130-ssh-connector-close-synthetic)。
+
+2026-11-30：SSH 文件视图 checked `-1` 从粘性失败改为显式未开始：lease 保留 active/token，库会话保留可重试 attached revocation，下一次 `lock()` 可重试；其他 begin/end 未知仍粘性。JVM 全量、宿主 JNI 及指定板隔离通过。role/registry、真实 connector 合成故障注入和 Android Service 仍开放，父任务保持 `in_progress`。[实现、证据与边界](verification.md#20261130-ssh-lease-checked-retry)。
+
+2026-11-30：SSH 将资源自身声明“同 owner 可重试”的关闭失败与粘性未知分开；native session／callback close 的可重试阶段由 terminal 有界续接，lease／shared view／provider 的粘性未知不放宽。JVM 全量 70 套／1201 项、宿主 Java／JNI 合成链及指定 API30 开发板 7＋1 项通过，正式 APK/UID/数据目录未变。真实 connector 合成故障注入、真实 SSH 服务、独立库失效排序及 Android Service 仍开放，父任务保持 `in_progress`。[实现、设备结果与边界](verification.md#20261130-ssh-retryable-close-receipt)。
+
+2026-11-30：SSH 将工厂内部关闭 STOP 与外部 Stop／屏锁／service 原因分离；第一次外部原因保留，内部之后到达的外部事件仍可见，内部取消经专用回调传播到 terminal 且不伪装成用户取消。JVM 29＋34＋149 项及指定 API30 开发板 6＋1 项通过，正式 APK/UID/数据目录未变。真实 connector 故障注入、逐资源未知回执、真实 SSH 服务和 Android Service 仍开放，父任务保持 `in_progress`。[实现、设备结果与边界](verification.md#20261130-ssh-internal-external-stop-order)。
+
+2026-11-30：SSH 工厂内部 STOP 后的关闭恢复进入最小实现：精确未开始回执绑定原 port，terminal 仅在共享失效完成后有界续接未开始阶段，未知结果与预算耗尽继续保留 owner。局部 JVM 34＋149 项及指定 API30 开发板隔离 4＋1 项通过；正式 APK/UID/数据目录未变。普通资源未知回执、外部 Stop 与内部 STOP 的排序、真实 connector/JNI 故障及 Android Service 仍开放，父任务保持 `in_progress`。[范围、设备结果与边界](verification.md#20261130-ssh-factory-close-not-started)／[研究](ssh-factory-close-recovery.md)。
+
 2026-11-30：OpenCode 的全量 JVM 结果和 host JNI runner 退出／计数已核对，但后者受测夹具源码留存不完整，四个独立 operation 场景缺逐项退出码和完整调用计数。真实 owner 预算被夹具失败阻塞，native 在途效果、独立撤销、信任写入、ProxyJump 和 TCP 转发的剩余路径、config 安全矩阵及 Android 生命周期继续开放。后续按[证据审核与恢复条件](verification.md#20261130-opencode-independent-review)执行；既有测试单状态及父任务状态不因独立报告自动改变。
 
 2026-11-30 实施时：SSH 独立 operation 的取消改为先发布本地拒绝，再至多一次执行自身 effect begin／end 和精确 lease 撤销；未知结果保留 owner 与登记项，不重复 native 调用。当时仅完成静态复核和 Java 编译；后续局部测试见上方审核。[范围与限制](verification.md#20261130-ssh-operation-cancel-ownership)。

@@ -42,6 +42,33 @@ final class SshTransientPassword implements AutoCloseable {
         this.origin = origin; this.clock = clock; bytes = password.clone();
     }
 
+    /** Bind one explicit per-hop password; jumps use a non-zero hop and endpoint target. */
+    void bindJump(SshRoleContext candidate, SshAuthenticationSelection chosen) throws VaultException {
+        try {
+            origin.check();
+            if (candidate == null || chosen == null) throw invalid();
+            candidate.requireActive(clock);
+            chosen.requireMatches(candidate, SshCredentialBridge.Kind.PASSWORD, clock);
+            if (candidate.deadline > deadline || candidate.hop < 0
+                    || !profile.host.equals(candidate.host) || profile.port != candidate.port
+                    || !new SshSavedPassword(profile).target.equals(candidate.targetIdentity)
+                    || !profile.username.equals(chosen.username) || !entryId.equals(chosen.entryId))
+                throw invalid();
+            synchronized (this) {
+                if (closed || attempted || role != null || selection != null) throw invalid();
+                role = candidate;
+                selection = chosen;
+                owner = Thread.currentThread();
+            }
+        } catch (VaultException failure) { throw failure; }
+        catch (RuntimeException | Error failure) { throw invalid(); }
+    }
+
+    /** The exact jump binding this one-attempt secret was admitted for. */
+    synchronized boolean boundTo(SshRoleContext candidate, SshAuthenticationSelection chosen) {
+        return !closed && !attempted && role == candidate && selection == chosen;
+    }
+
     void bind(SshRoleContext candidate, SshAuthenticationSelection chosen) throws VaultException {
         try {
         origin.check();

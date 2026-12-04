@@ -16,6 +16,10 @@ final class SshSessionOwner {
     interface Factory extends AutoCloseable {
         SshNativeSession create(BooleanSupplier cancelled) throws Exception;
         default void cancellationAction(Runnable action) { }
+        /** Separates factory-internal close from a user/service/screen-lock stop. */
+        default void cancellationAction(Runnable external, Runnable internal) {
+            cancellationAction(external);
+        }
         default SshReconnectTarget reconnectTarget() { return null; }
         /** Non-blocking metadata snapshot; no I/O, locks, callbacks, or waits. */
         default boolean tracksCredentialSave() { return false; }
@@ -26,9 +30,11 @@ final class SshSessionOwner {
     /** One atomic ordering point for cancellation versus the owner accepting trust. */
     static final class Cancellation implements BooleanSupplier {
         private static final int CANCELLED = 1, STOP_REQUESTED = 2, INVALIDATION_CONFIRMED = 4;
-        private static final int STOP_ORDINARY = 0, STOP_SCREEN = 8, STOP_SERVICE = 16;
+        private static final int STOP_ORDINARY = 0;
+        static final int STOP_SCREEN = 8, STOP_SERVICE = 16;
         private static final int STOP_REASON_MASK = STOP_SCREEN | STOP_SERVICE;
         private static final int INVALIDATION_FAILED_BIT = 32;
+        private static final int STOP_EXTERNAL = 64, STOP_INTERNAL = 128;
         static final int INVALIDATION_NONE = 0, INVALIDATION_PENDING = 1,
                 INVALIDATION_COMPLETE = 2, INVALIDATION_UNKNOWN = 3;
         private final AtomicInteger state = new AtomicInteger();
@@ -44,12 +50,22 @@ final class SshSessionOwner {
             }
         }
         @Override public boolean getAsBoolean() { return (state.get() & STOP_REQUESTED) != 0; }
-        void cancel() { cancel(STOP_ORDINARY); }
-        private void markStop(int reason) {
-            state.getAndUpdate(value -> (value & STOP_REQUESTED) != 0 ? value : value | STOP_REQUESTED | reason);
+        void cancel() { cancel(STOP_ORDINARY, false); }
+        void cancel(int reason) { cancel(reason, false); }
+        void cancelInternal() { cancel(STOP_ORDINARY, true); }
+        private void markStop(int reason, boolean internal) {
+            state.updateAndGet(value -> {
+                int next = value | STOP_REQUESTED;
+                if (internal) return next | STOP_INTERNAL;
+                next |= STOP_EXTERNAL;
+                // Keep the first external cause; an ordinary external stop is
+                // still a cause and must not be upgraded by a later screen lock.
+                if ((value & STOP_EXTERNAL) == 0) next |= reason & STOP_REASON_MASK;
+                return next;
+            });
         }
-        private void cancel(int reason) {
-            markStop(reason);
+        private void cancel(int reason, boolean internal) {
+            markStop(reason, internal);
             synchronized (this) {
                 if (invalidationUnconfirmed)
                     throw new IllegalStateException("SSH cancellation invalidation is unconfirmed");
@@ -68,11 +84,13 @@ final class SshSessionOwner {
             }
         }
         boolean stopRequested() { return (state.get() & STOP_REQUESTED) != 0; }
+        boolean externalStopRequested() { return (state.get() & STOP_EXTERNAL) != 0; }
         int stopReason() { return state.get() & STOP_REASON_MASK; }
-        /** Preserve the first stop reason without waiting for native invalidation. */
+        /** Preserve the first external stop reason without waiting for native invalidation. */
         String stopCode() {
             int value = state.get();
             if ((value & STOP_REQUESTED) == 0) return null;
+            if ((value & STOP_EXTERNAL) == 0) return "SSH_CANCELLED";
             int reason = value & STOP_REASON_MASK;
             if (reason == STOP_SCREEN) return "SSH_SCREEN_LOCKED";
             if (reason == STOP_SERVICE) return "SSH_SERVICE_START";
@@ -187,7 +205,7 @@ final class SshSessionOwner {
             if (cancellationActionBound) return;
             cancellationActionBound = true;
         }
-        factory.cancellationAction(this::requestStop);
+        factory.cancellationAction(this::requestStop, this::requestStopInternal);
     }
 
     /** The service must publish this exact owner before invoking this method. */
@@ -218,7 +236,7 @@ final class SshSessionOwner {
         boolean waitForTrust;
         Throwable cancellationFailure = null;
         synchronized (this) {
-            cancelled.markStop(Cancellation.STOP_SERVICE);
+            cancelled.markStop(Cancellation.STOP_SERVICE, false);
             waitForTrust = mayWriteTrust && (creating || deferredResult != NO_DEFERRED_RESULT)
                     || terminal != null && !connected.isDone();
             if (waitForTrust && deferredResult == NO_DEFERRED_RESULT) deferredResult = DEFERRED_SERVICE_START;
@@ -331,7 +349,7 @@ final class SshSessionOwner {
             if (!matches(expectedId) || released || screenLocked.get()) return false;
             if (terminal != null && !terminal.markScreenLocked()) return false;
             screenLocked.set(true);
-            cancelled.markStop(Cancellation.STOP_SCREEN);
+            cancelled.markStop(Cancellation.STOP_SCREEN, false);
             tracksSave = factory.tracksCredentialSave();
             waitForTrust = mayWriteTrust && (creating || deferredResult != NO_DEFERRED_RESULT)
                     || terminal != null && !connected.isDone();
@@ -434,16 +452,25 @@ final class SshSessionOwner {
         return CompletableFuture.completedFuture(null);
     }
 
-    void requestStop() {
+    void requestStop() { requestStop(false); }
+
+    /** A factory close is not a user/service/screen-lock cause. */
+    void requestStopInternal() { requestStop(true); }
+
+    private void requestStop(boolean internal) {
         try {
             synchronized (this) {
                 if (released) return;
-                cancelled.cancel();
+                if (internal) cancelled.cancelInternal();
+                else cancelled.cancel();
             }
         } catch (RuntimeException | Error failure) { cancellationFailed(failure); }
         dispatcher.post(() -> { if (!released) lifecycle.state("stopping"); });
         SshTerminalSession current = terminal;
-        if (current != null) current.requestCancel();
+        if (current != null) {
+            if (internal) current.requestCancelInternal();
+            else current.requestCancel();
+        }
         if (!begun.get()) {
             // A constructor-time cancellation must not outrun service publication of this owner.
             dispatcher.post(this::begin);

@@ -72,6 +72,35 @@ public final class SshSessionOwnerTest {
         }
     }
 
+    @Test public void internalFactoryStopKeepsLaterExternalReasonVisible() {
+        SshSessionOwner.Cancellation internalOnly = new SshSessionOwner.Cancellation();
+        internalOnly.cancelInternal();
+        assertTrue(internalOnly.stopRequested());
+        assertFalse(internalOnly.externalStopRequested());
+        assertEquals("SSH_CANCELLED", internalOnly.stopCode());
+        assertEquals(SshSessionOwner.Cancellation.INVALIDATION_COMPLETE,
+                internalOnly.invalidationStatus());
+
+        SshSessionOwner.Cancellation internalThenScreen = new SshSessionOwner.Cancellation();
+        internalThenScreen.cancelInternal();
+        internalThenScreen.cancel(SshSessionOwner.Cancellation.STOP_SCREEN);
+        assertTrue(internalThenScreen.externalStopRequested());
+        assertEquals("SSH_SCREEN_LOCKED", internalThenScreen.stopCode());
+        assertEquals(SshSessionOwner.Cancellation.STOP_SCREEN, internalThenScreen.stopReason());
+
+        SshSessionOwner.Cancellation ordinaryThenScreen = new SshSessionOwner.Cancellation();
+        ordinaryThenScreen.cancel();
+        ordinaryThenScreen.cancel(SshSessionOwner.Cancellation.STOP_SCREEN);
+        assertEquals("SSH_CANCELLED", ordinaryThenScreen.stopCode());
+        assertEquals(0, ordinaryThenScreen.stopReason());
+
+        SshSessionOwner.Cancellation serviceThenInternal = new SshSessionOwner.Cancellation();
+        serviceThenInternal.cancel(SshSessionOwner.Cancellation.STOP_SERVICE);
+        serviceThenInternal.cancelInternal();
+        assertEquals("SSH_SERVICE_START", serviceThenInternal.stopCode());
+        assertEquals(SshSessionOwner.Cancellation.STOP_SERVICE, serviceThenInternal.stopReason());
+    }
+
     @Test public void deferredCancellationBindingRunsOnlyAfterOwnerPublication() throws Exception {
         AtomicReference<SshSessionOwner> published = new AtomicReference<>();
         AtomicInteger bindings = new AtomicInteger(), starts = new AtomicInteger(), closes = new AtomicInteger();
@@ -811,6 +840,43 @@ public final class SshSessionOwnerTest {
         assertTrue(nextReleased.await(5, TimeUnit.SECONDS));
         assertEquals(1, nextFactory.creates.get());
         assertEquals(1, nextFactory.closes.get());
+    }
+
+    @Test public void jumpLivenessSnapshotDoesNotWaitForCancellationMonitor() throws Exception {
+        SshSessionOwner.Cancellation cancellation = new SshSessionOwner.Cancellation();
+        CountDownLatch held = new CountDownLatch(1), release = new CountDownLatch(1);
+        Thread holder = new Thread(() -> {
+            synchronized (cancellation) {
+                held.countDown();
+                try { release.await(); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            }
+        }, "fixture-monitor-holder");
+        holder.start();
+        assertTrue(held.await(5, TimeUnit.SECONDS));
+        Thread canceller = new Thread(cancellation::cancel, "fixture-monitor-canceller");
+        canceller.start();
+        for (int turn = 0; turn < 5000 && !cancellation.stopRequested(); turn++) Thread.sleep(1);
+        assertTrue("cancel() must publish STOP before waiting for the monitor", cancellation.stopRequested());
+        assertTrue("the canceller must still be waiting on the monitor", canceller.isAlive());
+        AtomicReference<Boolean> live = new AtomicReference<>();
+        Thread observer = new Thread(() -> live.set(cancellation.liveForJumpEffect()),
+                "fixture-monitor-observer");
+        observer.start();
+        observer.join(2000);
+        assertFalse("liveForJumpEffect must not block on the cancellation monitor", observer.isAlive());
+        assertFalse(live.get());
+        release.countDown();
+        holder.join(5000);
+        canceller.join(5000);
+    }
+
+    @Test public void publishedStopSnapshotDoesNotPermitLaterTerminalIo() {
+        SshSessionOwner.Cancellation cancellation = new SshSessionOwner.Cancellation();
+        assertTrue(cancellation.liveForJumpEffect());
+        cancellation.cancelInternal();
+        assertFalse(cancellation.liveForJumpEffect());
+        assertFalse(cancellation.admitTerminalIo());
     }
 
     private static SshSessionOwner create(Factory factory, CountDownLatch released) {

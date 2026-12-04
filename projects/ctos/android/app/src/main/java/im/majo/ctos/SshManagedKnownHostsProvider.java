@@ -611,6 +611,8 @@ final class SshManagedKnownHostsProvider implements
         return commitObserver == observer;
     }
 
+    synchronized boolean writeInProgress() { return writing; }
+
     /** Metadata equality is insufficient; the native source and provider must share this receipt. */
     synchronized boolean ownsChildSnapshot(ChildTrustSnapshot source) {
         return !closed && source != null && !source.closing
@@ -1224,13 +1226,13 @@ final class SshManagedKnownHostsProvider implements
                 proposal.close();
                 synchronized (this) { if (activeProposal == proposal) activeProposal = null; }
             } catch (RuntimeException | Error error) { failure = cleanupFailure(failure, error); }
-            if (failure != null) synchronized (this) { cleanupResourceUnconfirmed = true; }
             /* Receipt cleanup is independent and tracks its own uncertainty. */
             try { snapshot.close(); }
             catch (RuntimeException | Error error) {
                 if (failure == null) failure = error;
                 else if (failure != error) failure.addSuppressed(error);
             }
+            if (failure != null) synchronized (this) { cleanupResourceUnconfirmed = true; }
             if (failure instanceof RuntimeException) throw (RuntimeException)failure;
             if (failure != null) throw (Error)failure;
             synchronized (this) { cleanupComplete = true; }

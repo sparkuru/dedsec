@@ -182,6 +182,10 @@ final class VaultSession {
         } catch (RuntimeException | Error caught) {
             failure = caught;
             if (caught == invalidationFailure && invalidationRetryable) unstarted = true;
+            if (!unstarted && caught instanceof SshCleanupNotStartedRuntime) {
+                SshCleanupNotStartedRuntime marker = (SshCleanupNotStartedRuntime)caught;
+                unstarted = revocation != null && marker.owner == revocation;
+            }
             if (!unstarted) denyRevocationNewUse(failure);
         }
         if (begun) {

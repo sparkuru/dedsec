@@ -1,6 +1,18 @@
 # SSH 终端与 App 公共用户认证
 
-2026-11-30 当前进度：父任务仍为 `in_progress`。首次取消与在途关闭、跳板 STOP 快照、库失效未知后的文件视图本地拒绝以及独立 operation 取消的未知结果已实施。OpenCode 后续独立执行了 JVM 和 host JNI 测试；JVM 结果可核对，JNI 夹具身份和部分场景证据不足，具体范围以[审核](../../../design/verification.md#20261130-opencode-independent-review)为准。现有专项测试单的状态不因独立测试自动改变；factory 清理恢复、首次信任与重连、整链清理及完整父验收仍开放。实施顺序见[任务计划](implement.md)。
+2026-12-02 当前进度：17 张 SSH 测试单全部 approved、0 queued／0 blocked。ProxyJump 连接器已通过真实 sshd 的单跳临时密码／私钥／KBI、真实三跳路由及 jump-hop 首次信任写入＋重连；LocalForward／DynamicForward(SOCKS5)／RemoteForward 数据通路也已通过真实 fixture。产品侧仍缺跳板凭据 UI 来源、target-hop NEW/CHANGED、三类转发的配置驱动接线；Android Service／真实服务器与完整父验收开放，父任务保持 `in_progress`。[审核与证据](../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
+
+2026-11-30 当前进度：父任务仍为 `in_progress`。首次取消与在途关闭、跳板 STOP 快照、库失效未知后的文件视图本地拒绝、独立 operation 取消的未知结果，以及工厂内部 STOP 后的精确未开始关闭续接已实施。OpenCode 后续独立执行了 JVM 和 host JNI 测试；JVM 结果可核对，JNI 夹具身份和部分场景证据不足，具体范围以[审核](../../../design/verification.md#20261130-opencode-independent-review)为准。现有专项测试单的状态不因独立测试自动改变；普通资源未知回执、外部 Stop 与内部 STOP 排序、首次信任与重连、整链清理及完整父验收仍开放。实施顺序见[任务计划](implement.md)。
+
+2026-12-02 TCP 转发：LocalForward、DynamicForward(SOCKS5)、RemoteForward(tcpip-forward/forwarded-tcpip) 均已实现并在真实 Docker sshd fixture 中通过，整轮 EXIT=0；暴露策略 loopback-only；JVM 全量 73 套／1215 项通过；`tcp-forwarding` 清空 blocker 转 queued，当前测试单无 blocked。[证据](../../../design/verification.md#20261202-ssh-tcp-forward-parser)。
+
+2026-12-02 ProxyJump 逐跳认证：连接器已支持 per-hop 临时密码、私钥/口令和 KBI，JVM 全量 1205 项通过，auth-modes 转 queued；真实 sshd fixture、UI 来源、首次信任、多跳和 TCP 转发仍开放。[实现](../../../design/verification.md#20261202-ssh-proxyjump-per-hop-auth)。
+
+2026-12-02 测试单清理：独立撤销、创建期整链、信任写入、config 安全矩阵、Android Service 已转 queued；ProxyJump 逐跳认证／首次信任／多跳与 TCP 转发仍因产品功能未实现保持 blocked。[状态](../../../design/verification.md#20261202-ssh-test-queue)。
+
+2026-12-02 阻塞项推进：root/child selected credential copy 准入后测试钩子与屏障已实现，host JNI mode 133／134 通过，`native-stop-inflight` 测试单改为 queued 待独立执行；password packet 准入后路径尚未单独运行，多跳混合与 Android Service 仍开放。[证据](../../../design/verification.md#20261202-ssh-root-child-after-admission)。
+
+2026-11-30 设备验证：用户要求自行连接开发板后，已在 AIO-3568J/API30 隔离 fixture 运行关闭恢复用例 **7 项**及真实 JNI 合成 session **1 项**通过；文件视图 checked `-1` 已改为显式未开始并由宿主 JNI lease 场景验证；role／registry 关闭回执已实现并由 JVM／宿主 JNI 覆盖；真实 `SshPasswordConnector.close()` 的合成 TCP 故障注入已完成；覆盖 fake Port、共享 view 未开始回执、内部取消传播、资源声明可重试关闭和合成 JNI session close。fixture 已卸载，正式应用未变。仍不覆盖真实 connector 回调重入、真实 SSH 服务或 Android Service。[设备结果](../../../design/verification.md#20261130-ssh-retryable-close-receipt)。
 
 2026-11-18：用户确认指定开发板上当前服务器驱动连接流程通过逻辑验收，并要求继续。沿 R10 推进自动提示内可选的密码与私钥口令保存及复用。完整父任务验收范围沿用下文。[用户反馈](../../../design/verification.md#20261118-ssh-server-driven-acceptance)。
 

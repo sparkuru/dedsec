@@ -165,16 +165,23 @@ final class SshPublicFileLease implements AutoCloseable, VaultSession.Revocation
             throw new LocalUseDenied();
         }
         if (active) {
+            int result;
+            try { result = SshNativeCallbackAdapter.beginJumpCleanupInvalidation(); }
+            catch (RuntimeException | Error failure) { failCleanup(failure); throw failure; }
+            if (result == -1)
+                throw new SshCleanupNotStartedRuntime(this, "SSH_FILE_VIEW",
+                        "SSH file view invalidation has not started");
+            if (result != 0 && result != 1) {
+                IllegalStateException failure =
+                        new IllegalStateException("SSH file view invalidation did not begin");
+                failCleanup(failure);
+                throw failure;
+            }
             try {
-                int result = SshNativeCallbackAdapter.beginJumpCleanupInvalidation();
-                if (result != 0 && result != 1)
-                    throw new IllegalStateException("SSH file view invalidation did not begin");
                 active = false;
                 SshNativeCallbackAdapter.endJumpEffectInvalidation(result == 1);
             } catch (RuntimeException | Error failure) {
-                active = false;
-                cleanupFailed = true;
-                cleanupFailure = failure;
+                failCleanup(failure);
                 throw failure;
             }
         }
@@ -184,8 +191,17 @@ final class SshPublicFileLease implements AutoCloseable, VaultSession.Revocation
     @Override public void close() throws VaultException {
         synchronized (this) { if (cleanupFailed) throw unavailable(); }
         try { revoke(); }
+        catch (SshCleanupNotStartedRuntime failure) {
+            throw new SshCleanupNotStarted(this, failure.code, failure.getMessage());
+        }
         catch (DestroyUnconfirmed | LocalUseDenied failure) { throw unavailable(); }
         synchronized (this) { if (cleanupFailed) throw unavailable(); }
+    }
+
+    private void failCleanup(Throwable failure) {
+        active = false;
+        cleanupFailed = true;
+        cleanupFailure = failure;
     }
 
     /** Acknowledged revoke may still defer physical release to outstanding borrows.

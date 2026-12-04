@@ -1572,8 +1572,14 @@ final class SshNativeCallbackAdapter implements AutoCloseable {
                     || hostProof == null || kexProof == null || changedAwaitingNativeAcknowledgement
                     || newAwaitingNativeAcknowledgement
                     || cancelled || closing || closed || managedProvider == null || candidateHandoff == null
-                    || !managedProvider.usesSavedPassword(role, authenticationSelection, candidateHandoff.provider()))
-                throw new VaultException("SSH_JUMP_EFFECT_GUARD", "The selected saved password is unavailable");
+                    || !(managedProvider.usesSavedPassword(role, authenticationSelection, candidateHandoff.provider())
+                        || managedProvider.usesTransientPassword(role, authenticationSelection,
+                                candidateHandoff.provider())
+                        || managedProvider.usesPrivateKey(role, authenticationSelection,
+                                candidateHandoff.provider())
+                        || managedProvider.usesKeyboardInteractive(role, authenticationSelection,
+                                candidateHandoff.provider())))
+                throw new VaultException("SSH_JUMP_EFFECT_GUARD", "The selected jump credential is unavailable");
             role.requireActive(clock);
             hostProof.requireMatches(role);
             kexProof.requireMatches(role, hostProof);
@@ -2236,7 +2242,14 @@ final class SshNativeCallbackAdapter implements AutoCloseable {
         }
         try {
             nativeBinding.close(nativeCallback);
-        } catch (IOException | LinkageError | RuntimeException failure) {
+        } catch (IOException | RuntimeException failure) {
+            synchronized (stateLock) {
+                closing = false;
+                if (!"VAULT_COMMIT_UNCERTAIN".equals(failureCode)) failureCode = "SSH_CALLBACK_CLEANUP";
+            }
+            throw new SshCleanupRetryable(this, "SSH_CALLBACK_CLEANUP",
+                    "The SSH callback native close is retryable on its event-loop thread", failure);
+        } catch (LinkageError failure) {
             synchronized (stateLock) {
                 closing = false;
                 if (!"VAULT_COMMIT_UNCERTAIN".equals(failureCode)) failureCode = "SSH_CALLBACK_CLEANUP";

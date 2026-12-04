@@ -3,7 +3,7 @@
   "kind": "test_task",
   "worker_instructions": "执行方先阅读 test/codex-wont-do/template.json、AGENTS.md 和本任务所列资源；按模板领取并完成符合前置条件的测试，将实际结果和证据追加到本文件的 execution.attempts，交独立 Codex 审核。阻塞或失败时如实报告。",
   "task_id": "20261127T062718Z-gpt-6-ssh-tcp-forwarding",
-  "state": "blocked",
+  "state": "approved",
   "created_at_utc": "2026-11-27T06:44:11Z",
   "creator": {
     "agent": "codex",
@@ -20,19 +20,51 @@
       "pinned_files": [
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeSession.java",
-          "sha256": "c89a53acec83cd5a975163b6afc4f6e8090fbf627292adca3acc62142624adc7"
+          "sha256": "bc4d8d7013d8e394d87b9b3d350e8d57321378b9bf41167f50a3a1f6f2d70987"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshTerminalSession.java",
-          "sha256": "a7b0e6003423f2dac627f6119ff1fd6a2c319bc2508e1adbac67a4ba5a1e4ffe"
+          "sha256": "3ce6d261db7315deac6e7afbac6e43aea25abc9a8c1aee5ce931c3554678b29c"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java",
-          "sha256": "fffd8ebd782efa5a607a3300dd033ad0d9d2897e713cedf54d65c0a1b70918a9"
+          "sha256": "b371621ac678d84915cd4cb87ff5a839f931b499df8b1a4d27c855f2b2cb3361"
         },
         {
           "path": "android/app/src/main/cpp/ssh_native_client.c",
-          "sha256": "3496b25dede9a9329ec0c85c27d1c5d4d44c7aee5727177771b9e266c20cf6ea"
+          "sha256": "420d051408a5749200ea3f758b5c5bf6c0ca6858e4d9e3000f75d6f0045f0b1f"
+        },
+        {
+          "path": "android/app/src/main/cpp/ssh_native_client.h",
+          "sha256": "e52f6f2c4f1ac25094d955914102da4bbb9de61705eb6d674206b91e8521713c"
+        },
+        {
+          "path": "android/app/src/main/cpp/ssh_session_jni.c",
+          "sha256": "2a6a1b412cb82e102aa1873110d3a16b806518c795a013990bf269eb2902b43f"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshLocalForward.java",
+          "sha256": "234245e25432373581d84e748ef0b4c1aef25c0849b37b5be04ea787ceb2721b"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshLocalForwardService.java",
+          "sha256": "8861a7c8f2660370dbd6a45ace2e4ca8f654dc8f3c898e6a50d1ce825e4b9416"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshDynamicForwardService.java",
+          "sha256": "7c11a6dd88f57850d2fd92c4c9187815b992970e5bfa8e4725f009abaa5e555e"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshRemoteForwardService.java",
+          "sha256": "b9fc223f2fc7333f71dbcc8ddffaa5447b2d1b30cfc3383604cdebd0392aa1d5"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeForwardChannel.java",
+          "sha256": "0d46a48080cbb439751e09c6259258739aea5e700b458bed38b89bf8ba5428dc"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeForwardChannels.java",
+          "sha256": "f97c38bca4c7ebbdda73b7f8f329f26bf6031e33236833367f65b2831967a72e"
         }
       ],
       "capture_policy": "此快照仅记录任务创建时状态；实现或授权前置条件满足后由 Codex 刷新测试单的固定输入。执行方另记测试前后完整相关输入、dirty 状态和产物清单。"
@@ -62,6 +94,18 @@
         {
           "path": "design/constraints.md",
           "why": "安全与网络范围"
+        },
+        {
+          "path": "design/verification.md",
+          "why": "三种转发模式的实现、真实 fixture 输出与边界"
+        },
+        {
+          "path": "android/ssh/openssh-jump-fixture.sh",
+          "why": "真实 sshd 夹具中的 local/dynamic/remote 场景"
+        },
+        {
+          "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+          "why": "三种转发模式的执行断言"
         }
       ],
       "environment": [
@@ -115,24 +159,156 @@
       "检查测试专用代码和 diff，区分测试报告被接受、实际测试通过和产品任务完成。"
     ]
   },
-  "blockers": [
-    {
-      "kind": "implementation_or_contract",
-      "detail": "父任务仍需接入 native 基础 TCP 转发、监听确认、失败策略与 Stop 清理。",
-      "release_condition": "Codex 完成并审阅必要合同／实现及权限，复核既有覆盖、更新断言和固定源码后转 queued。"
-    }
-  ],
+  "blockers": [],
   "execution": {
     "claim": null,
-    "attempts": []
+    "attempts": [
+      {
+        "attempt_id": "20261202T041830Z-att1",
+        "worker": {
+          "agent": "opencode general subagent (independent executor, not implementer)",
+          "model": "unknown-model",
+          "session_id": "ses_dcb1989aeffeHcWKhNPT86817J"
+        },
+        "started_at_utc": "2026-12-02T04:16:30Z",
+        "finished_at_utc": "2026-12-02T04:18:30Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "Linux x86_64; ./hako JVM container and network-none Docker sshd fixture; loopback synthetic targets; no real accounts or external network.",
+        "snapshot_before": {
+          "git_head": "8525ad3fe1d004440286e814afc3ab6be0c882ad",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "df37783f7783ccd40b362c61afa40a42a3a562b72553eb899764620f5798701c"
+        },
+        "snapshot_after": {
+          "git_head": "8525ad3fe1d004440286e814afc3ab6be0c882ad",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "df37783f7783ccd40b362c61afa40a42a3a562b72553eb899764620f5798701c"
+        },
+        "cases": [
+          {
+            "id": "transport",
+            "outcome": "pass",
+            "actual": "Real sshd product fixture EXIT=0: local-forward-direct-tcpip-banner, dynamic-forward-socks-banner and remote-forward-tcpip-banner each cleanup=pass peer=real-sshd; target SSH banner was read through each mode.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-20261202",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding/attempt-20261202-independent/product-jump.log",
+                "sha256": "b7ebd9f8b3c5d62a6b3c792ac27709e66024d15b64408d689e7bf5539bc8d503",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "exposure-consent",
+            "outcome": "pass",
+            "actual": "Approved policy is loopback-only: nonLoopbackBindIsRejected and nonLoopbackDynamicBindIsRejected passed; no external listener or confirmation-reuse path exists.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testReleaseUnitTest --rerun --tests im.majo.ctos.SshLocalForwardServiceTest --tests im.majo.ctos.SshDynamicForwardServiceTest --offline --console=plain"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding/attempt-20261202-independent/local.xml",
+                "sha256": "07909036404084f262e3ebc8bf84de473f4119ac177807250d46e79c20ab349b",
+                "retention": "build/ 保留"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding/attempt-20261202-independent/dynamic.xml",
+                "sha256": "3708bdc59e6944938432373103c31d4b251a233f8384f9fe286443692fb5f81e",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "failure-and-stop",
+            "outcome": "pass",
+            "actual": "portConflictFailsWithoutReplacingTheExistingListener and channelOpenFailureClosesTheLocalSocketAndKeepsTheListener passed together with listenerPumpsOneConnectionAndClosesOnStop and socksConnectPumpsThroughSuppliedChannelAndStops; 6/6 forwarding service tests green.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testReleaseUnitTest --rerun --tests im.majo.ctos.SshLocalForwardServiceTest --tests im.majo.ctos.SshDynamicForwardServiceTest --offline --console=plain"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding/attempt-20261202-independent/release-forwarding.log",
+                "sha256": "69ba92806a855ed2343e514d1d2223fbac5d2098d0a1de1b83048a49058ddbe9",
+                "retention": "build/ 保留"
+              },
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding/attempt-20261202-independent/local.xml",
+                "sha256": "07909036404084f262e3ebc8bf84de473f4119ac177807250d46e79c20ab349b",
+                "retention": "build/ 保留"
+              }
+            ]
+          }
+        ],
+        "outcome": "pass",
+        "findings": [
+          "RemoteForward fixture pumps only the first accepted channel by design; sequential reconnects require a new session."
+        ],
+        "limitations": [
+          "No non-loopback exposure is supported by approved policy, so upstream confirmation UX is intentionally absent."
+        ],
+        "test_source_changes": [
+          {
+            "path": "android/app/src/test/java/im/majo/ctos/SshLocalForwardServiceTest.java",
+            "diff_evidence": "implementer added port-conflict and channel-refusal cases; executor did not modify source"
+          }
+        ]
+      }
+    ]
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewed_at_utc": null,
-    "findings": [],
-    "decision_scope": null,
-    "decisions": []
+    "status": "approved",
+    "reviewer": "codex-main (creator; independent of executor session ses_dcb1989aeffeHcWKhNPT86817J)",
+    "reviewed_at_utc": "2026-12-02T04:18:30Z",
+    "findings": [
+      "Real sshd transport evidence and JVM failure/exposure tests match all three cases. loopback-only is the approved exposure policy, so no external confirmation path is expected."
+    ],
+    "decision_scope": "transport, exposure-consent and failure-and-stop verified by executor logs and XML.",
+    "decisions": [
+      {
+        "case_id": "transport",
+        "decision": "pass"
+      },
+      {
+        "case_id": "exposure-consent",
+        "decision": "pass"
+      },
+      {
+        "case_id": "failure-and-stop",
+        "decision": "pass"
+      }
+    ]
   },
   "history": [
     {
@@ -140,6 +316,66 @@
       "actor": "codex",
       "event": "created",
       "detail": "父任务仍有对应未完成设计或实现；建立未来测试请求，未执行测试。"
+    },
+    {
+      "at_utc": "2026-12-02T02:14:17Z",
+      "actor": "codex",
+      "event": "partial-local-forward-parser",
+      "detail": "完成 LocalForward 配置提取和拒绝用例；state 保持 blocked，因为 native channel demux/listener/pump/STOP 数据路径未实现。"
+    },
+    {
+      "at_utc": "2026-12-02T02:21:50Z",
+      "actor": "codex",
+      "event": "partial-native-forward-channel",
+      "detail": "新增 native/JNI/Java beginForward 单通道 API；state 保持 blocked，等待 listener/pump/STOP 和真实 fixture。"
+    },
+    {
+      "at_utc": "2026-12-02T02:29:10Z",
+      "actor": "codex",
+      "event": "partial-listener-pump",
+      "detail": "新增 SshLocalForwardService 与测试；state 保持 blocked，等待生产 factory 和真实 fixture。"
+    },
+    {
+      "at_utc": "2026-12-02T02:38:33Z",
+      "actor": "codex",
+      "event": "partial-local-forward-fixture",
+      "detail": "新增生产适配器和 local-forward Docker 模式；运行未到达该场景，state 保持 blocked。"
+    },
+    {
+      "at_utc": "2026-12-02T02:59:16Z",
+      "actor": "codex",
+      "event": "local-forward-real-fixture",
+      "detail": "真实 sshd direct-tcpip banner 通过；state 保持 blocked 等待 Remote/Dynamic 和 multi-jump fixture 更新。"
+    },
+    {
+      "at_utc": "2026-12-02T03:09:57Z",
+      "actor": "codex",
+      "event": "local-forward-fixture-pass",
+      "detail": "host-product-jump-test.sh EXIT=0，LocalForward banner 通过；state 保持 blocked 仅为 Remote/Dynamic。"
+    },
+    {
+      "at_utc": "2026-12-02T03:15:53Z",
+      "actor": "codex",
+      "event": "local-dynamic-fixture-pass",
+      "detail": "LocalForward/DynamicForward 真实 fixture 通过，EXIT=0；state 保持 blocked 仅为 RemoteForward/授权。"
+    },
+    {
+      "at_utc": "2026-12-02T03:45:17Z",
+      "actor": "codex",
+      "event": "implementation-complete-transport",
+      "detail": "LocalForward、DynamicForward(SOCKS5)、RemoteForward(tcpip-forward/forwarded-tcpip) 均已实现并通过真实 Docker sshd fixture；输出 local-forward/dynamic-forward/remote-forward cleanup=pass，整轮 EXIT=0。已批准暴露策略为 loopback-only，非 loopback 绑定直接拒绝（不存在旧确认复用）。pinned 更新后转 queued，等待独立执行方按原 transport/exposure-consent/failure-and-stop 案例运行并提交报告；Codex 自身运行不计独立 attempt。"
+    },
+    {
+      "at_utc": "2026-12-02T03:54:02Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshTerminalSession.java, android/app/src/main/java/im/majo/ctos/SshSessionOwner.java, android/app/src/main/cpp/ssh_native_client.c）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T04:18:30Z",
+      "actor": "codex",
+      "event": "independent-execution-and-review",
+      "detail": "独立 subagent 运行真实 sshd 三种转发 fixture 与 6 项 JVM forwarding 服务测试；主 Codex 依据日志/XML 审核通过。"
     }
   ]
 }

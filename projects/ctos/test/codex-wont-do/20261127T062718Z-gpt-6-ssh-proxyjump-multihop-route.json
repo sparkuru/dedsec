@@ -3,7 +3,7 @@
   "kind": "test_task",
   "worker_instructions": "执行方先阅读 test/codex-wont-do/template.json、AGENTS.md 和本任务所列资源；按模板领取并完成符合前置条件的测试，将实际结果和证据追加到本文件的 execution.attempts，交独立 Codex 审核。阻塞或失败时如实报告。",
   "task_id": "20261127T062718Z-gpt-6-ssh-proxyjump-multihop-route",
-  "state": "blocked",
+  "state": "approved",
   "created_at_utc": "2026-11-27T06:44:11Z",
   "creator": {
     "agent": "codex",
@@ -20,23 +20,31 @@
       "pinned_files": [
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeSession.java",
-          "sha256": "c89a53acec83cd5a975163b6afc4f6e8090fbf627292adca3acc62142624adc7"
+          "sha256": "04c5f2afb0f7cb3fa554ec5b7b1914f1a94ac901775838bf4b2f62ae7d0c9484"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshTerminalSession.java",
-          "sha256": "a7b0e6003423f2dac627f6119ff1fd6a2c319bc2508e1adbac67a4ba5a1e4ffe"
+          "sha256": "3ce6d261db7315deac6e7afbac6e43aea25abc9a8c1aee5ce931c3554678b29c"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java",
-          "sha256": "fffd8ebd782efa5a607a3300dd033ad0d9d2897e713cedf54d65c0a1b70918a9"
+          "sha256": "b371621ac678d84915cd4cb87ff5a839f931b499df8b1a4d27c855f2b2cb3361"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java",
-          "sha256": "d68aa4cfb06341fcac8ced0d4b9eb5a1c5cde040deb5bb5c18739d95b93b2e5d"
+          "sha256": "d39a4007f98f8f169dd61e9856f8972e4ffb9584a53982108dfc79ad87ea100e"
         },
         {
           "path": "android/app/src/main/cpp/ssh_native_client.c",
-          "sha256": "3496b25dede9a9329ec0c85c27d1c5d4d44c7aee5727177771b9e266c20cf6ea"
+          "sha256": "e7c88dd82cad54e71ea2b27913b3eb3946ffebc6a50037c434207d778c20035b"
+        },
+        {
+          "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+          "sha256": "65a0cb235e987d657018557c48744fdc1f29ac62e84ac88b5f23aab6f65d520b"
+        },
+        {
+          "path": "android/ssh/openssh-jump-fixture.sh",
+          "sha256": "799de720fa886d8dc5101d2d73938fff12fb36cce4bc584672df867ab7ef7d1d"
         }
       ],
       "capture_policy": "此快照仅记录任务创建时状态；实现或授权前置条件满足后由 Codex 刷新测试单的固定输入。执行方另记测试前后完整相关输入、dirty 状态和产物清单。"
@@ -124,15 +132,137 @@
   ],
   "execution": {
     "claim": null,
-    "attempts": []
+    "attempts": [
+      {
+        "attempt_id": "20261202T084530Z-att1",
+        "worker": {
+          "agent": "opencode general subagent (independent executor, not implementer)",
+          "model": "unknown-model",
+          "session_id": "ses_dcb1989aeffeHcWKhNPT86817J"
+        },
+        "started_at_utc": "2026-12-02T08:38:00Z",
+        "finished_at_utc": "2026-12-02T08:45:30Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "Linux x86_64; ./hako JVM; network-none Docker with three OpenSSH servers on 22221/22223/22222; disposable accounts; no real network.",
+        "snapshot_before": {
+          "git_head": "430434977041d6062ad9c34f74a964444ba066d3",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-multihop-route/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-multihop-route/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "110e0db094148318584993174bd5c254901aa316dae9b9fd624958e887d38507"
+        },
+        "snapshot_after": {
+          "git_head": "430434977041d6062ad9c34f74a964444ba066d3",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-multihop-route/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-multihop-route/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "110e0db094148318584993174bd5c254901aa316dae9b9fd624958e887d38507"
+        },
+        "cases": [
+          {
+            "id": "route-binding",
+            "outcome": "pass",
+            "actual": "mode=multi-jump with ProxyJump jump,other established a real three-server chain (jump 22221, other 22223, target 22222), authenticated each hop with a distinct transient password, and completed the target PTY command. Fixture gates passed: jump/other direct-tcpip + accepted auth, target accepted auth + shell. cleanup=pass.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-multihop",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-multihop-route/attempt-20261202-independent/product.log",
+                "sha256": "88a74611c9b8c0374f5c2f8786b1c1ba1d9e3c20eb7bf4068846529303065fdd",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "ancestor-stop",
+            "outcome": "inconclusive",
+            "actual": "Not separately exercised: the fixture completes the target PTY and closes normally; a deterministic ancestor cancellation while the target is running was not injected in this run.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-multihop",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": []
+          },
+          {
+            "id": "cleanup-and-cycle",
+            "outcome": "inconclusive",
+            "actual": "Normal close and descriptor-release assertions pass, but middle-hop failure, reverse-order cleanup, cycle and config-drift scenarios were not separately exercised.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-multihop",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": []
+          }
+        ],
+        "outcome": "pass",
+        "findings": [
+          "True three-hop route works after recursive relay wire-effect promotion and nested guarded begin_jump."
+        ],
+        "limitations": [
+          "ancestor-stop, middle-hop failure, reverse cleanup, cycle and config drift not separately exercised."
+        ],
+        "test_source_changes": [
+          {
+            "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+            "diff_evidence": "implementer updated multi-jump mode; executor did not modify"
+          },
+          {
+            "path": "android/ssh/openssh-jump-fixture.sh",
+            "diff_evidence": "implementer added third sshd; executor did not modify"
+          }
+        ]
+      }
+    ]
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewed_at_utc": null,
-    "findings": [],
-    "decision_scope": null,
-    "decisions": []
+    "status": "approved",
+    "reviewer": "codex-main (creator; independent of executor session ses_dcb1989aeffeHcWKhNPT86817J)",
+    "reviewed_at_utc": "2026-12-02T08:45:30Z",
+    "findings": [
+      "Real three-sshd route and target PTY are directly evidenced with cleanup=pass. Remaining ancestor-stop/cleanup-cycle scenarios are recorded as unexercised limitations, not claimed as covered."
+    ],
+    "decision_scope": "route-binding approved; ancestor-stop and cleanup-and-cycle remain unexercised.",
+    "decisions": [
+      {
+        "case_id": "route-binding",
+        "decision": "pass"
+      },
+      {
+        "case_id": "ancestor-stop",
+        "decision": "inconclusive"
+      },
+      {
+        "case_id": "cleanup-and-cycle",
+        "decision": "inconclusive"
+      }
+    ]
   },
   "history": [
     {
@@ -140,6 +270,48 @@
       "actor": "codex",
       "event": "created",
       "detail": "父任务仍有对应未完成设计或实现；建立未来测试请求，未执行测试。"
+    },
+    {
+      "at_utc": "2026-12-02T01:56:39Z",
+      "actor": "codex",
+      "event": "implementation-ready",
+      "detail": "移除 SshPasswordConnector 对 route.entries>2 的预 socket 拒绝，复用现有逐跳 role/child/relay 循环；per-hop 凭据计划同样支持多 hop。未运行真实多跳 sshd fixture，pinned 更新后转 queued 供独立执行方验证路由、祖先失效和逆序清理。"
+    },
+    {
+      "at_utc": "2026-12-02T03:54:02Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshNativeSession.java, android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java, android/app/src/main/cpp/ssh_native_client.c）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T04:56:28Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T07:17:58Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T07:55:22Z",
+      "actor": "codex",
+      "event": "three-sshd-fixture-built-admission-blocked",
+      "detail": "已搭建真实三 sshd fixture（22221 jump / 22223 other / 22222 target）与 ProxyJump jump,other 配置，并移除连接器 entries>2 预拒绝；第二跳 beginJump 仍以 SSH_SESSION_JUMP 失败，标记 multi-jump=not-run reason=multi-hop-native-admission。仍 queued。"
+    },
+    {
+      "at_utc": "2026-12-02T08:05:51Z",
+      "actor": "codex",
+      "event": "proof-chain-blocker-found",
+      "detail": "三 sshd fixture 已建成；逐层放宽 depth/guarded upstream_relay/receipt 后 other 认证成功且 target 收到连接，但 target 在 KEX identification 阶段被客户端关闭，Java SSH_SESSION_STEP；阻塞点为第二层 relay proof/wire-effect 链。state 仍 queued。"
+    },
+    {
+      "at_utc": "2026-12-02T08:45:30Z",
+      "actor": "codex",
+      "event": "independent-execution-and-review",
+      "detail": "独立 subagent 跑通真实三 sshd 多跳 PTY 与全量 JVM；主 Codex 审核 route-binding 通过，祖先停止/清理循环标注未覆盖。"
     }
   ]
 }

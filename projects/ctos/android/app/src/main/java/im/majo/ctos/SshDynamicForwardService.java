@@ -1,0 +1,175 @@
+package im.majo.ctos;
+
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+/** Loopback-only SOCKS5 DynamicForward backed by the same direct-tcpip channel seam. */
+final class SshDynamicForwardService implements AutoCloseable {
+    private static final int BUFFER = 32768;
+    private final String bindAddress;
+    private final int bindPort;
+    private final SshLocalForwardService.Channels channels;
+    private final AtomicBoolean stopped = new AtomicBoolean();
+    private final AtomicReference<Socket> activeSocket = new AtomicReference<>();
+    private final ExecutorService workers = Executors.newCachedThreadPool(task -> {
+        Thread thread = new Thread(task, "ctos-dynamic-forward");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private volatile ServerSocket listener;
+    private volatile Throwable lastFailure;
+
+    SshDynamicForwardService(String bindAddress, int bindPort,
+            SshLocalForwardService.Channels channels) {
+        if (!loopback(bindAddress)) throw new IllegalArgumentException("DynamicForward bind address must be loopback");
+        this.bindAddress = bindAddress;
+        this.bindPort = bindPort;
+        this.channels = channels;
+    }
+
+    void start() throws IOException {
+        ServerSocket next = new ServerSocket();
+        next.setReuseAddress(false);
+        next.bind(new InetSocketAddress(InetAddress.getByName(bindAddress), bindPort), 16);
+        listener = next;
+        Thread accept = new Thread(this::acceptLoop, "ctos-dynamic-forward-accept");
+        accept.setDaemon(true);
+        accept.start();
+    }
+
+    int localPort() {
+        ServerSocket current = listener;
+        return current == null ? -1 : current.getLocalPort();
+    }
+
+    Throwable lastFailure() { return lastFailure; }
+
+    private void acceptLoop() {
+        while (!stopped.get()) {
+            try {
+                Socket socket = listener.accept();
+                if (stopped.get()) { closeQuietly(socket); break; }
+                workers.execute(() -> serve(socket));
+            } catch (IOException failure) {
+                if (!stopped.get()) lastFailure = failure;
+                break;
+            }
+        }
+    }
+
+    private void serve(Socket socket) {
+        SshLocalForwardService.Channel channel = null;
+        try {
+            socket.setTcpNoDelay(true);
+            activeSocket.set(socket);
+            DataInputStream input = new DataInputStream(socket.getInputStream());
+            OutputStream output = socket.getOutputStream();
+            int version = input.readUnsignedByte();
+            int methods = input.readUnsignedByte();
+            if (version != 5 || methods == 0 || methods > 8) throw new IOException("Invalid SOCKS greeting");
+            boolean noAuth = false;
+            for (int index = 0; index < methods; index++) if (input.readUnsignedByte() == 0) noAuth = true;
+            if (!noAuth) {
+                output.write(new byte[] {5, (byte)0xff}); output.flush();
+                throw new IOException("SOCKS authentication is not available");
+            }
+            output.write(new byte[] {5, 0}); output.flush();
+            if (input.readUnsignedByte() != 5 || input.readUnsignedByte() != 1
+                    || input.readUnsignedByte() != 0) throw new IOException("Only SOCKS CONNECT is supported");
+            int type = input.readUnsignedByte();
+            String host;
+            if (type == 1) {
+                byte[] address = new byte[4]; input.readFully(address);
+                host = InetAddress.getByAddress(address).getHostAddress();
+            } else if (type == 3) {
+                int length = input.readUnsignedByte();
+                if (length < 1 || length > 255) throw new IOException("Invalid SOCKS domain");
+                byte[] name = new byte[length]; input.readFully(name);
+                host = new String(name, StandardCharsets.US_ASCII);
+                if (host.isEmpty() || host.indexOf('\0') >= 0) throw new IOException("Invalid SOCKS domain");
+            } else if (type == 4) {
+                byte[] address = new byte[16]; input.readFully(address);
+                host = InetAddress.getByAddress(address).getHostAddress();
+            } else throw new IOException("Invalid SOCKS address type");
+            int port = input.readUnsignedShort();
+            if (port == 0) throw new IOException("Invalid SOCKS port");
+            channel = channels.open(host, port);
+            if (stopped.get()) { channel.cancel(); return; }
+            output.write(new byte[] {5, 0, 0, 1, 0, 0, 0, 0, 0, 0}); output.flush();
+            pump(socket, input, output, channel);
+        } catch (Throwable failure) {
+            lastFailure = failure;
+            closeQuietly(socket);
+        } finally {
+            if (channel != null) channel.cancel();
+            activeSocket.compareAndSet(socket, null);
+        }
+    }
+
+    private void pump(Socket socket, InputStream input, OutputStream output,
+            SshLocalForwardService.Channel channel) throws Exception {
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Thread uplink = new Thread(() -> {
+            try {
+                byte[] buffer = new byte[BUFFER];
+                int count;
+                while (!stopped.get() && (count = input.read(buffer)) >= 0) {
+                    if (count == 0) continue;
+                    int offset = 0;
+                    while (offset < count && !stopped.get()) {
+                        byte[] part = new byte[count - offset];
+                        System.arraycopy(buffer, offset, part, 0, part.length);
+                        int accepted = channel.write(part);
+                        if (accepted <= 0) throw new IOException("SSH forward rejected input");
+                        offset += accepted;
+                    }
+                }
+            } catch (Throwable error) { failure.compareAndSet(null, error); }
+        }, "ctos-dynamic-forward-up");
+        uplink.setDaemon(true);
+        uplink.start();
+        byte[] buffer;
+        while (!stopped.get()) {
+            channel.step();
+            while ((buffer = channel.read(BUFFER)) != null && buffer.length > 0) {
+                output.write(buffer); output.flush();
+            }
+            if (!channel.live()) break;
+            Thread.sleep(5);
+        }
+        closeQuietly(socket);
+        uplink.join(1000);
+    }
+
+    @Override public void close() {
+        if (!stopped.compareAndSet(false, true)) return;
+        ServerSocket current = listener;
+        if (current != null) closeQuietly(current);
+        Socket socket = activeSocket.getAndSet(null);
+        if (socket != null) closeQuietly(socket);
+        workers.shutdownNow();
+        try { workers.awaitTermination(2000, TimeUnit.MILLISECONDS); }
+        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+    }
+
+    private static boolean loopback(String value) {
+        return "127.0.0.1".equals(value) || "::1".equals(value) || "localhost".equalsIgnoreCase(value);
+    }
+
+    private static void closeQuietly(AutoCloseable value) {
+        if (value == null) return;
+        try { value.close(); } catch (Exception ignored) { }
+    }
+}

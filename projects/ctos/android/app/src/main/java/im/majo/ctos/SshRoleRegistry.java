@@ -18,8 +18,8 @@ final class SshRoleRegistry implements AutoCloseable {
         for (int index = roles.size() - 1; index >= 0; index--) {
             SshRoleContext existing = roles.get(index);
             if (existing.reclaimable(clock)) {
-                roles.remove(index);
                 existing.close();
+                roles.remove(index);
             }
         }
         if (roles.size() >= SshRoleContext.MAX_HOPS)
@@ -45,14 +45,29 @@ final class SshRoleRegistry implements AutoCloseable {
         role.requireActive(clock);
     }
 
-    synchronized void release(SshRoleContext role) {
-        if (role != null && roles.remove(role)) role.close();
+    void release(SshRoleContext role) {
+        if (role == null) return;
+        synchronized (this) { if (!roles.contains(role)) return; }
+        role.close();
+        synchronized (this) { roles.remove(role); }
     }
 
     synchronized int size() { return roles.size(); }
 
-    @Override public synchronized void close() {
-        for (SshRoleContext role : roles) role.close();
-        roles.clear();
+    @Override public void close() {
+        List<SshRoleContext> snapshot;
+        synchronized (this) { snapshot = new ArrayList<>(roles); }
+        Throwable first = null;
+        for (SshRoleContext role : snapshot) {
+            try {
+                role.close();
+                synchronized (this) { roles.remove(role); }
+            } catch (RuntimeException | Error failure) {
+                if (first == null) first = failure;
+                else if (first != failure) first.addSuppressed(failure);
+            }
+        }
+        if (first instanceof RuntimeException) throw (RuntimeException)first;
+        if (first != null) throw (Error)first;
     }
 }

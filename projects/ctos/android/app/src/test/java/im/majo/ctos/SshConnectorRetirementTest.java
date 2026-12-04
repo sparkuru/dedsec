@@ -3,7 +3,9 @@ package im.majo.ctos;
 import static org.junit.Assert.*;
 
 import io.flutter.plugin.common.MethodChannel;
+import java.io.IOException;
 import java.lang.reflect.Field;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -35,6 +37,25 @@ public final class SshConnectorRetirementTest {
         Field field = object.getClass().getDeclaredField(name);
         field.setAccessible(true);
         return field.get(object);
+    }
+
+    private static void set(Object object, String name, Object value) throws Exception {
+        Field field = object.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(object, value);
+    }
+
+    private static final class FailingCloseSocket implements SshTcpConnector.Socket {
+        int closes;
+        boolean failFirst = true;
+        @Override public void begin(InetAddress address, int port) { }
+        @Override public boolean poll(int millis) { return true; }
+        @Override public void requirePeer(InetAddress address, int port) { }
+        @Override public SshSocketOwnership detach() { throw new AssertionError("unexpected detach"); }
+        @Override public void close() throws IOException {
+            closes++;
+            if (failFirst) { failFirst = false; throw new IOException("fixture socket close"); }
+        }
     }
 
     private static byte[] secret() { return "test-secret".getBytes(StandardCharsets.UTF_8); }
@@ -95,6 +116,47 @@ public final class SshConnectorRetirementTest {
             assertFalse(connector.started());
             assertNull(field(connector, "owner"));
         }
+    }
+
+    @Test public void closePublishesInternalStopWhileExplicitCancelRemainsExternal() throws Exception {
+        AppSecrets vault = vault();
+        SshPasswordConnector closeConnector = connector(vault, 0, () -> { });
+        closeConnector.close();
+        SshSessionOwner.Cancellation closed = closeConnector.trustCancellation();
+        assertTrue(closed.stopRequested());
+        assertFalse("Factory close must not claim a user stop", closed.externalStopRequested());
+        assertEquals("SSH_CANCELLED", closed.stopCode());
+
+        SshPasswordConnector cancelledConnector = connector(vault, 1, () -> { });
+        cancelledConnector.cancel();
+        SshSessionOwner.Cancellation cancelled = cancelledConnector.trustCancellation();
+        assertTrue(cancelled.stopRequested());
+        assertTrue("Explicit cancel remains an external cause", cancelled.externalStopRequested());
+        assertEquals("SSH_CANCELLED", cancelled.stopCode());
+    }
+
+    @Test public void realConnectorCloseRetriesSyntheticTcpStageWithoutExternalStop() throws Exception {
+        AppSecrets vault = vault();
+        SshPasswordConnector connector = connector(vault, 0, () -> { });
+        SshTcpConnector tcp = new SshTcpConnector(() -> NOW,
+                (host, deadline, guard) -> { throw new AssertionError("unexpected resolve"); },
+                address -> { throw new AssertionError("unexpected socket open"); });
+        FailingCloseSocket socket = new FailingCloseSocket();
+        set(tcp, "pending", socket);
+        set(connector, "tcp", tcp);
+        set(connector, "started", true);
+        set(connector, "owner", Thread.currentThread());
+        try { connector.close(); fail("synthetic TCP close failure must be visible"); }
+        catch (IOException expected) { assertEquals("fixture socket close", expected.getMessage()); }
+        assertTrue(connector.trustCancellation().stopRequested());
+        assertFalse("Connector close must not claim a user stop",
+                connector.trustCancellation().externalStopRequested());
+        assertEquals(1, socket.closes);
+        assertSame(tcp, field(connector, "tcp"));
+
+        connector.close();
+        assertEquals(2, socket.closes);
+        assertNull(field(tcp, "pending"));
     }
 
     @Test public void enteredCreateRetainsItsMaterialUntilTheOriginalOwnerCleansUp() throws Exception {

@@ -88,6 +88,8 @@ final class SshRoleContext implements AutoCloseable {
     private final PublicView publicView;
     private boolean active = true;
     private boolean establishedTransport;
+    private boolean cleanupFailed;
+    private Throwable cleanupFailure;
 
     private SshRoleContext(Bootstrap request, PublicView publicView, String binding) {
         program = request.program;
@@ -188,11 +190,21 @@ final class SshRoleContext implements AutoCloseable {
     byte[] roleNonce() { return roleNonce.clone(); }
     byte[] connectionBinding() { return connectionBinding.clone(); }
 
+    synchronized boolean cleanupConfirmed() { return !active && !cleanupFailed; }
+
     @Override public synchronized void close() {
+        if (cleanupFailed)
+            throw new IllegalStateException("SSH role cleanup is unconfirmed", cleanupFailure);
         if (!active) return;
-        boolean begun = SshNativeCallbackAdapter.beginJumpEffectInvalidation();
-        try { active = false; establishedTransport = false; }
-        finally { SshNativeCallbackAdapter.endJumpEffectInvalidation(begun); }
+        try {
+            boolean begun = SshNativeCallbackAdapter.beginJumpEffectInvalidation();
+            try { active = false; establishedTransport = false; }
+            finally { SshNativeCallbackAdapter.endJumpEffectInvalidation(begun); }
+        } catch (RuntimeException | Error failure) {
+            cleanupFailed = true;
+            cleanupFailure = failure;
+            throw failure;
+        }
     }
 
     private static String binding(Bootstrap request) throws VaultException {

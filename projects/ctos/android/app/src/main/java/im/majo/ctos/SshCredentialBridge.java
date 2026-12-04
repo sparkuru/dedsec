@@ -88,6 +88,12 @@ final class SshCredentialBridge {
 
     boolean hasTransientPassword() { return transientPassword != null; }
     boolean hasTransientKey() { return transientKey != null; }
+    boolean transientPasswordBound(SshRoleContext role, SshAuthenticationSelection selection) {
+        return transientPassword != null && transientPassword.boundTo(role, selection);
+    }
+    boolean transientKeyBound(SshRoleContext role, SshAuthenticationSelection selection) {
+        return transientKey != null && transientKey.boundTo(role, selection);
+    }
     boolean sharesVault(SshManagedKnownHostsProvider provider) {
         return provider != null && provider.sharesVault(vault);
     }

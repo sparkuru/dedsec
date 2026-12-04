@@ -326,6 +326,15 @@ final class SshNativeSession implements AutoCloseable {
         default void beginShell(long handle, int columns, int rows) throws IOException {
             throw new IOException("SSH shell is unavailable");
         }
+        default void beginForward(long handle, String host, int port) throws IOException {
+            throw new IOException("SSH forward is unavailable");
+        }
+        default void beginRemoteForward(long handle, String host, int port) throws IOException {
+            throw new IOException("SSH remote forward is unavailable");
+        }
+        default int[] remoteForwardStatus(long handle) throws IOException {
+            throw new IOException("SSH remote forward is unavailable");
+        }
         default int[] shellStatus(long handle) throws IOException {
             throw new IOException("SSH shell is unavailable");
         }
@@ -543,6 +552,15 @@ final class SshNativeSession implements AutoCloseable {
         @Override public void beginShell(long handle, int columns, int rows) throws IOException {
             Native.beginShell(handle, columns, rows);
         }
+        @Override public void beginForward(long handle, String host, int port) throws IOException {
+            Native.beginForward(handle, host, port);
+        }
+        @Override public void beginRemoteForward(long handle, String host, int port) throws IOException {
+            Native.beginRemoteForward(handle, host, port);
+        }
+        @Override public int[] remoteForwardStatus(long handle) throws IOException {
+            return Native.remoteForwardStatus(handle);
+        }
         @Override public int[] shellStatus(long handle) throws IOException { return Native.shellStatus(handle); }
         @Override public int writeShell(long handle, byte[] bytes) throws IOException {
             return Native.writeShell(handle, bytes);
@@ -634,6 +652,9 @@ final class SshNativeSession implements AutoCloseable {
         static native void configureServerAlive(long handle, int interval, int countMax) throws IOException;
         static native void configureNoPty(long handle) throws IOException;
         static native void beginShell(long handle, int columns, int rows) throws IOException;
+        static native void beginForward(long handle, String host, int port) throws IOException;
+        static native void beginRemoteForward(long handle, String host, int port) throws IOException;
+        static native int[] remoteForwardStatus(long handle) throws IOException;
         static native int[] shellStatus(long handle) throws IOException;
         static native int writeShell(long handle, byte[] bytes) throws IOException;
         static native byte[] readShell(long handle, int maximum) throws IOException;
@@ -680,6 +701,7 @@ final class SshNativeSession implements AutoCloseable {
     private boolean complete;
     private volatile Phase phase = Phase.KEX_ONLY;
     private ShellPhase shellPhase = ShellPhase.DISABLED;
+    private boolean remoteForwardActive;
     private JumpPhase jumpPhase;
     private JumpStatus lastJumpStatus;
     private boolean serverAliveConfigured;
@@ -873,7 +895,6 @@ final class SshNativeSession implements AutoCloseable {
             SshManagedKnownHostsProvider.ChildTrustSnapshot source,
             SshPasswordConnector.TrustCommitState trustState) throws VaultException {
         if (shared == null || !shared.hasManagedLease() || source == null || trustState == null) throw invalid();
-        if (parent != null && parent.ownedByJump != null) throw failure("SSH_JUMP_CHAIN_UNSUPPORTED");
         return prepareJumpChild(parent, callback, shared, knownHostsPath, candidateId, stepBudget,
                 source, trustState, parent == null ? null : parent.nativeBinding);
     }
@@ -1742,7 +1763,7 @@ final class SshNativeSession implements AutoCloseable {
             if (terminalFailure != null) throw failure(terminalFailure);
             if (phase == Phase.SERVICE_READY
                     || (phase == Phase.FINISHED && shellPhase == ShellPhase.DISABLED
-                        && jumpPhase == null)) throw phaseFailure();
+                        && jumpPhase == null && !remoteForwardActive)) throw phaseFailure();
             if (complete && phase == Phase.KEX_ONLY) throw failure("SSH_SESSION_COMPLETE");
         }
         boolean explicit = phase != Phase.KEX_ONLY;
@@ -2665,6 +2686,64 @@ final class SshNativeSession implements AutoCloseable {
         });
     }
 
+    /** Open one restricted local-forward channel on an authenticated session. */
+    void beginForward(String host, int port) throws VaultException {
+        shellEntry("SSH_SESSION_FORWARD", () -> {
+            if (!authenticationSucceeded() || shellPhase != ShellPhase.DISABLED
+                    || jumpPhase != null || expectedSelectionReceipt == null) throw phaseFailure();
+            if (host == null || host.isEmpty() || host.length() > 512
+                    || port < 1 || port > 65535) throw failure("SSH_SESSION_ARGUMENTS");
+            nativeBinding.beginForward(nativeHandle, host, port);
+            try { callback.retainEstablishedSession(callbackClaim); }
+            catch (VaultException lifecycle) { throw selectionLifecycleFailure(lifecycle); }
+            established = true;
+            view.close();
+            viewReleased = true;
+            VaultCodec.wipe(expectedSelectionReceipt);
+            AppSecrets.EffectGuard retirement = authenticationRetirement;
+            if (retirement != null) retirement.check();
+            authenticationRetirement = null;
+            authenticationRetired = true;
+            requireTransportLive();
+            shellPhase = ShellPhase.OPENING;
+            return null;
+        });
+    }
+
+    /** Request one remote tcpip-forward listener on an authenticated session. */
+    void beginRemoteForward(String host, int port) throws VaultException {
+        shellEntry("SSH_SESSION_REMOTE_FORWARD", () -> {
+            if (!authenticationSucceeded() || shellPhase != ShellPhase.DISABLED
+                    || jumpPhase != null || expectedSelectionReceipt == null) throw phaseFailure();
+            if (host == null || host.isEmpty() || host.length() > 512
+                    || port < 0 || port > 65535) throw failure("SSH_SESSION_ARGUMENTS");
+            nativeBinding.beginRemoteForward(nativeHandle, host, port);
+            remoteForwardActive = true;
+            shellPhase = ShellPhase.OPENING;
+            try { callback.retainEstablishedSession(callbackClaim); }
+            catch (VaultException lifecycle) { throw selectionLifecycleFailure(lifecycle); }
+            established = true;
+            view.close();
+            viewReleased = true;
+            VaultCodec.wipe(expectedSelectionReceipt);
+            AppSecrets.EffectGuard retirement = authenticationRetirement;
+            if (retirement != null) retirement.check();
+            authenticationRetirement = null;
+            authenticationRetired = true;
+            requireTransportLive();
+            return null;
+        });
+    }
+
+    int[] remoteForwardStatus() throws VaultException {
+        return shellEntry("SSH_SESSION_REMOTE_FORWARD_STATUS", () -> {
+            int[] result = nativeBinding.remoteForwardStatus(nativeHandle);
+            requireTransportLive();
+            if (result == null || result.length != 2) throw new IOException("invalid remote-forward status");
+            return result;
+        });
+    }
+
     /** Begin a channel only for the exact child owner and its frozen role. */
     void beginJump(JumpChildOwner next) throws VaultException {
         if (next != null && next.effectFenceRegistered) throw failure("SSH_JUMP_EFFECT_GUARD");
@@ -2679,8 +2758,9 @@ final class SshNativeSession implements AutoCloseable {
     private void beginJumpInternal(JumpChildOwner next, long hopDeadline) throws VaultException {
         shellEntry("SSH_SESSION_JUMP", () -> {
             if (!authenticationSucceeded() || shellPhase != ShellPhase.DISABLED || jumpPhase != null
-                    || expectedSelectionReceipt == null || next == null || next != jumpChildOwner
-                    || next.parent != this || next.unavailable() || next.attempted) throw phaseFailure();
+                    || expectedSelectionReceipt == null) throw phaseFailure();
+            if (next == null || next != jumpChildOwner || next.parent != this
+                    || next.unavailable() || next.attempted) throw phaseFailure();
             if (jumpAdmission != null && (!jumpAdmission.consumed
                     || !next.callback.ownsIssued(jumpAdmission.next))) throw phaseFailure();
             next.callback.requireAuthenticationSelectionLive();
@@ -3146,10 +3226,13 @@ final class SshNativeSession implements AutoCloseable {
                 throw new VaultException("SSH_SESSION_CLEANUP", "SSH session close is unconfirmed");
             alreadyDestroyed = destroyed;
             if (!alreadyDestroyed && jumpChildOwner != null)
-                throw new VaultException("SSH_SESSION_CLEANUP", "The SSH jump child still owns its parent");
-            if (closeInProgress || !nativeClosed && (cancellationInProgress
-                    || cancellationNeedsCompletion || cancellationUnconfirmed != null))
+                throw new SshCleanupNotStarted(this, "The SSH jump child still owns its parent");
+            if (closeInProgress)
+                throw new SshCleanupNotStarted(this, "SSH session close has not started");
+            if (!nativeClosed && cancellationUnconfirmed != null)
                 throw new VaultException("SSH_SESSION_CLEANUP", "SSH session cancellation is unconfirmed");
+            if (!nativeClosed && (cancellationInProgress || cancellationNeedsCompletion))
+                throw new SshCleanupNotStarted(this, "SSH session cancellation is still pending");
             closeInProgress = true;
         }
         boolean confirmed = false;
@@ -3178,7 +3261,10 @@ final class SshNativeSession implements AutoCloseable {
         if (!nativeClosed) {
             try {
                 nativeBinding.close(nativeHandle);
-            } catch (IOException | LinkageError | RuntimeException failure) {
+            } catch (IOException | RuntimeException failure) {
+                throw new SshCleanupRetryable(this, "SSH_SESSION_CLEANUP",
+                        "The native SSH session close is retryable on its owner", failure);
+            } catch (LinkageError failure) {
                 throw new VaultException("SSH_SESSION_CLEANUP",
                         "The native SSH session close is unconfirmed");
             }
@@ -3199,7 +3285,10 @@ final class SshNativeSession implements AutoCloseable {
         }
         try {
             nativeBinding.destroy(nativeHandle);
-        } catch (IOException | LinkageError | RuntimeException failure) {
+        } catch (IOException | RuntimeException failure) {
+            throw new SshCleanupRetryable(this, "SSH_SESSION_CLEANUP",
+                    "The native SSH session tombstone close is retryable on its owner", failure);
+        } catch (LinkageError failure) {
             throw new VaultException("SSH_SESSION_CLEANUP",
                     "The native SSH session tombstone is unconfirmed");
         }

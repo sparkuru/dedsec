@@ -1,7 +1,7 @@
 package im.majo.ctos;
 
 /** Stable, secret-free errors across the vault boundary. */
-final class VaultException extends Exception {
+class VaultException extends Exception {
     final String code;
 
     VaultException(String code, String message) {

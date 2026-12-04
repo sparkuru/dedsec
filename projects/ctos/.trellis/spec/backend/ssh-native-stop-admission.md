@@ -46,6 +46,8 @@ The [2026-11-27 local verification](../../../design/verification.md#20261127-ssh
 
 For the non-locking STOP snapshot, use a controlled monitor barrier: publish STOP while the `Cancellation` monitor remains held, then prove a concurrent `liveForJumpEffect()` reads false before the monitor is released. Also verify the no-STOP true case and that STOP after a true snapshot still denies a later final STOP admission. A monitor-only JVM fixture does not prove the complete JNI drain or whole jump route is nonblocking.
 
+The host test fixture may use the existing post-admission `test_before_jump_send` point for a jump `CHANNEL_OPEN` barrier without adding a product admission hook. The 2026-11-30 mode 132 proves that an admitted send is blocked after admission, STOP is published, and the admitted send then safely fails while a later `beginJump` is denied; this covers only that jump-send path. The 2026-12-02 `CTOS_SSH_NATIVE_TEST_HOOKS` selected-credential and password-packet post-admission hooks extend this to root/child credential copy (modes 133/134); the password-packet path is implemented but not yet separately exercised as an admitted-before-STOP case. These are test-build hooks, not production admission behavior, and do not prove multi-hop mixture or Android lifecycle.
+
 ## 7. Wrong vs Correct
 
 Wrong: acquire the old global native generation and assume Java STOP cannot already be published. Correct: under the original target lifetime, order each selected effect with the same connection-specific STOP CAS while preserving the separate native generation and cleanup contracts.

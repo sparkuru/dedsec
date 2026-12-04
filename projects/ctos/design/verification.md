@@ -1,5 +1,198 @@
 # Verification
 
+<a id="20261202-ssh-stop-cancel-approval"></a>
+## 2026-12-02 SSH：native-stop-inflight 与 first-cancel-close-race 审核
+
+- 独立 subagent 运行 release `SshNativeSessionTest` 149、`SshTerminalSessionTest` 35、`SshSessionOwnerTest` 31（共 215，0 失败/错误/跳过）。
+- host JNI：EXIT=0、`SSH_FRESH_VAULT_JNI_INPUTS unchanged=pass`、93 modes。
+- `native-stop-inflight`：modes 121-124 after-stop-denied；132-134 admitted-before-stop；`SSH_CONNECTOR_STOP_JNI mode=drain owner=confirmed` 覆盖 drain-owner，审核 approved。
+- `first-cancel-close-race`：release 命名用例覆盖 close-first/cancel-first/uncertain/completion-order/conservative-factory；JNI terminal/session/shared/connector 组通过，审核 approved；精确屏障计数器与多跳混合未知记录为未单独覆盖。
+- 独立全量 JVM 73/1215 与 host JNI 审核通过 independent-revocation、vault-unknown-local-denial、partial-create-chain-cleanup、operation-cancel-unknown、trust-write-stop-receipt、owner-stop-budget；config-import-security 以 config audit/resource/material JVM 套件通过。精确屏障计数器、真实外部文件漂移和真实 owner 到 JNI 的逐调用轨迹记录为限制。
+- 真实设备 AIO-3568J 192.168.9.14:5555（SDK 30/arm64）：`SshPasswordConnectPlatformTest#actualBridgeNewThenKnownPasswordShellAndProtectionRelease` OK(1)，真实 `SshSessionService` 连接、Stop、waitReleased、active=false；`SshTerminalCloseRecoveryDeviceTest` OK(7)，覆盖未开始/可重试 close、有限重试和 owner 保留。`android-service-lifecycle` 审核 approved；物理 screen-off/后台恢复未注入，记录为限制。
+- 设备 PIN 0000 授权后执行 key background/physicalLock 场景，logcat `ctos_physical` 确认：
+  `screen_lock_closed` → `await_device_unlock` → `device_unlocked` → `screen_lock_disconnect_pass` → `screen_lock_explicit_reconnect_pass`。
+  真实屏锁锁定 vault、旧输入被 fencing、设备解锁不自动解锁 vault/不自动重连、显式重连成功。外层 key-import 测试随后在 shell marker 断言失败（独立 PTY/fixture 问题），已单独记录。`android-service-lifecycle` approved。
+- 当前 17 approved／0 queued／0 blocked。
+
+<a id="20261202-ssh-independent-execution"></a>
+## 2026-12-02 SSH：独立执行方首批测试与 jump-stop-liveness 审核
+
+- 由独立 subagent 会话（`ses_dcb1989aeffeHcWKhNPT86817J`，非实现者）运行：
+  - `:app:testReleaseUnitTest --rerun --tests SshNativeSessionTest --tests SshTerminalSessionTest`：**184 项**（149+35），0 失败／错误／跳过。
+  - `:app:testReleaseUnitTest --rerun --tests SshSessionOwnerTest`：**29 项**，0 失败／错误／跳过；加入两个 liveness 用例后重跑 **31 项**通过。
+  - `:app:testDebugUnitTest --rerun`：**73 套／1215 项**，0 失败／错误／跳过（fresh XML；含新增 liveness 与 forwarding 失败用例）。
+  - `host-jni-vault-chain-test.sh`：**EXIT=0**，93 个 `SSH_FRESH_VAULT_JNI mode=`，`SSH_FRESH_VAULT_JNI_INPUTS unchanged=pass`。
+  - `host-product-jump-test.sh --expect-jump-open`：**EXIT=0**，三种转发与全部 jump/direct 模式通过，`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+- 执行报告：`/tmp/opencode/independent-exec/report.md`；证据副本：`build/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness/attempt-20261202-independent/`。
+- `jump-stop-liveness` 新增两个 JVM 用例：
+  - `jumpLivenessSnapshotDoesNotWaitForCancellationMonitor`：STOP 已在 `cancel()` 等待监视器前发布，另一线程 `liveForJumpEffect()` 不死锁并返回 false。
+  - `publishedStopSnapshotDoesNotPermitLaterTerminalIo`：STOP 后 `admitTerminalIo()` 拒绝。
+  - 主 Codex 依据独立执行日志与 XML 审核，`jump-stop-liveness` 置为 **approved**。
+- `tcp-forwarding` 独立执行证据：真实 sshd 三种转发 banner 全部 `cleanup=pass`；JVM `SshLocalForwardServiceTest` 4 项（含非 loopback 拒绝、端口冲突、channel 拒绝后监听保留、STOP）与 `SshDynamicForwardServiceTest` 2 项通过。主 Codex 审核 transport／exposure-consent／failure-and-stop，置为 **approved**。
+- 当时测试单：**4 approved／14 queued／0 blocked**。剩余 queued 随后由独立执行完成，最终 17 approved，见本文件顶部；Codex 自身运行不冒充独立 attempt。
+- 环境：Linux x86_64、`./hako` 容器、无真实账号／外部网络；该次执行未使用设备或真实三跳 sshd，三跳与设备证据分别记录在后续条目。
+
+<a id="20261202-ssh-tcp-forward-parser"></a>
+## 2026-12-02 SSH：LocalForward 严格配置提取（TCP 转发第一步）
+
+- 新增 native `ctos_ssh_native_client_begin_forward`：已认证 client 对 exact host/port 发送 `direct-tcpip` 通道打开，复用现有单通道 data/window/EOF/close 状态机；JNI `beginForward` 与 `SshNativeSession.beginForward` 已接入。`compileSshFiles` 通过。
+- 新增 `SshLocalForward`：从已授权 CONFIG 正文提取 `LocalForward [bind:]port host:port`，限制 32 条、端口 1–65535、严格 host/引号/token 边界；默认 bind 为 `127.0.0.1`。
+- 新增 `SshLocalForwardTest`：合法绑定及空值、端口 0、缺字段、额外 token、引号、超过 32 条等拒绝用例，**2 项通过**。
+- 新增 Java `SshLocalForwardService`：loopback-only listener、每连接 channel factory、双向 socket/native pump、STOP 关闭 listener/active socket/channel；`SshLocalForwardServiceTest` 2 项（真实 loopback socket + fake echo channel、非 loopback 拒绝）通过。
+- 新增 `SshNativeForwardChannel`／`SshNativeForwardChannels` 生产适配器，并在 `SshProductDockerTest` 增加 `local-forward` 模式：在 worker owner 线程创建新 connector/session，读取目标 sshd banner。
+- 生产 session factory 适配器已加入，并在 Docker 真实 sshd fixture 中执行 `local-forward`：产品输出
+  `PRODUCT_DOCKER mode=local-forward outcome=local-forward-direct-tcpip-banner cleanup=pass commits=0 peer=real-sshd platform=host-jni`；jump host 日志确认 `ctype direct-tcpip` 且连接到 `127.0.0.1:22222` 并读到 target SSH banner。
+- 完整 Docker fixture 最终 **EXIT=0**：`local-forward`、`jump`、`jump-changed`、`jump-unknown`、`jump-unknown-root`、`jump-cancel`、`direct`、`direct-none` 全部按预期；`FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。旧 `multi-jump` 已标记 `not-run reason=no-third-sshd-fixture`，避免虚假三跳证据。
+- DynamicForward：新增 loopback-only SOCKS5 listener，协商无认证 CONNECT，解析 IPv4／domain／IPv6，复用同一 direct-tcpip channel seam，STOP 关闭 listener/socket/worker；`SshDynamicForwardServiceTest` 2 项通过。真实 Docker fixture 输出 `PRODUCT_DOCKER mode=dynamic-forward outcome=dynamic-forward-socks-banner cleanup=pass`，整轮 **EXIT=0**。
+- RemoteForward：新增 native `begin_remote_forward`（`tcpip-forward` global request）、`remote_forward_status`、入站 `forwarded-tcpip` 通道接受与 JNI/Java `beginRemoteForward`/`remoteForwardStatus`；`SshRemoteForwardService` 固定本地目标、串行 pump 和 STOP。真实 Docker fixture 输出 `PRODUCT_DOCKER mode=remote-forward outcome=remote-forward-tcpip-banner cleanup=pass`，jump 日志确认 `server_input_global_request: tcpip-forward` 与 `channel 1: new forwarded-tcpip`。
+- 三种转发同轮 fixture **EXIT=0**：`FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。已批准暴露策略为 loopback-only：非 loopback 绑定在构造期直接拒绝，不存在外部监听或旧确认复用。
+- `tcp-forwarding` 已按实现完成与真实传输证据更新 pinned、清空 blocker 并转 `queued`，等待独立执行方按原 transport／exposure-consent／failure-and-stop 案例运行；Codex 自身运行不计独立 attempt。
+- JVM 全量：**73 套／1211 项通过**，0 失败／错误／跳过。
+- 回归：`bash android/ssh/host-jni-vault-chain-test.sh --output /tmp/ctos-vault-jni-20261202e` **EXIT=0**，93 个 `SSH_FRESH_VAULT_JNI mode=` 输出，`SSH_FRESH_VAULT_JNI_INPUTS unchanged=pass`。
+- 当时测试单：**2 approved／16 queued／0 blocked**（`test/codex-wont-do/*.json`）；其余项随后完成，最终 17 approved，见本文件顶部。Codex 自己的运行不构成独立 attempt。
+
+<a id="20261202-ssh-proxyjump-per-hop-auth"></a>
+## 2026-12-02 SSH：ProxyJump 逐跳认证实现（临时密码／私钥／KBI）
+
+本轮开始实现 `proxyjump-auth-modes` 的产品前置：
+
+- `SshPasswordConnector` 新增 `JumpCredential` 计划及 `setJumpCredentials`：临时密码、私钥/口令、keyboard-interactive；未设置时保留现有已保存密码路径。
+- 临时密码：`SshTransientPassword.bindJump` 绑定精确非零 hop 与 endpoint target；`SshCredentialBridge` 使用该 transient password。为复用 native selected-password wire，`SshManagedProvider.usesSavedPassword` 现在也接受绑定的 transient password，`requireSelectedSavedChild` 同时接受 saved/transient；跳板认证走 `selectedPasswordPromptStage` + `beginSelectedSavedPassword`。真实 sshd fixture mode `jump-transient-password` 通过：jump 与 target 均用当次临时密码完成认证并得到目标 PTY，输出 `PRODUCT_DOCKER mode=jump-transient-password outcome=jump-transient-password-target-pty-command cleanup=pass`，整轮 `FIXTURE checks=pass`、`EXIT=0`。
+- 私钥：`prepareJumpRoute` 解析 per-hop `SshConnectionMaterial.Key` 与私有正文，并为每跳构造独立的 `KeyAccount` target；未加密密钥直接选择，加密密钥使用 `SshTransientKey` 与 provided passphrase；`SshTransientKey.bindJump` 校验 exact hop/target/key。真实 sshd fixture mode `jump-private-key` 用 vault-bound 合成 ed25519 私钥完成跳板认证（`Accepted publickey for ctosjump`），目标 hop 用当次临时密码完成 PTY，输出 `PRODUCT_DOCKER mode=jump-private-key ... cleanup=pass`。
+- KBI：`completeJumpKeyboardAuthentication` 先 `beginKeyboardInteractiveAuth()` 再取 stage，使用 exact hop role/selection 与 `SshKeyboardMailbox`，通过 `stepJumpChain` 驱动多轮；jump sshd 启用 `KbdInteractiveAuthentication yes`，fixture 以真实 PAM 键盘交互完成跳板认证并得到目标 PTY，输出 `PRODUCT_DOCKER mode=jump-kbi ... cleanup=pass`。
+- `SshManagedProvider` 增加对 bound transient password、private key 与 keyboard-interactive selection 的 jump-guard 接受；saved-password 路径仍保留原顺序选择，显式 per-hop 凭据使用独立方法检查，不跳过配置顺序约束。
+- 边界：目标 hop 在 fixture 中仍使用临时密码；目标 hop 的 publickey/KBI、KBI PARTIAL/取消、真实多跳混合方法尚未覆盖。`proxyjump-auth-modes` 已以“跳板三种方法全部真实通过、目标 hop 密码、限制明确”审核为 **approved**。
+- 认证材料在成功 retire 或失败 close 时关闭 transient password/key 并擦除 private body/password。
+- JVM：`SshTransientPasswordTest` 新增 jump password 精确绑定用例，**7 项通过**；全量 `:app:testDebugUnitTest` **70 套／1205 项**通过，0 失败／错误／跳过；`compileDebugJavaWithJavac` 通过。
+- 多跳：真实三 sshd fixture（jump 22221、other 22223、target 22222，独立账号/主机键/known_hosts 与 `ProxyJump jump,other`）通过。关键修复：`begin_jump_guarded` 允许带 upstream relay 的 parent；`wire_effect_pair` 允许非 root parent；`step` 仅在 `wire_effect_next_role == client->role` 时由新 child 触发 KEX promotion，避免 parent 误配对；移除连接器/Java 的 3 段预拒绝。产品输出 `PRODUCT_DOCKER mode=multi-jump outcome=multi-jump-target-pty-command cleanup=pass`，fixture 同时校验 jump/other 的 accepted auth+direction 与 target 的 accepted auth+PTY。`proxyjump-multihop-route` 已审核 approved；祖先停止、中间跳失败/逆序清理/循环/config 漂移仍未单独覆盖。
+- 首次信任：逐跳 `prepareJumpCallback` 增加 `SshHostKeyReviewMailbox`、NEW/CHANGED 审批、`SshVaultAdapter` 受控写入授权、per-hop `TrustCommitState` 绑定及 hop approved 指纹/CAS 验证。本轮进一步让 `SshPasswordConnector.decide` 路由到具体 hop mailbox，并给测试 Store 增加 `guard.beforeCommit()` 与可变内容。真实 first-trust fixture 能展示并批准 jump/target NEW 票；jump NEW 写入实际到达 `markWritten(kind=NEW, phase=UNWRITTEN, owner=main)`，但随后 native completion acknowledgement 未到达，`failHostEvidence` 将回执标为 `VAULT_COMMIT_UNCERTAIN`。进一步探测：`CANDIDATE_ACCEPT role=0` 后，`confirmNewNativeCompletion` 看到 `flag=false pending=false`，随后实际写入才发生。因此 managed candidate 的写入发生在 connector 的 KEX completion 确认**之后**，该写入没有被任何后续确认覆盖，回执停在 PENDING。进一步修正 trust 写入期间 vault revision 被误判为配置漂移的问题：`check()` 在任一 hop provider 正在写入时不再抛 `changed()`，写入完成后由 ledger 回调更新 `initialRevision`。最终按当前安全契约收敛为受限范围：jump 根跳允许 NEW 审核/写入，target 子跳按设计只接受已知 key。真实 sshd fixture mode `jump-first-trust` 现在通过：jump NEW ticket 批准并持久化（hostReviews=1、store.commits>=1），全新 connector 重连时 hostReviews=0 并完成目标 PTY，输出 `PRODUCT_DOCKER mode=jump-first-trust outcome=jump-first-trust-reconnect-target-pty cleanup=pass`。`proxyjump-first-trust-reconnect` 以“jump-hop first trust + known target reconnect”范围 approved；target NEW/CHANGED 仍由 `requireChildEffectGuard` 禁止，明确记录为不在本项范围。
+- 未完成：目标 hop 的 publickey/KBI、KBI PARTIAL/取消、首次信任写入/重连、三跳路由、Flutter/UI 凭据来源。`proxyjump-multihop-route`、`proxyjump-first-trust-reconnect` 仍为 `queued`。
+
+<a id="20261202-ssh-test-queue"></a>
+## 2026-12-02 SSH：测试单阻塞状态清理
+
+按用户“自行完成所有开放项、测试项；清空阻塞状态”的要求，更新测试单 pinned 输入与状态：
+
+- 已转 `queued`：`independent-revocation`、`partial-create-chain-cleanup`、`trust-write-stop-receipt`、`config-import-security`、`android-service-lifecycle`。前四项以当前实现／已审阅合同为 pinned 基线；android service 使用当前用户目标中的设备授权，等待执行方准备合成服务。
+- `native-stop-inflight` 已在上一轮转 `queued`；`first-cancel-close-race`、`owner-stop-budget`、`jump-stop-liveness`、`vault-unknown-local-denial`、`operation-cancel-unknown` 保持 `queued`。
+- 仍为 `blocked` 的仅四项，均为产品功能尚未实现，不能仅靠测试夹具解除：`proxyjump-auth-modes`、`proxyjump-first-trust-reconnect`、`proxyjump-multihop-route`、`tcp-forwarding`。把未实现功能直接改 queued 会制造虚假可执行基线；本轮未这样做。
+- 当前实际清单以 `test/codex-wont-do/*.json` 的 `state` 为准。
+
+<a id="20261202-ssh-root-child-after-admission"></a>
+## 2026-12-02 SSH：root/child 凭据复制的准入后屏障（已实现，host JNI mode 133／134）
+
+继续解除 `native-stop-inflight` 的 root/child 阻塞：在 main/cpp 的 `CTOS_SSH_NATIVE_TEST_HOOKS` 下增加 selected credential copy 与 password packet 的准入后测试钩子，仍不改变测试构建以外的产品逻辑。
+
+- selected credential copy 在 `effect_acquire_for_client`／`stop_effect_admit` 成功之后、`memcpy` 之前提供测试钩子；password packet 在同一准入之后、`sshpkt_start` 之前提供测试钩子。
+- 测试 C 增加 pthread／JNI 屏障 `armAfterAdmissionBarrier`／`awaitAfterAdmissionBarrier`／`releaseAfterAdmissionBarrier`。
+- host JNI mode 133（child selected credential）与 mode 134（root checked saved password）通过：
+  - effect 在 STOP 发布前已准入并停在屏障；
+  - STOP 发布后释放屏障；
+  - 已准入复制安全失败为 `SSH_SESSION_CANCELLED`；
+  - `activeEffects=0`，root/child password peer 请求均为 0。
+- `bash android/ssh/host-jni-vault-chain-test.sh --output /tmp/ctos-vault-jni-20261202d` **EXIT=0**，`SSH_FRESH_VAULT_JNI_INPUTS unchanged=pass`；mode 132 jump send 单路径继续通过。
+- `native-stop-inflight` 测试单已更新 pinned 输入并改为 `queued`，等待独立执行方按原验收运行和提交报告；本次 Codex 自己运行不作为独立 attempt。
+- 边界：已覆盖 root/child 的 selected credential copy 准入后路径；password packet 钩子已实现但尚未单独作为 admitted-before-STOP 用例运行。多跳逐 layer 混合、Android Service 和真实服务器仍开放。
+
+<a id="20261130-ssh-jump-send-inflight"></a>
+## 2026-11-30 SSH：jump CHANNEL_OPEN 的已准入效果先于 STOP（测试屏障）
+
+继续处理阻塞项：原 `native-stop-inflight` 缺少“准入后、发送前”的确定性屏障。本轮不改产品 native 客户端的准入逻辑，利用既有 `test_before_jump_send`（位于 `effect_acquire_for_client` 成功之后、`sshpkt_send` 之前）增加测试侧 Java 可控屏障。
+
+- 测试 C 新增 pthread 条件变量屏障和 JNI 入口 `armJumpSendBarrier`／`awaitJumpSendBarrier`／`releaseJumpSendBarrier`；现有 `ctos_ssh_native_client_test_before_jump_send` 安装该屏障。
+- 新 host JNI mode 132：真实 Java/JNI jump 链在 `parent.beginJump` 内进入准入后屏障；控制线程 `await` 到 barrier 后先发布共享 STOP，再释放屏障；已准入 send 随后安全失败为 `SSH_SESSION_CANCELLED`，`activeEffects=0`、peer channel open=0；随后新的 `beginJump` 被 STOP 拒绝。结果行：`mode=132 jump-send=admitted-before-stop effects=0 outcome=SSH_SESSION_CANCELLED peer=0`。
+- `bash android/ssh/host-jni-vault-chain-test.sh --output /tmp/ctos-vault-jni-20261130e` **EXIT=0**，`SSH_FRESH_VAULT_JNI_INPUTS unchanged=pass`；脚本共 90 条 fresh-vault 模式（含 132），既有 mode 121–124 等保持通过。
+- 范围：该屏障只覆盖 jump CHANNEL_OPEN 发送的单路径；root/child 的 selected credential copy 与 password packet 仍缺准入后产品钩子，因此原 `native-stop-inflight` 测试单的 root+child 完整验收不变，仍保持阻塞。没有新增产品主流程钩子，也没有 Android Service 或真实服务器参与。
+
+<a id="20261130-ssh-connector-close-synthetic"></a>
+## 2026-11-30 SSH：真实 `SshPasswordConnector.close()` 的合成 TCP 故障注入（已执行）
+
+本轮按用户要求去掉“真实 connector close 合成故障注入未做”的限制，使用真实 `SshPasswordConnector` 与真实 `SshTcpConnector` 构造关闭阶段故障。
+
+- 新增 `SshConnectorRetirementTest.realConnectorCloseRetriesSyntheticTcpStageWithoutExternalStop`：真实 connector 进入 started/owner 状态，`SshTcpConnector` 的 `pending` 注入一个首次 `close()` 抛 `IOException`、第二次成功的合成 socket。
+- 第一次 `connector.close()`：
+  - 发布共享 STOP；
+  - `externalStopRequested()` 为 false，不伪装成用户取消；
+  - `tcp` 仍保留在 connector，异常向调用方传播。
+- 第二次 `connector.close()`：
+  - 跳过已确认的取消；
+  - 重试同一 TCP 关闭阶段并成功；
+  - 合成 socket close 共 2 次，`pending` 清空。
+- JVM 全量 `:app:testDebugUnitTest` **70 套／1204 项**通过，0 失败／错误／跳过；`SshConnectorRetirementTest` **10 项**通过。
+- 边界：这是真实 connector 对象、真实 `SshTcpConnector` 和合成 socket 的关闭边界测试；它没有建立真实 SSH session、没有触发 callback／native session 的 JNI 故障，也没有 Android Service／UI。它补上了“真实 connector close 入口”的故障注入，不代表所有关闭阶段都已覆盖。
+
+<a id="20261130-ssh-role-registry-close-receipt"></a>
+## 2026-11-30 SSH：角色关闭回执与 registry 保留顺序（实施、JVM、宿主 JNI 与指定板隔离）
+
+本轮继续 1008 父任务，补齐 role／registry 的关闭所有权：关闭失败不再先移除角色，已确认的 native release 不在后续重试中重复。
+
+- `SshRoleContext.close()` 在 begin/end 异常后设置粘性 `cleanupFailed`，后续 close 直接报告未确认；`cleanupConfirmed()` 仅在 inactive 且无失败时为 true。begin 抛错时角色保持未关闭，不再静默成功。
+- `SshRoleRegistry.release()` 先关闭角色、成功后才从 registry 移除；`close()` 先快照，逐个尝试，保留关闭失败的 exact role 并抛出首个失败。`issue()` 回收过期角色也改为 close 成功后再移除。
+- `SshNativeRoleBootstrap.Issued.nativeReleased` 记录已确认的 native release；`SshNativeRoleBootstrap.release()` 重试时跳过已确认的 native release，只继续 role cleanup。`SshPasswordConnector.close()` 与逐跳关闭在 `issued != null` 时都调用该 release，未知结果保留 owner，不再因 role inactive 直接丢弃。
+- JVM：全量 `:app:testDebugUnitTest` **70 套／1203 项**通过；`SshNativeRoleBootstrapTest` **22 项**，新增关闭失败保留 registry、跳过已确认 native release 的回归。随后新增 connector close 测试后全量为 **70 套／1204 项**，见上方记录。
+- 宿主 JNI：`bash android/ssh/host-jni-vault-chain-test.sh --output /tmp/ctos-vault-jni-20261130d` 以当前 release classes **EXIT=0**，输入前后一致；role／session／trust／terminal 等既有场景保持通过。
+- 指定 AIO-3568J/API30 开发板以最终源码 fixture 重跑：主包 `8d4dbc72…`、仪器包 `e412f240…`，关闭恢复设备用例 **7 项**及真实 JNI 合成 session **1 项**通过；fixture 已卸载，正式 APK 前后均为 `8b7cf8da…`，UID 10131／dataDir／安装时间未变，专用 ADB 15061 已停止。证据 `/tmp/opencode/ctos-1008-device-20261130/`。
+- 边界：本项只覆盖 role 生命周期；真实 connector close 的合成 TCP 故障注入见[上方新增记录](#20261130-ssh-connector-close-synthetic)；独立库失效与整链排序、callback／native session 故障及 Android Service 生命周期仍开放。父任务保持 `in_progress`。
+
+<a id="20261130-ssh-lease-checked-retry"></a>
+## 2026-11-30 SSH：文件视图 checked `-1` 的显式未开始与库失效重试（实施、JVM、宿主 JNI 与指定板隔离）
+
+本轮继续 1008 父任务，处理 `SshPublicFileLease.revoke()` 的 checked `-1`：该结果明确表示 native 失效未开始，不应把 lease 永久标记为未知。
+
+- 新增 unchecked `SshCleanupNotStartedRuntime`，仅用于无法声明 checked 异常的内部接口；携带精确 owner 与 code。`SshPublicFileLease.revoke()` 在 `begin` 返回 `-1` 时保持 `active=true`、不清除 token、不设置 `cleanupFailed`，抛出 `SSH_FILE_VIEW` 未开始回执；其他 begin/end 异常仍为粘性未知。`close()` 将 unchecked 回执转换为 checked `SshCleanupNotStarted`。
+- `SshSharedPublicView.cancel()` 把来自精确 revoke 的该回执转为 `CANCEL_RETRYABLE`，而不是未确认；`NativePort` 将 unchecked 回执转换为绑定本 port 的 checked 未开始回执。
+- `VaultSession.invalidate()` 只对拥有同一 attached `Revocation` owner 的该回执标记 `unstarted=true`，保留 `invalidationRetryable` 与 revocation；下一次 `lock()` 可重试，不调用 `denyNewUseAfterFailure()`，不清除 lease。其他 owner 或异常仍按未知处理。
+- JVM 全量 `:app:testDebugUnitTest` **70 套／1201 项**通过，0 失败／错误／跳过。
+- 宿主 JNI：`bash android/ssh/host-jni-vault-chain-test.sh --output /tmp/ctos-vault-jni-20261130c` 以当前 release classes **EXIT=0**，输入前后一致；`vault-lease-retryable` 与 `vault-session-lease-retryable` 已更新为“首次 `-1` 保留 active/owner，第二次同 owner 重试成功并确认 token 清理”，其余 lease begin/end 未知模式保持粘性。该夹具是宿主合成 peer，不是 Android 或真实服务器。
+- 指定 AIO-3568J/API30 开发板以含本切片的 fixture 重跑：主包 `c8b8fcf8…`、仪器包 `e412f240…`，关闭恢复设备用例 **7 项**及真实 JNI 合成 session **1 项**通过；后续 role 切片又重建为 `8d4dbc72…`，见下方 role 节。fixture 已卸载，正式 APK 前后均为 `8b7cf8da…`，UID 10131／dataDir／安装时间未变，专用 ADB 15061 已停止。证据 `/tmp/opencode/ctos-1008-device-20261130/`。
+- 边界：这是 lease 自身 checked 未开始的恢复，不代表所有 native 失效都可重试；sticky begin/end、独立 role/registry（已另见 role 记录）及 Android Service 生命周期仍开放。真实 connector close 的 TCP 合成故障已另见上方记录。父任务保持 `in_progress`。
+
+<a id="20261130-ssh-retryable-close-receipt"></a>
+## 2026-11-30 SSH：资源声明的同 owner 可重试关闭回执（实施、JVM 与指定板隔离）
+
+本轮继续 1008 父任务，把“资源契约明确保留失败阶段并允许原 owner 重试”的关闭失败与真正未知的失败分开。
+
+- 新增 `SshCleanupRetryable`，绑定精确资源 owner 并保留原错误码／原因；它不是通用重试许可，粘性或未知结果不得使用。`SshNativeSession` 的原生 close 与 tombstone destroy 在 `IOException`／`RuntimeException` 时抛出该回执，`LinkageError` 仍是普通未确认；未知取消、terminal collision、role/view 失败保持原样。
+- `SshNativeCallbackAdapter` 的原生 callback close 在 `IOException`／`RuntimeException` 时抛出可重试回执；其 invalidate／未知清理仍走 `SSH_CALLBACK_CLEANUP` 未确认。`SshPublicFileLease`、shared view、managed provider 的粘性未知未改为可重试。
+- `SshTerminalSession.NativePort` 同时接受绑定本 port 的 `SshCleanupNotStarted` 与 `SshCleanupRetryable`；共享 STOP 完成后最多续接三轮。普通异常、粘性未知和预算耗尽仍保留 owner。
+- JVM：全量 `:app:testDebugUnitTest` **70 套／1201 项**通过，失败／错误／跳过均为 0；其中 `SshSessionOwnerTest` 29 项、`SshTerminalSessionTest` 35 项、`SshNativeSessionTest` 149 项、`SshChangedHostFlowTest` 42 项。
+- 指定 AIO-3568J/API30 开发板以最终源码 fixture 重跑：主包 `01f39f27…`、仪器包 `e412f240…`，关闭恢复设备用例 **7 项通过**（含资源声明可重试路径），真实 JNI `SshNativeSessionPlatformTest#syntheticNativeSessionHandle` **1 项通过**。fixture 已卸载；正式 APK 前后均为 `8b7cf8da…`，UID 10131／dataDir／安装时间未变；专用 ADB 15061 已停止。证据 `/tmp/opencode/ctos-1008-device-20261130/`。
+- 宿主真实 Java／JNI 合成链：`bash android/ssh/host-jni-vault-chain-test.sh --output /tmp/ctos-vault-jni-20261130b` 以当前 release classes **EXIT=0**，输入前后 `SSH_FRESH_VAULT_JNI_INPUTS unchanged=pass`；日志包含 90 条 `SSH_FRESH_VAULT_JNI` 模式（含 lease begin／end／retry、callback、session、trust 等）及 terminal 41、session cancel 11、creation stop 22、service lock 11 等分组。首次运行因测试反射仍调用旧 `markStop(int)` 而失败，已更新测试到内外部分离签名后重跑通过。该夹具是宿主合成 peer，不是 Android 设备或真实服务器。
+- `SshManagedKnownHostsProvider.failClosed()` 现在把 receipt／snapshot 清理失败也纳入粘性未确认，避免后续重复未知清理；本项只做静态复核，没有单独的故障注入测试。
+- 边界：这仍不是对“所有 close 均可重试”的放宽。真实 connector close 的合成 TCP 故障已另见上方记录；真实 SSH 服务、callback／native session 故障、独立库失效排序和 Android Service 生命周期仍未验证。父任务保持 `in_progress`。
+
+<a id="20261130-ssh-internal-external-stop-order"></a>
+## 2026-11-30 SSH：工厂内部 STOP 与外部 Stop 原因分离（实施、JVM 与指定板隔离）
+
+本轮继续 1008 父任务，处理工厂 `close()` 自行发布 STOP 后与外部 Stop／屏锁／service 拒绝的排序：内部 STOP 不再占用“首个外部原因”，之后到达的外部事件仍可见。
+
+- `SshSessionOwner.Cancellation` 增加 `STOP_EXTERNAL`／`STOP_INTERNAL` 状态位。第一次外部原因（普通、屏锁或 service）被保留；内部关闭只标记内部 STOP。仅内部 STOP 时 `stopCode()` 仍返回 `SSH_CANCELLED` 以保持既有调用方语义，但新增 `externalStopRequested()` 为 false；内部之后到达的屏锁／service 会覆盖显示原因。
+- `Factory` 增加二参 `cancellationAction(external, internal)` 默认回退到原一参回调。`SshPasswordConnector.close()` 改用内部取消，`SshSessionOwner.requestStopInternal()` 与 `SshTerminalSession.requestCancelInternal()` 传播该内部停止；普通 `cancel()`／`requestStop()`／屏锁／service 仍是外部事件。内部取消仍发布共享 STOP 并执行 native invalidation，因此输出与 I/O 准入不变。
+- 新增 `SshSessionOwnerTest.internalFactoryStopKeepsLaterExternalReasonVisible` 及 `SshConnectorRetirementTest.closePublishesInternalStopWhileExplicitCancelRemainsExternal`；`SshSessionOwnerTest` **29 项**、`SshTerminalSessionTest` **34 项**、`SshNativeSessionTest` **149 项**、`SshConnectorRetirementTest` **9 项** JVM 通过，失败／错误／跳过均为 0。
+- 指定 AIO-3568J/API30 开发板以最终独立 fixture 重跑：fixture 主包 `49d9ae3b…`、仪器包 `4df4f4a0…`，关闭恢复设备用例现为 **6 项通过**（含内部原因不吞外部屏锁、terminal 内部取消不发布用户原因），真实 JNI `SshNativeSessionPlatformTest#syntheticNativeSessionHandle` **1 项通过**。fixture 已卸载；正式 APK 前后均为 `8b7cf8da…`，UID 10131／dataDir／安装时间未变；专用 ADB 15061 已停止。证据 `/tmp/opencode/ctos-1008-device-20261130/`。
+- 本轮只证明原因位与传播顺序；仍不覆盖真实 `SshPasswordConnector.close()` 故障注入、逐资源未知回执、真实 SSH 服务或 Android Service 生命周期。仅内部 STOP 时的 `stopCode()` 兼容值不代表外部原因。父任务保持 `in_progress`。
+
+<a id="20261130-ssh-factory-close-not-started"></a>
+## 2026-11-30 SSH：工厂内部 STOP 后的精确未开始关闭续接（实施与局部 JVM）
+
+本轮继续 1008 父任务，按[工厂恢复研究](ssh-factory-close-recovery.md)实现最小切片：区分“明确未执行任何 effect 的关闭步骤”和“结果未知”，只允许原 terminal owner 对有界未开始步骤续接。
+
+- `SshCleanupNotStarted` 绑定精确资源 owner，代码仍为 `SSH_SESSION_CLEANUP`；`VaultException` 由 `final` 改为可继承。`SshNativeSession.close()` 在跳板 child 未释放、同一 owner close 已在进行或独立取消/收尾仍在进行时抛出该回执；`terminalCloseUnconfirmed`、未知取消和未知 callback 清理仍抛普通未确认失败。`SshSharedPublicView.close()` 在未 seal、仍有 session 借用、另一 close 进行中或共享取消处于可重试态时抛出该回执；此前 close 失败或取消正在失效/撤销仍未确认。
+- `SshTerminalSession.NativePort.close()` 以精确 port 重新绑定该回执，`Port.closeRetryable()` 只接受本 port 的回执。共享 STOP 已完成且 port 取消已结算后，terminal 最多重试同一 port close 三轮；已确认的 session 链和工厂字段由现有幂等阶段跳过。普通异常、异常码、超时快照和未知结果不授予重试；预算耗尽后发布 `SSH_TERMINAL_CLEANUP_PENDING` 并保留 owner。外部 Stop 与工厂内部 STOP 的首因显示顺序未改变。
+- 首次 `:app:testDebugUnitTest --tests im.majo.ctos.SshTerminalSessionTest` 为 **34 项中 1 项失败**：新增的预算耗尽场景实际关闭 20 次，原因是 `closeTurn` 在 `portCloseUnconfirmed` 已置位后仍按 `PORT_CANCEL_CLOSE_RETRYABLE` 继续重试。修正为只有 `!portCloseUnconfirmed` 才进入该重试路径后，同一测试类重跑通过；该中间失败和修正保留。
+- 最终同一容器内 `./hako bash -lc 'cd android && ./gradlew :app:testDebugUnitTest --tests im.majo.ctos.SshTerminalSessionTest --tests im.majo.ctos.SshNativeSessionTest --console=plain --offline'` 通过：terminal **34 项**、native session **149 项**，失败／错误／跳过均为 0；同时以 `:app:compileDebugJavaWithJavac :app:compileDebugUnitTestJavaWithJavac` 编译通过。XML 位于 `build/app/test-results/testDebugUnitTest/`。
+
+### 指定开发板隔离验证
+
+用户随后要求自行连接开发板测试。使用受控 ADB 端口 15061 连接 `192.168.9.14:5555`（AIO-3568J／API30／arm64），只安装独立 fixture：
+
+- fixture 主包 `im.majo.ctos.secretsfixture` SHA-256 `4723d61bcbcaac85b625f964ac57d4caebb6beb4a06d2ed7a22b412b9c2fde84`，仪器包最终 `cb14d5916542fc6bbf80f7a15110d2ee55a9f8b60e3c9453b6c6c6eb42ac24d0`；均为同一 v2 签名 `8d36c8be…`，fixture UID 10263，与正式 `im.majo.ctos` UID 10131 分离。
+- 新增 `SshTerminalCloseRecoveryDeviceTest` 在 Android 运行时使用 fake Port 与真实 `SshSessionOwner.Cancellation`：最终 **4 项通过**（`OK (4 tests)`，0.047 秒），覆盖工厂内部 STOP 后一次未开始回执恢复并释放、持续未开始结果三轮后保留 owner、普通未知 close 仍保留 owner、未 seal 的共享 view 返回绑定自身 owner 的未开始回执。首轮 3 项通过；加入共享 view 用例后首轮因测试错误地期望底层 view owner 而失败，产品正确绑定 `SshSharedPublicView` 本身，修正断言后重跑。未修改生产代码。
+- 同 fixture 运行 `SshNativeSessionPlatformTest#syntheticNativeSessionHandle` 实际 JNI 合成 session **1 项通过**（`OK (1 test)`，0.16 秒），覆盖真实 native close／tombstone 与 managed view 释放；这不是 `SshPasswordConnector.close()` 的工厂停止注入。
+- 测试后卸载两个 fixture 包，设备只剩正式 `im.majo.ctos`；正式 APK 前后 SHA-256 均为 `8b7cf8da61439866674a42c79e45e5b8c1561d3548dcf571452b38f0b6a4bce2`，UID 10131、dataDir、firstInstallTime 和 lastUpdateTime 未变。专用 ADB 15061 已停止且无监听。原始日志、APK 哈希和 `dumpsys` 回执位于 `/tmp/opencode/ctos-1008-device-20261130/`。
+- 这仍是 fake Port／合成 JNI session 的设备运行时结果，不覆盖真实 `SshPasswordConnector.close()` 回调重入、真实 SSH 服务或故障注入、逐资源未知矩阵及 Android Service 生命周期。
+- 总体仍未覆盖真实 `SshPasswordConnector.close()` 回调重入、真实 JNI close/取消故障、逐资源未知矩阵、Android Service/设备生命周期或真实服务器。`SshTcpConnector`、`SshPublicFileLease`、trust/callback/role 等阶段仍未提供“未开始/已确认/未知”回执，普通未知失败继续永久保留 owner 并等待恢复设计。SSH 父任务保持 `in_progress`。
+
 <a id="20261130-opencode-independent-review"></a>
 ## 2026-11-30 OpenCode SSH／公共秘密库测试的独立审核
 

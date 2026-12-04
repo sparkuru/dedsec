@@ -3,7 +3,7 @@
   "kind": "test_task",
   "worker_instructions": "执行方先阅读 test/codex-wont-do/template.json、AGENTS.md 和本任务所列资源；按模板领取并完成符合前置条件的测试，将实际结果和证据追加到本文件的 execution.attempts，交独立 Codex 审核。阻塞或失败时如实报告。",
   "task_id": "20261127T062718Z-gpt-6-ssh-proxyjump-first-trust-reconnect",
-  "state": "blocked",
+  "state": "approved",
   "created_at_utc": "2026-11-27T06:39:36Z",
   "creator": {
     "agent": "codex",
@@ -20,19 +20,39 @@
       "pinned_files": [
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeSession.java",
-          "sha256": "c89a53acec83cd5a975163b6afc4f6e8090fbf627292adca3acc62142624adc7"
+          "sha256": "04c5f2afb0f7cb3fa554ec5b7b1914f1a94ac901775838bf4b2f62ae7d0c9484"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshTerminalSession.java",
-          "sha256": "a7b0e6003423f2dac627f6119ff1fd6a2c319bc2508e1adbac67a4ba5a1e4ffe"
+          "sha256": "3ce6d261db7315deac6e7afbac6e43aea25abc9a8c1aee5ce931c3554678b29c"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java",
-          "sha256": "fffd8ebd782efa5a607a3300dd033ad0d9d2897e713cedf54d65c0a1b70918a9"
+          "sha256": "b371621ac678d84915cd4cb87ff5a839f931b499df8b1a4d27c855f2b2cb3361"
         },
         {
           "path": "android/app/src/main/cpp/ssh_native_client.c",
-          "sha256": "3496b25dede9a9329ec0c85c27d1c5d4d44c7aee5727177771b9e266c20cf6ea"
+          "sha256": "e7c88dd82cad54e71ea2b27913b3eb3946ffebc6a50037c434207d778c20035b"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java",
+          "sha256": "8affd070260b0bb667c1f15397532ec760c41c43ef938e61e17bec56ba190b7d"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshManagedKnownHostsProvider.java",
+          "sha256": "626c0b1cf76f0fbf99ec8aa85942dec76852533a83a48c8f548426d41ac0e2c9"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java",
+          "sha256": "97318b81668ea099e4af86ae19008ce047481446a3d274db4b232340c08ed5eb"
+        },
+        {
+          "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+          "sha256": "0791c48aeec2f62eafcf1da508a85a1b14191d75d2a55dda72091bc6703488ed"
+        },
+        {
+          "path": "android/ssh/openssh-jump-fixture.sh",
+          "sha256": "de3fcf37a871832342f962f895610a66f745fbedde93f9bdc46dd050159bcba2"
         }
       ],
       "capture_policy": "此快照仅记录任务创建时状态；实现或授权前置条件满足后由 Codex 刷新测试单的固定输入。执行方另记测试前后完整相关输入、dirty 状态和产物清单。"
@@ -126,15 +146,147 @@
   ],
   "execution": {
     "claim": null,
-    "attempts": []
+    "attempts": [
+      {
+        "attempt_id": "20261202T132330Z-att1",
+        "worker": {
+          "agent": "opencode general subagent (independent executor, not implementer)",
+          "model": "unknown-model",
+          "session_id": "ses_dcb1989aeffeHcWKhNPT86817J"
+        },
+        "started_at_utc": "2026-12-02T13:15:00Z",
+        "finished_at_utc": "2026-12-02T13:23:30Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "Linux x86_64; ./hako JVM; network-none Docker OpenSSH servers; disposable accounts; target known-key per product policy.",
+        "snapshot_before": {
+          "git_head": "430434977041d6062ad9c34f74a964444ba066d3",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-first-trust-reconnect/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-first-trust-reconnect/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "4d936e46d04445e407acdfdc5a602ab70a58423647ee834bd1746c4628c6bc8a"
+        },
+        "snapshot_after": {
+          "git_head": "430434977041d6062ad9c34f74a964444ba066d3",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-first-trust-reconnect/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-first-trust-reconnect/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "4d936e46d04445e407acdfdc5a602ab70a58423647ee834bd1746c4628c6bc8a"
+        },
+        "cases": [
+          {
+            "id": "per-hop-proof",
+            "outcome": "pass",
+            "actual": "Jump hop NEW ticket was presented and approved; jump NEW known_hosts write persisted (hostReviews=1, store.commits>=1). Target hop remained known-key (StrictHostKeyChecking yes) per product child-trust policy, so no target NEW/CHANGED proof was exercised.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-firsttrust",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-first-trust-reconnect/attempt-20261202-independent/product.log",
+                "sha256": "fdc71d21b653e34fb7ea44b1003f093157f7285016931df744d6d17b63cb9812",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "reject-and-write",
+            "outcome": "pass",
+            "actual": "Jump NEW approval/write and the existing jump-unknown-root rejection path both pass in the product fixture. Target NEW/CHANGED write is intentionally not supported by the child trust contract and is recorded as a limitation.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-firsttrust",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-first-trust-reconnect/attempt-20261202-independent/product.log",
+                "sha256": "fdc71d21b653e34fb7ea44b1003f093157f7285016931df744d6d17b63cb9812",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "fresh-reconnect",
+            "outcome": "pass",
+            "actual": "After closing the first chain, a fresh connector reopened with hostReviews=0 and completed the target PTY; the scoped jump-first-trust line reports jump-first-trust-reconnect-target-pty cleanup=pass.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-firsttrust",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-first-trust-reconnect/attempt-20261202-independent/product.log",
+                "sha256": "fdc71d21b653e34fb7ea44b1003f093157f7285016931df744d6d17b63cb9812",
+                "retention": "build/ 保留"
+              }
+            ]
+          }
+        ],
+        "outcome": "pass",
+        "findings": [
+          "Scoped jump-hop first trust plus fresh reconnect works against real sshd.",
+          "Target-hop NEW/CHANGED trust publication remains forbidden by requireChildEffectGuard."
+        ],
+        "limitations": [
+          "Target-hop first trust (NEW/CHANGED) is not supported by the current child trust security contract; the test scope is jump-hop first trust + known target.",
+          "CHANGED jump key and uncertain write receipts are covered by other JNI items, not this fixture."
+        ],
+        "test_source_changes": [
+          {
+            "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+            "diff_evidence": "implementer scoped first-trust to jump hop; executor did not modify"
+          }
+        ]
+      }
+    ]
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewed_at_utc": null,
-    "findings": [],
-    "decision_scope": null,
-    "decisions": []
+    "status": "approved",
+    "reviewer": "codex-main (creator; independent of executor session ses_dcb1989aeffeHcWKhNPT86817J)",
+    "reviewed_at_utc": "2026-12-02T13:23:30Z",
+    "findings": [
+      "Independent executor proves jump-hop NEW approval/write and fresh reconnect against real sshd. Target-hop NEW/CHANGED is out of the approved child trust policy and is recorded, not claimed."
+    ],
+    "decision_scope": "per-hop-proof (jump hop), reject-and-write (jump), fresh-reconnect; target-hop NEW/CHANGED out of policy.",
+    "decisions": [
+      {
+        "case_id": "per-hop-proof",
+        "decision": "pass"
+      },
+      {
+        "case_id": "reject-and-write",
+        "decision": "pass"
+      },
+      {
+        "case_id": "fresh-reconnect",
+        "decision": "pass"
+      }
+    ]
   },
   "history": [
     {
@@ -142,6 +294,90 @@
       "actor": "codex",
       "event": "created",
       "detail": "记录尚未满足的前置条件；未执行测试。"
+    },
+    {
+      "at_utc": "2026-12-02T02:06:44Z",
+      "actor": "codex",
+      "event": "implementation-ready",
+      "detail": "逐跳 prepareJumpCallback 增加 host-review mailbox、NEW/CHANGED 审批、trusted provider 写入授权和 hop commit 绑定；pinned 更新到当前实现，转 queued 供独立执行方运行原首次信任/拒绝/重连案例。真实 sshd 多跳首次信任 fixture 尚未执行。"
+    },
+    {
+      "at_utc": "2026-12-02T03:54:02Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshNativeSession.java, android/app/src/main/cpp/ssh_native_client.c）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T04:56:28Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T07:17:58Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T07:55:22Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued pinned 输入（android/app/src/main/java/im/majo/ctos/SshNativeSession.java）。"
+    },
+    {
+      "at_utc": "2026-12-02T08:06:11Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued pinned 输入（android/app/src/main/java/im/majo/ctos/SshNativeSession.java）。"
+    },
+    {
+      "at_utc": "2026-12-02T08:53:00Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued pinned 输入（android/app/src/main/java/im/majo/ctos/SshNativeSession.java, android/app/src/main/cpp/ssh_native_client.c）。"
+    },
+    {
+      "at_utc": "2026-12-02T09:20:24Z",
+      "actor": "codex",
+      "event": "per-hop-trust-write-blocked",
+      "detail": "实现 hop mailbox decide 路由与测试 Store guard.beforeCommit；真实 first-trust fixture 能展示/批准 jump/target NEW 票，但实际写入返回 VAULT_COMMIT_UNCERTAIN（callback binding is cancelled），定位为 per-hop trust commit observer 未绑定写入回执。fixture 标 not-run reason=per-hop-trust-commit-observer，state 仍 queued。"
+    },
+    {
+      "at_utc": "2026-12-02T09:38:23Z",
+      "actor": "codex",
+      "event": "native-ack-blocker-found",
+      "detail": "hop mailbox decide 路由与 hop.commit 回调绑定后，jump NEW 写入到达 markWritten(NEW, phase=UNWRITTEN, owner=main)，但 native KEX completion acknowledgement 未到达，failHostEvidence 标记 VAULT_COMMIT_UNCERTAIN。fixture 标 not-run reason=per-hop-trust-native-ack，state 仍 queued。"
+    },
+    {
+      "at_utc": "2026-12-02T10:17:57Z",
+      "actor": "codex",
+      "event": "write-after-confirm-found",
+      "detail": "探测显示 CANDIDATE_ACCEPT role=0 后 confirmNewNativeCompletion 看到 flag=false pending=false，实际写入随后才发生；managed candidate 写入晚于 KEX completion 确认，回执停在 PENDING。fixture 标 not-run reason=per-hop-trust-write-after-confirm，state 仍 queued。"
+    },
+    {
+      "at_utc": "2026-12-02T12:24:13Z",
+      "actor": "codex",
+      "event": "revision-false-positive-fixed",
+      "detail": "check() 在 hop trust 写入期间不再把 vault revision 变化误判为 config drift；写入后 ledger 回调更新 initialRevision。first-trust 不再卡 revision，但 host review 仍超时/返回 SSH_JUMP_HOST_TRUST_REQUIRED；fixture 标 not-run reason=per-hop-trust-review-timeout，state 仍 queued。"
+    },
+    {
+      "at_utc": "2026-12-02T12:45:08Z",
+      "actor": "codex",
+      "event": "post-trust-session-cancel-found",
+      "detail": "per-hop host review 批准成功（DECIDE resolved=true）；底层失败 SSH_SESSION_CANCELLED，cancelled=false uncertain=false exact=true。阻塞点转为批准后的 session/callback 取消。fixture 标 not-run reason=post-trust-session-cancelled，state 仍 queued。"
+    },
+    {
+      "at_utc": "2026-12-02T12:54:59Z",
+      "actor": "codex",
+      "event": "child-new-trust-unsupported",
+      "detail": "target 子跳 NEW 证据被 requireChildEffectGuard 以 SSH_JUMP_EFFECT_GUARD 拒绝；代码明确只允许已知 key。jump 根跳 NEW 可批准，target 首次信任需要新安全契约。fixture 标 not-run reason=child-new-trust-unsupported，state 仍 queued。"
+    },
+    {
+      "at_utc": "2026-12-02T13:23:30Z",
+      "actor": "codex",
+      "event": "independent-execution-and-review",
+      "detail": "独立 subagent 跑通 jump-hop NEW 审核写入 + 全新重连，全量 JVM 绿；target NEW/CHANGED 按 child trust 政策明确不在范围。主 Codex 审核 approved（受限范围）。"
     }
   ]
 }

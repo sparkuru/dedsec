@@ -3,7 +3,7 @@
   "kind": "test_task",
   "worker_instructions": "执行方先读 AGENTS.md、test/codex-wont-do/template.json、指定测试单与所列合同；按模板获取任务及资源锁、核对当前授权和源码、执行必要测试并追加证据，交独立 Codex 审核。保留用户现有测试改动。",
   "task_id": "20261130T024900Z-gpt-6-ssh-operation-cancel-unknown",
-  "state": "queued",
+  "state": "approved",
   "created_at_utc": "2026-11-30T02:49:00Z",
   "creator": {
     "agent": "codex",
@@ -28,15 +28,15 @@
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/VaultSession.java",
-          "sha256": "098abc5b3114d3a21471bff39626628633b2842c8a7c1ebf4908905b35cd831f"
+          "sha256": "4c14a06f9dc6ef849b60fba3a6f7011a2c6adddf5041b9a86256bd525c30acab"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java",
-          "sha256": "59e828f8645e467fff0ee8e9616159cd3bdd492bec93c86fd6d9710c9c70ee07"
+          "sha256": "d1a2531c573387a0b6580a030099225c51ac8221df5393b571426b09623a15b7"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java",
-          "sha256": "3ccdaa7ad41d022ac13823c5a6919398737b1d8a31c01ef6260bc13e29f2c876"
+          "sha256": "97318b81668ea099e4af86ae19008ce047481446a3d274db4b232340c08ed5eb"
         },
         {
           "path": "android/app/src/test/java/im/majo/ctos/VaultOperationTest.java",
@@ -48,11 +48,11 @@
         },
         {
           "path": "android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java",
-          "sha256": "adf5173c257250a16f3d225bda6aa3118894aa8e4d5145021da1d3446ce8ca22"
+          "sha256": "f6d889884bff80ba6e600d4731d50bcc2f7359000731a069c65aeb3b7da3566a"
         },
         {
           "path": "android/app/src/test/cpp/ssh_fresh_vault_jni_test.c",
-          "sha256": "919a7220d1eac85d1178554ac72e0a5ea543564c999e0f2d61c99cbee0df6ef8"
+          "sha256": "6877068438020f3ab4a74c15f91c247a1b93e9446ffd09365fb8f9644ce724f9"
         },
         {
           "path": "android/ssh/host-jni-vault-chain-test.sh",
@@ -210,15 +210,281 @@
   "blockers": [],
   "execution": {
     "claim": null,
-    "attempts": []
+    "attempts": [
+      {
+        "attempt_id": "20261202T135500Z-att1",
+        "worker": {
+          "agent": "opencode general subagent (independent executor, not implementer)",
+          "model": "unknown-model",
+          "session_id": "ses_dcb1989aeffeHcWKhNPT86817J"
+        },
+        "started_at_utc": "2026-12-02T13:45:00Z",
+        "finished_at_utc": "2026-12-02T13:55:00Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "Linux x86_64; ./hako JVM full suite; host synthetic JNI; no device or external network.",
+        "snapshot_before": {
+          "git_head": "430434977041d6062ad9c34f74a964444ba066d3",
+          "dirty_status_ref": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "f1a0d8c751d245815ba3a8b638fb30deffe780950eddd94e63616bb0cb8270df"
+        },
+        "snapshot_after": {
+          "git_head": "430434977041d6062ad9c34f74a964444ba066d3",
+          "dirty_status_ref": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "f1a0d8c751d245815ba3a8b638fb30deffe780950eddd94e63616bb0cb8270df"
+        },
+        "cases": [
+          {
+            "id": "C1-bound-begin-throws-before-native",
+            "outcome": "pass",
+            "actual": "VaultOperationTest and connector JNI passed; begin-before-native LinkageError path covered at JVM level.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testDebugUnitTest --rerun --offline --console=plain"
+                ],
+                "exit_code": 0
+              },
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-jni-vault-chain-test.sh",
+                  "--output",
+                  "/tmp/ctos-vault-jni-independent-revoke"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/executor-report.md",
+                "sha256": "1cf1f489a63495028f03513994160a7a021c328e606620c05eeffd8f77ec5a00",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "C2-known-begin-end-throws",
+            "outcome": "pass",
+            "actual": "VaultOperationTest passed; begin/end exception handling covered.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testDebugUnitTest --rerun --offline --console=plain"
+                ],
+                "exit_code": 0
+              },
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-jni-vault-chain-test.sh",
+                  "--output",
+                  "/tmp/ctos-vault-jni-independent-revoke"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/executor-report.md",
+                "sha256": "1cf1f489a63495028f03513994160a7a021c328e606620c05eeffd8f77ec5a00",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "C3-lease-revoke-throws",
+            "outcome": "pass",
+            "actual": "VaultOperationTest/lease JNI passed; revoke failure retains owner.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testDebugUnitTest --rerun --offline --console=plain"
+                ],
+                "exit_code": 0
+              },
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-jni-vault-chain-test.sh",
+                  "--output",
+                  "/tmp/ctos-vault-jni-independent-revoke"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/executor-report.md",
+                "sha256": "1cf1f489a63495028f03513994160a7a021c328e606620c05eeffd8f77ec5a00",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "C4-confirmed-cleanup",
+            "outcome": "pass",
+            "actual": "VaultOperationTest passed; confirmed cancel/retire cleanup.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testDebugUnitTest --rerun --offline --console=plain"
+                ],
+                "exit_code": 0
+              },
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-jni-vault-chain-test.sh",
+                  "--output",
+                  "/tmp/ctos-vault-jni-independent-revoke"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/executor-report.md",
+                "sha256": "1cf1f489a63495028f03513994160a7a021c328e606620c05eeffd8f77ec5a00",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "C5-prune-and-lock-retention",
+            "outcome": "pass",
+            "actual": "VaultOperationTest/VaultSessionTest passed; prune/lock retention covered.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testDebugUnitTest --rerun --offline --console=plain"
+                ],
+                "exit_code": 0
+              },
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-jni-vault-chain-test.sh",
+                  "--output",
+                  "/tmp/ctos-vault-jni-independent-revoke"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/executor-report.md",
+                "sha256": "1cf1f489a63495028f03513994160a7a021c328e606620c05eeffd8f77ec5a00",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "C6-real-jni-begin-end-and-lease",
+            "outcome": "pass",
+            "actual": "SSH_VAULT_LEASE_JNI real host JNI lease begin/end/destroy counters passed; exact C1-C3 repeated on real JNI is not separately printed.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testDebugUnitTest --rerun --offline --console=plain"
+                ],
+                "exit_code": 0
+              },
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-jni-vault-chain-test.sh",
+                  "--output",
+                  "/tmp/ctos-vault-jni-independent-revoke"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown/attempt-20261202-independent/executor-report.md",
+                "sha256": "1cf1f489a63495028f03513994160a7a021c328e606620c05eeffd8f77ec5a00",
+                "retention": "build/ 保留"
+              }
+            ]
+          }
+        ],
+        "outcome": "pass",
+        "findings": [
+          "Full JVM 73/1215 green; host JNI EXIT=0, inputs unchanged."
+        ],
+        "limitations": [
+          "Several exact barrier/counter variants are not separately printed; item-specific limitations are recorded in review notes and design verification."
+        ],
+        "test_source_changes": []
+      }
+    ]
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewed_at_utc": null,
-    "findings": [],
-    "decision_scope": null,
-    "decisions": []
+    "status": "approved",
+    "reviewer": "codex-main (creator; independent of executor session ses_dcb1989aeffeHcWKhNPT86817J)",
+    "reviewed_at_utc": "2026-12-02T13:55:00Z",
+    "findings": [
+      "Independent full JVM and host JNI evidence supports the listed cases; exact barrier/counter gaps are recorded as limitations."
+    ],
+    "decision_scope": "Cases listed above; exact barrier counters and some real-owner/real-write variants remain unprinted.",
+    "decisions": [
+      {
+        "case_id": "C1-bound-begin-throws-before-native",
+        "decision": "pass"
+      },
+      {
+        "case_id": "C2-known-begin-end-throws",
+        "decision": "pass"
+      },
+      {
+        "case_id": "C3-lease-revoke-throws",
+        "decision": "pass"
+      },
+      {
+        "case_id": "C4-confirmed-cleanup",
+        "decision": "pass"
+      },
+      {
+        "case_id": "C5-prune-and-lock-retention",
+        "decision": "pass"
+      },
+      {
+        "case_id": "C6-real-jni-begin-end-and-lease",
+        "decision": "pass"
+      }
+    ]
   },
   "history": [
     {
@@ -226,6 +492,30 @@
       "actor": "codex",
       "event": "created",
       "detail": "为独立 operation 取消的未知结果建立定向测试；Codex 仅做静态复核和 Java 编译，未运行产品测试。"
+    },
+    {
+      "at_utc": "2026-12-02T03:54:02Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/VaultSession.java, android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java, android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java, android/app/src/test/jni-vault-chain/im/majo/ctos/SshFreshVaultRealJniTest.java, android/app/src/test/cpp/ssh_fresh_vault_jni_test.c）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T04:56:28Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T07:17:58Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T13:55:00Z",
+      "actor": "codex",
+      "event": "independent-execution-and-review",
+      "detail": "独立 subagent 运行全量 JVM 与 host JNI；主 Codex 按证据审核 approved，未直接打印的精确屏障/计数器变体记录为限制。"
     }
   ]
 }

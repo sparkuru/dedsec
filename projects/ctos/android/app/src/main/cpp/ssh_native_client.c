@@ -161,6 +161,12 @@ struct ctos_ssh_native_client {
     uint64_t server_alive_last_activity;
     int server_alive_configured;
     int shell_no_pty;
+    int local_forward_mode;
+    int remote_forward_mode;
+    int remote_forward_pending;
+    int remote_forward_listening;
+    int remote_forward_channel;
+    uint32_t remote_forward_port;
     int jump_mode;
     struct ctos_ssh_native_jump_relay *jump_relay;
     struct ctos_ssh_native_jump_relay *upstream_relay;
@@ -223,6 +229,10 @@ static _Thread_local void (*test_before_native_secret_copy)(void *);
 static _Thread_local void *test_before_native_secret_copy_context;
 static _Thread_local void (*test_before_password_packet)(void *);
 static _Thread_local void *test_before_password_packet_context;
+static _Thread_local void (*test_after_native_secret_admission)(void *);
+static _Thread_local void *test_after_native_secret_admission_context;
+static _Thread_local void (*test_after_password_admission)(void *);
+static _Thread_local void *test_after_password_admission_context;
 static _Thread_local void (*test_before_jump_send)(void *);
 static _Thread_local void *test_before_jump_send_context;
 static _Thread_local uint64_t test_wire_channel_bytes;
@@ -493,7 +503,7 @@ static int wire_effect_pair(struct ctos_ssh_native_client *child,
     struct ctos_ssh_native_client **parent_out) {
     struct ctos_ssh_native_jump_relay *relay = child->upstream_relay;
     struct ctos_ssh_native_client *parent = child->wire_effect_parent;
-    if (relay == NULL || parent == NULL || parent->upstream_relay != NULL || relay->parent != parent
+    if (relay == NULL || parent == NULL || relay->parent != parent
         || relay->child != child || parent->jump_relay != relay || parent->wire_effect_parent != parent
         || child->wire_effect_phase == WIRE_EFFECT_NONE
         || child->wire_effect_phase != parent->wire_effect_phase
@@ -1740,6 +1750,15 @@ int ctos_ssh_native_client_selected_credential_bytes(struct ctos_ssh_native_clie
         error = errno == 0 ? EACCES : errno;
         goto failed;
     }
+#ifdef CTOS_SSH_NATIVE_TEST_HOOKS
+    if (test_after_native_secret_admission != NULL) {
+        void (*hook)(void *) = test_after_native_secret_admission;
+        void *context = test_after_native_secret_admission_context;
+        test_after_native_secret_admission = NULL;
+        test_after_native_secret_admission_context = NULL;
+        hook(context);
+    }
+#endif
     memcpy(output, scratch, returned_length);
     if (guarded) ctos_ssh_effect_release();
     *length = returned_length;
@@ -1934,6 +1953,15 @@ static int send_password_auth_request(struct ctos_ssh_native_client *client,
     }
 #endif
     if ((guarded ? effect_acquire_for_client(client) : stop_effect_admit(client)) != 0) return -1;
+#ifdef CTOS_SSH_NATIVE_TEST_HOOKS
+    if (test_after_password_admission != NULL) {
+        void (*hook)(void *) = test_after_password_admission;
+        void *context = test_after_password_admission_context;
+        test_after_password_admission = NULL;
+        test_after_password_admission_context = NULL;
+        hook(context);
+    }
+#endif
     int packet_error = sshpkt_start(client->ssh, SSH2_MSG_USERAUTH_REQUEST) != 0
         || sshpkt_put_string(client->ssh, client->authentication_selection_wire
             + client->authentication_username_offset, client->authentication_username_length) != 0
@@ -3169,6 +3197,123 @@ static int promote_authenticated_transport(struct ctos_ssh_native_client *client
     return 0;
 }
 
+int ctos_ssh_native_client_begin_forward(struct ctos_ssh_native_client *client,
+    const char *host, uint32_t port) {
+    struct ctos_ssh_role_snapshot snapshot = {0};
+    size_t host_length;
+    if (client == NULL || host == NULL || port == 0 || port > 65535U) { errno = EINVAL; return -1; }
+    host_length = strlen(host);
+    if (host_length == 0 || host_length > 512U) { errno = EINVAL; return -1; }
+    for (size_t index = 0; index < host_length; index++)
+        if ((unsigned char)host[index] <= 0x20 || (unsigned char)host[index] >= 0x7f) {
+            errno = EINVAL; return -1;
+        }
+    if (client->closed || client->failed || client->ssh == NULL) { errno = ENOENT; return -1; }
+    if (client->auth_phase != AUTH_FINISHED || client->auth_result != CTOS_SSH_PASSWORD_AUTH_SUCCESS
+            || !client->completed) { errno = EACCES; return -1; }
+    if (client->shell.phase != CTOS_SSH_SHELL_DISABLED
+            && client->shell.phase != CTOS_SSH_SHELL_CLOSED) { errno = EALREADY; return -1; }
+    if (auth_output_is_clear(client) != 0) return -1;
+    if (ctos_ssh_role_bootstrap_snapshot(client->role, &snapshot) != 0)
+        return terminal_error(client, errno);
+    if (snapshot.program != CTOS_SSH_ROLE_CLIENT) {
+        wipe_bytes(&snapshot, sizeof(snapshot)); errno = EACCES; return -1;
+    }
+    int promotion = promote_authenticated_transport(client, &snapshot);
+    int promotion_error = errno;
+    wipe_bytes(&snapshot, sizeof(snapshot));
+    if (promotion != 0) { errno = promotion_error; return -1; }
+    wipe_bytes(client->shell_buffer, sizeof(client->shell_buffer));
+    client->shell.buffered_bytes = 0;
+    client->remote_channel = 0; client->remote_window = 0; client->remote_maxpacket = 0;
+    client->local_window = 65536U; client->window_credit = 0;
+    client->shell_request_drained = 0; client->shell_started = 0;
+    client->remote_close = 0; client->local_close = 0; client->shell_rejected_pending = 0;
+    client->shell_transport_eof = 0;
+    client->local_forward_mode = 1;
+    client->remote_forward_mode = 0;
+    client->shell.phase = CTOS_SSH_SHELL_OPENING;
+    if (stop_effect_admit(client) != 0) { client->shell.phase = CTOS_SSH_SHELL_DISABLED; return -1; }
+    int packet_error = sshpkt_start(client->ssh, SSH2_MSG_CHANNEL_OPEN) != 0
+        || sshpkt_put_cstring(client->ssh, "direct-tcpip") != 0
+        || sshpkt_put_u32(client->ssh, 0) != 0
+        || sshpkt_put_u32(client->ssh, 65536U) != 0
+        || sshpkt_put_u32(client->ssh, SHELL_PACKET_MAX) != 0
+        || sshpkt_put_cstring(client->ssh, host) != 0
+        || sshpkt_put_u32(client->ssh, port) != 0
+        || sshpkt_put_cstring(client->ssh, "127.0.0.1") != 0
+        || sshpkt_put_u32(client->ssh, 65535U) != 0
+        || shell_send(client) != 0;
+    if (packet_error) {
+        (void)sshpkt_start(client->ssh, SSH2_MSG_IGNORE);
+        client->local_forward_mode = 0;
+        client->shell.phase = CTOS_SSH_SHELL_DISABLED;
+        return terminal_error(client, EIO);
+    }
+    return 0;
+}
+
+int ctos_ssh_native_client_begin_remote_forward(struct ctos_ssh_native_client *client,
+    const char *bind_host, uint32_t bind_port, uint32_t *assigned_port) {
+    struct ctos_ssh_role_snapshot snapshot = {0};
+    size_t host_length;
+    if (assigned_port != NULL) *assigned_port = 0;
+    if (client == NULL || bind_host == NULL || bind_port > 65535U) { errno = EINVAL; return -1; }
+    host_length = strlen(bind_host);
+    if (host_length == 0 || host_length > 512U) { errno = EINVAL; return -1; }
+    for (size_t index = 0; index < host_length; index++)
+        if ((unsigned char)bind_host[index] <= 0x20 || (unsigned char)bind_host[index] >= 0x7f) {
+            errno = EINVAL; return -1;
+        }
+    if (client->closed || client->failed || client->ssh == NULL) { errno = ENOENT; return -1; }
+    if (client->auth_phase != AUTH_FINISHED || client->auth_result != CTOS_SSH_PASSWORD_AUTH_SUCCESS
+            || !client->completed) { errno = EACCES; return -1; }
+    if (client->shell.phase != CTOS_SSH_SHELL_DISABLED && client->shell.phase != CTOS_SSH_SHELL_CLOSED) {
+        errno = EALREADY; return -1;
+    }
+    if (client->remote_forward_mode || client->local_forward_mode) { errno = EALREADY; return -1; }
+    if (auth_output_is_clear(client) != 0) return -1;
+    if (ctos_ssh_role_bootstrap_snapshot(client->role, &snapshot) != 0)
+        return terminal_error(client, errno);
+    if (snapshot.program != CTOS_SSH_ROLE_CLIENT) {
+        wipe_bytes(&snapshot, sizeof(snapshot)); errno = EACCES; return -1;
+    }
+    int promotion = promote_authenticated_transport(client, &snapshot);
+    int promotion_error = errno;
+    wipe_bytes(&snapshot, sizeof(snapshot));
+    if (promotion != 0) { errno = promotion_error; return -1; }
+    if (stop_effect_admit(client) != 0) return -1;
+    int packet_error = sshpkt_start(client->ssh, SSH2_MSG_GLOBAL_REQUEST) != 0
+        || sshpkt_put_cstring(client->ssh, "tcpip-forward") != 0
+        || sshpkt_put_u8(client->ssh, 1) != 0
+        || sshpkt_put_cstring(client->ssh, bind_host) != 0
+        || sshpkt_put_u32(client->ssh, bind_port) != 0
+        || shell_send(client) != 0;
+    if (packet_error) {
+        (void)sshpkt_start(client->ssh, SSH2_MSG_IGNORE);
+        return terminal_error(client, EIO);
+    }
+    client->remote_forward_mode = 1;
+    client->remote_forward_pending = 1;
+    client->remote_forward_listening = 0;
+    client->remote_forward_port = 0;
+    client->remote_forward_channel = 0;
+    client->shell.phase = CTOS_SSH_SHELL_OPENING;
+    return 0;
+}
+
+int ctos_ssh_native_client_remote_forward_status(struct ctos_ssh_native_client *client,
+    uint32_t *port) {
+    if (port != NULL) *port = 0;
+    if (client == NULL || port == NULL) { errno = EINVAL; return -1; }
+    if (client->closed || client->failed) { errno = ENOENT; return -1; }
+    if (!client->remote_forward_mode) { errno = EINVAL; return -1; }
+    if (client->remote_forward_pending) return 0;
+    if (!client->remote_forward_listening) { errno = EACCES; return -1; }
+    *port = client->remote_forward_port;
+    return 1;
+}
+
 int ctos_ssh_native_client_begin_shell(struct ctos_ssh_native_client *client,
     unsigned int columns, unsigned int rows) {
     struct ctos_ssh_role_snapshot snapshot = {0};
@@ -3198,6 +3343,8 @@ int ctos_ssh_native_client_begin_shell(struct ctos_ssh_native_client *client,
         || sshpkt_put_u32(client->ssh, 65536U) != 0
         || sshpkt_put_u32(client->ssh, SHELL_PACKET_MAX) != 0
         || shell_send(client) != 0) return terminal_error(client, EIO);
+    client->local_forward_mode = 0;
+    client->remote_forward_mode = 0;
     client->shell.phase = CTOS_SSH_SHELL_OPENING;
     client->shell_columns = columns;
     client->shell_rows = rows;
@@ -3318,6 +3465,7 @@ int ctos_ssh_native_client_begin_jump(struct ctos_ssh_native_client *client,
     if (expired || packet_error) {
         terminal_error(client, expired ? ETIMEDOUT : EIO); goto failed;
     }
+    client->local_forward_mode = 0;
     client->shell.phase = CTOS_SSH_SHELL_OPENING;
     client->local_window = 65536U;
     if (shell_live(client) != 0) goto failed;
@@ -3334,7 +3482,7 @@ int ctos_ssh_native_client_begin_jump_guarded(struct ctos_ssh_native_client *cli
     uint64_t current_time;
     if (client_owner(client) != 0) return -1;
     if (hop_deadline == 0 || hop_deadline > client->deadline || client->jump_effect_generation != 0
-        || client->upstream_relay != NULL || client->wire_effect_phase != WIRE_EFFECT_NONE
+        || client->wire_effect_phase != WIRE_EFFECT_NONE
         || client->closed || client->failed || !client->completed || client->ssh == NULL
         || client->ssh->kex == NULL || !client->ssh->kex->done
         || (client->ssh->kex->flags & KEX_INITIAL) != 0 || ssh_packet_is_rekeying(client->ssh)
@@ -3697,7 +3845,7 @@ static int shell_packet(struct ctos_ssh_native_client *client, int type) {
     struct ssh *ssh = client->ssh;
     const unsigned char *text;
     size_t length;
-    uint32_t recipient, value, maximum;
+    uint32_t recipient, value, maximum, connected_port, origin_port;
     u_char flag;
     if (type == SSH2_MSG_IGNORE || type == SSH2_MSG_DEBUG) {
         if (type == SSH2_MSG_DEBUG && sshpkt_get_u8(ssh, &flag) != 0) goto bad;
@@ -3713,6 +3861,19 @@ static int shell_packet(struct ctos_ssh_native_client *client, int type) {
         return 0;
     }
     if (type == SSH2_MSG_REQUEST_SUCCESS || type == SSH2_MSG_REQUEST_FAILURE) {
+        if (client->remote_forward_pending) {
+            client->remote_forward_pending = 0;
+            if (type == SSH2_MSG_REQUEST_FAILURE) {
+                if (sshpkt_get_end(ssh) != 0) goto bad;
+                client->remote_forward_listening = 0;
+                return terminal_error(client, EACCES);
+            }
+            if (sshpkt_get_u32(ssh, &value) != 0 || value == 0 || value > 65535U
+                    || sshpkt_get_end(ssh) != 0) goto bad;
+            client->remote_forward_port = value;
+            client->remote_forward_listening = 1;
+            return 0;
+        }
         if (client->server_alive_pending == 0
             || (type == SSH2_MSG_REQUEST_FAILURE ? sshpkt_get_end(ssh) : shell_discard_rest(ssh)) != 0)
             goto bad;
@@ -3723,7 +3884,40 @@ static int shell_packet(struct ctos_ssh_native_client *client, int type) {
     if (type == SSH2_MSG_CHANNEL_OPEN) {
         if (packet_bounded_text(ssh, 128U, &text, &length) != 0
             || sshpkt_get_u32(ssh, &recipient) != 0 || sshpkt_get_u32(ssh, &value) != 0
-            || sshpkt_get_u32(ssh, &maximum) != 0 || shell_discard_rest(ssh) != 0) goto bad;
+            || sshpkt_get_u32(ssh, &maximum) != 0) goto bad;
+        if (client->remote_forward_mode && client->remote_forward_listening
+                && (client->shell.phase == CTOS_SSH_SHELL_DISABLED
+                    || client->shell.phase == CTOS_SSH_SHELL_OPENING
+                    || client->shell.phase == CTOS_SSH_SHELL_CLOSED)
+                && shell_text_equals(text, length, "forwarded-tcpip")) {
+            if (value == 0 || maximum == 0
+                    || packet_bounded_text(ssh, 1024U, &text, &length) != 0
+                    || sshpkt_get_u32(ssh, &connected_port) != 0
+                    || packet_bounded_text(ssh, 1024U, &text, &length) != 0
+                    || sshpkt_get_u32(ssh, &origin_port) != 0
+                    || ((void)connected_port, (void)origin_port, 0)
+                    || sshpkt_get_end(ssh) != 0
+                    || sshpkt_start(ssh, SSH2_MSG_CHANNEL_OPEN_CONFIRMATION) != 0
+                    || sshpkt_put_u32(ssh, recipient) != 0 || sshpkt_put_u32(ssh, 0) != 0
+                    || sshpkt_put_u32(ssh, 65536U) != 0 || sshpkt_put_u32(ssh, SHELL_PACKET_MAX) != 0
+                    || shell_send(client) != 0) goto bad;
+            wipe_bytes(client->shell_buffer, sizeof(client->shell_buffer));
+            client->shell.buffered_bytes = 0;
+            client->remote_channel = recipient;
+            client->remote_window = value;
+            client->remote_maxpacket = maximum;
+            client->local_window = 65536U;
+            client->window_credit = 0;
+            client->shell_request_drained = 0;
+            client->shell_started = 1;
+            client->remote_close = 0;
+            client->local_close = 0;
+            client->shell_rejected_pending = 0;
+            client->shell_transport_eof = 0;
+            client->shell.phase = CTOS_SSH_SHELL_RUNNING;
+            return 0;
+        }
+        if (shell_discard_rest(ssh) != 0) goto bad;
         if (sshpkt_start(ssh, SSH2_MSG_CHANNEL_OPEN_FAILURE) != 0
             || sshpkt_put_u32(ssh, recipient) != 0 || sshpkt_put_u32(ssh, 1) != 0
             || sshpkt_put_cstring(ssh, "") != 0 || sshpkt_put_cstring(ssh, "") != 0
@@ -3744,7 +3938,7 @@ static int shell_packet(struct ctos_ssh_native_client *client, int type) {
             || sshpkt_get_u32(ssh, &client->remote_window) != 0
             || sshpkt_get_u32(ssh, &client->remote_maxpacket) != 0
             || client->remote_maxpacket == 0 || sshpkt_get_end(ssh) != 0) goto bad;
-        if (client->jump_mode) {
+        if (client->jump_mode || client->local_forward_mode) {
             client->shell_started = 1;
             client->shell.phase = CTOS_SSH_SHELL_RUNNING;
             return 0;
@@ -4178,7 +4372,7 @@ int ctos_ssh_native_client_step(
         goto out;
     }
     if (client->failed || client->provisional_new_state == 2 || (client->auth_phase == AUTH_FINISHED
-            && client->shell.phase == CTOS_SSH_SHELL_DISABLED)
+            && client->shell.phase == CTOS_SSH_SHELL_DISABLED && !client->remote_forward_mode)
         || client->shell.phase == CTOS_SSH_SHELL_CLOSED
         || (client->service_phase == USERAUTH_SERVICE_READY
             && client->auth_phase == AUTH_DISABLED)
@@ -4296,11 +4490,11 @@ parse_packet:
         result = terminal_error(client, EPROTO);
         goto out;
     }
-    if (client->shell.phase != CTOS_SSH_SHELL_DISABLED
+    if ((client->shell.phase != CTOS_SSH_SHELL_DISABLED || client->remote_forward_mode)
         && packet_type != SSH_MSG_NONE) {
         result = shell_packet(client, packet_type);
         if (result != 0) goto out;
-    } else if (client->auth_phase != AUTH_DISABLED
+    } else if (client->auth_phase != AUTH_DISABLED && !client->remote_forward_mode
         && packet_type != SSH_MSG_NONE && packet_type != SSH2_MSG_EXT_INFO) {
         result = auth_packet(client, packet_type);
         if (result != 0 || client->auth_phase == AUTH_FINISHED) goto out;
@@ -4375,6 +4569,7 @@ completion:
     }
     if (client->completed && client->upstream_relay != NULL
         && client->wire_effect_phase == WIRE_EFFECT_CONNECTING
+        && client->wire_effect_next_role == client->role
         && wire_effect_promote_kex(client) < 0) {
         result = terminal_error(client, errno == 0 ? EACCES : errno);
         goto out;
@@ -4896,6 +5091,26 @@ int ctos_ssh_native_client_test_before_password_packet(void (*hook)(void *), voi
     test_before_password_packet = hook;
     test_before_password_packet_context = context;
     test_last_password_wiped = 0;
+    return 0;
+}
+
+int ctos_ssh_native_client_test_after_native_secret_admission(void (*hook)(void *), void *context) {
+    if (hook == NULL || test_after_native_secret_admission != NULL || current_native_callback != NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    test_after_native_secret_admission = hook;
+    test_after_native_secret_admission_context = context;
+    return 0;
+}
+
+int ctos_ssh_native_client_test_after_password_admission(void (*hook)(void *), void *context) {
+    if (hook == NULL || test_after_password_admission != NULL || current_native_callback != NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    test_after_password_admission = hook;
+    test_after_password_admission_context = context;
     return 0;
 }
 

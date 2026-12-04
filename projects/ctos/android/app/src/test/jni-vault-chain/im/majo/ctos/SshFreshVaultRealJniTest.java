@@ -34,6 +34,14 @@ public final class SshFreshVaultRealJniTest {
     private static native void armJavaInvalidation(int phase) throws IOException;
     private static native void armEffectDeadline(long deadline) throws IOException;
     private static native void armJumpDeadline(long deadline) throws IOException;
+    private static native void armJumpSendBarrier() throws IOException;
+    private static native boolean awaitJumpSendBarrier(int timeoutMillis) throws IOException;
+    private static native void releaseJumpSendBarrier();
+    private static native void armAfterAdmissionBarrier(int stage) throws IOException;
+    private static native int awaitAfterAdmissionBarrier(int timeoutMillis) throws IOException;
+    private static native void releaseAfterAdmissionBarrier();
+    private static native void rootPasswordFixture() throws IOException;
+    private static native int rootPasswordRequests();
     private static native void armProvisionalFixture(Object wrongReceiver) throws IOException;
     private static native void armPendingInputFixture() throws IOException;
     private static native int queuePendingFixtureExtension(int chunk) throws IOException;
@@ -104,11 +112,12 @@ public final class SshFreshVaultRealJniTest {
 
     /* Exercise the real first STOP operation before native invalidation begins. */
     private static void publishStop(SshSessionOwner.Cancellation cancellation) throws Exception {
-        java.lang.reflect.Method mark = SshSessionOwner.Cancellation.class.getDeclaredMethod("markStop", int.class);
+        java.lang.reflect.Method mark = SshSessionOwner.Cancellation.class.getDeclaredMethod(
+                "markStop", int.class, boolean.class);
         mark.setAccessible(true);
         require(cancellation != null && !cancellation.stopRequested() && effectAvailable(),
                 "STOP fixture did not start with a live native generation");
-        mark.invoke(cancellation, 0);
+        mark.invoke(cancellation, 0, false);
         require(cancellation.stopRequested() && effectAvailable(),
                 "STOP was not published before native invalidation");
     }
@@ -188,12 +197,17 @@ public final class SshFreshVaultRealJniTest {
         byte[] salt = Arrays.copyOf(filled(7), 16), key = null, plain = null;
         byte[] secret = "selected-password".getBytes(StandardCharsets.UTF_8);
         SshSavedPassword saved = new SshSavedPassword(new SshPasswordProfile("example.invalid", 22, USER));
-        try (VaultManifest manifest = new VaultManifest(List.of(new VaultManifest.Entry(
-                VaultManifest.EntryType.SSH_PASSWORD, saved.entryId, saved.target, "fixture", "", 0, 0, secret)), List.of(
+        SshSavedPassword rootSaved = new SshSavedPassword(new SshPasswordProfile("jump.invalid", 22, USER));
+        try (VaultManifest manifest = new VaultManifest(List.of(
+                new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, saved.entryId, saved.target,
+                        "fixture", "", 0, 0, secret),
+                new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, rootSaved.entryId, rootSaved.target,
+                        "fixture-root", "", 0, 0, secret)), List.of(
                 new VaultManifest.FileObject(VaultManifest.FileType.CONFIG, "config", ROOT,
                         "config identity", "Host *\n".getBytes(StandardCharsets.UTF_8), List.of(HOSTS)),
                 new VaultManifest.FileObject(VaultManifest.FileType.KNOWN_HOSTS, "hosts", HOSTS,
-                        "hosts identity", hosts, List.of())), List.of(), List.of(saved.account()))) {
+                        "hosts identity", hosts, List.of())), List.of(),
+                List.of(saved.account(), rootSaved.account()))) {
             key = VaultEnvelope.derive(password, salt);
             plain = manifest.encode();
             return new Store(VaultEnvelope.encrypt(UUID.randomUUID(), 7, salt, key, plain).encode());
@@ -264,6 +278,103 @@ public final class SshFreshVaultRealJniTest {
             pumpPeers(); parent.step();
         }
         throw new AssertionError("jump channel stalled");
+    }
+
+    private static void rootPasswordInflight(SshNativeSession parent,
+            SshSessionOwner.Cancellation cancellation) throws Exception {
+        rootPasswordFixture();
+        parent.beginUserauthService();
+        for (int count = 0; !parent.userauthServiceReady(); count++) {
+            require(count < 200_000, "root password service stalled");
+            pumpPeers(); parent.step();
+        }
+        parent.beginAuthDiscovery();
+        SshNativeSession.AuthDiscoveryStatus discovery;
+        for (int count = 0; (discovery = parent.authDiscoveryResult()).result
+                == SshNativeSession.AuthDiscoveryResult.PENDING; count++) {
+            require(count < 200_000, "root password discovery stalled");
+            pumpPeers(); parent.step();
+        }
+        require(discovery.result == SshNativeSession.AuthDiscoveryResult.METHODS
+                        && (discovery.methods & SshNativeSession.AuthDiscoveryStatus.PASSWORD) != 0,
+                "synthetic root did not offer password");
+        Object stage = parent.selectedPasswordPromptStage();
+        parent.requireSelectedPasswordPromptStageLive(stage);
+        parent.pollSelectedPasswordPrompt(stage);
+        armAfterAdmissionBarrier(1);
+        java.util.concurrent.atomic.AtomicReference<Throwable> controlFailure =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Thread controller = new Thread(() -> {
+            try {
+                require(awaitAfterAdmissionBarrier(5000) == 1,
+                        "root secret copy did not reach the post-admission barrier");
+                publishStop(cancellation);
+                releaseAfterAdmissionBarrier();
+            } catch (Throwable failure) {
+                controlFailure.set(failure);
+                releaseAfterAdmissionBarrier();
+            }
+        }, "fixture-root-secret-stop");
+        controller.start();
+        VaultException outcome = null;
+        try { parent.beginSelectedSavedPassword(stage); }
+        catch (VaultException failure) { outcome = failure; }
+        finally { releaseAfterAdmissionBarrier(); }
+        controller.join(5000);
+        require(!controller.isAlive() && controlFailure.get() == null,
+                "root secret barrier control failed: " + controlFailure.get());
+        require(cancellation.stopRequested(), "STOP was not published during root secret copy");
+        if (!cancellation.invalidationFailed()) cancellation.cancel();
+        pumpPeers();
+        require(activeEffects() == 0, "admitted root secret copy permit leaked");
+        require(rootPasswordRequests() == 0, "admitted root secret copy reached the root password request");
+        require(outcome == null || "SSH_CANCELLED".equals(outcome.code)
+                        || "SSH_SESSION_CANCELLED".equals(outcome.code)
+                        || "SSH_CALLBACK_CANCELLED".equals(outcome.code),
+                "unexpected root secret outcome: " + (outcome == null ? "completed" : outcome.code));
+        System.out.println("SSH_FRESH_VAULT_JNI mode=134 root-secret=admitted-before-stop effects=0"
+                + " password-peer=0 outcome=" + (outcome == null ? "completed" : outcome.code));
+    }
+
+    private static void jumpSendInflight(SshNativeSession parent, SshNativeSession.JumpChildOwner childOwner,
+            SshSessionOwner.Cancellation cancellation, long deadline) throws Exception {
+        armJumpSendBarrier();
+        java.util.concurrent.atomic.AtomicReference<Throwable> controlFailure =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean admitted =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        Thread controller = new Thread(() -> {
+            try {
+                require(awaitJumpSendBarrier(5000), "jump send did not reach the post-admission barrier");
+                admitted.set(true);
+                publishStop(cancellation);
+                releaseJumpSendBarrier();
+            } catch (Throwable failure) {
+                controlFailure.set(failure);
+                releaseJumpSendBarrier();
+            }
+        }, "fixture-jump-send-stop");
+        controller.start();
+        VaultException outcome = null;
+        try { parent.beginJump(childOwner, deadline); }
+        catch (VaultException failure) { outcome = failure; }
+        finally { releaseJumpSendBarrier(); }
+        controller.join(5000);
+        require(!controller.isAlive() && controlFailure.get() == null,
+                "jump send control failed: " + controlFailure.get());
+        require(admitted.get(), "jump send barrier was not observed");
+        require(cancellation.stopRequested(), "STOP was not published while the admitted send was blocked");
+        if (!cancellation.invalidationFailed()) cancellation.cancel();
+        pumpPeers();
+        require(activeEffects() == 0, "admitted jump send permit leaked");
+        require(outcome == null || "SSH_CANCELLED".equals(outcome.code)
+                        || "SSH_JUMP_EFFECT_GUARD".equals(outcome.code)
+                        || "SSH_SESSION_CANCELLED".equals(outcome.code),
+                "unexpected admitted-send outcome: " + (outcome == null ? "completed" : outcome.code));
+        try { parent.beginJump(childOwner, deadline); throw new AssertionError("post-STOP jump send was admitted"); }
+        catch (VaultException expected) { /* STOP denies a new real effect. */ }
+        System.out.println("SSH_FRESH_VAULT_JNI mode=132 jump-send=admitted-before-stop effects=0 outcome="
+                + (outcome == null ? "completed" : outcome.code) + " peer=" + counters()[2]);
     }
 
     private static void childKex(int mode, SshNativeSession parent, SshNativeSession child,
@@ -1870,6 +1981,42 @@ public final class SshFreshVaultRealJniTest {
             javaInvalidation = 5;
             armJavaInvalidation(mode == 122 ? 3 : mode == 123 ? 4 : 2);
         }
+        if (mode == 133) {
+            armAfterAdmissionBarrier(1);
+            java.util.concurrent.atomic.AtomicReference<Throwable> controlFailure =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            Thread controller = new Thread(() -> {
+                try {
+                    require(awaitAfterAdmissionBarrier(5000) == 1,
+                            "child secret copy did not reach the post-admission barrier");
+                    publishStop(childState.cancellation);
+                    releaseAfterAdmissionBarrier();
+                } catch (Throwable failure) {
+                    controlFailure.set(failure);
+                    releaseAfterAdmissionBarrier();
+                }
+            }, "fixture-child-secret-stop");
+            controller.start();
+            VaultException outcome = null;
+            try { child.beginSelectedSavedPassword(stage); }
+            catch (VaultException failure) { outcome = failure; }
+            finally { releaseAfterAdmissionBarrier(); }
+            controller.join(5000);
+            require(!controller.isAlive() && controlFailure.get() == null,
+                    "child secret barrier control failed: " + controlFailure.get());
+            require(childState.cancellation.stopRequested(), "STOP was not published during child secret copy");
+            if (!childState.cancellation.invalidationFailed()) childState.cancellation.cancel();
+            pumpPeers();
+            require(activeEffects() == 0, "admitted child secret copy permit leaked");
+            require(counters()[5] == 0, "admitted child secret copy reached the target password request");
+            require(outcome == null || "SSH_CANCELLED".equals(outcome.code)
+                            || "SSH_SESSION_CANCELLED".equals(outcome.code)
+                            || "SSH_CALLBACK_CANCELLED".equals(outcome.code),
+                    "unexpected child secret outcome: " + (outcome == null ? "completed" : outcome.code));
+            System.out.println("SSH_FRESH_VAULT_JNI mode=133 child-secret=admitted-before-stop effects=0"
+                    + " password-peer=0 outcome=" + (outcome == null ? "completed" : outcome.code));
+            return;
+        }
         try {
             child.beginSelectedSavedPassword(stage);
             if (mode != 3 && (mode < 20 || mode == 23 || mode >= 122 && mode <= 124))
@@ -2223,14 +2370,18 @@ public final class SshFreshVaultRealJniTest {
             catch (Exception | Error failure) { files.cancel(read); throw failure; }
             shared = new SshSharedPublicView(view);
             parentRole = issue(registry, view, clock,
-                    SshRoleContext.Program.JUMP, 0, "target:jump", "jump.invalid", deadline, binding);
+                    SshRoleContext.Program.JUMP, 0,
+                    mode == 134
+                            ? new SshSavedPassword(new SshPasswordProfile("jump.invalid", 22, USER)).target
+                            : "target:jump",
+                    "jump.invalid", deadline, binding);
             SshPasswordConnector.TrustCommitState parentState = new SshPasswordConnector.TrustCommitState();
             parentState.bindIssued(parentRole);
             SshManagedKnownHostsProvider.SnapshotReceipt receipt = SshManagedKnownHostsProvider.snapshotFor(
                     files, parentRole.role, clock, ROOT, HOSTS, "hosts", "hosts identity");
             parentTrust = SshManagedKnownHostsProvider.bindForNativeHandoff(files, receipt, parentState);
             parentCallback = callback(parentRole, registry, new SshHostKeyAuthority(), clock, vault, parentTrust,
-                    false, parentState.cancellation);
+                    mode == 134, parentState.cancellation);
             parent = SshNativeSession.openManaged(parentCallback, shared, socket, HOSTS, "candidate-root", 4096);
             rootKex(parent);
             if (mode == 121) {
@@ -2253,6 +2404,10 @@ public final class SshFreshVaultRealJniTest {
                 System.out.println("SSH_SHARED_STOP_JNI mode=121 root-service=admitted next-discovery=denied peer=0");
                 return;
             }
+            if (mode == 134) {
+                rootPasswordInflight(parent, parentState.cancellation);
+                return;
+            }
             rootAuthentication(parent);
             if (mode >= 125 && mode <= 127 || mode == 129 || mode == 130) {
                 terminalSessionRetry(mode, parent, null, descriptor, -1, parentState.cancellation);
@@ -2269,7 +2424,7 @@ public final class SshFreshVaultRealJniTest {
             }
             SshSavedPassword saved = new SshSavedPassword(new SshPasswordProfile("example.invalid", 22, USER));
             childRole = issue(registry, view, clock, SshRoleContext.Program.CLIENT, 1,
-                    mode >= 3 && mode <= 26 || mode >= 122 && mode <= 124
+                    mode >= 3 && mode <= 26 || mode >= 122 && mode <= 124 || mode == 133
                             ? saved.target : "target:child", "example.invalid", deadline, binding);
             SshNativeSession.JumpAdmission admission = parent.issueJumpAdmission(parentRole, childRole, shared, view);
             SshPasswordConnector.TrustCommitState childState = parentState.forNextHop(childRole, view, admission);
@@ -2278,7 +2433,7 @@ public final class SshFreshVaultRealJniTest {
             childTrust = SshManagedKnownHostsProvider.bindForNativeHandoff(files, childSource.receipt(), childState);
             if (provisionalMode(mode)) armProvisionalFixture(mode == 30 ? parentCallback : null);
             childCallback = callback(childRole, registry, new SshHostKeyAuthority(), clock, vault, childTrust,
-                    mode >= 3 && mode <= 26 || mode >= 122 && mode <= 124, childState.cancellation);
+                    mode >= 3 && mode <= 26 || mode >= 122 && mode <= 124 || mode == 133, childState.cancellation);
             trackTargetCallback(childCallback.nativeCallbackToken());
             childOwner = SshNativeSession.prepareJumpChildFresh(parent, childCallback, shared, HOSTS,
                     "candidate-child", 4096, childSource, childState);
@@ -2329,6 +2484,10 @@ public final class SshFreshVaultRealJniTest {
             }
             long hopDeadline = mode == 26 || mode == 64 || mode == 81
                     ? Math.min(deadline, now() + 1_500) : deadline;
+            if (mode == 132) {
+                jumpSendInflight(parent, childOwner, childState.cancellation, hopDeadline);
+                return;
+            }
             openJump(parent, childOwner, hopDeadline);
             captureChildOpen();
             SshNativeSession child = childOwner.open();
@@ -2863,9 +3022,33 @@ public final class SshFreshVaultRealJniTest {
                 SshPublicFileLease next = realVaultLease(session.epoch());
                 next.close();
                 require(next.revocationConfirmed(), "native handle did not reopen after confirmed cleanup");
+            } else if (retryable) {
+                armCleanupBeginFailure(1);
+                try { lease.revoke(); throw new AssertionError("checked begin failure was confirmed"); }
+                catch (SshCleanupNotStartedRuntime expected) {
+                    require("SSH_FILE_VIEW".equals(expected.code), "wrong checked lease marker");
+                }
+                require(lease.active() && !lease.revocationConfirmed() && leaseToken(lease) == token,
+                        "checked begin failure did not leave the lease retryable");
+                lease.revoke();
+                require(!lease.active() && lease.revocationConfirmed() && leaseToken(lease) == 0,
+                        "retry did not confirm the native lease cleanup");
+            } else if (nestedRetryable) {
+                armCleanupBeginFailure(2);
+                try { session.lock(); throw new AssertionError("checked vault lease failure was confirmed"); }
+                catch (SshCleanupNotStartedRuntime expected) {
+                    require("SSH_FILE_VIEW".equals(expected.code), "wrong checked vault lease marker");
+                }
+                requireVaultLocked(session, key, epoch);
+                require(lease.active() && !lease.revocationConfirmed() && leaseToken(lease) == token
+                                && vaultField(session, "revocation") == lease,
+                        "retryable vault lease did not retain its owner");
+                session.lock();
+                require(!lease.active() && lease.revocationConfirmed() && leaseToken(lease) == 0
+                                && vaultField(session, "revocation") == null,
+                        "vault did not retry the checked lease failure");
             } else {
-                if (retryable || nestedRetryable) armCleanupBeginFailure(nested ? 2 : 1);
-                else if (beginBefore || beginAfter) armCleanupBeginUnknown(beginBefore ? 1 : 2);
+                if (beginBefore || beginAfter) armCleanupBeginUnknown(beginBefore ? 1 : 2);
                 else armCleanupEndFailure(endBefore || nestedEndBefore ? 1 : 2);
                 boolean failed = false;
                 try { if (nested) session.lock(); else lease.revoke(); }
@@ -4334,6 +4517,9 @@ public final class SshFreshVaultRealJniTest {
             runCase(129);
             runCase(130);
             runCase(131);
+            runCase(132);
+            runCase(133);
+            runCase(134);
         } else {
             if (args.length != 1) for (String argument : args) {
                 int mode = Integer.parseInt(argument);

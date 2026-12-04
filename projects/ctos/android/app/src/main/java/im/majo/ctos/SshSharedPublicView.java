@@ -103,6 +103,10 @@ final class SshSharedPublicView implements AutoCloseable {
         }
         synchronized (this) { cancellationState = CANCEL_REVOKING; }
         try { revoke.run(); }
+        catch (SshCleanupNotStartedRuntime failure) {
+            synchronized (this) { cancellationState = CANCEL_RETRYABLE; }
+            throw new SshCleanupNotStartedRuntime(this, failure);
+        }
         catch (RuntimeException | Error failure) { failCancellation(failure); throw failure; }
         synchronized (this) { cancellationState = CANCEL_CONFIRMED; }
     }
@@ -118,7 +122,9 @@ final class SshSharedPublicView implements AutoCloseable {
         requireOwner();
         synchronized (this) {
             if (closed) return;
-            if (!sealed || pending != 0 || closing || closeFailure != null
+            if (!sealed || pending != 0 || closing || cancellationState == CANCEL_RETRYABLE)
+                throw new SshCleanupNotStarted(this, "SSH shared view cleanup has not started");
+            if (closeFailure != null
                     || cancellationState != CANCEL_IDLE && cancellationState != CANCEL_CONFIRMED)
                 throw new VaultException("SSH_SESSION_CLEANUP", "SSH sessions still own the shared view");
             closing = true;

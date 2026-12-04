@@ -124,6 +124,31 @@ public final class SshTransientPasswordTest {
         catch (VaultException failure) { assertEquals(expected, failure.code); }
     }
 
+    @Test public void jumpPasswordBindsExactNonZeroHopEndpoint() throws Exception {
+        try (Fixture fixture = new Fixture()) {
+            SshPasswordProfile jumpProfile = new SshPasswordProfile("jump.invalid", 2222, "jump user");
+            SshSavedPassword saved = new SshSavedPassword(jumpProfile);
+            byte[] nonce = new byte[32], connection = new byte[32];
+            Arrays.fill(nonce, (byte)3); Arrays.fill(connection, (byte)4);
+            SshRoleContext jumpRole = SshRoleContext.issue(new SshRoleContext.Bootstrap(
+                    SshRoleContext.Program.JUMP, 42, 1, "actual-connection", saved.target,
+                    jumpProfile.host, jumpProfile.port, "actual-public-view", nonce, connection, 60000),
+                    fixture.view, fixture.clock);
+            SshTransientPassword jump = new SshTransientPassword(fixture.vault, jumpProfile, SECRET,
+                    60000, fixture::live, fixture.clock);
+            try {
+                SshAuthenticationSelection selection = SshAuthenticationSelection.password(
+                        jumpRole, jumpProfile.username, jump.entryId, fixture.clock);
+                jump.bindJump(jumpRole, selection);
+                jump.close();
+                assertTrue(jump.entryId.startsWith("once-"));
+            } finally {
+                jump.close();
+                jumpRole.close();
+            }
+        }
+    }
+
     @Test public void validUtf8DecodeAndFlushUnderflowPreserveAsciiMultibyteAndExactByteLimit() throws Exception {
         byte[] limit = new byte[8192]; Arrays.fill(limit, (byte)'x');
         byte[] multibyteLimit = "🙂".repeat(2048).getBytes(StandardCharsets.UTF_8);

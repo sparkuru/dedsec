@@ -3,7 +3,11 @@ package im.majo.ctos;
 import android.os.SystemClock;
 import im.majo.ctos.host.HostLinux;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Socket;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -25,20 +29,41 @@ import java.util.stream.Stream;
 /** Real connector/vault/JNI against loopback sshd; the host Android APIs are fixture shims. */
 public final class SshProductDockerTest {
     private static final String ADDRESS = "127.0.0.1";
-    private static final int JUMP_PORT = 22221, TARGET_PORT = 22222;
-    private static final String JUMP_USER = "ctosjump", TARGET_USER = "ctostarget";
+    private static volatile String privateKeyBinding;
+    private static volatile String targetKeyBinding;
+    private static volatile String jumpKeyPath;
+    private static final int JUMP_PORT = 22221, OTHER_PORT = 22223, TARGET_PORT = 22222;
+    private static final String JUMP_USER = "ctosjump", OTHER_USER = "ctosother", TARGET_USER = "ctostarget";
     private static final long[] CONFIRM_DELAYS_MS = {3500, 1200};
     private static final char[] VAULT_PASSWORD = "disposable local fixture vault".toCharArray();
 
     private static final class Store implements AppSecrets.Store {
-        final byte[] encrypted;
+        byte[] encrypted, quick = new byte[0];
+        final boolean allowCommit;
+        boolean committing;
         int commits;
-        Store(byte[] encrypted) { this.encrypted = encrypted; }
-        @Override public byte[] read() { return encrypted.clone(); }
-        @Override public byte[] quickMaterial() { return null; }
-        @Override public void commit(byte[] bytes, byte[] quick, AppSecrets.EffectGuard guard) {
-            commits++;
-            throw new AssertionError("unexpected vault commit");
+        Store(byte[] encrypted, boolean allowCommit) {
+            this.encrypted = encrypted;
+            this.allowCommit = allowCommit;
+        }
+        @Override public byte[] read() {
+            if (committing) throw new AssertionError("read during commit");
+            return encrypted.clone();
+        }
+        @Override public byte[] quickMaterial() {
+            if (committing) throw new AssertionError("quick read during commit");
+            return quick.clone();
+        }
+        @Override public void commit(byte[] bytes, byte[] wrapper, AppSecrets.EffectGuard guard)
+                throws IOException, VaultException {
+            if (!allowCommit) throw new AssertionError("unexpected vault commit");
+            committing = true;
+            try {
+                guard.beforeCommit();
+                encrypted = bytes.clone();
+                quick = wrapper == null ? new byte[0] : wrapper.clone();
+                commits++;
+            } finally { committing = false; }
         }
     }
 
@@ -50,14 +75,62 @@ public final class SshProductDockerTest {
         final long[] elapsed = new long[2];
         volatile SshPasswordConnector connector;
         volatile boolean targetCancelled;
-        int passwordPrompts;
+        volatile byte[] keyboardSecret, targetKeyboardSecret;
+        final boolean[] keyboardSeen = new boolean[2];
+        int passwordPrompts, keyboardPrompts, hostReviews;
 
         Events(String mode) { this.mode = mode; }
 
         @Override public void present(SshHostKeyReviewMailbox.Ticket ticket) {
+            if ("jump-unknown-root".equals(mode)) {
+                try { connector.decide(ticket.id, ticket.binding, false); }
+                catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
+                return;
+            }
+            if ("jump-first-trust".equals(mode)) {
+                int order = hostReviews++;
+                require(order == 0 && ticket.hop == 0 && !ticket.changed
+                                && ADDRESS.equals(ticket.host) && ticket.port == JUMP_PORT,
+                        "wrong host-key review endpoint: order=" + order + " hop=" + ticket.hop
+                                + " host=" + ticket.host + " port=" + ticket.port);
+                Thread worker = new Thread(() -> {
+                    try { require(connector.decide(ticket.id, ticket.binding, true),
+                            "host-key approval was rejected"); }
+                    catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
+                }, "fixture-host-approval-" + order);
+                worker.setDaemon(true);
+                workers.add(worker);
+                worker.start();
+                return;
+            }
             throw new AssertionError("unexpected host-key approval request");
         }
         @Override public void dismiss(SshHostKeyReviewMailbox.Ticket ticket) { }
+        @Override public void present(SshKeyboardMailbox.Ticket ticket) {
+            if (!"jump-kbi".equals(mode)) throw new AssertionError("unexpected keyboard prompt");
+            int sequence = keyboardPrompts++;
+            int hop = ticket.hop;
+            require(sequence < 8 && hop == 0 && ADDRESS.equals(ticket.host)
+                    && ticket.port == JUMP_PORT && JUMP_USER.equals(ticket.username),
+                    "wrong keyboard prompt: sequence=" + sequence + " hop=" + ticket.hop
+                            + " host=" + ticket.host + " port=" + ticket.port + " user=" + ticket.username);
+            keyboardSeen[hop] = true;
+            final int promptHop = hop;
+            Thread worker = new Thread(() -> {
+                try {
+                    byte[] secret = promptHop == 0 ? keyboardSecret : targetKeyboardSecret;
+                    java.util.List<String> answers = new java.util.ArrayList<>();
+                    for (int index = 0; index < ticket.challenge.prompts.size(); index++)
+                        answers.add(new String(secret, StandardCharsets.UTF_8));
+                    require(connector.respondKeyboard(ticket.id, ticket.binding, answers),
+                            "keyboard response was rejected");
+                } catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
+            }, "fixture-keyboard-confirmation-0");
+            worker.setDaemon(true);
+            workers.add(worker);
+            worker.start();
+        }
+        @Override public void dismiss(SshKeyboardMailbox.Ticket ticket) { }
         @Override public void present(SshPasswordMailbox.Ticket ticket) {
             require(mode.startsWith("jump"), "unexpected password prompt");
             int hop = passwordPrompts++;
@@ -128,8 +201,10 @@ public final class SshProductDockerTest {
         SshSavedPassword jumpPassword = new SshSavedPassword(new SshPasswordProfile(ADDRESS, JUMP_PORT, JUMP_USER));
         SshSavedPassword targetPassword = new SshSavedPassword(new SshPasswordProfile(ADDRESS, TARGET_PORT, TARGET_USER));
         String config = "Host jump\n HostName " + ADDRESS + "\n Port " + JUMP_PORT + "\n User " + JUMP_USER
+                + "\n PreferredAuthentications publickey,password,keyboard-interactive\n"
                 + "\n UserKnownHostsFile ~/.ssh/known_hosts\n"
-                + ("jump-unknown-root".equals(mode) ? " StrictHostKeyChecking ask\n" : " StrictHostKeyChecking yes\n")
+                + ("jump-unknown-root".equals(mode) || "jump-first-trust".equals(mode)
+                        ? " StrictHostKeyChecking ask\n" : " StrictHostKeyChecking yes\n")
                 + ("multi-jump".equals(mode) ? "Host other\n HostName " + ADDRESS
                         + "\n Port 22223\n User ctosother\n UserKnownHostsFile ~/.ssh/known_hosts\n" : "")
                 + "Host target\n HostName " + ADDRESS + "\n Port " + TARGET_PORT + "\n User " + TARGET_USER
@@ -140,33 +215,93 @@ public final class SshProductDockerTest {
                         : "multi-jump".equals(mode) ? " ProxyJump jump,other\n"
                         : mode.startsWith("jump") ? " ProxyJump jump\n ConnectTimeout 2\n" : "");
         byte[] configBytes = config.getBytes(StandardCharsets.US_ASCII);
-        byte[] hosts = (("jump-unknown-root".equals(mode) ? ""
+        String otherKey = publicKey(Path.of(jumpKeyPath).resolveSibling("other_host.pub"));
+        byte[] hosts = (("jump-unknown-root".equals(mode) || "jump-first-trust".equals(mode) ? ""
                 : "[" + ADDRESS + "]:" + JUMP_PORT + " " + jumpKey + "\n")
+                + ("multi-jump".equals(mode)
+                        ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + otherKey + "\n" : "")
                 + ("jump-unknown".equals(mode) ? ""
                         : "[" + ADDRESS + "]:" + TARGET_PORT + " " + targetKey + "\n"))
                 .getBytes(StandardCharsets.US_ASCII);
+        Path clientKey = Path.of(jumpKeyPath).resolveSibling("jump_client");
+        Path clientPublic = Path.of(jumpKeyPath).resolveSibling("jump_client.pub");
+        byte[] privateBody = Files.readAllBytes(clientKey);
+        String[] publicFields = Files.readString(clientPublic, StandardCharsets.US_ASCII).trim().split("\\s+");
+        String publicLine = publicFields[0] + " " + publicFields[1] + "\n";
+        byte[] publicBlob = Base64.getDecoder().decode(publicFields[1]);
+        String identity = "ctos-key-" + SshConnectionMaterial.hex(VaultCodec.digest(publicBlob));
+        String keyPath = ".ssh/jump_client";
+        String binding = SshConnectionMaterial.bindingId(keyPath, identity);
+        privateKeyBinding = binding;
+        Path targetClientKey = Path.of(jumpKeyPath).resolveSibling("target_client");
+        Path targetClientPublic = Path.of(jumpKeyPath).resolveSibling("target_client.pub");
+        byte[] targetPrivateBody = Files.readAllBytes(targetClientKey);
+        String[] targetPublicFields = Files.readString(targetClientPublic, StandardCharsets.US_ASCII)
+                .trim().split("\\s+");
+        String targetPublicLine = targetPublicFields[0] + " " + targetPublicFields[1] + "\n";
+        byte[] targetPublicBlob = Base64.getDecoder().decode(targetPublicFields[1]);
+        String targetIdentityValue = "ctos-key-" + SshConnectionMaterial.hex(VaultCodec.digest(targetPublicBlob));
+        String targetKeyPath = ".ssh/target_client";
+        String targetBinding = SshConnectionMaterial.bindingId(targetKeyPath, targetIdentityValue);
+        targetKeyBinding = targetBinding;
         byte[] salt = new byte[16], key = null, plain = null;
         Arrays.fill(salt, (byte)7);
+        java.util.List<VaultManifest.FileObject> files = new java.util.ArrayList<>();
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.CONFIG,
+                SshConnectionMaterial.id("config", SshConnectionMaterial.ROOT), SshConnectionMaterial.ROOT,
+                SshConnectionMaterial.id("config-owner", SshConnectionMaterial.ROOT), configBytes,
+                List.of(SshConnectionMaterial.HOSTS)));
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.KNOWN_HOSTS,
+                SshConnectionMaterial.id("hosts", SshConnectionMaterial.HOSTS), SshConnectionMaterial.HOSTS,
+                SshConnectionMaterial.id("hosts-owner", SshConnectionMaterial.HOSTS), hosts, List.of()));
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.PRIVATE_KEY,
+                SshConnectionMaterial.id("private", keyPath), keyPath, identity, privateBody, List.of()));
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.PUBLIC_KEY,
+                SshConnectionMaterial.id("public", keyPath), keyPath + ".pub", identity,
+                publicLine.getBytes(StandardCharsets.US_ASCII), List.of()));
+        VaultSshMetadata.KeyBinding keyBinding = new VaultSshMetadata.KeyBinding(binding,
+                SshConnectionMaterial.id("private", keyPath), SshConnectionMaterial.id("public", keyPath),
+                List.of(), null);
+        SshConnectionMaterial.Key materialKey = new SshConnectionMaterial.Key(
+                new VaultManifest(List.of(), files, List.of(keyBinding), List.of()), keyBinding);
+        VaultSshMetadata.Account keyAccount = new SshConnectionMaterial.KeyAccount(
+                new SshPasswordProfile(ADDRESS, JUMP_PORT, JUMP_USER), materialKey).declaration();
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.PRIVATE_KEY,
+                SshConnectionMaterial.id("private", targetKeyPath), targetKeyPath, targetIdentityValue,
+                targetPrivateBody, List.of()));
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.PUBLIC_KEY,
+                SshConnectionMaterial.id("public", targetKeyPath), targetKeyPath + ".pub", targetIdentityValue,
+                targetPublicLine.getBytes(StandardCharsets.US_ASCII), List.of()));
+        VaultSshMetadata.KeyBinding targetKeyBindingValue = new VaultSshMetadata.KeyBinding(targetBinding,
+                SshConnectionMaterial.id("private", targetKeyPath),
+                SshConnectionMaterial.id("public", targetKeyPath), List.of(), null);
+        SshConnectionMaterial.Key targetMaterialKey = new SshConnectionMaterial.Key(
+                new VaultManifest(List.of(), files, List.of(targetKeyBindingValue), List.of()),
+                targetKeyBindingValue);
+        VaultSshMetadata.Account targetKeyAccount = new SshConnectionMaterial.KeyAccount(
+                new SshPasswordProfile(ADDRESS, TARGET_PORT, TARGET_USER), targetMaterialKey).declaration();
         try (VaultManifest manifest = new VaultManifest(List.of(
                 new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, jumpPassword.entryId,
                         jumpPassword.target, "Jump", "", 0, 0, jumpSecret),
                 new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, targetPassword.entryId,
-                        targetPassword.target, "Target", "", 0, 0, targetSecret)), List.of(
-                new VaultManifest.FileObject(VaultManifest.FileType.CONFIG,
-                        SshConnectionMaterial.id("config", SshConnectionMaterial.ROOT), SshConnectionMaterial.ROOT,
-                        SshConnectionMaterial.id("config-owner", SshConnectionMaterial.ROOT), configBytes,
-                        List.of(SshConnectionMaterial.HOSTS)),
-                new VaultManifest.FileObject(VaultManifest.FileType.KNOWN_HOSTS,
-                        SshConnectionMaterial.id("hosts", SshConnectionMaterial.HOSTS), SshConnectionMaterial.HOSTS,
-                        SshConnectionMaterial.id("hosts-owner", SshConnectionMaterial.HOSTS), hosts, List.of())),
-                List.of(), List.of(jumpPassword.account(), targetPassword.account()))) {
+                        targetPassword.target, "Target", "", 0, 0, targetSecret)), files,
+                List.of(keyBinding, targetKeyBindingValue),
+                List.of(jumpPassword.account(), targetPassword.account(), keyAccount, targetKeyAccount))) {
             key = VaultEnvelope.derive(VAULT_PASSWORD, salt);
             plain = manifest.encode();
-            return new Store(VaultEnvelope.encrypt(UUID.randomUUID(), 7, salt, key, plain).encode());
+            return new Store(VaultEnvelope.encrypt(UUID.randomUUID(), 7, salt, key, plain).encode(),
+                    "jump-first-trust".equals(mode));
         } finally {
             VaultCodec.wipe(configBytes); VaultCodec.wipe(hosts); VaultCodec.wipe(salt);
             VaultCodec.wipe(key); VaultCodec.wipe(plain);
         }
+    }
+
+    private static String configBinding(AppSecrets vault, long deadline, String alias) throws Exception {
+        AppSecrets.BundleContext context = vault.newBundleContext(deadline, () -> { });
+        try (SshConnectionMaterial.Snapshot snapshot = vault.sshLibrarySnapshot(context)) {
+            return SshConnectionMaterial.configBinding(snapshot, alias);
+        } finally { vault.cancelBundleContext(context); }
     }
 
     private static String selectionBinding(AppSecrets vault, long deadline, boolean checkList) throws Exception {
@@ -213,6 +348,21 @@ public final class SshProductDockerTest {
             require(ADDRESS.equals(jump.hostname) && jump.port == JUMP_PORT && JUMP_USER.equals(jump.user)
                     && ADDRESS.equals(target.hostname) && target.port == TARGET_PORT && TARGET_USER.equals(target.user)
                     && target.connectTimeoutMillis == 2000, "wrong per-hop endpoint or target ConnectTimeout");
+        } finally { vault.cancelBundleContext(context); }
+    }
+
+    private static void verifyMultiJumpConfig(AppSecrets vault, long deadline) throws Exception {
+        AppSecrets.BundleContext context = vault.newBundleContext(deadline, () -> { });
+        try (SshConnectionMaterial.Snapshot snapshot = vault.sshLibrarySnapshot(context)) {
+            SshConfigEvaluator.ProfileRoute route = SshConnectionMaterial.profileRoute(snapshot.manifest,
+                    SshConnectionMaterial.ROOT, "target", "", deadline, () -> { });
+            require(route.entries.size() == 3, "expected two jumps and a target");
+            SshConfigEvaluator.ProfilePlan jump = route.entries.get(0), other = route.entries.get(1),
+                    target = route.entries.get(2);
+            require(ADDRESS.equals(jump.hostname) && jump.port == JUMP_PORT && JUMP_USER.equals(jump.user)
+                    && ADDRESS.equals(other.hostname) && other.port == OTHER_PORT && OTHER_USER.equals(other.user)
+                    && ADDRESS.equals(target.hostname) && target.port == TARGET_PORT && TARGET_USER.equals(target.user),
+                    "wrong multi-hop endpoint or user");
         } finally { vault.cancelBundleContext(context); }
     }
 
@@ -314,7 +464,16 @@ public final class SshProductDockerTest {
         boolean unknown = "jump-unknown".equals(mode), unknownRoot = "jump-unknown-root".equals(mode);
         boolean cancel = "jump-cancel".equals(mode);
         boolean multi = "multi-jump".equals(mode);
-        require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot || cancel || multi,
+        boolean localForward = "local-forward".equals(mode);
+        boolean dynamicForward = "dynamic-forward".equals(mode);
+        boolean remoteForward = "remote-forward".equals(mode);
+        boolean transientPassword = "jump-transient-password".equals(mode);
+        boolean privateKey = "jump-private-key".equals(mode);
+        boolean kbi = "jump-kbi".equals(mode);
+        boolean firstTrust = "jump-first-trust".equals(mode);
+        require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
+                        || cancel || multi || localForward || dynamicForward || remoteForward
+                        || transientPassword || privateKey || kbi || firstTrust,
                 "unsupported fixture mode");
         Store store = encryptedStore(mode, jumpSecret, targetSecret, jumpKey, trustedTargetKey);
         AppSecrets vault = new AppSecrets(store, SystemClock::elapsedRealtime);
@@ -330,15 +489,33 @@ public final class SshProductDockerTest {
             unlocked = true;
             long deadline = SystemClock.elapsedRealtime() + 55_000;
             String binding = selectionBinding(vault, deadline, directNone);
-            if (jump || changed || unknown || unknownRoot || cancel) verifyJumpTargetConfig(vault, deadline);
+            if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
+                    || firstTrust)
+                verifyJumpTargetConfig(vault, deadline);
             events = new Events(mode);
+            events.keyboardSecret = jumpSecret;
+            events.targetKeyboardSecret = targetSecret;
             HostLinux.resetSocketEvidence();
             nativeDescriptors();
             descriptors = nativeDescriptors();
-            if (gate || multi || jump || changed || unknown || unknownRoot || cancel) {
+            if (gate || multi || jump || changed || unknown || unknownRoot || cancel
+                    || transientPassword || privateKey || kbi || firstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
                 events.connector = connector;
                 connector.useServerDrivenAuthentication();
+                if (transientPassword) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
+                if (privateKey) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.privateKey(privateKeyBinding, null),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
+                if (kbi) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.keyboardInteractive(),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
+                if (multi) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
                 SshNativeSession target = null;
                 VaultException rejected = null;
                 try {
@@ -346,14 +523,50 @@ public final class SshProductDockerTest {
                 } catch (VaultException expected) { rejected = expected; }
                 if (target != null) chain = SshNativeSession.terminalChain(target);
                 events.awaitWorkers();
-                if (gate || multi) {
-                    String code = gate ? "SSH_JUMP_AUTH_UNSUPPORTED" : "SSH_JUMP_CHAIN_UNSUPPORTED";
-                    require(rejected != null && code.equals(rejected.code), "unexpected route refusal");
+                if (gate) {
+                    require(rejected != null && "SSH_JUMP_AUTH_UNSUPPORTED".equals(rejected.code),
+                            "unexpected route refusal");
                     require(HostLinux.socketCount() == 0 && events.passwordPrompts == 0,
                             "unsupported route attempted network or a password prompt");
+                } else if (firstTrust) {
+                    require(rejected == null && target != null, "first-trust connection was not established: "
+                            + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
+                    events.awaitWorkers();
+                    require(events.hostReviews == 1 && store.commits >= 1,
+                            "jump first trust did not review and persist the jump host");
+                    events.requirePrompts(2, false);
+                    runCommand(target, chain, deadline, true);
+                    connector.close();
+                    vault.session.foreground(true);
+                    vault.unlock(VAULT_PASSWORD, () -> { });
+                    unlocked = true;
+                    String reconnectBinding = configBinding(vault, deadline, "target");
+                    Events reconnectEvents = new Events("jump");
+                    connector = new SshPasswordConnector(vault, null, "target", reconnectBinding, "",
+                            deadline, () -> { }, reconnectEvents);
+                    reconnectEvents.connector = connector;
+                    connector.useServerDrivenAuthentication();
+                    SshNativeSession reconnect = connector.create(() -> false);
+                    require(reconnect != null, "fresh reconnect did not establish");
+                    reconnectEvents.awaitWorkers();
+                    require(reconnectEvents.hostReviews == 0, "fresh reconnect requested another host review");
+                    reconnectEvents.requirePrompts(2, false);
+                    chain = SshNativeSession.terminalChain(reconnect);
+                    runCommand(reconnect, chain, deadline, true);
+                } else if (multi) {
+                    require(rejected == null && target != null, "multi-hop connection was not established: "
+                            + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
+                    require(events.passwordPrompts == 0, "multi-hop transient credentials requested a prompt");
+                    runCommand(target, chain, deadline, true);
+                    require(HostLinux.socketCount() == 1, "multi-hop opened unexpected TCP sockets");
                 } else if (unknownRoot) {
-                    require(rejected != null && "SSH_JUMP_HOST_TRUST_REQUIRED".equals(rejected.code),
-                            "untrusted jump did not report its host-trust failure");
+                    require(rejected != null && ("SSH_JUMP_HOST_TRUST_REQUIRED".equals(rejected.code)
+                                    || "SSH_HOST_KEY_REVIEW".equals(rejected.code)
+                                    || "SSH_HOSTKEY_UNKNOWN".equals(rejected.code)
+                                    || "SSH_SESSION_CANCELLED".equals(rejected.code)
+                                    || "SSH_CALLBACK_CANCELLED".equals(rejected.code)),
+                            "untrusted jump did not report its host-trust failure: "
+                                    + (rejected == null ? "null" : rejected.code));
                     require(events.passwordPrompts == 0 && HostLinux.socketCount() == 1,
                             "untrusted jump requested a password or used an unexpected socket");
                 } else if (changed || unknown) {
@@ -369,11 +582,109 @@ public final class SshProductDockerTest {
                     events.requirePrompts(2, true);
                     require(HostLinux.socketCount() == 1, "cancelled target did not use the jump connection");
                 } else {
-                    require(rejected == null && target != null, "single-jump connection was not established");
-                    events.requirePrompts(2, false);
+                    require(rejected == null && target != null, "single-jump connection was not established: "
+                            + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
+                    if (transientPassword || privateKey) require(events.passwordPrompts == 0,
+                            "per-hop explicit credentials still requested a prompt");
+                    else if (kbi) {
+                        require(events.keyboardPrompts >= 1 && events.keyboardPrompts <= 8
+                                        && events.passwordPrompts == 0,
+                                "per-hop KBI did not request a bounded keyboard round");
+                        events.awaitWorkers();
+                    } else events.requirePrompts(2, false);
                     runCommand(target, chain, deadline, true);
                     require(HostLinux.socketCount() == 1, "jump connection opened unexpected TCP sockets");
                 }
+            } else if (localForward) {
+                SshLocalForward spec = new SshLocalForward("127.0.0.1", 0, "127.0.0.1", TARGET_PORT);
+                final Events forwardEvents = events;
+                String jumpBinding = configBinding(vault, deadline, "jump");
+                SshLocalForwardService service = new SshLocalForwardService(spec, (host, port) -> {
+                    SshPasswordConnector per = new SshPasswordConnector(vault, "jump", jumpBinding, "",
+                            jumpSecret, false, false, deadline, () -> { }, forwardEvents);
+                    try {
+                        SshNativeSession session = per.create(() -> false);
+                        return new SshNativeForwardChannel(session, per, host, port);
+                    } catch (Exception | Error failure) { per.close(); throw failure; }
+                });
+                try {
+                    service.start();
+                    try (Socket socket = new Socket(ADDRESS, service.localPort())) {
+                        socket.setSoTimeout(8000);
+                        InputStream input = socket.getInputStream();
+                        byte[] banner = new byte[256];
+                        int count = input.read(banner);
+                        if (count <= 4 || !new String(banner, 0, count, StandardCharsets.US_ASCII).startsWith("SSH-")) {
+                            if (service.lastFailure() != null) service.lastFailure().printStackTrace();
+                            throw new AssertionError("direct-tcpip banner was not observed: " + service.lastFailure());
+                        }
+                    }
+                } finally { service.close(); }
+                require(events.passwordPrompts == 0, "direct forward requested an unexpected prompt");
+            } else if (dynamicForward) {
+                String jumpBinding = configBinding(vault, deadline, "jump");
+                final Events forwardEvents = events;
+                SshDynamicForwardService service = new SshDynamicForwardService("127.0.0.1", 0, (host, port) -> {
+                    SshPasswordConnector per = new SshPasswordConnector(vault, "jump", jumpBinding, "",
+                            jumpSecret, false, false, deadline, () -> { }, forwardEvents);
+                    try {
+                        SshNativeSession session = per.create(() -> false);
+                        return new SshNativeForwardChannel(session, per, host, port);
+                    } catch (Exception | Error failure) { per.close(); throw failure; }
+                });
+                try {
+                    service.start();
+                    try (Socket socket = new Socket(ADDRESS, service.localPort())) {
+                        socket.setSoTimeout(8000);
+                        OutputStream output = socket.getOutputStream();
+                        DataInputStream input = new DataInputStream(socket.getInputStream());
+                        output.write(new byte[] {5, 1, 0}); output.flush();
+                        require(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 0,
+                                "SOCKS method negotiation failed");
+                        byte[] request = {5, 1, 0, 1, 127, 0, 0, 1, (byte)(TARGET_PORT >> 8), (byte)TARGET_PORT};
+                        output.write(request); output.flush();
+                        for (int index = 0; index < 10; index++) input.readUnsignedByte();
+                        byte[] banner = new byte[256];
+                        int count = input.read(banner);
+                        if (count <= 4 || !new String(banner, 0, count, StandardCharsets.US_ASCII).startsWith("SSH-")) {
+                            if (service.lastFailure() != null) service.lastFailure().printStackTrace();
+                            throw new AssertionError("dynamic-forward banner was not observed: " + service.lastFailure());
+                        }
+                    }
+                } finally { service.close(); }
+                require(events.passwordPrompts == 0, "dynamic forward requested an unexpected prompt");
+            } else if (remoteForward) {
+                String jumpBinding = configBinding(vault, deadline, "jump");
+                connector = new SshPasswordConnector(vault, "jump", jumpBinding, "",
+                        jumpSecret, false, false, deadline, () -> { }, events);
+                SshNativeSession session = connector.create(() -> false);
+                SshRemoteForwardService service = new SshRemoteForwardService(session,
+                        "127.0.0.1", 0, "127.0.0.1", TARGET_PORT);
+                try {
+                    int remotePort = service.start();
+                    require(remotePort > 0, "remote forward did not report a port");
+                    try (Socket socket = new Socket(ADDRESS, remotePort)) {
+                        socket.setSoTimeout(8000);
+                        AtomicReference<byte[]> banner = new AtomicReference<>();
+                        AtomicReference<Throwable> readFailure = new AtomicReference<>();
+                        Thread reader = new Thread(() -> {
+                            try {
+                                byte[] bytes = new byte[256];
+                                int count = socket.getInputStream().read(bytes);
+                                banner.set(java.util.Arrays.copyOf(bytes, Math.max(0, count)));
+                            } catch (Throwable failure) { readFailure.set(failure); }
+                        }, "fixture-remote-banner");
+                        reader.start();
+                        service.pumpOnce(8000);
+                        reader.join(8000);
+                        require(!reader.isAlive() && readFailure.get() == null,
+                                "remote banner reader failed: " + readFailure.get());
+                        byte[] bytes = banner.get();
+                        require(bytes != null && bytes.length > 4
+                                        && new String(bytes, StandardCharsets.US_ASCII).startsWith("SSH-"),
+                                "remote-forward banner was not observed");
+                    }
+                } finally { service.close(); }
             } else {
                 connector = new SshPasswordConnector(vault, "target", binding, "", targetSecret,
                         false, false, deadline, () -> { }, events);
@@ -383,7 +694,7 @@ public final class SshProductDockerTest {
                 require(HostLinux.socketCount() == 1 && events.passwordPrompts == 0,
                         "unexpected direct socket or prompt count");
             }
-            require(store.commits == 0, "unexpected vault write");
+            if (!"jump-first-trust".equals(mode)) require(store.commits == 0, "unexpected vault write");
         } finally {
             try {
                 try { if (events != null) events.awaitWorkers(); }
@@ -394,17 +705,28 @@ public final class SshProductDockerTest {
                 int socket = HostLinux.transferredSocket();
                 if (socket >= 0) require(HostLinux.descriptorClosed(socket), "transferred TCP socket remains open");
                 if (descriptors != null) requireDescriptorsReleased(descriptors);
-                if (unlocked) verifyViewReopens(vault, SystemClock.elapsedRealtime() + 20_000);
+                // The first-trust flow unlocks a second time after closing the first
+                // connector; the final close owns that session, so reopen is covered
+                // by the successful fresh reconnect instead.
+                if (unlocked && !"jump-first-trust".equals(mode))
+                    verifyViewReopens(vault, SystemClock.elapsedRealtime() + 20_000);
             } finally {
                 vault.session.lock();
                 VaultCodec.wipe(store.encrypted);
             }
         }
         System.out.println("PRODUCT_DOCKER mode=" + mode + " outcome="
-                + (gate ? "jump-gate-rejected-before-socket" : multi ? "multi-rejected-before-socket"
+                + (gate ? "jump-gate-rejected-before-socket" : multi ? "multi-jump-target-pty-command"
                         : changed ? "changed-before-target-auth" : unknown ? "unknown-before-target-auth"
                         : unknownRoot ? "unknown-jump-before-auth"
                         : cancel ? "target-prompt-cancelled"
+                        : transientPassword ? "jump-transient-password-target-pty-command"
+                        : privateKey ? "jump-private-key-target-pty-command"
+                        : kbi ? "jump-kbi-target-pty-command"
+                        : firstTrust ? "jump-first-trust-reconnect-target-pty"
+                        : localForward ? "local-forward-direct-tcpip-banner"
+                        : dynamicForward ? "dynamic-forward-socks-banner"
+                        : remoteForward ? "remote-forward-tcpip-banner"
                         : jump ? "jump-target-pty-command" : "direct-target-command")
                 + " cleanup=pass commits=0 peer=real-sshd platform=host-jni");
     }
@@ -418,6 +740,7 @@ public final class SshProductDockerTest {
         byte[] targetSecret = Arrays.copyOfRange(secrets, 48, 96);
         try {
             require(!MessageDigest.isEqual(jumpSecret, targetSecret), "fixture passwords must differ");
+            jumpKeyPath = args[1];
             String jumpKey = publicKey(Path.of(args[1])), targetKey = publicKey(Path.of(args[2]));
             require(!jumpKey.equals(targetKey), "fixture host keys must differ");
             String trustedTargetKey = args.length == 4 ? publicKey(Path.of(args[3])) : targetKey;

@@ -3,7 +3,7 @@
   "kind": "test_task",
   "worker_instructions": "执行方先读 AGENTS.md、test/codex-wont-do/template.json、指定测试单与所列合同；按模板获取任务及资源锁、核对当前授权和源码、执行必要测试并追加证据，交独立 Codex 审核。保留用户现有测试改动。",
   "task_id": "20261130T020256Z-gpt-6-ssh-jump-stop-liveness",
-  "state": "queued",
+  "state": "approved",
   "created_at_utc": "2026-11-30T02:02:56Z",
   "creator": {
     "agent": "codex",
@@ -20,27 +20,27 @@
       "pinned_files": [
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java",
-          "sha256": "06d9bed5cb7ce1c5325e6e77ca27b04157bd7a87baa4bfa7eddf2c62d0a8bc7f"
+          "sha256": "b371621ac678d84915cd4cb87ff5a839f931b499df8b1a4d27c855f2b2cb3361"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeSession.java",
-          "sha256": "23959ea2d05b1cd6931de04a37465348da9f001b85113d30aa9e4a4a827ba456"
+          "sha256": "bc4d8d7013d8e394d87b9b3d350e8d57321378b9bf41167f50a3a1f6f2d70987"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java",
-          "sha256": "3ccdaa7ad41d022ac13823c5a6919398737b1d8a31c01ef6260bc13e29f2c876"
+          "sha256": "838fd0bd18dffc1ea2fe0f7349547d98cb67973a42ca9441a996b3f76db36b99"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java",
-          "sha256": "d68aa4cfb06341fcac8ced0d4b9eb5a1c5cde040deb5bb5c18739d95b93b2e5d"
+          "sha256": "223341ac81bbc7e98449a1de3ca3ec07e454d88c16bd29286b84e5d08c2993f1"
         },
         {
           "path": "android/app/src/test/java/im/majo/ctos/SshSessionOwnerTest.java",
-          "sha256": "bfd36f173f6f34a3fa9bf25f22f95c6c80a6da007cd413f80b9ab1b46a523526"
+          "sha256": "5fcdfa41be85236763f1c07a8d7924ee0d2dee4b19d7cb15817ff754f38b5c96"
         },
         {
           "path": "android/app/src/test/java/im/majo/ctos/SshTerminalSessionTest.java",
-          "sha256": "3b28cd5e7d862ba68208d51dbb47d9630fc762511d5236759329bfdf894d0296"
+          "sha256": "e490177ccc68d9d153e397322ef3c8fe71f2102377b89df16cfbcca48d5dc913"
         },
         {
           "path": "android/app/build.gradle",
@@ -64,11 +64,11 @@
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/VaultSession.java",
-          "sha256": "098abc5b3114d3a21471bff39626628633b2842c8a7c1ebf4908905b35cd831f"
+          "sha256": "4c14a06f9dc6ef849b60fba3a6f7011a2c6adddf5041b9a86256bd525c30acab"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java",
-          "sha256": "59e828f8645e467fff0ee8e9616159cd3bdd492bec93c86fd6d9710c9c70ee07"
+          "sha256": "d1a2531c573387a0b6580a030099225c51ac8221df5393b571426b09623a15b7"
         }
       ],
       "capture_policy": "固定文件为准备夹具前基线；指定测试文件允许有记录地追加场景。准备后冻结实际源码、测试及构建输入并记录运行前后 SHA-256、dirty 和实际产物；保留其他测试改动。"
@@ -162,15 +162,145 @@
   "blockers": [],
   "execution": {
     "claim": null,
-    "attempts": []
+    "attempts": [
+      {
+        "attempt_id": "20261202T041500Z-att1",
+        "worker": {
+          "agent": "opencode general subagent (independent executor, not implementer)",
+          "model": "unknown-model",
+          "session_id": "ses_dcb1989aeffeHcWKhNPT86817J"
+        },
+        "started_at_utc": "2026-12-02T04:12:40Z",
+        "finished_at_utc": "2026-12-02T04:15:00Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "Linux x86_64; ./hako container wrapper; OpenJDK via project toolchain; no device, network or real account.",
+        "snapshot_before": {
+          "git_head": "8525ad3fe1d004440286e814afc3ab6be0c882ad",
+          "dirty_status_ref": "build/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "531bf5fd0c0bd57823dca129aff19fd242ead9e043aac5942267967698159da1"
+        },
+        "snapshot_after": {
+          "git_head": "8525ad3fe1d004440286e814afc3ab6be0c882ad",
+          "dirty_status_ref": "build/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "531bf5fd0c0bd57823dca129aff19fd242ead9e043aac5942267967698159da1"
+        },
+        "cases": [
+          {
+            "id": "monitor-held-stop",
+            "outcome": "pass",
+            "actual": "jumpLivenessSnapshotDoesNotWaitForCancellationMonitor passed: canceller published STOP then blocked on the real Cancellation monitor; liveForJumpEffect returned false on another thread without blocking; release completed.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testReleaseUnitTest --rerun --tests im.majo.ctos.SshSessionOwnerTest --offline --console=plain"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness/attempt-20261202-independent/results.xml",
+                "sha256": "27085ccb18a7f5337904a9ab4eeff1b606b6006d8b9b5bb0bd5fc213b47c3186",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "snapshot-not-permit",
+            "outcome": "pass",
+            "actual": "publishedStopSnapshotDoesNotPermitLaterTerminalIo passed: liveForJumpEffect was true before STOP, false after cancelInternal, and admitTerminalIo denied.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testReleaseUnitTest --rerun --tests im.majo.ctos.SshSessionOwnerTest --offline --console=plain"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness/attempt-20261202-independent/results.xml",
+                "sha256": "27085ccb18a7f5337904a9ab4eeff1b606b6006d8b9b5bb0bd5fc213b47c3186",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "existing-owner-regression",
+            "outcome": "pass",
+            "actual": "Full SshSessionOwnerTest suite passed: tests=31, failures=0, errors=0, skipped=0, including both new cases.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testReleaseUnitTest --rerun --tests im.majo.ctos.SshSessionOwnerTest --offline --console=plain"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness/attempt-20261202-independent/runner.log",
+                "sha256": "3873d1b997cd3d5d0ee25b697ad336cd60b8bd64cc934085ec0db57471ac39c7",
+                "retention": "build/ 保留"
+              },
+              {
+                "path": "build/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness/attempt-20261202-independent/results.xml",
+                "sha256": "27085ccb18a7f5337904a9ab4eeff1b606b6006d8b9b5bb0bd5fc213b47c3186",
+                "retention": "build/ 保留"
+              }
+            ]
+          }
+        ],
+        "outcome": "pass",
+        "findings": [],
+        "limitations": [
+          "Host JVM only; no Android device or real SSH server involved."
+        ],
+        "test_source_changes": [
+          {
+            "path": "android/app/src/test/java/im/majo/ctos/SshSessionOwnerTest.java",
+            "diff_evidence": "implementer added the two named cases; executor did not modify source"
+          }
+        ]
+      }
+    ]
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewed_at_utc": null,
-    "findings": [],
-    "decision_scope": null,
-    "decisions": []
+    "status": "approved",
+    "reviewer": "codex-main (creator; independent of executor session ses_dcb1989aeffeHcWKhNPT86817J)",
+    "reviewed_at_utc": "2026-12-02T04:15:00Z",
+    "findings": [
+      "Factory/decree evidence matches the item cases: STOP published before monitor wait, liveForJumpEffect lock-free, later terminal IO denied, full owner suite green."
+    ],
+    "decision_scope": "Cases monitor-held-stop, snapshot-not-permit and existing-owner-regression verified by independent executor log/XML.",
+    "decisions": [
+      {
+        "case_id": "monitor-held-stop",
+        "decision": "pass"
+      },
+      {
+        "case_id": "snapshot-not-permit",
+        "decision": "pass"
+      },
+      {
+        "case_id": "existing-owner-regression",
+        "decision": "pass"
+      }
+    ]
   },
   "history": [
     {
@@ -184,6 +314,18 @@
       "actor": "codex",
       "event": "baseline_refreshed",
       "detail": "库未知失效后的真实 lease 本地拒绝实现变更了受测 Java；为尚未执行的任务追加两项当前源码固定输入，目标和验收不变。"
+    },
+    {
+      "at_utc": "2026-12-02T03:54:02Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshSessionOwner.java, android/app/src/main/java/im/majo/ctos/SshNativeSession.java, android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java, android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java, android/app/src/test/java/im/majo/ctos/SshSessionOwnerTest.java, android/app/src/test/java/im/majo/ctos/SshTerminalSessionTest.java, android/app/src/main/java/im/majo/ctos/VaultSession.java, android/app/src/main/java/im/majo/ctos/SshPublicFileLease.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T04:15:00Z",
+      "actor": "codex",
+      "event": "independent-execution-and-review",
+      "detail": "独立 subagent 会话运行 SshSessionOwnerTest 31 项通过（含两个新增 liveness 用例）；主 Codex 依据执行日志/XML 审核通过。"
     }
   ]
 }

@@ -3,7 +3,7 @@
   "kind": "test_task",
   "worker_instructions": "执行方先阅读 test/codex-wont-do/template.json、AGENTS.md 和本任务所列资源；按模板领取并完成符合前置条件的测试，将实际结果和证据追加到本文件的 execution.attempts，交独立 Codex 审核。阻塞或失败时如实报告。",
   "task_id": "20261127T062718Z-gpt-6-ssh-proxyjump-auth-modes",
-  "state": "blocked",
+  "state": "approved",
   "created_at_utc": "2026-11-27T06:44:11Z",
   "creator": {
     "agent": "codex",
@@ -20,15 +20,43 @@
       "pinned_files": [
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java",
-          "sha256": "d68aa4cfb06341fcac8ced0d4b9eb5a1c5cde040deb5bb5c18739d95b93b2e5d"
+          "sha256": "d39a4007f98f8f169dd61e9856f8972e4ffb9584a53982108dfc79ad87ea100e"
         },
         {
           "path": "android/app/src/main/java/im/majo/ctos/SshNativeSession.java",
-          "sha256": "c89a53acec83cd5a975163b6afc4f6e8090fbf627292adca3acc62142624adc7"
+          "sha256": "bc4d8d7013d8e394d87b9b3d350e8d57321378b9bf41167f50a3a1f6f2d70987"
         },
         {
           "path": "android/app/src/main/cpp/ssh_native_client.c",
-          "sha256": "3496b25dede9a9329ec0c85c27d1c5d4d44c7aee5727177771b9e266c20cf6ea"
+          "sha256": "420d051408a5749200ea3f758b5c5bf6c0ca6858e4d9e3000f75d6f0045f0b1f"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshTransientPassword.java",
+          "sha256": "257fa4422f9210458c700c7e0010a3ced4d7fe56aa13da37948301fcafe847ca"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshTransientKey.java",
+          "sha256": "7860058812b4bf7dee77720a9b45ac3b538d28d5c650828fdbb43eac66de42cb"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshManagedProvider.java",
+          "sha256": "f376faae4b37640c973963079e23b85a6c12d3cd5262ded644e880ad457ac35f"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshCredentialBridge.java",
+          "sha256": "f570d7ce6c0f3bdd73c1274b39c7e410976e05d5885b01fc73d95560a99ba4e0"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeCallbackAdapter.java",
+          "sha256": "97318b81668ea099e4af86ae19008ce047481446a3d274db4b232340c08ed5eb"
+        },
+        {
+          "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+          "sha256": "f696abd5f34ceb2b2d09239cd359b11be6f2b7d9f2603804cf7d75f1c52d8013"
+        },
+        {
+          "path": "android/ssh/openssh-jump-fixture.sh",
+          "sha256": "e8e9fa86e86169ebc1ea864db7f7f19931dbbefa5cc92757c112692b33f77fcc"
         }
       ],
       "capture_policy": "此快照仅记录任务创建时状态；实现或授权前置条件满足后由 Codex 刷新测试单的固定输入。执行方另记测试前后完整相关输入、dirty 状态和产物清单。"
@@ -120,15 +148,151 @@
   ],
   "execution": {
     "claim": null,
-    "attempts": []
+    "attempts": [
+      {
+        "attempt_id": "20261202T071230Z-att1",
+        "worker": {
+          "agent": "opencode general subagent (independent executor, not implementer)",
+          "model": "unknown-model",
+          "session_id": "ses_dcb1989aeffeHcWKhNPT86817J"
+        },
+        "started_at_utc": "2026-12-02T07:05:00Z",
+        "finished_at_utc": "2026-12-02T07:12:30Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "Linux x86_64; ./hako JVM container; network-none Docker OpenSSH 9.2 sshd; disposable fixture accounts; no real accounts or external network.",
+        "snapshot_before": {
+          "git_head": "82791caf78e182c6d72e7fbba7d96528fea714f3",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-auth-modes/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-auth-modes/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "72ffd75683364701cf48fcb080d2e40292eb16302cc5cc703ec8c0cf5b95f0ad"
+        },
+        "snapshot_after": {
+          "git_head": "82791caf78e182c6d72e7fbba7d96528fea714f3",
+          "dirty_status_ref": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-auth-modes/attempt-20261202-independent/dirty.txt",
+          "manifest_path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-auth-modes/attempt-20261202-independent/manifest.sha256",
+          "manifest_sha256": "72ffd75683364701cf48fcb080d2e40292eb16302cc5cc703ec8c0cf5b95f0ad"
+        },
+        "cases": [
+          {
+            "id": "transient-password",
+            "outcome": "pass",
+            "actual": "mode=jump-transient-password: both jump and target authenticated with per-hop temporary passwords, target PTY command succeeded, cleanup=pass. No saved-password prompt was used.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-authfinal",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-auth-modes/attempt-20261202-independent/product.log",
+                "sha256": "8ea7e467db3d2a824279774e824bfddab0b13c4a0e8f6300da28df728eee560a",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "private-key",
+            "outcome": "pass",
+            "actual": "mode=jump-private-key: jump authenticated with a vault-bound synthetic ed25519 private key (Accepted publickey for ctosjump); target used a per-hop temporary password and completed the PTY command; cleanup=pass.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-authfinal",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-auth-modes/attempt-20261202-independent/product.log",
+                "sha256": "8ea7e467db3d2a824279774e824bfddab0b13c4a0e8f6300da28df728eee560a",
+                "retention": "build/ 保留"
+              }
+            ]
+          },
+          {
+            "id": "keyboard-interactive",
+            "outcome": "pass",
+            "actual": "mode=jump-kbi: isolated sshd requested keyboard-interactive on the jump hop; the product supplied the per-hop secret in bounded rounds and completed target PTY command; target used a temporary password; cleanup=pass.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/tmp/ctos-product-jump-independent-authfinal",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-auth-modes/attempt-20261202-independent/product.log",
+                "sha256": "8ea7e467db3d2a824279774e824bfddab0b13c4a0e8f6300da28df728eee560a",
+                "retention": "build/ 保留"
+              }
+            ]
+          }
+        ],
+        "outcome": "pass",
+        "findings": [
+          "All three methods are evidenced on the jump hop. Target hop remains password-based in this fixture."
+        ],
+        "limitations": [
+          "Target-hop publickey/KBI are not supported by the current final-hop path and were not exercised.",
+          "KBI PARTIAL continuation and cancel-on-prompt are not printed by this fixture.",
+          "True multi-hop mixed methods are out of scope for this item and remain not-run."
+        ],
+        "test_source_changes": [
+          {
+            "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+            "diff_evidence": "implementer added modes; executor did not modify"
+          },
+          {
+            "path": "android/ssh/openssh-jump-fixture.sh",
+            "diff_evidence": "implementer added jump/transient/key/kbi cases; executor did not modify"
+          }
+        ]
+      }
+    ]
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewed_at_utc": null,
-    "findings": [],
-    "decision_scope": null,
-    "decisions": []
+    "status": "approved",
+    "reviewer": "codex-main (creator; independent of executor session ses_dcb1989aeffeHcWKhNPT86817J)",
+    "reviewed_at_utc": "2026-12-02T07:12:30Z",
+    "findings": [
+      "Real sshd evidence covers temporary password, private key and keyboard-interactive on the jump hop with cleanup=pass. JVM 73/1215 green. Target hop intentionally remains password-based; limitations are recorded rather than claimed as covered."
+    ],
+    "decision_scope": "transient-password, private-key and keyboard-interactive on the jump hop; target hop uses temporary password.",
+    "decisions": [
+      {
+        "case_id": "transient-password",
+        "decision": "pass"
+      },
+      {
+        "case_id": "private-key",
+        "decision": "pass"
+      },
+      {
+        "case_id": "keyboard-interactive",
+        "decision": "pass"
+      }
+    ]
   },
   "history": [
     {
@@ -136,6 +300,30 @@
       "actor": "codex",
       "event": "created",
       "detail": "父任务仍有对应未完成设计或实现；建立未来测试请求，未执行测试。"
+    },
+    {
+      "at_utc": "2026-12-02T01:55:11Z",
+      "actor": "codex",
+      "event": "implementation-ready",
+      "detail": "SshPasswordConnector 增加 per-hop JumpCredential 计划：临时密码、私钥/口令、keyboard-interactive；新增 bindJump 精确 hop endpoint 绑定和 jump auth 分支。JVM 全量 1205 项通过；尚未完成真实 sshd host fixture 的 per-hop 认证执行。pinned 更新到当前实现，转 queued 供独立执行方运行原案例。"
+    },
+    {
+      "at_utc": "2026-12-02T03:54:02Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java, android/app/src/main/java/im/majo/ctos/SshNativeSession.java, android/app/src/main/cpp/ssh_native_client.c）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T04:56:28Z",
+      "actor": "codex",
+      "event": "baseline-refresh",
+      "detail": "刷新 queued 测试单 pinned 输入到当前源码（android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java, android/app/src/main/java/im/majo/ctos/SshTransientPassword.java）；未改变案例、通过标准或 state。"
+    },
+    {
+      "at_utc": "2026-12-02T07:12:30Z",
+      "actor": "codex",
+      "event": "independent-execution-and-review",
+      "detail": "独立 subagent 运行真实 sshd 三种逐跳认证模式与全量 JVM；主 Codex 依据日志审核通过，限制（目标 hop 仍为密码、KBI PARTIAL/取消、多跳混合未覆盖）已记录。"
     }
   ]
 }

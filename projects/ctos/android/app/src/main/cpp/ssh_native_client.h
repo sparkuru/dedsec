@@ -291,6 +291,10 @@ int ctos_ssh_native_client_userauth_service_ready(
 
 int ctos_ssh_native_client_configure_no_pty(struct ctos_ssh_native_client *);
 int ctos_ssh_native_client_begin_shell(struct ctos_ssh_native_client *, unsigned int, unsigned int);
+int ctos_ssh_native_client_begin_forward(struct ctos_ssh_native_client *, const char *, uint32_t);
+int ctos_ssh_native_client_begin_remote_forward(struct ctos_ssh_native_client *, const char *,
+    uint32_t, uint32_t *);
+int ctos_ssh_native_client_remote_forward_status(struct ctos_ssh_native_client *, uint32_t *);
 int ctos_ssh_native_client_shell_status(const struct ctos_ssh_native_client *,
     struct ctos_ssh_native_shell_status *);
 int ctos_ssh_native_client_shell_write(struct ctos_ssh_native_client *,
@@ -380,6 +384,8 @@ int ctos_ssh_native_client_test_abandoned_effect_frame(struct ctos_ssh_native_cl
 int ctos_ssh_native_client_test_before_java_secret_copy(void (*)(void *), void *);
 int ctos_ssh_native_client_test_before_native_secret_copy(void (*)(void *), void *);
 int ctos_ssh_native_client_test_before_password_packet(void (*)(void *), void *);
+int ctos_ssh_native_client_test_after_native_secret_admission(void (*)(void *), void *);
+int ctos_ssh_native_client_test_after_password_admission(void (*)(void *), void *);
 int ctos_ssh_native_client_test_before_jump_send(void (*)(void *), void *);
 int ctos_ssh_native_client_test_last_password_wiped(void);
 int ctos_ssh_native_client_test_before_promotion_release(struct ctos_ssh_native_client *,

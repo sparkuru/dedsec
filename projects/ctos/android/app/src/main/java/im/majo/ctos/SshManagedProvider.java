@@ -73,11 +73,43 @@ final class SshManagedProvider {
         if (role == null || selection == null || selection.role != role
                 || selection.kind != SshCredentialBridge.Kind.PASSWORD
                 || selection.automaticDiscovery || selection.continueKeyboardInteractive
-                || credentialBridge.hasTransientPassword() || credentialBridge.hasTransientKey()
+                || credentialBridge.hasTransientKey()
                 || !ownsNativeCandidateProvider(provider) || !credentialBridge.sharesVault(provider)) return false;
         SshSavedPassword saved = new SshSavedPassword(new SshPasswordProfile(
                 role.host, role.port, selection.username));
-        return saved.target.equals(role.targetIdentity) && saved.entryId.equals(selection.entryId);
+        if (saved.target.equals(role.targetIdentity) && saved.entryId.equals(selection.entryId)) return true;
+        return credentialBridge.transientPasswordBound(role, selection);
+    }
+
+    boolean usesTransientPassword(SshRoleContext role, SshAuthenticationSelection selection,
+            SshManagedKnownHostsProvider provider) throws VaultException {
+        if (role == null || selection == null || selection.role != role
+                || selection.kind != SshCredentialBridge.Kind.PASSWORD
+                || selection.automaticDiscovery || selection.continueKeyboardInteractive
+                || credentialBridge.hasTransientKey()
+                || !ownsNativeCandidateProvider(provider) || !credentialBridge.sharesVault(provider)) return false;
+        return credentialBridge.transientPasswordBound(role, selection);
+    }
+
+    boolean usesPrivateKey(SshRoleContext role, SshAuthenticationSelection selection,
+            SshManagedKnownHostsProvider provider) throws VaultException {
+        if (role == null || selection == null || selection.role != role
+                || selection.kind != SshCredentialBridge.Kind.PRIVATE_KEY
+                || selection.automaticDiscovery || selection.continueKeyboardInteractive
+                || credentialBridge.hasTransientPassword()
+                || !ownsNativeCandidateProvider(provider) || !credentialBridge.sharesVault(provider)) return false;
+        if (credentialBridge.hasTransientKey()) return credentialBridge.transientKeyBound(role, selection);
+        return role.targetIdentity.startsWith(SshConnectionMaterial.KEY_TARGET_PREFIX)
+                && selection.path != null && !selection.path.isEmpty()
+                && selection.keyIdentity != null && !selection.keyIdentity.isEmpty();
+    }
+
+    boolean usesKeyboardInteractive(SshRoleContext role, SshAuthenticationSelection selection,
+            SshManagedKnownHostsProvider provider) throws VaultException {
+        return role != null && selection != null && selection.role == role
+                && selection.kind == SshCredentialBridge.Kind.KEYBOARD_INTERACTIVE
+                && !selection.automaticDiscovery && !selection.continueKeyboardInteractive
+                && credentialBridge.sharesVault(provider) && ownsNativeCandidateProvider(provider);
     }
 
     /** Returns one exact NEW-host proposal; the adapter closes it after review. */

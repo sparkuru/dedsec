@@ -1,5 +1,27 @@
 # ctOS 信息入口
 
+2026-12-02：SSH 独立执行与审核收尾：17 张测试单全部 approved／0 queued／0 blocked。真实 sshd 已验证 LocalForward／DynamicForward(SOCKS5)／RemoteForward、ProxyJump 临时密码／私钥／KBI、真实三跳路由和跳板首次信任写入＋重连；JVM 73 套／1215 项、host JNI 93 模式及真实转发 fixture 均通过。仍开放：跳板凭据的产品 UI 来源、target-hop NEW/CHANGED、三类转发的配置驱动产品接线、设备 Service／真实服务器与完整父验收。[审核](verification.md#20261202-ssh-stop-cancel-approval)／[转发](verification.md#20261202-ssh-tcp-forward-parser)。
+
+2026-12-02：SSH ProxyJump 连接器增加逐跳临时密码／私钥／KBI、精确 hop/target 绑定、多跳 role/child/relay 与逐跳首次信任审批/写入；真实 sshd 单跳三方法、三跳和 jump-hop 首次信任重连通过。产品配置列表仍限一跳；UI 凭据来源与 target-hop 首次信任未接入。[实现与边界](verification.md#20261202-ssh-proxyjump-per-hop-auth)。
+
+2026-12-02：SSH 测试单随对应实现与独立执行转 approved，最终无 queued／blocked；Codex 自身运行不冒充独立 attempt。[状态](verification.md#20261202-ssh-stop-cancel-approval)。
+
+2026-12-02：SSH root/child selected credential copy 增加准入后测试屏障；host JNI mode 133／134 证明 STOP 前已准入、STOP 后安全失败且无 peer 密码请求；`native-stop-inflight` 随后经独立执行 approved。[证据与范围](verification.md#20261202-ssh-root-child-after-admission)。
+
+2026-11-30：jump CHANNEL_OPEN 增加准入后测试屏障，证明已准入发送先于 STOP、随后新效果被拒；host JNI mode 132 通过。[证据与范围](verification.md#20261130-ssh-jump-send-inflight)。
+
+2026-11-30：真实 `SshPasswordConnector.close()` 的合成 TCP 故障注入已执行：首次关闭保留 `tcp`、内部 STOP 且不伪装用户取消，第二次关闭重试成功；JVM 全量 70 套／1204 项通过。[实现与边界](verification.md#20261130-ssh-connector-close-synthetic)。
+
+2026-11-30：SSH role／registry 关闭增加粘性未确认与保留顺序；已确认的 native release 不在重试中重复，registry 只在角色关闭成功后移除。JVM 全量 70 套／1203 项、宿主 JNI 与指定板 7＋1 项通过。[实现与边界](verification.md#20261130-ssh-role-registry-close-receipt)。
+
+2026-11-30：SSH 文件视图 checked `-1` 改为显式未开始：lease 保持 active/token，`VaultSession` 保留可重试失效，下一次同 owner `lock()` 可重试；宿主 JNI 与 JVM 全量通过。[实现与边界](verification.md#20261130-ssh-lease-checked-retry)。
+
+2026-11-30：SSH 将资源契约明确可重试的关闭失败与未知失败分开；terminal 仅续接绑定本 port 的“未开始”或“可重试”回执，粘性未知仍保留 owner。JVM 全量 70 套／1201 项、宿主 Java／JNI 合成链及指定板 7＋1 项通过。[实现与边界](verification.md#20261130-ssh-retryable-close-receipt)。
+
+2026-11-30：SSH 分离工厂内部 STOP 与外部 Stop／屏锁／service 原因；内部关闭先发生时后续外部原因仍可见，内部取消不再伪装为用户取消。JVM 29＋34＋149 项及指定板 6＋1 项通过。[实现与边界](verification.md#20261130-ssh-internal-external-stop-order)。
+
+2026-11-30：SSH 工厂内部 STOP 后的关闭增加精确“未开始”回执，terminal 仅对绑定本 port 的该结果有界续接，普通未知仍保留 owner；局部 JVM 34＋149 项及指定板隔离 4＋1 项通过。[实现、设备结果与边界](verification.md#20261130-ssh-factory-close-not-started)／[工厂恢复研究](ssh-factory-close-recovery.md)。
+
 2026-11-30：独立审核了 [OpenCode SSH／公共秘密库测试报告](20261130T032707Z-opencode-test-report.md)。全量 JVM 70 套／1206 项的最终结果及 host JNI runner 的 97 个默认 mode／124 个隔离场景和退出码可核对；JNI 的运行时测试源码与保存的补丁、副本均不一致，具体新增断言和四个单独场景的完整通过证据不足。真实 owner Stop 预算尝试受夹具失败阻塞，根因尚未确定。中间失败、完整范围与后续恢复条件见[独立审核](verification.md#20261130-opencode-independent-review)。
 
 2026-11-30：测试交接仅针对 Codex 发起的测试；其他 agent 可按授权直接测试自己的工作，接受具体 Codex 测试单时按该单参与。[适用范围与并发边界](agent-test-handoff.md)。
