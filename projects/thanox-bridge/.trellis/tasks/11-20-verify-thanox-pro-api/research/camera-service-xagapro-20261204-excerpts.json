@@ -1,0 +1,111 @@
+{
+  "target_sha256": "54fa28a6c0f11268ed0e6eea704cddf23c89140bf41fc666abe4142a9c05ac6b",
+  "provider": "Ghidra 12.1.4 through REA; source exposed to the analyst",
+  "limitations": [
+    "Only selected-output hashes and locators are retained; neither the hashes nor the locators establish runtime behavior.",
+    "Addresses are provider selectors, not runtime process addresses.",
+    "The stored digest identifies each full raw provider response; the full responses were stored temporarily under /tmp.",
+    "Selected excerpt text is omitted from the repository because the exact device build and its redistribution terms are not established; hashes and locators identify temporary tool output."
+  ],
+  "functions": [
+    {
+      "selector": "0x1c0a20",
+      "rea_evidence_id": "9469c641f40d6aaedfea",
+      "full_response_sha256": "b0af2d181e91261ae0302d14a49e37ea05887d8af437737e7c52aaf243ed3fde",
+      "fragments": [
+        {
+          "anchor": "connectDeviceImpl(",
+          "selected_text_sha256": "0bb66e9e2a06ab54ece37c25af6111df0e0acfc148c7e2332f94dfa4a9e91b0b",
+          "selected_text_bytes": 440,
+          "window_before": 250,
+          "window_after": 450
+        }
+      ]
+    },
+    {
+      "selector": "0x1e9450",
+      "rea_evidence_id": "28c356f0e5b34ed4269b",
+      "full_response_sha256": "97d908ad2381afb07aa976ec47bbbf8e2285731f9969d82538120b07bcec6b81",
+      "fragments": [
+        {
+          "anchor": "SYSTEM_CAMERA permissions",
+          "selected_text_sha256": "7ae10f773848b5d6f8ed41ef51f6aa9495ff4b5530112f3f5e5903d4a7c23a1d",
+          "selected_text_bytes": 3050,
+          "window_before": 1450,
+          "window_after": 1600
+        },
+        {
+          "anchor": "connectHelper<android::hardware::camera2",
+          "selected_text_sha256": "af982af84f7540710481422fd93111ee5b28fc5df7e09175f8728a5d61055a9b",
+          "selected_text_bytes": 800,
+          "window_before": 250,
+          "window_after": 550
+        }
+      ]
+    },
+    {
+      "selector": "0x1eb4b0",
+      "rea_evidence_id": "536459e87f8ead49d2d3",
+      "full_response_sha256": "b6289f027e2204c6612246746cb19509267e6d1f67be4402192deafd049031aa",
+      "fragments": [
+        {
+          "anchor": "validateConnectLocked(",
+          "selected_text_sha256": "90058e686e8d0bad941bf2ea4bb934f545daac0992869c17eb3f7cf6842f7fe7",
+          "selected_text_bytes": 1300,
+          "window_before": 400,
+          "window_after": 900
+        },
+        {
+          "anchor": "makeClient(",
+          "selected_text_sha256": "0488545e1ba8877278ecfae019034845240d256fd0d97535f6d1c6edc67e2733",
+          "selected_text_bytes": 1400,
+          "window_before": 400,
+          "window_after": 1000
+        },
+        {
+          "anchor": "Could not initialize client from HAL",
+          "selected_text_sha256": "a4c73d0b268c1930247afe305378809d948ed1a696a365d135555f5d1dd9629a",
+          "selected_text_bytes": 1900,
+          "window_before": 400,
+          "window_after": 1500
+        },
+        {
+          "anchor": "No permission to open camera",
+          "selected_text_sha256": "09d6f391440e2a33121d00dbf26d9905a1ba105e92ba41bd3ee9cfc883876861",
+          "selected_text_bytes": 1450,
+          "window_before": 500,
+          "window_after": 950
+        }
+      ]
+    },
+    {
+      "selector": "0x1edab0",
+      "rea_evidence_id": "31fd7eec00b7c7464472",
+      "full_response_sha256": "a26934aac72ea223f2c461207d42a09e34ac1ea6e409e7109fad89ef7de12d18",
+      "fragments": [
+        {
+          "anchor": "validateClientPermissionsLocked(",
+          "selected_text_sha256": "a8670e431a2c84075bfd8095676a76937dd9fcd75c65862172b556297399254f",
+          "selected_text_bytes": 1150,
+          "window_before": 450,
+          "window_after": 700
+        }
+      ]
+    },
+    {
+      "selector": "0x1f6810",
+      "rea_evidence_id": "a07b26c469c02aaaaf6d",
+      "full_response_sha256": "f90064d4cce38ca5f9ec35b1dacee29975a7e1d9b9d775d729b99f64fcfd1637",
+      "fragments": [
+        {
+          "anchor": "Permission Denial: can",
+          "selected_text_sha256": "e1857a18726491e6251c6f85178aa22514afb72e400102b8cc21142e41ee1044",
+          "selected_text_bytes": 3700,
+          "window_before": 600,
+          "window_after": 3100
+        }
+      ]
+    }
+  ],
+  "selection_method": "UTF-8 hash of the source text around the first anchor match; windows count Unicode characters. Native pseudocode search starts at character 450; DEX listings start at character 0."
+}

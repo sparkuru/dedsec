@@ -112,3 +112,6 @@
 {"file": "android/app/src/main/kotlin/im/majo/thanox_bridge/ProfileStorageChannel.kt", "reason": "Cross-application configuration implementation and verification"}
 {"file": "android/app/src/main/kotlin/im/majo/thanox_bridge/MainActivity.kt", "reason": "Cross-application configuration implementation and verification"}
 {"file": "android/app/src/test/kotlin/im/majo/thanox_bridge/ProfilePersistenceStateTest.kt", "reason": "Process-scoped profile persistence uncertainty regression"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/camera-service-xagapro-20261204.md", "reason": "Resumed camera-service investigation and independent review"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/camera-service-xagapro-20261204-excerpts.json", "reason": "Device-specific camera-service evidence locators and hashes"}
+{"file": ".trellis/tasks/11-20-verify-thanox-pro-api/research/camera-framework-xagapro-20261204-excerpts.json", "reason": "Device framework DEX exception path evidence"}

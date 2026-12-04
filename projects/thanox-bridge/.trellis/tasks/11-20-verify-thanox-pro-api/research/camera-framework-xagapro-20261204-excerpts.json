@@ -1,0 +1,110 @@
+{
+  "framework_jar_sha256": "ce78177cd40edc6a630cc068ba316f270b8a682a03ec09037e586666e24761c5",
+  "tool": "Android SDK build-tools 35.0.0 dexdump",
+  "limitations": [
+    "Only selected-output hashes and locators are retained; neither the hashes nor the locators establish runtime behavior.",
+    "Instruction offsets are DEX file and code-unit positions, not runtime addresses.",
+    "Selected excerpt text is omitted from the repository because the exact device build and its redistribution terms are not established; hashes and locators identify temporary tool output."
+  ],
+  "listings": [
+    {
+      "class": "android.hardware.camera2.CameraManager",
+      "dex_sha256": "692128df9cbacc6f20af3cc4635fe18a5a281ec82fd6be3b89a49129bec4ffbd",
+      "listing_sha256": "57c23415275218ead3493e148909c667d67e5faefbde0f5ce1eaf98f28feae9e",
+      "fragments": [
+        {
+          "anchor": "4c9cf2:",
+          "selected_text_sha256": "de50dc0509f21ae15deae3444e4a6c111efea84209fec13827d78450549cb265",
+          "selected_text_bytes": 1400,
+          "window_before": 600,
+          "window_after": 800
+        },
+        {
+          "anchor": "4c9d20:",
+          "selected_text_sha256": "1e5ddaae00843040c5764836ad00027b8b893fc7b45f847c98e554e474bde24e",
+          "selected_text_bytes": 1600,
+          "window_before": 400,
+          "window_after": 1200
+        },
+        {
+          "anchor": "4c9e7c:",
+          "selected_text_sha256": "3bbaa3b86692de600f6ba14c1b2eedc917e952dcf7ceb95a1c9b82d9808f3158",
+          "selected_text_bytes": 1000,
+          "window_before": 500,
+          "window_after": 500
+        },
+        {
+          "anchor": "4c9f3c:",
+          "selected_text_sha256": "97d08dc0b60fcf5b6786374250fe3f845add247231008ea0e93a0438b84a2fd2",
+          "selected_text_bytes": 1000,
+          "window_before": 500,
+          "window_after": 500
+        },
+        {
+          "anchor": "4c9fb0:",
+          "selected_text_sha256": "ffa341c4ed0b649e9aaabf48bec79fd9865a7321371a6990759002f7ad992675",
+          "selected_text_bytes": 1750,
+          "window_before": 750,
+          "window_after": 1000
+        },
+        {
+          "anchor": "4ca00e:",
+          "selected_text_sha256": "0588c4bbc5d0554ee0cac6967989b9a2a28d1080d42338c0cccb3c2f02b74809",
+          "selected_text_bytes": 600,
+          "window_before": 100,
+          "window_after": 500
+        }
+      ]
+    },
+    {
+      "class": "android.hardware.camera2.utils.ExceptionUtils",
+      "dex_sha256": "56ceaccfb53ceadc4d50e7f984ea9219a96eacd43442993898c659a894721ab6",
+      "listing_sha256": "6b0658fff541d90780c2548e24b525ceb72e519970944449a9d91688ed9af844",
+      "fragments": [
+        {
+          "anchor": "17bc20:",
+          "selected_text_sha256": "fffb426464bcfef266df28a86dffd51e3d9111cabad072cde7d0b1725cac5ee6",
+          "selected_text_bytes": 1100,
+          "window_before": 500,
+          "window_after": 600
+        },
+        {
+          "anchor": "17bc62:",
+          "selected_text_sha256": "d7ecdcfa6eeeb8205f1de42f8f49ffea8682e322297e46377cb7179856b798fe",
+          "selected_text_bytes": 1200,
+          "window_before": 150,
+          "window_after": 1050
+        },
+        {
+          "anchor": "17bc8c:",
+          "selected_text_sha256": "f288d2542ab601bb78910319e8c7c6203142fb5d22b2c05b9a129bad0bca81db",
+          "selected_text_bytes": 400,
+          "window_before": 100,
+          "window_after": 300
+        }
+      ]
+    }
+  ],
+  "packed_switch": {
+    "payload_file_offset": "0x17bc8c",
+    "ident": 256,
+    "count": 9,
+    "first_key": 1,
+    "case_1_relative_code_units": 31,
+    "switch_code_unit": "0x0002",
+    "case_1_target_code_unit": "0x0021",
+    "targets_relative_code_units": [
+      31,
+      21,
+      21,
+      18,
+      3,
+      15,
+      12,
+      9,
+      5
+    ],
+    "payload_sha256": "1e956f5d40f309580be47b0b5cd7a1b5e123e2236c57188a2b6689112aa45775"
+  },
+  "selection_method": "UTF-8 hash of the source text around the first anchor match; windows count Unicode characters. Native pseudocode search starts at character 450; DEX listings start at character 0."
+}
