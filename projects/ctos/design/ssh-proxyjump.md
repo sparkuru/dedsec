@@ -10,7 +10,7 @@
 
 跳板私钥选择是实现中的显式用户覆盖：可用私钥列表来自当前受管库，但未按该跳 `IdentityFile`／`IdentitiesOnly` 重新证明；它不等同于配置指定了这把密钥。自动目标认证在跳板路线中依赖已保存目标密码或带已保存口令的私钥，不能依赖运行中的新密码提示。target-hop NEW/CHANGED、KBI PARTIAL／取消、循环／超限的产品级覆盖和真实设备仍分别开放。[本轮验证](verification.md#20261204-ssh-proxyjump-product-ui)。
 
-同日对 target-hop NEW 做了写入边界实验：在现有 host-evidence 回调内允许目标 child 的已审阅 NEW 写入，写入会成功并推进 vault epoch，但写入后旧的 child 视图/回调已不能完成 native KEX 确认，连接只能落到 `VAULT_COMMIT_UNCERTAIN`；因此该实验已撤销，产品继续拒绝 target-hop NEW/CHANGED。下一步必须把现有仅测试的 signed/post-KEX provisional 里程碑提升为生产路径，在 native step 返回后执行受保护写入、确认和清理/重连，而不是在 KEX 前写库。[实验记录](verification.md#20261204-ssh-target-new-boundary)。
+同日对 target-hop NEW 做了写入边界实验：在现有 host-evidence 回调内允许目标 child 的已审阅 NEW 写入，写入会成功并推进 vault epoch，但写入后旧的 child 视图/回调已不能完成 native KEX 确认，连接只能落到 `VAULT_COMMIT_UNCERTAIN`；因此该实验已撤销，产品继续拒绝 target-hop NEW/CHANGED。下一步必须把现有仅测试的 signed/post-KEX provisional 里程碑提升为生产路径，在 native step 返回后执行受保护写入、确认和清理/重连，而不是在 KEX 前写库。[实验记录](verification.md#20261204-ssh-target-new-boundary)；[post-KEX 设计与测试门槛](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-target-new-post-kex-20261204.md)。
 
 ## 2026-11-30 测试审核后的开放项
 
