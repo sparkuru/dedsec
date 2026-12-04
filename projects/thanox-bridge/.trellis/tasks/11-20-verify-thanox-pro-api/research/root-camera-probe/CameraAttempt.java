@@ -9,9 +9,11 @@ import android.os.HandlerThread;
 
 import org.json.JSONObject;
 
+import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 /** A bounded open/close only. It never creates a capture session. */
@@ -21,6 +23,7 @@ final class CameraAttempt {
     }
 
     private static final long TIMEOUT_SECONDS = 12;
+    private static final AtomicBoolean DIAGNOSTIC_IN_FLIGHT = new AtomicBoolean();
     private final Object lock = new Object();
     private final CountDownLatch settledLatch = new CountDownLatch(1);
     private final HandlerThread callbackThread = new HandlerThread("CameraProbeCallback");
@@ -36,6 +39,8 @@ final class CameraAttempt {
     private boolean openInvoked;
     private String callException = "none";
     private String callExceptionDetail = "none";
+    private Integer serviceSpecificCauseCode;
+    private String serviceSpecificMessageMarker = "not_available";
     private boolean openedCallback;
     private boolean closedCallback;
     private boolean terminalCallback;
@@ -99,6 +104,7 @@ final class CameraAttempt {
     }
 
     private void open(Handler handler) {
+        SecurityException diagnosticError = null;
         try {
             CameraManager manager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
             if (manager == null) {
@@ -166,6 +172,7 @@ final class CameraAttempt {
             }, handler);
         } catch (SecurityException error) {
             finishException("security_exception", error.getClass().getName());
+            diagnosticError = error;
         } catch (CameraAccessException error) {
             finishException("camera_access_exception", "reason=" + error.getReason());
         } catch (Throwable error) {
@@ -176,6 +183,7 @@ final class CameraAttempt {
                 maybeSettleLocked();
             }
         }
+        if (diagnosticError != null) startDiagnostic(diagnosticError);
     }
 
     private void close(CameraDevice device) {
@@ -212,6 +220,65 @@ final class CameraAttempt {
         }
     }
 
+    private void startDiagnostic(SecurityException error) {
+        if (!DIAGNOSTIC_IN_FLIGHT.compareAndSet(false, true)) return;
+        try {
+            WeakReference<CameraAttempt> reference = new WeakReference<>(this);
+            Thread diagnostic = newDiagnosticThread(reference, error);
+            diagnostic.setDaemon(true);
+            diagnostic.start();
+        } catch (Throwable ignored) {
+            DIAGNOSTIC_IN_FLIGHT.set(false);
+        }
+    }
+
+    private static Thread newDiagnosticThread(WeakReference<CameraAttempt> reference,
+            SecurityException error) {
+        return new Thread(() -> collectDiagnostic(reference, error), "CameraProbeDiagnostic");
+    }
+
+    private static void collectDiagnostic(WeakReference<CameraAttempt> reference,
+            SecurityException error) {
+        try {
+            Integer causeCode = null;
+            String marker = "not_available";
+            try {
+                Throwable cause = error.getCause();
+                if (cause != null && cause.getClass().getName()
+                        .equals("android.os.ServiceSpecificException")) {
+                    Class<?> serviceException = Class.forName("android.os.ServiceSpecificException");
+                    if (cause.getClass() == serviceException) {
+                        causeCode = serviceException.getField("errorCode").getInt(cause);
+                        marker = messageMarker(cause.getMessage());
+                    }
+                }
+            } catch (Throwable ignored) {
+                causeCode = null;
+                marker = "not_available";
+            }
+            CameraAttempt attempt = reference.get();
+            if (attempt != null) {
+                synchronized (attempt.lock) {
+                    attempt.serviceSpecificCauseCode = causeCode;
+                    attempt.serviceSpecificMessageMarker = marker;
+                }
+            }
+        } finally {
+            DIAGNOSTIC_IN_FLIGHT.set(false);
+        }
+    }
+
+    private static String messageMarker(String message) {
+        if (message == null) return "not_available";
+        if (message.length() > 1024) return "message_too_long";
+        if (message.contains("cannot open camera")
+                && message.contains("without camera permission")) return "validation_text";
+        if (message.contains("No permission to open camera")) return "initialization_text";
+        if (message.contains("Cannot change the priority of a client")
+                && message.contains("without SYSTEM_CAMERA permissions")) return "priority_text";
+        return "other";
+    }
+
     private void maybeSettleLocked() {
         if (settled || !openCallReturned || !terminalCallback) return;
         settled = true;
@@ -240,6 +307,9 @@ final class CameraAttempt {
         result.put("open_call_returned", openCallReturned);
         result.put("call_exception", callException);
         result.put("call_exception_detail", callExceptionDetail);
+        result.put("service_specific_cause_code",
+                serviceSpecificCauseCode == null ? JSONObject.NULL : serviceSpecificCauseCode);
+        result.put("service_specific_message_marker", serviceSpecificMessageMarker);
         result.put("on_opened", openedCallback);
         result.put("on_closed", closedCallback);
         result.put("request_settled", settled);

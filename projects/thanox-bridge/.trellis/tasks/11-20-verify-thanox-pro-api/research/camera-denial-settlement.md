@@ -9,7 +9,7 @@
 ### Relevant local files and contracts
 
 - `design.md` specifies an opt-in, open/close-only identity comparison; no frames or capture session. A foreground Activity can make a shared UID active without making a separately launched process an ActivityManager-owned foreground process. It requires independent state readback, restoration and explicit inconclusive outcomes.
-- `research/root-camera-probe/CameraAttempt.java` conservatively marks admission immediately before calling `openCamera`, closes supplied devices and waits for `onClosed`. Its settlement logic requires both the returned call and a terminal callback after admission. The `SecurityException` record stores only the exception class, not origin or service error code.
+- At the time of this source review, `research/root-camera-probe/CameraAttempt.java` conservatively marked admission immediately before calling `openCamera`, closed supplied devices and waited for `onClosed`. Its settlement logic required both the returned call and a terminal callback after admission. Its `SecurityException` record then stored only the exception class, not origin or service error code; later optional diagnostics remain non-authoritative and are specified in `.trellis/spec/trellis-plus/root-identity-tests.md`.
 - `research/root-camera-probe/README.md` and `.trellis/spec/trellis-plus/root-identity-tests.md` require an exception after admission without closure to remain unconfirmed, preserving late-callback handling. Elapsed time or local process exit alone is not remote-cancellation evidence. `research/root-camera-platform-research.md` explains Binder caller, permission, UID state and OEM limits.
 
 ### AOSP Android 15 synchronous paths

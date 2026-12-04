@@ -1,6 +1,7 @@
 package org.json;
 
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Map;
 
 public final class JSONObject {
@@ -15,5 +16,9 @@ public final class JSONObject {
     public Object get(String name) {
         if (!values.containsKey(name)) throw new IllegalArgumentException("missing " + name);
         return values.get(name);
+    }
+
+    public Iterator<String> keys() {
+        return values.keySet().iterator();
     }
 }

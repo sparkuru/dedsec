@@ -103,6 +103,10 @@ outcome, including an exception. An absent flag is unknown. The flag alone does
 not establish global camera state, another process's status, or settlement of
 an attempt that started.
 
+Each camera snapshot also includes `service_specific_cause_code` and `service_specific_message_marker`. For a caught `SecurityException`, the optional diagnostic checks only an exact direct `android.os.ServiceSpecificException` cause, and reports its integer code plus a fixed text marker without reporting the raw message. Marker values are `not_available`, `message_too_long`, `validation_text`, `initialization_text`, `priority_text`, and `other`. These are untrusted text hints: they do not prove which Binder call or service branch ran, whether any request returned, or whether resources were released. Reflection may be blocked by Android's hidden-API policy; the fixture must not bypass that policy.
+
+Diagnostic extraction starts after the camera worker's original return/settlement handling and runs in one daemon slot per `CameraAttempt` class loader. A blocked getter can occupy that slot until it returns; it does not hold the attempt lock while inspecting the exception. The extractor keeps a weak reference to the attempt during inspection, but the exception itself or a later lock wait can still retain objects. Each result is a snapshot: if extraction is pending, skipped, fails, or finishes after the snapshot, the fields may remain null/`not_available` and no extra result is emitted just for diagnostics. Do not infer from those defaults that a service-specific cause was absent.
+
 Compare both arms under granted and denied fixture CAMERA states, using
 independent Android grant, flag and AppOps reads for every step. Run the
 granted-state arms first. Before attempting an actual denied open, establish a
@@ -159,8 +163,12 @@ exceptions after entry with no callback, a callback before an exception, and
 late error/open callbacks. It covers preflight blocked across timeout or wait
 interruption and an admitted call that completes late. It also checks the
 PID/UID matching needed before accepting an ActivityManager importance value.
-It does not simulate a device,
-Android Binder, camera hardware, app lifecycle or a real service hang.
+The diagnostics checks include direct versus nested causes, fixed markers and
+message redaction, blocked or failing getters, slot contention and release, and
+unchanged settlement and callback behavior. A JVM stand-in does not establish
+whether reflective field access is allowed by an actual Android device. It
+does not simulate Android Binder, camera hardware, app lifecycle or a real
+service hang.
 
 ```sh
 HAKO_NETWORK=none ./hako sh -c '
