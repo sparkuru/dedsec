@@ -513,3 +513,39 @@ Partial investigation: built reviewed camera fixtures, observed a real foregroun
 ### Next Steps
 
 - When an authorized device is free, rebuild and run the Root camera and denied-state arms; keep the feature unsupported until identity scope is evidenced.
+
+
+## Session 15: Harden root camera fixture offline
+<!-- trellis-session: v=2 fp=58e72e1db8298c28 -->
+
+**Date**: 2026-12-04
+**Task**: Harden root camera fixture offline
+**Branch**: `antitrust`
+
+### Summary
+
+Partial continuation: researched Android 15 denial settlement and hardened the disposable Root camera fixture while both devices remained in use.
+
+### Main Changes
+
+- Recorded why a permission denial does not identify the service-side client and teardown path; denied live opens remain deferred without device-specific settlement evidence.
+- Distinguished Root bootstrap failure from an entered camera attempt, and stopped new admission after a timeout or interrupted-wait decision while preserving late handling for admitted calls.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `dd13ac8` | Harden root camera probe request diagnostics |
+
+### Testing
+
+- [OK] Offline Android 35 fixture and canary build, independent agent review, RootCameraProbeMainTest and CameraAttemptTest passed; no updated fixture ran on a device.
+- [OK] Verified distinct disposable APK signers and matching fixture APK/Root JAR dex; recorded artifact hashes and removed the obsolete local stage.
+
+### Status
+
+**In progress** — the granted Root comparison and denied-state device experiments remain pending.
+
+### Next Steps
+
+- When the phone is free, freshly validate the fixture identity and granted-state Root comparison with independent state reads and cleanup; defer denied live opens until a defensible device-specific settlement and cleanup method exists.
