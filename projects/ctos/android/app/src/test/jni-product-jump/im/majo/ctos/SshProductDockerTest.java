@@ -87,6 +87,53 @@ public final class SshProductDockerTest {
                 catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
                 return;
             }
+            if ("jump-changed".equals(mode)) {
+                int order = hostReviews++;
+                require(order == 0 && ticket.hop == 1 && ticket.changed
+                                && ADDRESS.equals(ticket.host) && ticket.port == TARGET_PORT,
+                        "wrong changed target host-key endpoint: order=" + order + " hop=" + ticket.hop
+                                + " host=" + ticket.host + " port=" + ticket.port);
+                Thread worker = new Thread(() -> {
+                    try { require(connector.decide(ticket.id, ticket.binding, true),
+                            "changed target host-key approval was rejected"); }
+                    catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
+                }, "fixture-target-changed-approval-" + order);
+                worker.setDaemon(true);
+                workers.add(worker);
+                worker.start();
+                return;
+            }
+            if ("jump-unknown".equals(mode)) {
+                int order = hostReviews++;
+                require(order == 0 && ticket.hop == 1 && !ticket.changed
+                                && ADDRESS.equals(ticket.host) && ticket.port == TARGET_PORT,
+                        "wrong rejected target host-key endpoint: order=" + order + " hop=" + ticket.hop
+                                + " host=" + ticket.host + " port=" + ticket.port);
+                Thread worker = new Thread(() -> {
+                    try { connector.decide(ticket.id, ticket.binding, false); }
+                    catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
+                }, "fixture-target-host-rejection-" + order);
+                worker.setDaemon(true);
+                workers.add(worker);
+                worker.start();
+                return;
+            }
+            if ("jump-target-first-trust".equals(mode)) {
+                int order = hostReviews++;
+                require(order == 0 && ticket.hop == 1 && !ticket.changed
+                                && ADDRESS.equals(ticket.host) && ticket.port == TARGET_PORT,
+                        "wrong target host-key review endpoint: order=" + order + " hop=" + ticket.hop
+                                + " host=" + ticket.host + " port=" + ticket.port);
+                Thread worker = new Thread(() -> {
+                    try { require(connector.decide(ticket.id, ticket.binding, true),
+                            "target host-key approval was rejected"); }
+                    catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
+                }, "fixture-target-host-approval-" + order);
+                worker.setDaemon(true);
+                workers.add(worker);
+                worker.start();
+                return;
+            }
             if ("jump-first-trust".equals(mode)) {
                 int order = hostReviews++;
                 require(order == 0 && ticket.hop == 0 && !ticket.changed
@@ -209,7 +256,9 @@ public final class SshProductDockerTest {
                         + "\n Port 22223\n User ctosother\n UserKnownHostsFile ~/.ssh/known_hosts\n" : "")
                 + "Host target\n HostName " + ADDRESS + "\n Port " + TARGET_PORT + "\n User " + TARGET_USER
                 + "\n UserKnownHostsFile ~/.ssh/known_hosts\n"
-                + ("jump-unknown".equals(mode) ? " StrictHostKeyChecking ask\n" : " StrictHostKeyChecking yes\n")
+                + ("jump-unknown".equals(mode) || "jump-target-first-trust".equals(mode)
+                        || "jump-changed".equals(mode)
+                        ? " StrictHostKeyChecking ask\n" : " StrictHostKeyChecking yes\n")
                 + ("gate".equals(mode) ? " ProxyJump jump\n"
                         : "direct-none".equals(mode) ? " ProxyJump none\n"
                         : "multi-jump".equals(mode) ? " ProxyJump jump,other\n"
@@ -220,7 +269,7 @@ public final class SshProductDockerTest {
                 : "[" + ADDRESS + "]:" + JUMP_PORT + " " + jumpKey + "\n")
                 + ("multi-jump".equals(mode)
                         ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + otherKey + "\n" : "")
-                + ("jump-unknown".equals(mode) ? ""
+                + ("jump-unknown".equals(mode) || "jump-target-first-trust".equals(mode) ? ""
                         : "[" + ADDRESS + "]:" + TARGET_PORT + " " + targetKey + "\n"))
                 .getBytes(StandardCharsets.US_ASCII);
         Path clientKey = Path.of(jumpKeyPath).resolveSibling("jump_client");
@@ -296,7 +345,8 @@ public final class SshProductDockerTest {
             key = VaultEnvelope.derive(VAULT_PASSWORD, salt);
             plain = manifest.encode();
             return new Store(VaultEnvelope.encrypt(UUID.randomUUID(), 7, salt, key, plain).encode(),
-                    "jump-first-trust".equals(mode) || "jump-save-password".equals(mode));
+                    "jump-first-trust".equals(mode) || "jump-save-password".equals(mode)
+                            || "jump-target-first-trust".equals(mode) || "jump-changed".equals(mode));
         } finally {
             VaultCodec.wipe(configBytes); VaultCodec.wipe(hosts); VaultCodec.wipe(salt);
             VaultCodec.wipe(key); VaultCodec.wipe(plain);
@@ -478,9 +528,11 @@ public final class SshProductDockerTest {
         boolean kbi = "jump-kbi".equals(mode);
         boolean firstTrust = "jump-first-trust".equals(mode);
         boolean saveJumpPassword = "jump-save-password".equals(mode);
+        boolean targetFirstTrust = "jump-target-first-trust".equals(mode);
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
                         || cancel || multi || localForward || dynamicForward || remoteForward
-                        || transientPassword || privateKey || kbi || firstTrust || saveJumpPassword,
+                        || transientPassword || privateKey || kbi || firstTrust || saveJumpPassword
+                        || targetFirstTrust,
                 "unsupported fixture mode");
         Store store = encryptedStore(mode, jumpSecret, targetSecret, jumpKey, trustedTargetKey);
         AppSecrets vault = new AppSecrets(store, SystemClock::elapsedRealtime);
@@ -497,7 +549,7 @@ public final class SshProductDockerTest {
             long deadline = SystemClock.elapsedRealtime() + 55_000;
             String binding = selectionBinding(vault, deadline, directNone);
             if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
-                    || firstTrust || saveJumpPassword)
+                    || firstTrust || saveJumpPassword || targetFirstTrust)
                 verifyJumpTargetConfig(vault, deadline);
             events = new Events(mode);
             events.keyboardSecret = jumpSecret;
@@ -506,7 +558,8 @@ public final class SshProductDockerTest {
             nativeDescriptors();
             descriptors = nativeDescriptors();
             if (gate || multi || jump || changed || unknown || unknownRoot || cancel
-                    || transientPassword || privateKey || kbi || firstTrust || saveJumpPassword) {
+                    || transientPassword || privateKey || kbi || firstTrust || saveJumpPassword
+                    || targetFirstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
                 events.connector = connector;
                 connector.useServerDrivenAuthentication();
@@ -586,6 +639,32 @@ public final class SshProductDockerTest {
                     reconnectEvents.requirePrompts(2, false);
                     chain = SshNativeSession.terminalChain(reconnect);
                     runCommand(reconnect, chain, deadline, true);
+                } else if (targetFirstTrust) {
+                    require(rejected != null && "SSH_JUMP_TRUST_SAVED".equals(rejected.code),
+                            "target first trust did not stop with a saved receipt: "
+                                    + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
+                    events.awaitWorkers();
+                    require(events.hostReviews == 1 && store.commits >= 1,
+                            "target first trust did not review and persist the target host");
+                    events.requirePrompts(1, false);
+                    connector.close();
+                    vault.session.foreground(true);
+                    vault.unlock(VAULT_PASSWORD, () -> { });
+                    unlocked = true;
+                    String reconnectBinding = configBinding(vault, deadline, "target");
+                    Events reconnectEvents = new Events("jump");
+                    connector = new SshPasswordConnector(vault, null, "target", reconnectBinding, "",
+                            deadline, () -> { }, reconnectEvents);
+                    reconnectEvents.connector = connector;
+                    connector.useServerDrivenAuthentication();
+                    SshNativeSession reconnect = connector.create(() -> false);
+                    require(reconnect != null, "target first-trust reconnect did not establish");
+                    reconnectEvents.awaitWorkers();
+                    require(reconnectEvents.hostReviews == 0,
+                            "target first-trust reconnect requested another host review");
+                    reconnectEvents.requirePrompts(2, false);
+                    chain = SshNativeSession.terminalChain(reconnect);
+                    runCommand(reconnect, chain, deadline, true);
                 } else if (multi) {
                     require(rejected == null && target != null, "multi-hop connection was not established: "
                             + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
@@ -602,12 +681,42 @@ public final class SshProductDockerTest {
                                     + (rejected == null ? "null" : rejected.code));
                     require(events.passwordPrompts == 0 && HostLinux.socketCount() == 1,
                             "untrusted jump requested a password or used an unexpected socket");
-                } else if (changed || unknown) {
-                    require(rejected != null && "SSH_JUMP_HOST_TRUST_REQUIRED".equals(rejected.code),
-                            "untrusted target did not report its host-trust failure");
+                } else if (changed) {
+                    require(rejected != null && "SSH_JUMP_TRUST_SAVED".equals(rejected.code),
+                            "changed target did not stop with a saved receipt: "
+                                    + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
+                    events.awaitWorkers();
+                    require(events.hostReviews == 1 && store.commits >= 1,
+                            "changed target did not review and persist the target host");
                     events.requirePrompts(1, false);
-                    requireTrustEvidence(connector, targetKey, changed
-                            ? SshHostKeyAuthority.Classification.CHANGED : SshHostKeyAuthority.Classification.NEW);
+                    connector.close();
+                    vault.session.foreground(true);
+                    vault.unlock(VAULT_PASSWORD, () -> { });
+                    unlocked = true;
+                    String reconnectBinding = configBinding(vault, deadline, "target");
+                    Events reconnectEvents = new Events("jump");
+                    connector = new SshPasswordConnector(vault, null, "target", reconnectBinding, "",
+                            deadline, () -> { }, reconnectEvents);
+                    reconnectEvents.connector = connector;
+                    connector.useServerDrivenAuthentication();
+                    SshNativeSession reconnect = connector.create(() -> false);
+                    require(reconnect != null, "changed target reconnect did not establish");
+                    reconnectEvents.awaitWorkers();
+                    require(reconnectEvents.hostReviews == 0,
+                            "changed target reconnect requested another host review");
+                    reconnectEvents.requirePrompts(2, false);
+                    chain = SshNativeSession.terminalChain(reconnect);
+                    runCommand(reconnect, chain, deadline, true);
+                } else if (unknown) {
+                    require(rejected != null, "untrusted target did not report a host-trust failure");
+                    require(java.util.Set.of("SSH_JUMP_HOST_TRUST_REQUIRED", "SSH_HOSTKEY_DENIED",
+                                    "SSH_HOST_KEY_REVIEW", "SSH_HOST_KEY_REVIEW_CANCELLED",
+                                    "SSH_CALLBACK_CANCELLED", "SSH_SESSION_CANCELLED").contains(rejected.code),
+                            "rejected target NEW reported an unexpected code: " + rejected.code);
+                    require(events.hostReviews == 1 && store.commits == 0,
+                            "rejected target NEW did not stop before a trust write");
+                    events.requirePrompts(1, false);
+                    requireTrustEvidence(connector, targetKey, SshHostKeyAuthority.Classification.NEW);
                     require(HostLinux.socketCount() == 1, "untrusted target did not use the jump connection");
                 } else if (cancel) {
                     require(rejected != null && "SSH_CANCELLED".equals(rejected.code),
@@ -727,7 +836,8 @@ public final class SshProductDockerTest {
                 require(HostLinux.socketCount() == 1 && events.passwordPrompts == 0,
                         "unexpected direct socket or prompt count");
             }
-            if (!"jump-first-trust".equals(mode) && !"jump-save-password".equals(mode))
+            if (!"jump-first-trust".equals(mode) && !"jump-save-password".equals(mode)
+                    && !"jump-target-first-trust".equals(mode) && !"jump-changed".equals(mode))
                 require(store.commits == 0, "unexpected vault write");
         } finally {
             try {
@@ -742,7 +852,8 @@ public final class SshProductDockerTest {
                 // The first-trust flow unlocks a second time after closing the first
                 // connector; the final close owns that session, so reopen is covered
                 // by the successful fresh reconnect instead.
-                if (unlocked && !"jump-first-trust".equals(mode))
+                if (unlocked && !"jump-first-trust".equals(mode)
+                        && !"jump-target-first-trust".equals(mode) && !"jump-changed".equals(mode))
                     verifyViewReopens(vault, SystemClock.elapsedRealtime() + 20_000);
             } finally {
                 vault.session.lock();
@@ -751,13 +862,14 @@ public final class SshProductDockerTest {
         }
         System.out.println("PRODUCT_DOCKER mode=" + mode + " outcome="
                 + (gate ? "jump-gate-rejected-before-socket" : multi ? "multi-jump-target-pty-command"
-                        : changed ? "changed-before-target-auth" : unknown ? "unknown-before-target-auth"
+                        : changed ? "changed-target-first-trust-saved-reconnect" : unknown ? "unknown-before-target-auth"
                         : unknownRoot ? "unknown-jump-before-auth"
                         : cancel ? "target-prompt-cancelled"
                         : transientPassword ? "jump-transient-password-target-pty-command"
                         : privateKey ? "jump-private-key-target-pty-command"
                         : kbi ? "jump-kbi-target-pty-command"
                         : firstTrust ? "jump-first-trust-reconnect-target-pty"
+                        : targetFirstTrust ? "jump-target-first-trust-saved-reconnect-target-pty"
                         : saveJumpPassword ? "jump-save-password-reconnect-target-pty"
                         : localForward ? "local-forward-direct-tcpip-banner"
                         : dynamicForward ? "dynamic-forward-socks-banner"

@@ -18,7 +18,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-profiles.log" "$FIXTURE_DIR/product-gate.log" "$FIXTURE_DIR/product-direct.log" \
 			"$FIXTURE_DIR/product-direct-none.log" "$FIXTURE_DIR/product-multi-jump.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
-			"$FIXTURE_DIR/product-jump-save-password.log" \
+			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-transient-password.log" "$FIXTURE_DIR/product-jump-private-key.log" \
 			"$FIXTURE_DIR/product-jump-kbi.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
@@ -443,6 +443,19 @@ main() {
 			cat "$FIXTURE_DIR/product-jump-first-trust.log"
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-target-first-trust; then
+				cat "$FIXTURE_DIR/product-jump-target-first-trust.log" >&2 || true
+				die 'jump-target-first-trust Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-target-first-trust outcome=jump-target-first-trust-saved-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-target-first-trust.log" || die 'target first-trust reconnect result missing'
+			cat "$FIXTURE_DIR/product-jump-target-first-trust.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'target first-trust jump password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'target first-trust reconnect target password was not accepted'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			if ! run_product_jump_case jump-save-password; then
 				cat "$FIXTURE_DIR/product-jump-save-password.log" >&2 || true
 				die 'jump-save-password Java fixture failed'
@@ -509,17 +522,16 @@ main() {
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			run_product_jump_case jump-changed
-			grep -Fxq 'PRODUCT_DOCKER mode=jump-changed outcome=changed-before-target-auth cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
-				"$FIXTURE_DIR/product-jump-changed.log" || die 'changed target rejection result missing'
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-changed outcome=changed-target-first-trust-saved-reconnect cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-changed.log" || die 'changed target save/reconnect result missing'
 			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
 				die 'changed target case did not authenticate the jump'
 			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'ctype direct-tcpip' ||
 				die 'changed target case did not open direct-tcpip'
-			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Remote protocol version' ||
-				die 'changed target case did not reach the target SSH server'
-			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -Eq 'userauth-request|Accepted |Starting session'; then
-				die 'changed target case reached target authentication or a session'
-			fi
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'changed target reconnect did not authenticate the target'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'changed target reconnect did not start a shell'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			run_product_jump_case jump-unknown

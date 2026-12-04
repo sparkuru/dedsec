@@ -1,6 +1,6 @@
 # SSH 终端与 App 公共用户认证
 
-2026-12-04 当前进度：ProxyJump 产品闭环已接入配置多跳列表和逐跳凭据 UI（已保存密码、临时密码、私钥／一次性或已保存口令、KBI），临时跳板密码可显式保存并复用；目标凭据沿用原表单并由桥接层追加为严格计划。真实 sshd fixture `multi=pass`、`jump-save-password`、JVM 73 套／1218 项、Flutter 513 项及 analyze 通过。target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、三类转发的配置驱动接线、Android Service／真实服务器与完整父验收仍开放，父任务保持 `in_progress`。[验证](../../../design/verification.md#20261204-ssh-jump-password-save)。
+2026-12-04 当前进度：ProxyJump 产品闭环已接入配置多跳列表、逐跳凭据 UI（已保存密码、临时密码、私钥／一次性或已保存口令、KBI）、临时跳板密码保存，以及 target-hop NEW/CHANGED 的“审阅保存→停止→重连”。真实 sshd fixture `multi=pass`、`jump-save-password`、target 保存后重连、JVM 73 套／1218 项、Flutter 513 项及 analyze 通过。仍开放：target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、三类转发配置驱动接线、Android Service／真实服务器与完整父验收；父任务保持 `in_progress`。[target 验证](../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
 
 2026-12-02 当前进度：17 张 SSH 测试单全部 approved、0 queued／0 blocked。ProxyJump 连接器已通过真实 sshd 的单跳临时密码／私钥／KBI、真实三跳路由及 jump-hop 首次信任写入＋重连；LocalForward／DynamicForward(SOCKS5)／RemoteForward 数据通路也已通过真实 fixture。产品侧仍缺跳板凭据 UI 来源、target-hop NEW/CHANGED、三类转发的配置驱动接线；Android Service／真实服务器与完整父验收开放，父任务保持 `in_progress`。[审核与证据](../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
 

@@ -38,12 +38,12 @@
     "latest_progress": {
       "date": "2026-12-04",
       "status": "in_progress",
-      "scope": "ProxyJump 产品闭环：配置列表暴露完整多跳路线，连接表单按旅行顺序采集逐跳已保存密码、临时密码、私钥（含已保存口令）或键盘交互，临时跳板密码可显式保存；通过严格桥接计划交给原连接器。",
-      "validation": "JVM 73 套/1218 项、Flutter analyze、Flutter 513 项及真实 sshd host-product-jump fixture 全部通过；`PRODUCT_PROFILES multi=pass`、`jump-save-password` 保存/重连、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。",
+      "scope": "ProxyJump 产品闭环：多跳列表、逐跳凭据 UI、临时跳板密码保存，以及 target-hop NEW/CHANGED 审阅保存→停止→重连。",
+      "validation": "JVM 73 套/1218 项、Flutter analyze、Flutter 513 项及真实 sshd fixture 全部通过；`PRODUCT_PROFILES multi=pass`、`jump-save-password`、target NEW/CHANGED 保存后重连、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。",
       "test_report_review": "本轮为功能实现与主代理本地/夹具验证，不是独立测试交接；未运行设备安装、真实账号/服务器或人工观感验收。",
-      "remaining": "target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL/取消、转发配置驱动产品接线、Android Service/真实服务器与完整父验收仍开放。target-hop NEW 的 KEX 前写入实验已撤销，需生产化 post-KEX provisional 里程碑。",
+      "remaining": "target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL/取消、转发配置驱动产品接线、Android Service/真实服务器与完整父验收仍开放；target-hop 写入与祖先撤销的原子排序未完全统一。",
       "implementation": ".trellis/tasks/10-08-ssh-terminal/implement.md",
-      "verification": "design/verification.md#20261204-ssh-jump-password-save",
+      "verification": "design/verification.md#20261204-ssh-target-trust-save-reconnect",
       "test_handoff": "test/codex-wont-do/"
     },
     "proxyjump_product_ui_increment": {
@@ -58,11 +58,11 @@
     },
     "target_hop_new_boundary": {
       "date": "2026-12-04",
-      "status": "experiment_reverted_gate_closed",
-      "result": "KEX 前 target-child NEW 写入可持久化，但旧 child 视图/回调无法完成 native 确认，最终为 VAULT_COMMIT_UNCERTAIN。",
+      "status": "superseded_by_save_then_stop",
+      "result": "现由“确认持久化即停止并重连”实现 target-hop NEW/CHANGED；写入与祖先撤销的原子排序仍是限制。",
       "next": "生产化 signed/post-KEX provisional 里程碑后再实现受保护写入、确认与清理/重连。",
-      "verification": "design/verification.md#20261204-ssh-target-new-boundary",
-      "product_change_retained": false
+      "verification": "design/verification.md#20261204-ssh-target-trust-save-reconnect",
+      "product_change_retained": true
     },
     "latest_ux_feedback": {
       "date": "2026-11-13",
@@ -1514,6 +1514,16 @@
       "account_authorized": false,
       "commit_authorized": false,
       "remaining": "私钥口令/KBI 保存、真实设备与服务器验证。"
+    },
+    "target_hop_trust_save_increment": {
+      "date": "2026-12-04",
+      "status": "implemented_local_and_fixture_verified",
+      "scope": "目标 hop NEW 在 host evidence 审阅后写入；CHANGED 在签名 KEX 后写入；仅确认持久化后返回 SSH_JUMP_TRUST_SAVED 并停止，要求新连接。",
+      "verification": "design/verification.md#20261204-ssh-target-trust-save-reconnect",
+      "device_authorized": false,
+      "account_authorized": false,
+      "commit_authorized": false,
+      "remaining": "中间跳板 NEW/CHANGED、写入与祖先撤销的原子排序、真实设备与服务器。"
     }
   }
 }

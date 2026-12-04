@@ -9,8 +9,9 @@
 - [x] 临时跳板密码支持逐跳“保存此跳密码”：`jumps` 行可带 `save`；连接器在打开视图前按实际 endpoint 保存、更新 epoch/revision 与配置绑定，再重新解析路线；真实 sshd `jump-save-password` 完成保存→关闭→重连复用。[验证](../../../design/verification.md#20261204-ssh-jump-password-save)。
 - [x] `flutter analyze` 无问题、Flutter **513 项**、JVM **73 套／1218 项**通过。
 - [x] 真实 sshd fixture `bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-replay-20261204h` 退出 0：`PRODUCT_PROFILES ... multi=pass`、`jump-save-password`、全部 product 模式 `cleanup=pass`、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[验证](../../../design/verification.md#20261204-ssh-jump-password-save)。
-- [ ] target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、转发配置驱动产品接线、Android 设备／真实账号服务器与完整父验收仍开放。
-- [ ] target-hop NEW 的 KEX 前写入实验已撤销：写入后旧 child 视图/回调无法完成 native 确认，只得到 `VAULT_COMMIT_UNCERTAIN`；下一步需生产化 post-KEX provisional 里程碑。[边界](../../../design/verification.md#20261204-ssh-target-new-boundary)。
+- [x] target-hop NEW/CHANGED 支持“审阅保存 → 停止 → 重连”：NEW 在 host evidence 写入，CHANGED 在签名 KEX 后写入；仅确认持久化后返回 `SSH_JUMP_TRUST_SAVED`，不继续目标认证；真实 sshd 未知/变化目标保存后重连目标 PTY，用户拒绝不写入。[验证](../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
+- [ ] target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、转发配置驱动产品接线、Android 设备／真实账号服务器与完整父验收仍开放。
+- [x] target-hop NEW 的 KEX 前写入实验记录已更新：现由“确认持久化即停止并重连”收敛；写入与祖先撤销的原子排序仍记录为限制。[验证](../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
 
 ## 2026-12-02 接续：三种 TCP 转发数据路径（已完成，真实 fixture 通过）
 

@@ -404,6 +404,8 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         private volatile int phase = UNWRITTEN;
         private int kind;
         private boolean childPrepared;
+        private boolean stopAfterNew;
+        private boolean stopAfterChanged;
 
         TrustCommitState() {
             ledger = new Ledger();
@@ -571,8 +573,26 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
             if (cancellation.getAsBoolean()) throw new VaultException("SSH_CANCELLED", "SSH connection ended");
         }
 
-        @Override public void persisted() { markWritten(CHANGED); ledger.writeAccepted.run(); }
-        @Override public void newPersisted() { markWritten(NEW); ledger.writeAccepted.run(); }
+        @Override public void persisted() {
+            markWritten(CHANGED);
+            ledger.writeAccepted.run();
+            if (stopAfterChanged) {
+                try { confirm(CHANGED); }
+                catch (VaultException ignored) { /* leave PENDING: cancellation wins uncertainty */ }
+            }
+        }
+        @Override public void newPersisted() {
+            markWritten(NEW);
+            ledger.writeAccepted.run();
+            if (stopAfterNew) {
+                try { confirm(NEW); }
+                catch (VaultException ignored) { /* leave PENDING: cancellation wins uncertainty */ }
+            }
+        }
+        synchronized void stopAfterNew() { stopAfterNew = true; }
+        synchronized void stopAfterChanged() { stopAfterChanged = true; }
+        synchronized boolean newConfirmed() { return phase == CONFIRMED && kind == NEW; }
+        synchronized boolean changedConfirmed() { return phase == CONFIRMED && kind == CHANGED; }
         @Override public void proofPublished() throws VaultException { confirm(CHANGED); }
         @Override public void newProofPublished() throws VaultException { confirm(NEW); }
 
@@ -779,6 +799,9 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                     return createJumpConnection(route);
                 }
                 catch (VaultException failure) {
+                    if (jumpTargetTrustConfirmed())
+                        throw new VaultException("SSH_JUMP_TRUST_SAVED",
+                                "The target host key was saved; reconnect to continue");
                     throw jumpTrustDiagnostic(failure, () -> cancelled.get() || this.hostCancelled.getAsBoolean(),
                             trustCommit::publicationUncertain,
                             () -> checkJumpDiagnosticLive(jumpTransportActive, clock, transportDeadline, this::check),
@@ -1179,6 +1202,12 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         return failure;
     }
 
+    private boolean jumpTargetTrustConfirmed() {
+        if (jumpHops == null || jumpHops.isEmpty()) return false;
+        JumpHop target = jumpHops.get(jumpHops.size() - 1);
+        return target.commit != null && (target.commit.newConfirmed() || target.commit.changedConfirmed());
+    }
+
     private boolean reportableJumpTrustRefusal() {
         if (jumpHops == null) return false;
         for (JumpHop hop : jumpHops) {
@@ -1238,7 +1267,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                             parent.issued, hop.issued, sharedView, view);
                     hop.commit = parent.commit.forNextHop(hop.issued, view, admission);
                 }
-                prepareJumpCallback(hop, parent != null);
+                prepareJumpCallback(hop, parent != null, index + 1 == hops.size());
                 check();
                 if (parent == null) {
                     SshSocketOwnership socket = tcp.connect(hop.profile, transportDeadline, this::check);
@@ -1270,6 +1299,9 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 hop.callback.confirmNewNativeCompletion();
                 if (trustCommit.publicationUncertain())
                     throw new VaultException("VAULT_COMMIT_UNCERTAIN", "The host trust result was not confirmed");
+                if (index + 1 == hops.size() && (hop.commit.newConfirmed() || hop.commit.changedConfirmed()))
+                    throw new VaultException("SSH_JUMP_TRUST_SAVED",
+                            "The target host key was saved; reconnect to continue");
                 checkTransport();
                 jumpTransportActive = false;
                 check(); hop.session.beginUserauthService();
@@ -1386,9 +1418,9 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         if (clock.now() >= deadline) throw new VaultException("SSH_TIMED_OUT", "The SSH connection timed out");
     }
 
-    private void prepareJumpCallback(JumpHop hop, boolean child) throws VaultException {
-        // A fresh child trust source is not yet authorized to publish new or changed
-        // host keys.  The whole chain therefore accepts only previously known keys.
+    private void prepareJumpCallback(JumpHop hop, boolean child, boolean target) throws VaultException {
+        // The target child may persist a reviewed NEW key and then stop; the
+        // connection is not continued after a trust write on the stale view.
         hop.mailbox = new SshHostKeyReviewMailbox(hop.issued.role, clock, () -> {
             check();
             hop.issued.role.requireActive(clock);
@@ -1422,10 +1454,10 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
             checkTransport();
             hop.approvedChanged = review;
         });
-        SshVaultAdapter trusted = new SshVaultAdapter(vault, (connection, target) -> {
+        SshVaultAdapter trusted = new SshVaultAdapter(vault, (connection, targetIdentity) -> {
             check();
             if (hop.approved == null || !hop.issued.role.connectionId.equals(connection)
-                    || !hop.issued.role.targetIdentity.equals(target)) throw denied();
+                    || !hop.issued.role.targetIdentity.equals(targetIdentity)) throw denied();
         }, proposal -> requireApprovedProposal(hop, proposal), proposal -> { throw denied(); },
                 (review, proposal) -> {
             checkTransport();
@@ -1482,6 +1514,11 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 (b, r, proof, kind) -> { throw denied(); });
         hop.callback = SshNativeCallbackAdapter.bind(hop.issued, registry, authority, clock, provider, hop.handoff,
                 hop.commit.cancellation);
+        if (child && target) {
+            hop.callback.allowChildTrust();
+            hop.commit.stopAfterNew();
+            hop.commit.stopAfterChanged();
+        }
         hop.selection = selection;
         hop.callback.selectAuthentication(hop.selection);
     }

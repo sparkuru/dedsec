@@ -502,6 +502,7 @@ final class SshNativeCallbackAdapter implements AutoCloseable {
     private SshHostKeyAuthority.Evidence childTrustEvidence;
     private SshNativeSession.JumpChildOwner childEffectOwner;
     private boolean childTrustOpened;
+    private boolean childTrustWritable;
 
     private SshNativeCallbackAdapter(SshNativeRoleBootstrap.Issued issued,
             SshRoleRegistry registry, SshHostKeyAuthority hostAuthority,
@@ -1615,10 +1616,35 @@ final class SshNativeCallbackAdapter implements AutoCloseable {
         }
     }
 
+    /** Mark exactly one target-hop child callback as eligible for reviewed NEW/CHANGED writes. */
+    void allowChildTrust() throws VaultException {
+        synchronized (stateLock) {
+            if (role.hop <= 0 || childTrustWritable || childTrustSource != null || childTrustOpened
+                    || childEffectOwner != null || inCallback || nativeSessionOpening || nativeSessionOwned
+                    || cancelled || closing || closed)
+                throw new VaultException("SSH_JUMP_EFFECT_GUARD",
+                        "The target host trust path cannot be enabled");
+            childTrustWritable = true;
+        }
+    }
+
+    private void requireChildTargetTrustWrite() throws VaultException {
+        synchronized (stateLock) {
+            if (childTrustSource == null) return;
+            if (!childTrustWritable || childEffectOwner == null
+                    || !childTrustOpened || !nativeSessionOwned || cancelled || closing || closed)
+                throw new VaultException("SSH_JUMP_EFFECT_GUARD",
+                        "The target host trust path is unavailable");
+        }
+    }
+
     private void requireChildHostClassification(SshHostKeyAuthority.Evidence evidence) throws VaultException {
-        if (evidence != null && (evidence.classification == SshHostKeyAuthority.Classification.NEW
-                || evidence.classification == SshHostKeyAuthority.Classification.CHANGED))
-            requireChildEffectGuard();
+        if (evidence == null || evidence.classification == SshHostKeyAuthority.Classification.KNOWN) return;
+        if (childTrustWritable) {
+            requireChildTargetTrustWrite();
+            return;
+        }
+        requireChildEffectGuard();
     }
 
     /** Called only after native observed the signed KEX and inbound NEWKEYS. */
@@ -1641,7 +1667,7 @@ final class SshNativeCallbackAdapter implements AutoCloseable {
                 requireChildTrustEvidence(sourceEvidence);
             }
             if (changed != null) {
-                requireChildEffectGuard();
+                requireChildTargetTrustWrite();
                 if (proof != null || changed.review == null || changed.proposal == null
                         || changed.authorization != null || candidateHandoff == null || managedProvider == null
                         || !managedProvider.ownsNativeCandidateProvider(candidateHandoff.provider()))

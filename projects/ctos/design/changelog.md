@@ -6,8 +6,8 @@
 - `SshPasswordConnectBridge` 只对配置连接接受严格 `jumps` 计划；逐行校验字段、秘密长度／编码、密钥标识与保存口令互斥，最多八跳，并在失败时擦除本地副本。逐跳凭据保存被拒绝。
 - `JumpCredential` 增加已保存密码与已保存私钥口令；跳板材料在 retire／close 擦除。[验证](verification.md#20261204-ssh-proxyjump-product-ui)。
 - 跳板临时密码支持显式“保存此跳密码”：连接器在打开视图前按逐跳 endpoint 保存并重新解析路线；真实 sshd 已验证保存后关闭并重新连接使用已保存密码。[验证](verification.md#20261204-ssh-jump-password-save)。
-- target-hop NEW 的 KEX 前写入实验已撤销：写入后旧 child 视图/回调无法完成 native 确认，只能得到 `VAULT_COMMIT_UNCERTAIN`；产品继续拒绝 target-hop NEW/CHANGED，下一步需生产化 post-KEX provisional 里程碑。[边界](verification.md#20261204-ssh-target-new-boundary)。
-- target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、真实设备与服务器仍未完成。
+- target-hop NEW/CHANGED 支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”：仅确认持久化后报告保存成功；真实 sshd 已验证未知/变化目标保存后重连目标 PTY，用户拒绝时不写入；写入与祖先撤销的原子排序仍记录为限制。[验证](verification.md#20261204-ssh-target-trust-save-reconnect)。
+- target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、真实设备与服务器仍未完成。
 
 ## 2026-12-02 SSH：独立执行与审核收尾
 

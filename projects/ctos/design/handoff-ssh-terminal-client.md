@@ -7,7 +7,8 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 - **状态**：配置列表开放完整多跳路线；连接表单按旅行顺序为每个跳板提供“已保存密码／临时密码／私钥（一次性或已保存口令）／键盘交互”。目标认证仍用原表单，桥接层追加目标凭据形成严格计划。临时跳板密码可显式“保存此跳密码”，连接器在打开视图前保存并重新解析路线；私钥口令/KBI 暂不保存。
 - **实现**：`SshProfilesBridge` 主机行增加有序 `jumps` 端点；`SshPasswordConnectBridge` 只对配置连接接受 `jumps`，逐行校验字段、秘密长度／编码、密钥标识、保存口令互斥与可选 `save`，最多八跳并擦除本地副本；`JumpCredential` 增加已保存密码、已保存私钥口令与密码保存标记，跳板材料在 retire／close 擦除。
 - **证据**：`flutter analyze` 无问题；Flutter **513 项**、JVM **73 套／1218 项**通过；真实 sshd fixture `host-product-jump-test.sh --output /tmp/ctos-product-jump-replay-20261204h` 退出 0，`PRODUCT_PROFILES ... multi=pass`、`jump-save-password` 保存/重连、全部 product 模式 `cleanup=pass`、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[保存验证](verification.md#20261204-ssh-jump-password-save)。
-- **仍开放**：target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、三类转发产品接线、Android 设备／真实账号服务器与完整父验收。不要把该增量当作完整 ProxyJump 验收。
+- **target-hop 信任**：未知/变化目标可审阅保存主机密钥，保存成功后停止当前连接并要求重连；已确认持久化才报告成功，未确认仍是 `VAULT_COMMIT_UNCERTAIN`。[验证](verification.md#20261204-ssh-target-trust-save-reconnect)。
+- **仍开放**：私钥口令/KBI 保存、KBI PARTIAL／取消、三类转发产品接线、Android 设备／真实账号服务器与完整父验收。不要把该增量当作完整 ProxyJump 验收。
 
 ## 接管摘要：2026-12-02 独立执行与审核收尾
 

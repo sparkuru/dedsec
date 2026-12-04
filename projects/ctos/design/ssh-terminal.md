@@ -2,7 +2,7 @@
 
 ## 2026-12-02 收尾状态
 
-17 张 SSH 测试单全部 approved、0 queued／0 blocked；LocalForward／DynamicForward(SOCKS5)／RemoteForward、ProxyJump 三方法／真实三跳／jump-hop 首次信任、终端与 native STOP 场景均由独立执行覆盖。以下 11-30 待办保留为历史检查点；仍开放的是产品接线、target-hop 信任、设备／真实服务器与完整父验收，而不是已批准测试单的状态。[审核](verification.md#20261202-ssh-stop-cancel-approval)。
+17 张 SSH 测试单全部 approved、0 queued／0 blocked；LocalForward／DynamicForward(SOCKS5)／RemoteForward、ProxyJump 三方法／真实三跳／jump-hop 首次信任、终端与 native STOP 场景均由独立执行覆盖。target-hop NEW/CHANGED 已实现审阅保存→停止→重连；仍开放的是私钥口令/KBI 保存、KBI PARTIAL／取消、转发产品接线、target-hop 写入的原子排序、设备／真实服务器与完整父验收。[审核](verification.md#20261202-ssh-stop-cancel-approval)。
 
 ## 2026-11-30 测试审核后的终端待办
 

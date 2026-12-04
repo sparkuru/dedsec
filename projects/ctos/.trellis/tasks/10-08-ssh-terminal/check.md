@@ -3,10 +3,10 @@
 ## 2026-12-04 ProxyJump 产品多跳与逐跳凭据 UI
 
 - 代码检查：配置行只新增有序端点元数据，不包含秘密或连接能力；`jumps` 仅允许配置连接，逐行字段/类型/长度/UTF-8/NUL/密钥标识/保存口令互斥均拒绝非法输入；临时密码行的可选 `save` 只接受布尔值；失败与移交后擦除本地秘密副本；目标表单保存开关仍被拒绝。
-- 连接器检查：临时跳板密码在打开受管视图前保存，更新 epoch/revision 与配置绑定并重新解析路线，避免保存后旧视图阻止 shell；`SAVED_PASSWORD` 与已保存私钥口令复用原 saved-account 校验；解析后的口令与逐跳密码/口令在 retire／close 擦除；target-hop NEW/CHANGED 拒绝逻辑未放宽。
-- 测试：`flutter analyze` 无问题；Flutter **513 项**通过；JVM **73 套／1218 项**通过；真实 sshd fixture 退出 0，`PRODUCT_PROFILES ... multi=pass`、`jump-save-password` 保存/重连、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[保存验证](../../../design/verification.md#20261204-ssh-jump-password-save)。
-- 未执行：Android 设备安装、真实账号/服务器、人工观感验收、target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL/取消与转发产品接线。父任务保持 `in_progress`。
-- 边界实验：target-hop NEW 的 KEX 前写入会成功推进 vault epoch，但旧 child 视图/回调无法完成 native 确认，最终只能得到 `VAULT_COMMIT_UNCERTAIN`；代码已撤销，产品继续拒绝 target-hop NEW/CHANGED。[记录](../../../design/verification.md#20261204-ssh-target-new-boundary)。
+- 连接器检查：临时跳板密码在打开受管视图前保存，更新 epoch/revision 与配置绑定并重新解析路线，避免保存后旧视图阻止 shell；`SAVED_PASSWORD` 与已保存私钥口令复用原 saved-account 校验；解析后的口令与逐跳密码/口令在 retire／close 擦除；target-hop NEW/CHANGED 只在确认持久化后停止并重连，未确认仍是 `VAULT_COMMIT_UNCERTAIN`。
+- 测试：`flutter analyze` 无问题；Flutter **513 项**通过；JVM **73 套／1218 项**通过；真实 sshd fixture 退出 0，`PRODUCT_PROFILES ... multi=pass`、`jump-save-password`、target NEW/CHANGED 保存后重连、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[target 验证](../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
+- 未执行：Android 设备安装、真实账号/服务器、人工观感验收、target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL/取消与转发产品接线。父任务保持 `in_progress`。
+- 限制：target-hop 写入与祖先撤销/角色失效的原子排序未完全统一；已确认持久化才报告保存成功。
 
 ## 2026-11-30 OpenCode 独立测试审核（父任务进行中）
 

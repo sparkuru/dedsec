@@ -1760,6 +1760,10 @@ void main() {
       '跳板或目标缺少已保存密码，请为对应跳板选择“临时密码”或先保存密码。',
     );
     expect(
+      sshConnectionError(PlatformException(code: 'SSH_JUMP_TRUST_SAVED')),
+      '已保存目标主机密钥。请重新打开 SSH 连接页并重新连接，以使用新的信任记录。',
+    );
+    expect(
       sshConnectionError(PlatformException(code: 'SSH_JUMP_EFFECT_GUARD')),
       '此跳板连接暂不可用，连接已停止。',
     );

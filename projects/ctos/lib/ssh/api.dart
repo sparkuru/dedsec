@@ -608,6 +608,7 @@ String sshConnectionError(Object error) {
     'SSH_JUMP_CHAIN_UNSUPPORTED' => '此配置包含不受支持的跳板链。',
     'SSH_JUMP_HOST_TRUST_REQUIRED' => '跳板连接暂不支持在连接中核验新主机或已变化的主机指纹，请检查主机信任记录。',
     'SSH_JUMP_HOST_TRUST_FAILED' => '跳板连接的主机身份未能验证，连接已停止。请检查主机信任配置。',
+    'SSH_JUMP_TRUST_SAVED' => '已保存目标主机密钥。请重新打开 SSH 连接页并重新连接，以使用新的信任记录。',
     'SSH_JUMP_AUTH_UNSUPPORTED' => '跳板认证方式不被服务器或配置接受，请为每个跳板选择匹配的密码、私钥或键盘交互方式。',
     'SSH_JUMP_EFFECT_GUARD' => '此跳板连接暂不可用，连接已停止。',
     'SSH_PUBLICKEY_REQUIRED' => '服务器要求公钥登录，请选择对应私钥后重试。',
@@ -662,6 +663,7 @@ bool sshRequiresReopen(Object error) =>
           'VAULT_FOREGROUND_REQUIRED',
           'VAULT_PROTECTION_REQUIRED',
           'VAULT_COMMIT_UNCERTAIN',
+          'SSH_JUMP_TRUST_SAVED',
         }.contains(error.code);
 
 Map<String, Object?> _map(Object? value) {
