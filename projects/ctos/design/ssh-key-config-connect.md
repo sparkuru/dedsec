@@ -105,8 +105,13 @@ SSH 连接页的“私钥与配置”打开库管理，分别导入私钥、conf
 首次主机指纹仍须确认，StrictHostKeyChecking yes 对未知主机直接拒绝。
 
 `ssh.library` 返回公开 keys（id/label/path/algorithm/fingerprint）和 hosts
-（alias/host/port/username/keyIds/binding，可附固定 error）。host 的 binding 是原认证
+（alias/host/port/username/keyIds/binding，可附固定 error，以及最多8条有序
+jumps: host/port/username）。host 的 binding 是原认证
 密文、epoch/revision 与 alias 的来源绑定；`ssh.configConnect` 必须提交并重新核对它。
+配置连接方法可附`jumps`逐跳凭据计划（目标不含在内，由桥接层追加目标凭据）；每行
+只接受saved／password／key／keyboard精确字段，秘密长度、编码、密钥标识与保存口令
+互斥由宿主校验，最多8跳；password行可带布尔`save`，连接器在打开受管视图前保存并
+重新解析路线；私钥口令/KBI不保存。
 config 编辑或其他库修改后旧列表不能直接启动连接，须刷新。编辑器只返回 CONFIG 内容，
 不提供私钥正文。`ssh.importFile`、`ssh.configPreview` 返回精确 ticketId/binding，
 `ssh.importCommit` 只提交已审阅候选，`ssh.importCancel` 释放该候选。

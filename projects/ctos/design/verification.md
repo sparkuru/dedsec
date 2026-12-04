@@ -1,5 +1,32 @@
 # Verification
 
+<a id="20261204-ssh-jump-password-save"></a>
+## 2026-12-04 SSH：跳板临时密码显式保存与复用
+
+- 配置连接可对每个“临时密码”跳板勾选“保存此跳密码”。桥接层把 `save` 与密码一起放入严格 `jumps` 计划；连接器在打开受管视图前，按已解析的逐跳 endpoint 保存密码，更新 epoch/revision 与配置绑定，再重新解析整条路线后建立会话。
+- 保存使用现有 `SshSavedPassword` 条目与 `AppSecrets` 密码 mutation 流程；失败保留已完成的保存，`durableWrite` 使可能已写入的失败按现有不确定结果处理。已保存口令的私钥与 KBI 不由本增量保存。
+- 验证：`flutter analyze` 无问题；Flutter **513 项**、JVM **73 套／1218 项**通过；真实 sshd fixture `host-product-jump-test.sh --output /tmp/ctos-product-jump-replay-20261204h` 退出 0，新增 `jump-save-password` 模式完成“临时跳板密码保存 → 关闭 → 重新连接使用已保存密码 → 目标 PTY”，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`、`PRODUCT_PROFILES ... multi=pass`。
+- 边界：未安装 Android 设备、未使用真实账号/服务器；逐跳私钥口令/KBI 仍不保存；target-hop NEW/CHANGED 仍按[前节](#20261204-ssh-target-new-boundary)拒绝。
+
+<a id="20261204-ssh-target-new-boundary"></a>
+## 2026-12-04 SSH：target-hop NEW 写入边界实验（未保留产品改动）
+
+- 目标：验证是否可以在现有 host-evidence 回调内，对最后目标 hop 的已审阅 NEW 候选执行一次受保护写入，然后停止并要求重连。
+- 实验：临时放开 target child 的 NEW 写入，使用 `JumpChildOwner` 链检查与 `nativeCallbackAncestorProofsLive` 做写入前准入，并在真实双 sshd fixture 新增 `jump-target-first-trust`。写入本身发生并推进 vault epoch；随后目标 child 的 callback/view 生命周期已变化，`confirmNewNativeCompletion()` 无法确认，连接以 `VAULT_COMMIT_UNCERTAIN` 结束，而不是可确认的“已保存并重连”。
+- 结论：当前生产路径在 KEX 之前调用 NEW 写入，写入后的旧视图/回调无法完成 native 确认；仅靠写入前时点准入不能形成可确认的产品闭环。target-hop NEW 需要把现有仅测试的 signed/post-KEX provisional 里程碑提升为生产路径，提供非授权的 pending 状态，再在 native step 返回后执行受保护写入、确认和清理/重连。
+- 处理：实验代码、测试模式和临时调试输出已全部撤销；产品继续拒绝 target-hop NEW/CHANGED。该失败实验不作为产品通过，也不改变已通过的 20261204 多跳/逐跳凭据增量。
+- 证据：`/tmp/ctos-product-jump-replay-20261204e/`（失败运行，容器已删除；仅保留构建与 fixture 输出目录）。
+
+<a id="20261204-ssh-proxyjump-product-ui"></a>
+## 2026-12-04 SSH：ProxyJump 产品多跳与逐跳凭据 UI
+
+- 配置列表：`SshProfilesBridge.profileHosts` 不再拒绝超过一跳的路线；每个主机行携带按旅行顺序排列的 `jumps` 端点（host／port／user），目标仍在行本身。该元数据只用于展示与填表，不是连接计划。
+- 连接表单：配置主机存在跳板时，按顺序显示每个跳板的认证卡，可选“使用已保存密码”“临时密码”“私钥（一次性或已保存口令）”“键盘交互”。目标认证仍使用原表单；桥接层把目标凭据追加到同一逐跳计划。
+- 严格桥接：`jumps` 只允许出现在配置连接方法中；逐行校验字段集合、UTF-8／NUL／长度、私钥标识、已保存口令互斥与最多八跳；本地秘密副本在失败或移交后擦除。保存逐跳凭据被明确拒绝，界面不显示保存开关。
+- 连接器：`JumpCredential` 增加 `SAVED_PASSWORD` 和已保存私钥口令；跳板密码、口令及解析后的已保存口令在 retire／close 时擦除。
+- 验证：`flutter analyze` 无问题；Flutter **513 项**通过；JVM **73 套／1218 项**通过；真实 fixture `bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-replay-20261204h` 退出 0，输出 `PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0`，全部 product 模式 `cleanup=pass`、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`；release Java 编译前后输入摘要一致。
+- 限制：未安装 Android 设备、未使用真实账号或服务器、未做人工观感验收；target-hop NEW/CHANGED 仍拒绝；KBI PARTIAL／取消和逐跳凭据保存仍不支持；自动目标认证依赖已保存密码或已保存口令的私钥；显式逐跳私钥选择是用户覆盖，不等同于证明该跳配置列出了这把密钥。
+
 <a id="20261202-ssh-stop-cancel-approval"></a>
 ## 2026-12-02 SSH：native-stop-inflight 与 first-cancel-close-race 审核
 

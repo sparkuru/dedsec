@@ -14,10 +14,11 @@ public final class SshProductProfilesRouteTest {
     }
 
     private static void target(Map<String, Map<String, Object>> rows, String alias, String host,
-            int port, String user, SshConnectionMaterial.Snapshot source) {
+            int port, String user, List<Map<String, Object>> jumps, SshConnectionMaterial.Snapshot source) {
         Map<String, Object> row = rows.get(alias);
         require(row != null && !row.containsKey("error") && host.equals(row.get("host"))
                 && Integer.valueOf(port).equals(row.get("port")) && user.equals(row.get("username"))
+                && jumps.equals(row.get("jumps"))
                 && SshConnectionMaterial.configBinding(source, alias).equals(row.get("binding")),
                 "wrong selectable route row: " + alias);
     }
@@ -52,13 +53,16 @@ public final class SshProductProfilesRouteTest {
             Map<String, Map<String, Object>> rows = new HashMap<>();
             for (Map<String, Object> row : evaluated)
                 require(rows.put((String)row.get("alias"), row) == null, "duplicate catalog row");
-            target(rows, "direct", "direct.example", 2101, "directuser", source);
-            target(rows, "disabled", "disabled.example", 2102, "disableduser", source);
-            target(rows, "single", "single.example", 2105, "singleuser", source);
-            error(rows, "multi", "SSH_JUMP_CHAIN_UNSUPPORTED", source);
+            target(rows, "direct", "direct.example", 2101, "directuser", List.of(), source);
+            target(rows, "disabled", "disabled.example", 2102, "disableduser", List.of(), source);
+            target(rows, "single", "single.example", 2105, "singleuser", List.of(
+                    Map.of("host", "jump.example", "port", 2103, "username", "jumpuser")), source);
+            target(rows, "multi", "multi.example", 2106, "multiuser", List.of(
+                    Map.of("host", "jump.example", "port", 2103, "username", "jumpuser"),
+                    Map.of("host", "second.example", "port", 2104, "username", "seconduser")), source);
             error(rows, "broken", "SSH_CONFIG_UNSUPPORTED", source);
             require(HostLinux.socketCount() == 0, "listing a profile opened a network socket");
         } finally { VaultCodec.wipe(bytes); }
-        System.out.println("PRODUCT_PROFILES direct=pass none=pass single=pass multi=unsupported bad-hop=rejected sockets=0");
+        System.out.println("PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0");
     }
 }

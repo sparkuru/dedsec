@@ -1,5 +1,7 @@
 # ctOS 产品与实施规划
 
+2026-12-04：SSH ProxyJump 产品闭环推进：配置列表开放完整多跳路线，连接表单按顺序提供逐跳已保存密码、临时密码、私钥（一次性／已保存口令）或键盘交互，目标凭据沿用原表单；临时跳板密码可显式保存并在下次复用。JVM 73 套／1218 项、Flutter 513 项、analyze 及真实 sshd `multi=pass`、`jump-save-password` fixture 通过。target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、转发产品接线、设备与真实服务器仍开放，父任务保持 `in_progress`。[验证](verification.md#20261204-ssh-jump-password-save)。
+
 2026-12-02：SSH 独立执行与审核收尾：17 张测试单全部 approved、无 queued／blocked。真实 sshd 通过 LocalForward／DynamicForward(SOCKS5)／RemoteForward、ProxyJump 临时密码／私钥／KBI、真实三跳路由与跳板首次信任写入＋重连；JVM 73 套／1215 项、host JNI 93 模式、真实转发 fixture EXIT=0。产品仍缺跳板凭据 UI 来源、target-hop NEW/CHANGED、转发配置驱动的产品接线、设备 Service／真实服务器与完整父验收，父任务保持 `in_progress`。[审核](verification.md#20261202-ssh-stop-cancel-approval)／[转发](verification.md#20261202-ssh-tcp-forward-parser)。
 
 2026-12-02：SSH ProxyJump 连接器逐跳认证、首次信任与多跳已实现：临时密码、私钥/口令、KBI、精确 hop/target 绑定、per-hop mailbox/commit；真实三 sshd 路由与 jump-hop 首次信任重连通过。产品配置列表仍限一跳，UI 凭据来源与 target-hop NEW/CHANGED 未接入。[实现与边界](verification.md#20261202-ssh-proxyjump-per-hop-auth)。

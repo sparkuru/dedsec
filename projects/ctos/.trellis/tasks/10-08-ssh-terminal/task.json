@@ -36,15 +36,33 @@
     "planning_role": "parent",
     "planning_stage": "approved",
     "latest_progress": {
-      "date": "2026-11-30",
+      "date": "2026-12-04",
       "status": "in_progress",
-      "scope": "首次取消与在途关闭顺序、跳板 STOP 快照、库失效未知后的真实文件视图本地拒绝及独立 operation 取消的未知结果；保留未确认 owner。",
-      "validation": "OpenCode 独立测试的 70 套/1206 项 JVM 最终结果可核对；host JNI runner 退出码与场景数可核对，但受测夹具源码和独立场景命令、退出码及计数不完整。",
-      "test_report_review": "OpenCode 的 JNI 断言仅为部分证据，真实 owner 预算受夹具失败阻塞；181 项历史 JVM 的首次失败源码缺失，历史 host JNI 与 release 按原审核范围保留。现有测试单状态不因独立报告改变。",
-      "remaining": "恢复或重验 JNI 测试快照、真实 owner Stop 预算、native 在途效果、factory 清理恢复、独立 role/callback、信任写入、首次信任/重连、整链清理与设备验收仍开放。",
+      "scope": "ProxyJump 产品闭环：配置列表暴露完整多跳路线，连接表单按旅行顺序采集逐跳已保存密码、临时密码、私钥（含已保存口令）或键盘交互，临时跳板密码可显式保存；通过严格桥接计划交给原连接器。",
+      "validation": "JVM 73 套/1218 项、Flutter analyze、Flutter 513 项及真实 sshd host-product-jump fixture 全部通过；`PRODUCT_PROFILES multi=pass`、`jump-save-password` 保存/重连、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。",
+      "test_report_review": "本轮为功能实现与主代理本地/夹具验证，不是独立测试交接；未运行设备安装、真实账号/服务器或人工观感验收。",
+      "remaining": "target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL/取消、转发配置驱动产品接线、Android Service/真实服务器与完整父验收仍开放。target-hop NEW 的 KEX 前写入实验已撤销，需生产化 post-KEX provisional 里程碑。",
       "implementation": ".trellis/tasks/10-08-ssh-terminal/implement.md",
-      "verification": "design/verification.md#20261130-opencode-independent-review",
+      "verification": "design/verification.md#20261204-ssh-jump-password-save",
       "test_handoff": "test/codex-wont-do/"
+    },
+    "proxyjump_product_ui_increment": {
+      "date": "2026-12-04",
+      "status": "implemented_local_and_fixture_verified",
+      "scope": "多跳配置列表、逐跳凭据 UI、严格 MethodChannel 计划、已保存密码/口令与材料擦除。",
+      "verification": "design/verification.md#20261204-ssh-proxyjump-product-ui",
+      "device_authorized": false,
+      "account_authorized": false,
+      "commit_authorized": false,
+      "remaining": "target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL/取消、真实设备与服务器验证。"
+    },
+    "target_hop_new_boundary": {
+      "date": "2026-12-04",
+      "status": "experiment_reverted_gate_closed",
+      "result": "KEX 前 target-child NEW 写入可持久化，但旧 child 视图/回调无法完成 native 确认，最终为 VAULT_COMMIT_UNCERTAIN。",
+      "next": "生产化 signed/post-KEX provisional 里程碑后再实现受保护写入、确认与清理/重连。",
+      "verification": "design/verification.md#20261204-ssh-target-new-boundary",
+      "product_change_retained": false
     },
     "latest_ux_feedback": {
       "date": "2026-11-13",
@@ -1486,6 +1504,16 @@
         "parent_archived": false,
         "pushed": false
       }
+    },
+    "jump_password_save_increment": {
+      "date": "2026-12-04",
+      "status": "implemented_local_and_fixture_verified",
+      "scope": "临时跳板密码逐跳显式保存；打开视图前保存并重新解析路线；严格 save 字段。",
+      "verification": "design/verification.md#20261204-ssh-jump-password-save",
+      "device_authorized": false,
+      "account_authorized": false,
+      "commit_authorized": false,
+      "remaining": "私钥口令/KBI 保存、真实设备与服务器验证。"
     }
   }
 }

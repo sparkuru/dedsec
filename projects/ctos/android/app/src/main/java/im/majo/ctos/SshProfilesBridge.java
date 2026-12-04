@@ -304,7 +304,6 @@ final class SshProfilesBridge implements AutoCloseable {
             try {
                 SshConfigEvaluator.ProfileRoute route = SshConnectionMaterial.profileRoute(source.manifest,
                         SshConnectionMaterial.ROOT, alias.alias, "", deadline, guard, share);
-                if (route.entries.size() > 2) throw failure("SSH_JUMP_CHAIN_UNSUPPORTED");
                 SshConfigEvaluator.ProfilePlan plan = route.target();
                 List<String> availableKeys = new ArrayList<>();
                 hintCount += plan.identityHints.size();
@@ -313,7 +312,7 @@ final class SshProfilesBridge implements AutoCloseable {
                     throw failure("SSH_CONFIG_LIMIT");
                 for (SshConnectionMaterial.Key key : material) availableKeys.add(key.id);
                 hosts.add(profileHostRow(alias.alias, SshConnectionMaterial.configBinding(source, alias.alias),
-                        plan, availableKeys));
+                        plan, route.jumps(), availableKeys));
             } catch (IOException | VaultException failure) {
                 if (failure instanceof VaultException && ((VaultException)failure).code.equals("SSH_CONFIG_LIMIT"))
                     throw failure;
@@ -326,13 +325,19 @@ final class SshProfilesBridge implements AutoCloseable {
     }
 
     static Map<String, Object> profileHostRow(String alias, String binding,
-            SshConfigEvaluator.ProfilePlan plan, List<String> availableKeys) {
+            SshConfigEvaluator.ProfilePlan plan, List<SshConfigEvaluator.ProfilePlan> jumps,
+            List<String> availableKeys) {
         // A host remains usable for password, KBI, or a real none success even when
         // its effective configuration disables public-key authentication.
         List<String> eligible = plan.pubkeyAuthentication ? availableKeys : List.of();
+        List<Map<String, Object>> route = new ArrayList<>();
+        for (SshConfigEvaluator.ProfilePlan jump : jumps) {
+            if (route.size() >= 8) throw new IllegalArgumentException("Too many jump hops");
+            route.add(VaultCollections.map("host", jump.hostname, "port", jump.port, "username", jump.user));
+        }
         return java.util.Collections.unmodifiableMap(new HashMap<>(VaultCollections.map("alias", alias, "host", plan.hostname,
                 "port", plan.port, "username", plan.user, "keyIds", VaultCollections.copyList(eligible),
-                "identityHints", plan.identityHints, "binding", binding)));
+                "identityHints", plan.identityHints, "jumps", VaultCollections.copyList(route), "binding", binding)));
     }
 
     private void deletePreview(MethodCall call, MethodChannel.Result result) throws VaultException {

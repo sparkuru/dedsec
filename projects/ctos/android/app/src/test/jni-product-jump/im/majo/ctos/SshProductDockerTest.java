@@ -280,17 +280,23 @@ public final class SshProductDockerTest {
                 targetKeyBindingValue);
         VaultSshMetadata.Account targetKeyAccount = new SshConnectionMaterial.KeyAccount(
                 new SshPasswordProfile(ADDRESS, TARGET_PORT, TARGET_USER), targetMaterialKey).declaration();
-        try (VaultManifest manifest = new VaultManifest(List.of(
-                new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, jumpPassword.entryId,
-                        jumpPassword.target, "Jump", "", 0, 0, jumpSecret),
-                new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, targetPassword.entryId,
-                        targetPassword.target, "Target", "", 0, 0, targetSecret)), files,
-                List.of(keyBinding, targetKeyBindingValue),
-                List.of(jumpPassword.account(), targetPassword.account(), keyAccount, targetKeyAccount))) {
+        java.util.List<VaultManifest.Entry> entries = new java.util.ArrayList<>();
+        java.util.List<VaultSshMetadata.Account> accounts = new java.util.ArrayList<>();
+        if (!"jump-save-password".equals(mode))
+            entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, jumpPassword.entryId,
+                    jumpPassword.target, "Jump", "", 0, 0, jumpSecret));
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, targetPassword.entryId,
+                targetPassword.target, "Target", "", 0, 0, targetSecret));
+        if (!"jump-save-password".equals(mode)) accounts.add(jumpPassword.account());
+        accounts.add(targetPassword.account());
+        accounts.add(keyAccount);
+        accounts.add(targetKeyAccount);
+        try (VaultManifest manifest = new VaultManifest(entries, files,
+                List.of(keyBinding, targetKeyBindingValue), accounts)) {
             key = VaultEnvelope.derive(VAULT_PASSWORD, salt);
             plain = manifest.encode();
             return new Store(VaultEnvelope.encrypt(UUID.randomUUID(), 7, salt, key, plain).encode(),
-                    "jump-first-trust".equals(mode));
+                    "jump-first-trust".equals(mode) || "jump-save-password".equals(mode));
         } finally {
             VaultCodec.wipe(configBytes); VaultCodec.wipe(hosts); VaultCodec.wipe(salt);
             VaultCodec.wipe(key); VaultCodec.wipe(plain);
@@ -324,9 +330,9 @@ public final class SshProductDockerTest {
             SshConfigEvaluator.ProfilePlan plan = SshConnectionMaterial.profilePlan(snapshot.manifest,
                     SshConnectionMaterial.ROOT, "target", "", deadline, () -> { }, share);
             Method rowFactory = Class.forName("im.majo.ctos.SshProfilesBridge").getDeclaredMethod(
-                    "profileHostRow", String.class, String.class, SshConfigEvaluator.ProfilePlan.class, List.class);
+                    "profileHostRow", String.class, String.class, SshConfigEvaluator.ProfilePlan.class, List.class, List.class);
             rowFactory.setAccessible(true);
-            Object result = rowFactory.invoke(null, "target", binding, plan, List.of());
+            Object result = rowFactory.invoke(null, "target", binding, plan, List.of(), List.of());
             require(result instanceof Map<?, ?>, "production host row is unavailable");
             Map<?, ?> row = (Map<?, ?>)result;
             require("target".equals(row.get("alias")) && ADDRESS.equals(row.get("host"))
@@ -471,9 +477,10 @@ public final class SshProductDockerTest {
         boolean privateKey = "jump-private-key".equals(mode);
         boolean kbi = "jump-kbi".equals(mode);
         boolean firstTrust = "jump-first-trust".equals(mode);
+        boolean saveJumpPassword = "jump-save-password".equals(mode);
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
                         || cancel || multi || localForward || dynamicForward || remoteForward
-                        || transientPassword || privateKey || kbi || firstTrust,
+                        || transientPassword || privateKey || kbi || firstTrust || saveJumpPassword,
                 "unsupported fixture mode");
         Store store = encryptedStore(mode, jumpSecret, targetSecret, jumpKey, trustedTargetKey);
         AppSecrets vault = new AppSecrets(store, SystemClock::elapsedRealtime);
@@ -490,7 +497,7 @@ public final class SshProductDockerTest {
             long deadline = SystemClock.elapsedRealtime() + 55_000;
             String binding = selectionBinding(vault, deadline, directNone);
             if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
-                    || firstTrust)
+                    || firstTrust || saveJumpPassword)
                 verifyJumpTargetConfig(vault, deadline);
             events = new Events(mode);
             events.keyboardSecret = jumpSecret;
@@ -499,7 +506,7 @@ public final class SshProductDockerTest {
             nativeDescriptors();
             descriptors = nativeDescriptors();
             if (gate || multi || jump || changed || unknown || unknownRoot || cancel
-                    || transientPassword || privateKey || kbi || firstTrust) {
+                    || transientPassword || privateKey || kbi || firstTrust || saveJumpPassword) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
                 events.connector = connector;
                 connector.useServerDrivenAuthentication();
@@ -511,6 +518,9 @@ public final class SshProductDockerTest {
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
                 if (kbi) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.keyboardInteractive(),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
+                if (saveJumpPassword) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret, true),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
                 if (multi) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
@@ -550,6 +560,29 @@ public final class SshProductDockerTest {
                     require(reconnect != null, "fresh reconnect did not establish");
                     reconnectEvents.awaitWorkers();
                     require(reconnectEvents.hostReviews == 0, "fresh reconnect requested another host review");
+                    reconnectEvents.requirePrompts(2, false);
+                    chain = SshNativeSession.terminalChain(reconnect);
+                    runCommand(reconnect, chain, deadline, true);
+                } else if (saveJumpPassword) {
+                    require(rejected == null && target != null, "saved jump-password connection was not established: "
+                            + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
+                    require(events.passwordPrompts == 0, "transient saved jump password requested a prompt");
+                    require(store.commits >= 1, "jump password was not saved");
+                    runCommand(target, chain, deadline, true);
+                    connector.close();
+                    vault.session.foreground(true);
+                    vault.unlock(VAULT_PASSWORD, () -> { });
+                    unlocked = true;
+                    String reconnectBinding = configBinding(vault, deadline, "target");
+                    Events reconnectEvents = new Events("jump");
+                    connector = new SshPasswordConnector(vault, null, "target", reconnectBinding, "",
+                            deadline, () -> { }, reconnectEvents);
+                    reconnectEvents.connector = connector;
+                    connector.useServerDrivenAuthentication();
+                    SshNativeSession reconnect = connector.create(() -> false);
+                    require(reconnect != null, "saved jump-password reconnect did not establish: "
+                            + (chain == null ? "no chain" : "created"));
+                    reconnectEvents.awaitWorkers();
                     reconnectEvents.requirePrompts(2, false);
                     chain = SshNativeSession.terminalChain(reconnect);
                     runCommand(reconnect, chain, deadline, true);
@@ -694,7 +727,8 @@ public final class SshProductDockerTest {
                 require(HostLinux.socketCount() == 1 && events.passwordPrompts == 0,
                         "unexpected direct socket or prompt count");
             }
-            if (!"jump-first-trust".equals(mode)) require(store.commits == 0, "unexpected vault write");
+            if (!"jump-first-trust".equals(mode) && !"jump-save-password".equals(mode))
+                require(store.commits == 0, "unexpected vault write");
         } finally {
             try {
                 try { if (events != null) events.awaitWorkers(); }
@@ -724,6 +758,7 @@ public final class SshProductDockerTest {
                         : privateKey ? "jump-private-key-target-pty-command"
                         : kbi ? "jump-kbi-target-pty-command"
                         : firstTrust ? "jump-first-trust-reconnect-target-pty"
+                        : saveJumpPassword ? "jump-save-password-reconnect-target-pty"
                         : localForward ? "local-forward-direct-tcpip-banner"
                         : dynamicForward ? "dynamic-forward-socks-banner"
                         : remoteForward ? "remote-forward-tcpip-banner"

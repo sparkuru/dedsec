@@ -18,6 +18,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-profiles.log" "$FIXTURE_DIR/product-gate.log" "$FIXTURE_DIR/product-direct.log" \
 			"$FIXTURE_DIR/product-direct-none.log" "$FIXTURE_DIR/product-multi-jump.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
+			"$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-transient-password.log" "$FIXTURE_DIR/product-jump-private-key.log" \
 			"$FIXTURE_DIR/product-jump-kbi.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
@@ -323,7 +324,7 @@ main() {
 		timeout 180 /test/jdk/bin/java -Xcheck:jni -Djava.library.path=/test/native \
 			-cp /test/classes:/test/factory:/test/release:/test/bcprov.jar:/test/android.jar:/test/flutter.jar \
 			im.majo.ctos.SshProductProfilesRouteTest >"$FIXTURE_DIR/product-profiles.log" 2>&1
-		grep -Fxq 'PRODUCT_PROFILES direct=pass none=pass single=pass multi=unsupported bad-hop=rejected sockets=0' \
+		grep -Fxq 'PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0' \
 			"$FIXTURE_DIR/product-profiles.log" || die 'product profile route results missing'
 		if grep -Eqi 'WARNING in native method|WARNING.*JNI|FATAL ERROR in native method|JNI DETECTED ERROR' \
 			"$FIXTURE_DIR/product-profiles.log"; then die 'product profile JNI checks reported a warning or error'; fi
@@ -440,6 +441,21 @@ main() {
 			grep -Fxq 'PRODUCT_DOCKER mode=jump-first-trust outcome=jump-first-trust-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
 				"$FIXTURE_DIR/product-jump-first-trust.log" || die 'per-hop first-trust reconnect result missing'
 			cat "$FIXTURE_DIR/product-jump-first-trust.log"
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-save-password; then
+				cat "$FIXTURE_DIR/product-jump-save-password.log" >&2 || true
+				die 'jump-save-password Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-save-password outcome=jump-save-password-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-save-password.log" || die 'saved jump-password reconnect result missing'
+			cat "$FIXTURE_DIR/product-jump-save-password.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'saved jump-password jump authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'saved jump-password target authentication was not accepted'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			if ! run_product_jump_case jump-transient-password; then
 				cat "$FIXTURE_DIR/product-jump-transient-password.log" >&2 || true
 				die 'jump-transient-password Java fixture failed'

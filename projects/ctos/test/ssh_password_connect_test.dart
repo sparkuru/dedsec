@@ -1753,11 +1753,11 @@ void main() {
     );
     expect(
       sshConnectionError(PlatformException(code: 'SSH_JUMP_AUTH_UNSUPPORTED')),
-      '跳板连接目前支持已保存密码或免认证。若服务器支持密码，请在对应主机的 SSH 配置中设置 PreferredAuthentications password，连接时选择“自动检测”并确保未选择私钥。',
+      '跳板认证方式不被服务器或配置接受，请为每个跳板选择匹配的密码、私钥或键盘交互方式。',
     );
     expect(
       sshConnectionError(PlatformException(code: 'SSH_JUMP_PASSWORD_MISSING')),
-      '跳板或目标尚未保存密码。当前跳板连接无法输入新密码。',
+      '跳板或目标缺少已保存密码，请为对应跳板选择“临时密码”或先保存密码。',
     );
     expect(
       sshConnectionError(PlatformException(code: 'SSH_JUMP_EFFECT_GUARD')),

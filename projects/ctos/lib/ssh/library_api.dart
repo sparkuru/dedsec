@@ -34,6 +34,32 @@ class SshIdentity {
   final bool encrypted, hasSavedPassphrase;
 }
 
+class SshConfigJump {
+  const SshConfigJump({
+    required this.host,
+    required this.port,
+    required this.username,
+  });
+  factory SshConfigJump.parse(Object? raw) {
+    final value = _map(raw);
+    _keys(value, {'host', 'port', 'username'});
+    final host = _sshPublicText(value['host'], 253);
+    final username = _sshPublicText(value['username'], 255);
+    if (sshHostError(host) != null || sshUsernameError(username) != null)
+      throw _invalid();
+    return SshConfigJump(
+      host: host,
+      port: _port(value['port']),
+      username: username,
+    );
+  }
+  final String host, username;
+  final int port;
+
+  bool sameEndpoint(SshConfigJump other) =>
+      host == other.host && port == other.port && username == other.username;
+}
+
 class SshConfigHost {
   const SshConfigHost({
     required this.alias,
@@ -42,6 +68,7 @@ class SshConfigHost {
     required this.port,
     required this.username,
     required this.keyIds,
+    this.jumps = const [],
     this.identityHints = const [],
     this.error,
     this.missingIdentityPaths = const [],
@@ -51,7 +78,7 @@ class SshConfigHost {
     _keys(
       value,
       {'alias', 'binding', 'host', 'port', 'username', 'keyIds'},
-      {'error', 'missingIdentityPaths', 'identityHints'},
+      {'error', 'missingIdentityPaths', 'identityHints', 'jumps'},
     );
     final error = value.containsKey('error')
         ? _sshErrorCode(value['error'])
@@ -66,6 +93,13 @@ class SshConfigHost {
       128,
     ).map(_identifier).toList(growable: false);
     if (keyIds.toSet().length != keyIds.length) throw _invalid();
+    final jumps = value.containsKey('jumps')
+        ? _sshRows(
+            value['jumps'],
+            8,
+          ).map(SshConfigJump.parse).toList(growable: false)
+        : const <SshConfigJump>[];
+    if (error != null && jumps.isNotEmpty) throw _invalid();
     final missingIdentityPaths = value.containsKey('missingIdentityPaths')
         ? _sshManagedPaths(value['missingIdentityPaths'])
         : const <String>[];
@@ -84,6 +118,7 @@ class SshConfigHost {
       port: _port(value['port']),
       username: user,
       keyIds: List.unmodifiable(keyIds),
+      jumps: List.unmodifiable(jumps),
       identityHints: List.unmodifiable(identityHints),
       error: error,
       missingIdentityPaths: missingIdentityPaths,
@@ -92,10 +127,75 @@ class SshConfigHost {
   final String alias, binding, host, username;
   final int port;
   final List<String> keyIds;
+  final List<SshConfigJump> jumps;
   final List<String> identityHints;
   final List<String> missingIdentityPaths;
   final String? error;
 }
+
+enum SshJumpAuth { saved, password, privateKey, keyboardInteractive }
+
+/// Strict per-hop credential choice for one jump host, excluding the target.
+class SshJumpCredential {
+  const SshJumpCredential.saved()
+    : auth = SshJumpAuth.saved,
+      password = '',
+      keyId = null,
+      passphrase = '',
+      useSavedPassphrase = false,
+      save = false;
+  const SshJumpCredential.password(this.password, {this.save = false})
+    : auth = SshJumpAuth.password,
+      keyId = null,
+      passphrase = '',
+      useSavedPassphrase = false;
+  const SshJumpCredential.privateKey({
+    required String this.keyId,
+    this.passphrase = '',
+    this.useSavedPassphrase = false,
+  }) : auth = SshJumpAuth.privateKey,
+       password = '',
+       save = false;
+  const SshJumpCredential.keyboardInteractive()
+    : auth = SshJumpAuth.keyboardInteractive,
+      password = '',
+      keyId = null,
+      passphrase = '',
+      useSavedPassphrase = false,
+      save = false;
+
+  final SshJumpAuth auth;
+  final String password;
+  final String? keyId;
+  final String passphrase;
+  final bool useSavedPassphrase;
+  final bool save;
+
+  Map<String, Object> toWire() => switch (auth) {
+    SshJumpAuth.saved => {'method': 'saved'},
+    SshJumpAuth.password => {
+      'method': 'password',
+      'password': sshPasswordError(password) == null
+          ? password
+          : throw _invalid(),
+      if (save) 'save': true,
+    },
+    SshJumpAuth.privateKey => {
+      'method': 'key',
+      'keyId': _identifier(keyId!),
+      'passphrase': useSavedPassphrase ? '' : passphrase,
+      'useSavedPassphrase': useSavedPassphrase,
+    },
+    SshJumpAuth.keyboardInteractive => {'method': 'keyboard'},
+  };
+}
+
+Map<String, Object> _sshJumpArguments(List<SshJumpCredential>? jumps) =>
+    jumps == null
+    ? const {}
+    : {
+        'jumps': [for (final jump in jumps) jump.toWire()],
+      };
 
 class SshKeyDeletePreview {
   const SshKeyDeletePreview({
@@ -491,8 +591,10 @@ extension SshLibraryApi on SshPasswordApi {
     bool savePassphrase = false,
     bool continueKeyboardInteractive = false,
     bool autoKeyboardInteractive = false,
+    List<SshJumpCredential>? jumps,
   }) {
-    if (username.isNotEmpty && sshUsernameError(username) != null)
+    if (username.isNotEmpty && sshUsernameError(username) != null ||
+        (jumps != null && savePassphrase))
       throw _invalid();
     return _connectIdentity(this, requestId, 'ssh.configConnect', {
       'requestId': _identifier(requestId),
@@ -509,6 +611,7 @@ extension SshLibraryApi on SshPasswordApi {
         useSavedPassphrase,
         savePassphrase,
       ),
+      ..._sshJumpArguments(jumps),
       ..._sshSize(columns, rows),
     });
   }
@@ -523,13 +626,15 @@ extension SshLibraryApi on SshPasswordApi {
     bool savePassword = false,
     bool continueKeyboardInteractive = false,
     bool autoKeyboardInteractive = false,
+    List<SshJumpCredential>? jumps,
     required int columns,
     required int rows,
   }) {
     if (username.isNotEmpty && sshUsernameError(username) != null ||
         (useSavedPassword
             ? password.isNotEmpty || savePassword
-            : sshPasswordError(password) != null)) {
+            : sshPasswordError(password) != null) ||
+        (jumps != null && savePassword)) {
       throw _invalid();
     }
     return _connectIdentity(this, requestId, 'ssh.configPasswordConnect', {
@@ -544,6 +649,7 @@ extension SshLibraryApi on SshPasswordApi {
         continueKeyboardInteractive,
         autoKeyboardInteractive,
       ),
+      ..._sshJumpArguments(jumps),
       ..._sshSize(columns, rows),
     });
   }

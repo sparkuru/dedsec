@@ -1,5 +1,13 @@
 # 初步规划检查
 
+## 2026-12-04 ProxyJump 产品多跳与逐跳凭据 UI
+
+- 代码检查：配置行只新增有序端点元数据，不包含秘密或连接能力；`jumps` 仅允许配置连接，逐行字段/类型/长度/UTF-8/NUL/密钥标识/保存口令互斥均拒绝非法输入；临时密码行的可选 `save` 只接受布尔值；失败与移交后擦除本地秘密副本；目标表单保存开关仍被拒绝。
+- 连接器检查：临时跳板密码在打开受管视图前保存，更新 epoch/revision 与配置绑定并重新解析路线，避免保存后旧视图阻止 shell；`SAVED_PASSWORD` 与已保存私钥口令复用原 saved-account 校验；解析后的口令与逐跳密码/口令在 retire／close 擦除；target-hop NEW/CHANGED 拒绝逻辑未放宽。
+- 测试：`flutter analyze` 无问题；Flutter **513 项**通过；JVM **73 套／1218 项**通过；真实 sshd fixture 退出 0，`PRODUCT_PROFILES ... multi=pass`、`jump-save-password` 保存/重连、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[保存验证](../../../design/verification.md#20261204-ssh-jump-password-save)。
+- 未执行：Android 设备安装、真实账号/服务器、人工观感验收、target-hop NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL/取消与转发产品接线。父任务保持 `in_progress`。
+- 边界实验：target-hop NEW 的 KEX 前写入会成功推进 vault epoch，但旧 child 视图/回调无法完成 native 确认，最终只能得到 `VAULT_COMMIT_UNCERTAIN`；代码已撤销，产品继续拒绝 target-hop NEW/CHANGED。[记录](../../../design/verification.md#20261204-ssh-target-new-boundary)。
+
 ## 2026-11-30 OpenCode 独立测试审核（父任务进行中）
 
 OpenCode 的 70 套／1206 项 JVM 最终 XML 可核对；host JNI runner 的退出码和场景数量可核对，但受测测试源码与保存的补丁／副本不一致，四个独立 operation 场景缺各自完整命令、退出码和调用计数。真实 owner 预算尝试在夹具阶段失败。详细证据、历史失败和未覆盖范围以[独立审核](../../../design/verification.md#20261130-opencode-independent-review)为准；以下实施时检查点不代表最新完整测试状态。

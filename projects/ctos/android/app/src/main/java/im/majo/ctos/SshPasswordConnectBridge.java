@@ -377,8 +377,13 @@ final class SshPasswordConnectBridge implements AutoCloseable {
             } else if (Character.isLowSurrogate(value)) throw parameters();
         }
         byte[] password = supplied.getBytes(StandardCharsets.UTF_8);
+        java.util.List<SshPasswordConnector.JumpCredential> jumps = null;
         SshPasswordConnector connector;
         try {
+            if (configured) {
+                jumps = jumpPlan(call);
+                if (jumps != null && save) throw jumpSaveUnsupported();
+            }
             admit(id);
             retireIdle();
             profiles.cancelReads();
@@ -388,12 +393,22 @@ final class SshPasswordConnectBridge implements AutoCloseable {
                     : new SshPasswordConnector(vault, profile, password, useSaved, save, SystemClock.elapsedRealtime() + 60_000,
                     () -> { if (closed) throw failure("SSH_CANCELLED"); secrets.requireSshConsumer(); },
                     events(id));
-            try { connector.setContinuationMode(continuation); }
-            catch (VaultException | RuntimeException | Error failure) {
+            try {
+                connector.setContinuationMode(continuation);
+                if (jumps != null) {
+                    jumps.add(useSaved ? SshPasswordConnector.JumpCredential.savedPassword()
+                            : SshPasswordConnector.JumpCredential.temporaryPassword(password));
+                    connector.setJumpCredentials(jumps);
+                    jumps = null;
+                }
+            } catch (VaultException | RuntimeException | Error failure) {
                 connector.retireIfUnstarted();
                 throw failure;
             }
-        } finally { VaultCodec.wipe(password); }
+        } finally {
+            VaultCodec.wipe(password);
+            wipeJumpPlan(jumps);
+        }
         attach(id, connector, columns, rows, result);
     }
 
@@ -402,6 +417,7 @@ final class SshPasswordConnectBridge implements AutoCloseable {
         SshPasswordConnector.ContinuationMode continuation = authenticationContinuationMode(call);
         boolean useSaved = extended && bool(call, "useSavedPassphrase"), save = extended && bool(call, "savePassphrase");
         byte[] phrase = SshKeyPassphrase.bytes(extended ? text(call, "passphrase") : "", true);
+        java.util.List<SshPasswordConnector.JumpCredential> jumps = null;
         try {
         if (useSaved && (save || phrase.length != 0)) throw parameters();
         String id = id(call), keyId = text(call, "keyId"); VaultManifest.identifier(keyId);
@@ -416,17 +432,29 @@ final class SshPasswordConnectBridge implements AutoCloseable {
         SshPasswordProfile manual = configured ? null : new SshPasswordProfile(text(call, "host"),
                 integer(call, "port", 1, 65535), username);
         int columns = integer(call, "columns", 1, 4096), rows = integer(call, "rows", 1, 4096);
+        if (configured) {
+            jumps = jumpPlan(call);
+            if (jumps != null && save) throw jumpSaveUnsupported();
+        }
         admit(id); retireIdle(); profiles.cancelReads();
         SshPasswordConnector connector = new SshPasswordConnector(vault, manual, keyId, alias, binding, username, phrase, useSaved, save,
                 SystemClock.elapsedRealtime() + 60_000,
                 () -> { if (closed) throw failure("SSH_CANCELLED"); secrets.requireSshConsumer(); }, events(id));
-        try { connector.setContinuationMode(continuation); }
+        try {
+            connector.setContinuationMode(continuation);
+            if (jumps != null) {
+                jumps.add(SshPasswordConnector.JumpCredential.privateKey(keyId,
+                        useSaved ? new byte[0] : phrase, useSaved));
+                connector.setJumpCredentials(jumps);
+                jumps = null;
+            }
+        }
         catch (VaultException | RuntimeException | Error failure) {
             connector.retireIfUnstarted();
             throw failure;
         }
         attach(id, connector, columns, rows, result);
-        } finally { VaultCodec.wipe(phrase); }
+        } finally { VaultCodec.wipe(phrase); wipeJumpPlan(jumps); }
     }
 
     private void connectKeyboard(MethodCall call, MethodChannel.Result result, boolean configured) throws VaultException {
@@ -447,11 +475,106 @@ final class SshPasswordConnectBridge implements AutoCloseable {
         SshPasswordConnector connector = new SshPasswordConnector(vault, manual, alias, binding, username,
                 SystemClock.elapsedRealtime() + 60_000,
                 () -> { if (closed) throw failure("SSH_CANCELLED"); secrets.requireSshConsumer(); }, events(id));
+        java.util.List<SshPasswordConnector.JumpCredential> jumps = null;
+        try {
+            if (configured) {
+                jumps = jumpPlan(call);
+                if (jumps != null) {
+                    jumps.add(SshPasswordConnector.JumpCredential.keyboardInteractive());
+                    connector.setJumpCredentials(jumps);
+                    jumps = null;
+                }
+            }
+        } catch (VaultException | RuntimeException | Error failure) {
+            connector.retireIfUnstarted();
+            wipeJumpPlan(jumps);
+            throw failure;
+        }
         attach(id, connector, columns, rows, result);
     }
 
+    /** Strict per-hop credential plan from the product form; absent means saved-password routing. */
+    static java.util.List<SshPasswordConnector.JumpCredential> jumpPlan(MethodCall call) throws VaultException {
+        if (!(call.arguments instanceof Map) || !((Map<?, ?>)call.arguments).containsKey("jumps")) return null;
+        Object raw = call.argument("jumps");
+        if (!(raw instanceof java.util.List) || ((java.util.List<?>)raw).size() > 8) throw parameters();
+        java.util.List<SshPasswordConnector.JumpCredential> plan = new java.util.ArrayList<>();
+        try {
+        for (Object item : (java.util.List<?>)raw) {
+            if (!(item instanceof Map)) throw parameters();
+            Map<?, ?> row = (Map<?, ?>)item;
+            Object value = row.get("method");
+            if (!(value instanceof String)) throw parameters();
+            switch ((String)value) {
+                case "saved":
+                    exactFields(row, "method");
+                    plan.add(SshPasswordConnector.JumpCredential.savedPassword());
+                    break;
+                case "password": {
+                    Set<?> fields = row.keySet();
+                    if (!fields.equals(Set.of("method", "password"))
+                            && !fields.equals(Set.of("method", "password", "save")))
+                        throw parameters();
+                    Object secret = row.get("password"), save = row.get("save");
+                    if (!(secret instanceof String) || save != null && !(save instanceof Boolean))
+                        throw parameters();
+                    byte[] bytes = ((String)secret).getBytes(StandardCharsets.UTF_8);
+                    try {
+                        SshSavedPassword.validateSecret(bytes);
+                        plan.add(SshPasswordConnector.JumpCredential.temporaryPassword(
+                                bytes, save != null && (Boolean)save));
+                    } finally { VaultCodec.wipe(bytes); }
+                    break;
+                }
+                case "key": {
+                    exactFields(row, "method", "keyId", "passphrase", "useSavedPassphrase");
+                    Object id = row.get("keyId"), phrase = row.get("passphrase"), saved = row.get("useSavedPassphrase");
+                    if (!(id instanceof String) || !(phrase instanceof String) || !(saved instanceof Boolean))
+                        throw parameters();
+                    try { VaultManifest.identifier((String)id); }
+                    catch (VaultException invalid) { throw parameters(); }
+                    byte[] bytes = SshKeyPassphrase.bytes((String)phrase, true);
+                    try {
+                        if ((Boolean)saved && bytes.length != 0) throw parameters();
+                        plan.add(SshPasswordConnector.JumpCredential.privateKey(
+                                (String)id, bytes, (Boolean)saved));
+                    } finally { VaultCodec.wipe(bytes); }
+                    break;
+                }
+                case "keyboard":
+                    exactFields(row, "method");
+                    plan.add(SshPasswordConnector.JumpCredential.keyboardInteractive());
+                    break;
+                default: throw parameters();
+            }
+        }
+        return plan;
+        } catch (VaultException | RuntimeException | Error failure) {
+            wipeJumpPlan(plan);
+            throw failure;
+        }
+    }
+
+    private static void exactFields(Map<?, ?> row, String... fields) throws VaultException {
+        Set<String> expected = new HashSet<>(Arrays.asList(fields));
+        if (!row.keySet().equals(expected)) throw parameters();
+    }
+
+    private static void wipeJumpPlan(java.util.List<SshPasswordConnector.JumpCredential> plan) {
+        if (plan == null) return;
+        for (SshPasswordConnector.JumpCredential credential : plan) {
+            VaultCodec.wipe(credential.password);
+            VaultCodec.wipe(credential.passphrase);
+        }
+    }
+
+    private static VaultException jumpSaveUnsupported() {
+        return new VaultException("SSH_JUMP_AUTH_UNSUPPORTED",
+                "Per-hop credentials cannot be saved in this version");
+    }
+
     static void automaticArguments(MethodCall call, boolean configured) throws VaultException {
-        if (configured) exact(call, "requestId", "alias", "binding", "username", "keyId", "columns", "rows");
+        if (configured) exactWithJumps(call, true, "requestId", "alias", "binding", "username", "keyId", "columns", "rows");
         else exact(call, "requestId", "host", "port", "username", "keyId", "columns", "rows");
         String keyId = text(call, "keyId");
         if (!keyId.isEmpty()) VaultManifest.identifier(keyId);
@@ -473,14 +596,25 @@ final class SshPasswordConnectBridge implements AutoCloseable {
         admit(id); retireIdle(); profiles.cancelReads();
         AppSecrets.EffectGuard guard = () -> { if (closed) throw failure("SSH_CANCELLED"); secrets.requireSshConsumer(); };
         long deadline = SystemClock.elapsedRealtime() + 60_000;
-        SshPasswordConnector connector = keyId.isEmpty()
-                ? new SshPasswordConnector(vault, manual, alias, binding, username, deadline, guard, events(id))
-                : new SshPasswordConnector(vault, manual, keyId, alias, binding, username, deadline, guard, events(id));
-        try { connector.useServerDrivenAuthentication(); }
-        catch (VaultException | RuntimeException | Error failure) {
-            connector.retireIfUnstarted();
-            throw failure;
-        }
+        java.util.List<SshPasswordConnector.JumpCredential> jumps = configured ? jumpPlan(call) : null;
+        SshPasswordConnector connector;
+        try {
+            connector = keyId.isEmpty()
+                    ? new SshPasswordConnector(vault, manual, alias, binding, username, deadline, guard, events(id))
+                    : new SshPasswordConnector(vault, manual, keyId, alias, binding, username, deadline, guard, events(id));
+            try {
+                connector.useServerDrivenAuthentication();
+                if (jumps != null) {
+                    jumps.add(keyId.isEmpty() ? SshPasswordConnector.JumpCredential.savedPassword()
+                            : SshPasswordConnector.JumpCredential.privateKey(keyId, new byte[0], true));
+                    connector.setJumpCredentials(jumps);
+                    jumps = null;
+                }
+            } catch (VaultException | RuntimeException | Error failure) {
+                connector.retireIfUnstarted();
+                throw failure;
+            }
+        } finally { wipeJumpPlan(jumps); }
         attach(id, connector, columns, rows, result);
     }
 
@@ -769,28 +903,28 @@ final class SshPasswordConnectBridge implements AutoCloseable {
         boolean keyExtended = call.arguments instanceof Map && ((Map<?, ?>)call.arguments).containsKey("passphrase");
         switch (call.method) {
             case "ssh.passwordConnect":
-                if (passwordExtended) exactWithContinuation(call,"requestId","host","port","username","password","columns","rows",
+                if (passwordExtended) exactWithContinuation(call, false, "requestId","host","port","username","password","columns","rows",
                         "useSavedPassword","savePassword");
-                else exactWithContinuation(call,"requestId","host","port","username","password","columns","rows");
+                else exactWithContinuation(call, false, "requestId","host","port","username","password","columns","rows");
                 break;
             case "ssh.configPasswordConnect":
-                exactWithContinuation(call,"requestId","alias","binding","username","password","columns","rows",
+                exactWithContinuation(call, true, "requestId","alias","binding","username","password","columns","rows",
                         "useSavedPassword","savePassword");
                 break;
             case "ssh.keyConnect":
-                if (keyExtended) exactWithContinuation(call,"requestId","host","port","username","keyId","columns","rows",
+                if (keyExtended) exactWithContinuation(call, false, "requestId","host","port","username","keyId","columns","rows",
                         "passphrase","useSavedPassphrase","savePassphrase");
-                else exactWithContinuation(call,"requestId","host","port","username","keyId","columns","rows");
+                else exactWithContinuation(call, false, "requestId","host","port","username","keyId","columns","rows");
                 break;
             case "ssh.configConnect":
-                if (keyExtended) exactWithContinuation(call,"requestId","alias","binding","username","keyId","columns","rows",
+                if (keyExtended) exactWithContinuation(call, true, "requestId","alias","binding","username","keyId","columns","rows",
                         "passphrase","useSavedPassphrase","savePassphrase");
-                else exactWithContinuation(call,"requestId","alias","binding","username","keyId","columns","rows");
+                else exactWithContinuation(call, true, "requestId","alias","binding","username","keyId","columns","rows");
                 break;
             case "ssh.keyboardConnect":
-                exact(call,"requestId","host","port","username","columns","rows"); return SshPasswordConnector.ContinuationMode.NONE;
+                exactWithJumps(call, false, "requestId","host","port","username","columns","rows"); return SshPasswordConnector.ContinuationMode.NONE;
             case "ssh.configKeyboardConnect":
-                exact(call,"requestId","alias","binding","username","columns","rows"); return SshPasswordConnector.ContinuationMode.NONE;
+                exactWithJumps(call, true, "requestId","alias","binding","username","columns","rows"); return SshPasswordConnector.ContinuationMode.NONE;
             default: throw parameters();
         }
         Map<?, ?> arguments = (Map<?, ?>)call.arguments;
@@ -800,10 +934,11 @@ final class SshPasswordConnectBridge implements AutoCloseable {
             return SshPasswordConnector.ContinuationMode.STRICT;
         return SshPasswordConnector.ContinuationMode.NONE;
     }
-    private static void exactWithContinuation(MethodCall call, String... required) throws VaultException {
+    private static void exactWithContinuation(MethodCall call, boolean allowJumps, String... required) throws VaultException {
         if (!(call.arguments instanceof Map)) throw parameters();
         Set<String> expected = new HashSet<>(Arrays.asList(required));
         Map<?, ?> arguments = (Map<?, ?>)call.arguments;
+        if (allowJumps && arguments.containsKey("jumps")) expected.add("jumps");
         if (arguments.containsKey("continueKeyboardInteractive") && arguments.containsKey("autoKeyboardInteractive"))
             throw parameters();
         if (arguments.containsKey("continueKeyboardInteractive")) {
@@ -813,6 +948,12 @@ final class SshPasswordConnectBridge implements AutoCloseable {
             expected.add("autoKeyboardInteractive"); bool(call, "autoKeyboardInteractive");
         }
         if (!arguments.keySet().equals(expected)) throw parameters();
+    }
+    private static void exactWithJumps(MethodCall call, boolean allowJumps, String... fields) throws VaultException {
+        if (!(call.arguments instanceof Map)) throw parameters();
+        Set<String> expected = new HashSet<>(Arrays.asList(fields));
+        if (allowJumps && ((Map<?, ?>)call.arguments).containsKey("jumps")) expected.add("jumps");
+        if (!((Map<?, ?>)call.arguments).keySet().equals(expected)) throw parameters();
     }
     private static String id(MethodCall call) throws VaultException {
         String id = text(call, "requestId");

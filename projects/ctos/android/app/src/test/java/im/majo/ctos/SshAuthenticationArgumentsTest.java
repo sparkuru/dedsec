@@ -3,6 +3,7 @@ package im.majo.ctos;
 import static org.junit.Assert.*;
 import io.flutter.plugin.common.MethodCall;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.Test;
 
@@ -106,6 +107,78 @@ public final class SshAuthenticationArgumentsTest {
             values.put("keyId", "../key");
             try { SshPasswordConnectBridge.automaticArguments(new MethodCall(method, values), configured); fail("invalid key"); }
             catch (VaultException expected) { assertNotNull(expected.code); }
+        }
+    }
+
+    @Test public void jumpPlanAcceptsExactTypedCredentialRows() throws Exception {
+        Map<String,Object> call = new HashMap<>();
+        call.put("jumps", List.of(
+                Map.of("method", "saved"),
+                Map.of("method", "password", "password", "synthetic", "save", true),
+                Map.of("method", "key", "keyId", "key_1", "passphrase", "", "useSavedPassphrase", false),
+                Map.of("method", "key", "keyId", "key_1", "passphrase", "", "useSavedPassphrase", true),
+                Map.of("method", "keyboard")));
+        List<SshPasswordConnector.JumpCredential> plan = SshPasswordConnectBridge.jumpPlan(
+                new MethodCall("ssh.configPasswordConnect", call));
+        assertEquals(5, plan.size());
+        assertEquals(SshPasswordConnector.JumpCredential.Kind.SAVED_PASSWORD, plan.get(0).kind);
+        assertEquals(SshPasswordConnector.JumpCredential.Kind.TEMPORARY_PASSWORD, plan.get(1).kind);
+        assertTrue(plan.get(1).save);
+        assertEquals(SshPasswordConnector.JumpCredential.Kind.PRIVATE_KEY, plan.get(2).kind);
+        assertFalse(plan.get(2).useSavedPassphrase);
+        assertTrue(plan.get(3).useSavedPassphrase);
+        assertEquals(SshPasswordConnector.JumpCredential.Kind.KEYBOARD_INTERACTIVE, plan.get(4).kind);
+        assertNull(SshPasswordConnectBridge.jumpPlan(new MethodCall("ssh.configPasswordConnect", arguments("ssh.configPasswordConnect"))));
+    }
+
+    @Test public void jumpPlanRejectsUnknownExtraAndUnboundedRows() throws Exception {
+        List<Object> invalid = List.of(
+                Map.of("method", "unknown"),
+                Map.of("method", "saved", "extra", true),
+                Map.of("method", "password"),
+                Map.of("method", "password", "password", ""),
+                Map.of("method", "password", "password", "a".repeat(8193)),
+                Map.of("method", "password", "password", "a\u0000b"),
+                Map.of("method", "password", "password", "synthetic", "save", "true"),
+                Map.of("method", "password", "password", "synthetic", "extra", true),
+                Map.of("method", "key", "keyId", "key_1", "passphrase", "", "useSavedPassphrase", true, "extra", 1),
+                Map.of("method", "key", "keyId", "key_1", "passphrase", "x", "useSavedPassphrase", true),
+                Map.of("method", "key", "keyId", "../key", "passphrase", "", "useSavedPassphrase", false),
+                Map.of("method", "keyboard", "password", "secret"),
+                "saved");
+        for (Object row : invalid) {
+            Map<String,Object> call = new HashMap<>(); call.put("jumps", List.of(row));
+            try { SshPasswordConnectBridge.jumpPlan(new MethodCall("ssh.configPasswordConnect", call)); fail("accepted invalid row"); }
+            catch (VaultException expected) { assertEquals("PARAMETERS", expected.code); }
+        }
+        List<Object> tooMany = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) tooMany.add(Map.of("method", "saved"));
+        Map<String,Object> call = new HashMap<>(); call.put("jumps", tooMany);
+        try { SshPasswordConnectBridge.jumpPlan(new MethodCall("ssh.configPasswordConnect", call)); fail("accepted too many rows"); }
+        catch (VaultException expected) { assertEquals("PARAMETERS", expected.code); }
+    }
+
+    @Test public void jumpsAreOptionalOnlyForConfigConnections() throws Exception {
+        for (String method : new String[]{"ssh.configPasswordConnect", "ssh.configConnect",
+                "ssh.configKeyboardConnect", "ssh.configAutoConnect"}) {
+            Map<String,Object> values = arguments(method);
+            if (method.equals("ssh.configAutoConnect")) values.put("keyId", "");
+            values.put("jumps", List.of(Map.of("method", "saved")));
+            if (method.equals("ssh.configAutoConnect"))
+                SshPasswordConnectBridge.automaticArguments(new MethodCall(method, values), true);
+            else SshPasswordConnectBridge.authenticationContinuationMode(new MethodCall(method, values));
+        }
+        for (String method : new String[]{"ssh.passwordConnect", "ssh.keyConnect",
+                "ssh.keyboardConnect", "ssh.autoConnect"}) {
+            Map<String,Object> values = arguments(method);
+            if (method.equals("ssh.autoConnect")) values.put("keyId", "");
+            values.put("jumps", List.of(Map.of("method", "saved")));
+            try {
+                if (method.equals("ssh.autoConnect"))
+                    SshPasswordConnectBridge.automaticArguments(new MethodCall(method, values), false);
+                else SshPasswordConnectBridge.authenticationContinuationMode(new MethodCall(method, values));
+                fail("accepted jumps on a direct connection");
+            } catch (VaultException expected) { assertEquals("PARAMETERS", expected.code); }
         }
     }
 }

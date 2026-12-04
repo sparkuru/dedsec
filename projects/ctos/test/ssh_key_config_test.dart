@@ -69,6 +69,67 @@ void main() {
     expect(sshManagedPathError('.ssh/conf.d/servers.conf'), isNull);
   });
 
+  test('config jumps are ordered bounded endpoint metadata only', () {
+    final parsed = SshConfigHost.parse({
+      ..._host(),
+      'jumps': [
+        {'host': 'jump.invalid', 'port': 2201, 'username': 'jump-user'},
+        {'host': '2001:db8::1', 'port': 2202, 'username': 'second'},
+      ],
+    });
+    expect(parsed.jumps, hasLength(2));
+    expect(parsed.jumps.first.host, 'jump.invalid');
+    expect(parsed.jumps.first.port, 2201);
+    expect(parsed.jumps.first.username, 'jump-user');
+    expect(parsed.jumps.last.host, '2001:db8::1');
+    expect(SshConfigHost.parse(_host()).jumps, isEmpty);
+    final tooMany = [
+      for (var index = 0; index < 9; index++)
+        {'host': 'jump.invalid', 'port': 2201, 'username': 'jump-user'},
+    ];
+    for (final bad in [
+      {..._host(), 'jumps': tooMany},
+      {
+        ..._host(),
+        'jumps': [
+          {'host': 'bad host', 'port': 2201, 'username': 'jump-user'},
+        ],
+      },
+      {
+        ..._host(),
+        'jumps': [
+          {'host': 'jump.invalid', 'port': 0, 'username': 'jump-user'},
+        ],
+      },
+      {
+        ..._host(),
+        'jumps': [
+          {'host': 'jump.invalid', 'port': 2201, 'username': ''},
+        ],
+      },
+      {
+        ..._host(),
+        'jumps': [
+          {
+            'host': 'jump.invalid',
+            'port': 2201,
+            'username': 'jump-user',
+            'password': 'secret',
+          },
+        ],
+      },
+      {
+        ..._host(),
+        'error': 'SSH_CONFIG_UNSUPPORTED',
+        'jumps': [
+          {'host': 'jump.invalid', 'port': 2201, 'username': 'jump-user'},
+        ],
+      },
+    ]) {
+      expect(() => SshConfigHost.parse(bad), throwsFormatException);
+    }
+  });
+
   test(
     'key preview requires real public identity metadata and never projects raw diagnostics',
     () {
@@ -588,6 +649,62 @@ void main() {
     await ui.pump();
     await ui.remove();
   });
+
+  testWidgets(
+    'multi-hop config exposes ordered hop credentials and sends a strict plan',
+    (tester) async {
+      final ui = _Ui(tester)
+        ..libraryValue = {
+          ..._library(),
+          'hosts': [
+            {
+              ..._host(),
+              'jumps': [
+                {'host': 'jump.invalid', 'port': 2201, 'username': 'jump-user'},
+                {
+                  'host': 'jump2.invalid',
+                  'port': 2202,
+                  'username': 'jump2-user',
+                },
+              ],
+            },
+          ],
+        };
+      await ui.open(manual: true);
+      await ui.tap('ssh-select-config-host');
+      await ui.tap('ssh-config-host-demo');
+      expect(find.text('jump-user@jump.invalid:2201'), findsOneWidget);
+      expect(find.text('jump2-user@jump2.invalid:2202'), findsOneWidget);
+      final method = tester.widget<DropdownButtonFormField<SshJumpAuth>>(
+        find.byKey(const ValueKey('ssh-jump-0-method')),
+      );
+      method.onChanged!(SshJumpAuth.password);
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const ValueKey('ssh-jump-0-password')),
+        'jump-secret',
+      );
+      await tester.tap(find.byKey(const ValueKey('ssh-jump-0-save-password')));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('ssh-password')),
+        'target-secret',
+      );
+      await ui.tap('ssh-connect');
+      final request = ui.arguments('ssh.configPasswordConnect').single;
+      expect(request['jumps'], [
+        {'method': 'password', 'password': 'jump-secret', 'save': true},
+        {'method': 'saved'},
+      ]);
+      expect(request['password'], 'target-secret');
+      expect(request['useSavedPassword'], isFalse);
+      expect(request['savePassword'], isFalse);
+      expect(find.byKey(const Key('ssh-save-password')), findsNothing);
+      ui.connect!.completeError(PlatformException(code: 'SSH_AUTHENTICATION'));
+      await ui.pump();
+      await ui.remove();
+    },
+  );
 
   testWidgets(
     'cancelling host picker revalidates and restores public selection without passphrase',
@@ -1916,6 +2033,9 @@ class _Ui {
       case 'ssh.keyConnect':
       case 'ssh.configConnect':
       case 'ssh.passwordConnect':
+      case 'ssh.configPasswordConnect':
+      case 'ssh.configKeyboardConnect':
+      case 'ssh.configAutoConnect':
         connect = Completer<Map<String, Object>>();
         return connect!.future;
       case 'ssh.cancel':

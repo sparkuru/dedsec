@@ -138,6 +138,7 @@ extension SshPasswordPromptApi on SshPasswordApi {
     required int columns,
     required int rows,
     String? keyId,
+    List<SshJumpCredential>? jumps,
   }) {
     if (username.isNotEmpty && sshUsernameError(username) != null)
       throw _invalid();
@@ -147,6 +148,7 @@ extension SshPasswordPromptApi on SshPasswordApi {
       'binding': _sshBinding(binding),
       'username': username,
       'keyId': keyId == null ? '' : _identifier(keyId),
+      ..._sshJumpArguments(jumps),
       'columns': columns,
       'rows': rows,
     });

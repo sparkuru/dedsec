@@ -1,20 +1,30 @@
 # SSH 受管 ProxyJump
 
-状态：ProxyJump 连接器已支持一跳与多跳；逐跳临时密码、私钥/口令、KBI、已保存密码确认、受管主机信任及跳板首次信任写入已实现。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由和 jump-hop NEW 写入＋全新 connector 重连。关键产品边界仍为：配置列表只暴露一跳；跳板凭据尚无 UI 来源；target-hop NEW/CHANGED 被拒绝；Android 设备与真实账号尚未验证。
+状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连与 jump-hop NEW 写入＋全新 connector 重连。关键产品边界仍为：target-hop NEW/CHANGED 被拒绝；私钥口令／KBI 等逐跳凭据不保存；KBI PARTIAL／取消未覆盖；Android 设备与真实账号尚未验证。
+
+## 2026-12-04 产品多跳与逐跳凭据 UI
+
+配置主机行现在按旅行顺序携带目标之前的 `jumps` 端点（实际 host／port／user），连接页为每个跳板显示一张认证卡。可选方式：使用已保存密码、临时密码、私钥（一次性口令、已保存口令或未加密）、键盘交互；目标认证仍由原表单选择，桥接层把目标凭据追加到同一计划。没有显式计划时保持原已保存密码／服务端 `none` 路径。
+
+桥接层只对配置连接接受 `jumps`。每个跳板行必须是精确字段集合；密码复用 `SshSavedPassword.validateSecret`（非空、UTF-8、无 NUL、≤8192 字节），口令复用 `SshKeyPassphrase.bytes`；私钥标识经 `VaultManifest.identifier` 校验；`useSavedPassphrase=true` 时口令必须为空；行数不超过八。临时密码行可带 `save`；连接器在打开受管视图前按已解析的逐跳 endpoint 保存，更新 epoch/revision 与配置绑定后重新解析路线。连接器持有计划后，失败或关闭由 `wipePendingMaterialsLocked`／`wipeJumpMaterials` 擦除密码、口令及解析出的已保存口令。私钥口令/KBI 的保存和忘记未实现，目标表单的保存开关在有跳板时仍隐藏。[保存验证](verification.md#20261204-ssh-jump-password-save)。
+
+跳板私钥选择是实现中的显式用户覆盖：可用私钥列表来自当前受管库，但未按该跳 `IdentityFile`／`IdentitiesOnly` 重新证明；它不等同于配置指定了这把密钥。自动目标认证在跳板路线中依赖已保存目标密码或带已保存口令的私钥，不能依赖运行中的新密码提示。target-hop NEW/CHANGED、KBI PARTIAL／取消、循环／超限的产品级覆盖和真实设备仍分别开放。[本轮验证](verification.md#20261204-ssh-proxyjump-product-ui)。
+
+同日对 target-hop NEW 做了写入边界实验：在现有 host-evidence 回调内允许目标 child 的已审阅 NEW 写入，写入会成功并推进 vault epoch，但写入后旧的 child 视图/回调已不能完成 native KEX 确认，连接只能落到 `VAULT_COMMIT_UNCERTAIN`；因此该实验已撤销，产品继续拒绝 target-hop NEW/CHANGED。下一步必须把现有仅测试的 signed/post-KEX provisional 里程碑提升为生产路径，在 native step 返回后执行受保护写入、确认和清理/重连，而不是在 KEX 前写库。[实验记录](verification.md#20261204-ssh-target-new-boundary)。
 
 ## 2026-11-30 测试审核后的开放项
 
 OpenCode 的两项新 JVM 场景对真实 `Cancellation` 对象验证：另一线程持有该监视器且 STOP 已发布时，`liveForJumpEffect()` 返回 false；STOP 前的活性快照不能授权其后的 I/O、output 或 factory 准入。这只覆盖 Java 时点检查，不证明 STOP 发布前的 owner 锁、真实 JNI 排空、已准入效果或整条跳板链的清理。[证据与限制](verification.md#20261130-opencode-independent-review)。
 
-当前产品边界以本节上方状态为准：连接器已移除多跳预拒绝并复用逐跳 role/child/relay，真实三跳 fixture 通过；配置列表仍只暴露一跳，更长路线在列表层返回 `SSH_JUMP_CHAIN_UNSUPPORTED`。未提供显式 per-hop 凭据时仍走已保存密码／服务端 `none`；显式计划覆盖临时密码、私钥／口令与 KBI。target-hop NEW/CHANGED 仍拒绝；已验证的首次信任范围是 jump-hop NEW＋已知 target＋全新 connector 重连。
+当前产品边界以本节上方状态为准：连接器已移除多跳预拒绝并复用逐跳 role/child/relay，真实三跳 fixture 通过；配置列表已暴露完整多跳路线，连接表单按顺序采集逐跳凭据并把目标凭据追加到同一计划。未提供显式 per-hop 凭据时仍走已保存密码／服务端 `none`；显式计划覆盖临时密码、私钥／口令与 KBI。target-hop NEW/CHANGED 仍拒绝；已验证的首次信任范围是 jump-hop NEW＋已知 target＋全新 connector 重连。
 
-仍需分别实现并审核：跳板凭据的产品 UI 来源（`setJumpCredentials` 目前只由夹具调用）及 KBI PARTIAL／取消；target-hop NEW/CHANGED 的证明、用户决定、受保护写入与重连；产品多跳配置列表与界面；祖先撤销、循环／超限及失败逆序清理的产品覆盖；Android／真实服务器验证。验证时使用不同的合成 endpoint／账号，分别覆盖拒绝、STOP、来源版本变化、部分失败与新请求，不将测试票据或 native 合成 child 当成产品授权。
+仍需分别实现并审核：target-hop NEW/CHANGED 的证明、用户决定、受保护写入与重连；私钥口令／KBI 等逐跳凭据的保存／忘记；KBI PARTIAL／取消；祖先撤销、循环／超限及失败逆序清理的产品覆盖；Android／真实服务器验证。产品多跳列表、逐跳凭据 UI 与临时密码保存已接入，本地 JVM、Flutter 与真实 sshd fixture 通过，但不含设备与真实账号。验证时使用不同的合成 endpoint／账号，分别覆盖拒绝、STOP、来源版本变化、部分失败与新请求，不将测试票据或 native 合成 child 当成产品授权。
 
 实际信任写入与共享 STOP、mutation／operation 的共同顺序尚未统一；仅有信任回执确认顺序不能推定写入受保护。已有单跳对目标认证回复前的全上游输出保守排空可能受无关输出背压影响，尚未动态复现，应以可控背压场景验证而非直接将其写成已发生缺陷。
 
 ## 当前边界
 
-固定 OpenSSH 的配置解析器能解析最多八跳；连接器已支持并验证三跳（jump, other, target），但产品配置列表仍只允许直连或一跳。更长路线在列表层返回 `SSH_JUMP_CHAIN_UNSUPPORTED`，不会静默回退为直连。列表与连接器均从受保护配置快照解析完整路线。`ProxyJump none` 保持直连；读取配置快照会解密并复制包含秘密的库内容。
+固定 OpenSSH 的配置解析器能解析最多八跳；连接器已支持并验证三跳（jump, other, target），产品配置列表同样从受保护配置快照解析完整路线并按顺序展示跳板。`ProxyJump none` 保持直连；读取配置快照会解密并复制包含秘密的库内容。
 
 连接器为每跳建立独立角色、主机证明及会话，采用共享视图、祖先调度和逆序清理；每跳密码仅在显示实际 endpoint 并明确确认后交付。认证方法遵循每跳有效配置次序：若服务同时提供 KBI 和密码且前者优先，会拒绝；服务支持密码时可在相关 Host 中配置 `PreferredAuthentications password`，并在自动检测中不选择私钥。服务端 `none` 成功可通过代码路径。首次使用的闭环现支持 jump-hop NEW 审批／写入后以新信任重连；target-hop NEW/CHANGED 仍拒绝，只能经跳板访问且尚未被信任的目标仍不能在连接中首次登记。现有主机信任管理和密码管理都没有独立新增入口。
 

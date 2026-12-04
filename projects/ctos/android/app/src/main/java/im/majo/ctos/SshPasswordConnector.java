@@ -133,7 +133,8 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
     private boolean configuredPassword, saveConfigPassword;
     private byte[] pendingConfigPassword;
     private final AppSecrets.BundleContext origin;
-    private final String privateKeyId, configAlias, usernameOverride, expectedConfigBinding;
+    private final String privateKeyId, configAlias, usernameOverride;
+    private String expectedConfigBinding;
     private SshConnectionMaterial.Key selectedKey;
     private boolean useSavedKeyPassphrase, saveKeyPassphrase;
     private byte[] pendingKeyPassphrase;
@@ -155,6 +156,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
     private volatile boolean started;
     private boolean retiredBeforeStart;
     private volatile boolean durableWrite;
+    private volatile boolean jumpSaveScheduled;
     private final TrustCommitState trustCommit = new TrustCommitState();
     private volatile Runnable cancellationAction;
     private volatile Runnable internalCancellationAction;
@@ -295,7 +297,15 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
     /** Optional per-hop plan; omitted means the existing saved-password routing. */
     void setJumpCredentials(java.util.List<JumpCredential> credentials) {
         if (started) throw new IllegalStateException("Jump credentials must be set before create");
+        if (credentials != null) {
+            if (credentials.size() > 9) throw new IllegalArgumentException("Too many jump credentials");
+            for (JumpCredential credential : credentials)
+                if (credential == null) throw new IllegalArgumentException("A jump credential entry is required");
+        }
         jumpCredentials = credentials == null ? null : new java.util.ArrayList<>(credentials);
+        jumpSaveScheduled = false;
+        if (jumpCredentials != null) for (JumpCredential credential : jumpCredentials)
+            if (credential.save) jumpSaveScheduled = true;
     }
 
     boolean started() { return started; }
@@ -317,6 +327,12 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         VaultCodec.wipe(pendingConfigPassword); pendingConfigPassword = null;
         VaultCodec.wipe(automaticPasswordSave); automaticPasswordSave = null;
         VaultCodec.wipe(automaticPhraseSave); automaticPhraseSave = null;
+        if (jumpCredentials != null) {
+            for (JumpCredential credential : jumpCredentials) {
+                VaultCodec.wipe(credential.password); VaultCodec.wipe(credential.passphrase);
+            }
+            jumpCredentials = null;
+        }
     }
 
     void useServerDrivenAuthentication() throws VaultException {
@@ -363,7 +379,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         catch (VaultException | RuntimeException | Error failure) { retireIfUnstarted(); throw failure; }
     }
     boolean durableWrite() { return durableWrite; }
-    @Override public boolean tracksCredentialSave() { return automaticSaveScheduled; }
+    @Override public boolean tracksCredentialSave() { return automaticSaveScheduled || jumpSaveScheduled; }
     @Override public boolean mayWriteTrust() { return true; }
     @Override public SshSessionOwner.Cancellation trustCancellation() { return trustCommit.cancellation; }
     boolean automaticCredentialWritten() { return automaticCredentialWritten; }
@@ -755,7 +771,13 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
             if (vault.contentRevision != initialRevision) throw changed();
             java.util.List<JumpHop> route = prepareJumpRoute();
             if (route != null) {
-                try { return createJumpConnection(route); }
+                try {
+                    if (jumpSaveScheduled) {
+                        saveJumpPasswords(route);
+                        route = prepareJumpRoute();
+                    }
+                    return createJumpConnection(route);
+                }
                 catch (VaultException failure) {
                     throw jumpTrustDiagnostic(failure, () -> cancelled.get() || this.hostCancelled.getAsBoolean(),
                             trustCommit::publicationUncertain,
@@ -947,25 +969,39 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
 
     /** Explicit per-hop credential plan; saved passwords remain the default. */
     static final class JumpCredential {
-        enum Kind { TEMPORARY_PASSWORD, PRIVATE_KEY, KEYBOARD_INTERACTIVE }
+        enum Kind { TEMPORARY_PASSWORD, SAVED_PASSWORD, PRIVATE_KEY, KEYBOARD_INTERACTIVE }
         final Kind kind;
         final byte[] password;
         final String privateKeyId;
         final byte[] passphrase;
-        private JumpCredential(Kind kind, byte[] password, String privateKeyId, byte[] passphrase) {
+        final boolean useSavedPassphrase;
+        final boolean save;
+        private JumpCredential(Kind kind, byte[] password, String privateKeyId, byte[] passphrase,
+                boolean useSavedPassphrase, boolean save) {
             this.kind = kind; this.password = password; this.privateKeyId = privateKeyId;
-            this.passphrase = passphrase;
+            this.passphrase = passphrase; this.useSavedPassphrase = useSavedPassphrase; this.save = save;
         }
         static JumpCredential temporaryPassword(byte[] password) {
+            return temporaryPassword(password, false);
+        }
+        static JumpCredential temporaryPassword(byte[] password, boolean save) {
             if (password == null) throw new IllegalArgumentException("A jump password is required");
-            return new JumpCredential(Kind.TEMPORARY_PASSWORD, password.clone(), null, null);
+            return new JumpCredential(Kind.TEMPORARY_PASSWORD, password.clone(), null, null, false, save);
+        }
+        static JumpCredential savedPassword() {
+            return new JumpCredential(Kind.SAVED_PASSWORD, null, null, null, false, false);
         }
         static JumpCredential privateKey(String keyId, byte[] passphrase) {
+            return privateKey(keyId, passphrase, false);
+        }
+        static JumpCredential privateKey(String keyId, byte[] passphrase, boolean useSavedPassphrase) {
+            if (keyId == null || useSavedPassphrase && passphrase != null && passphrase.length != 0)
+                throw new IllegalArgumentException("A jump key plan is invalid");
             return new JumpCredential(Kind.PRIVATE_KEY, null, keyId,
-                    passphrase == null ? new byte[0] : passphrase.clone());
+                    passphrase == null ? new byte[0] : passphrase.clone(), useSavedPassphrase, false);
         }
         static JumpCredential keyboardInteractive() {
-            return new JumpCredential(Kind.KEYBOARD_INTERACTIVE, null, null, null);
+            return new JumpCredential(Kind.KEYBOARD_INTERACTIVE, null, null, null, false, false);
         }
     }
 
@@ -979,7 +1015,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         final JumpCredential credential;
         SshTransientPassword transientPassword;
         SshConnectionMaterial.Key key;
-        byte[] privateBody;
+        byte[] privateBody, resolvedPassphrase;
         SshTransientKey transientKey;
         SshConnectionMaterial.KeyAccount keyAccount;
         SshHostKeyReviewMailbox mailbox;
@@ -1045,6 +1081,9 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 JumpCredential credential = jumpCredentials == null ? null : jumpCredentials.get(index);
                 if (credential == null && (privateKeyId != null || configuredPassword))
                     throw new VaultException("SSH_JUMP_AUTH_UNSUPPORTED", "This jump requires explicit per-hop credentials");
+                if (credential != null && credential.kind == JumpCredential.Kind.SAVED_PASSWORD
+                        && !password.present(snapshot.manifest.accounts))
+                    throw new VaultException("SSH_JUMP_PASSWORD_MISSING", "This jump needs a saved password");
                 JumpHop hop = new JumpHop(plan, endpoint, password,
                         password.present(snapshot.manifest.accounts), path, hosts, credential);
                 if (credential != null && credential.kind == JumpCredential.Kind.PRIVATE_KEY) {
@@ -1052,10 +1091,17 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                     hop.keyAccount = new SshConnectionMaterial.KeyAccount(endpoint, hop.key);
                     hop.privateBody = SshConnectionMaterial.fileId(snapshot.manifest,
                             hop.key.binding.privateFileId).content.clone();
-                    if (hop.key.encrypted
-                            && (credential.passphrase == null || credential.passphrase.length == 0))
-                        throw new VaultException("SSH_KEY_PASSPHRASE_REQUIRED",
-                                "The per-hop private key requires its passphrase");
+                    if (hop.key.encrypted) {
+                        if (credential.useSavedPassphrase) {
+                            VaultManifest.Entry saved = SshKeyPassphrase.entry(snapshot.manifest, hop.key.binding);
+                            if (saved == null) throw new VaultException("SSH_KEY_PASSPHRASE_MISSING",
+                                    "No saved passphrase matches this per-hop private key");
+                            hop.resolvedPassphrase = saved.secret.clone();
+                        } else if (credential.passphrase == null || credential.passphrase.length == 0) {
+                            throw new VaultException("SSH_KEY_PASSPHRASE_REQUIRED",
+                                    "The per-hop private key requires its passphrase");
+                        }
+                    }
                 }
                 result.add(hop);
             }
@@ -1265,10 +1311,8 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                         if (result != SshNativeSession.PrivateKeyAuthResult.SUCCESS)
                             throw new VaultException("SSH_JUMP_PRIVATE_KEY",
                                     "Jump private-key authentication failed");
-                    } else if (hop.credential != null) {
-                        throw new VaultException("SSH_JUMP_AUTH_UNSUPPORTED",
-                                "Unsupported per-hop authentication method");
-                    } else {
+                    } else if (hop.credential == null
+                            || hop.credential.kind == JumpCredential.Kind.SAVED_PASSWORD) {
                         requireJumpPasswordMethod(hop.plan.preferredAuthenticationOrder, discovery.methods);
                         if (!hop.savedPresent)
                             throw new VaultException("SSH_JUMP_PASSWORD_MISSING", "This jump needs a saved password");
@@ -1282,6 +1326,9 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                         }
                         firstFactorNeedsContinuation(result == SshNativeSession.PasswordAuthResult.SUCCESS,
                                 result == SshNativeSession.PasswordAuthResult.PARTIAL, false);
+                    } else {
+                        throw new VaultException("SSH_JUMP_AUTH_UNSUPPORTED",
+                                "Unsupported per-hop authentication method");
                     }
                 }
                 if (index + 1 < hops.size() && hop.plan.serverAliveInterval != 0)
@@ -1301,6 +1348,42 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         session.retireAuthenticationWith(this::retireJumpAuthentication);
         returned = true;
         return session;
+    }
+
+    /** Save explicitly requested per-hop transient passwords before any managed view opens. */
+    private void saveJumpPasswords(java.util.List<JumpHop> hops) throws VaultException {
+        for (JumpHop hop : hops) {
+            JumpCredential credential = hop.credential;
+            if (credential == null || credential.kind != JumpCredential.Kind.TEMPORARY_PASSWORD
+                    || !credential.save) continue;
+            byte[] secret = credential.password;
+            SshSavedPassword.validateSecret(secret);
+            checkSaveOnly();
+            AppSecrets.SshEntryMutationContext context = vault.newPasswordMutationContext(
+                    vault.session.epoch(), deadline, this::checkSaveOnly, hop.profile, false);
+            VaultOperation operation = null;
+            try {
+                operation = vault.beginPasswordMutation(context, connectionId, true);
+                vault.savePassword(operation, secret, this::checkSaveOnly);
+                durableWrite = true;
+                expectedEpoch = vault.session.epoch();
+                initialRevision = vault.contentRevision;
+                checkSaveOnly();
+            } finally {
+                vault.cancelOperation(operation);
+                context.cancel();
+            }
+        }
+        AppSecrets.BundleContext context = vault.newBundleContext(deadline, this::checkSaveOnly);
+        try (SshConnectionMaterial.Snapshot snapshot = vault.sshLibrarySnapshot(context)) {
+            expectedConfigBinding = SshConnectionMaterial.configBinding(snapshot, configAlias);
+        } finally { vault.cancelBundleContext(context); }
+    }
+
+    private void checkSaveOnly() throws VaultException {
+        if (cancelled.get() || hostCancelled.getAsBoolean())
+            throw new VaultException("SSH_CANCELLED", "The SSH connection was cancelled");
+        if (clock.now() >= deadline) throw new VaultException("SSH_TIMED_OUT", "The SSH connection timed out");
     }
 
     private void prepareJumpCallback(JumpHop hop, boolean child) throws VaultException {
@@ -1373,8 +1456,10 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
             byte[] blob = hop.key.publicBlob();
             try {
                 if (hop.key.encrypted) {
+                    byte[] phrase = hop.resolvedPassphrase != null
+                            ? hop.resolvedPassphrase : hop.credential.passphrase;
                     hop.transientKey = new SshTransientKey(vault, hop.profile, hop.key, hop.privateBody,
-                            hop.credential.passphrase, deadline, this::check, clock);
+                            phrase, deadline, this::check, clock);
                     selection = SshAuthenticationSelection.privateKey(hop.issued.role,
                             hop.profile.username, hop.key.path, hop.key.identity, blob,
                             hop.transientKey.entryId, clock);
@@ -1384,12 +1469,12 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                             hop.profile.username, hop.key.path, hop.key.identity, blob, "", clock);
                 }
             } finally { VaultCodec.wipe(blob); }
-        } else if (hop.credential != null) {
-            throw new VaultException("SSH_JUMP_AUTH_UNSUPPORTED",
-                    "Unsupported per-hop authentication method");
-        } else {
+        } else if (hop.credential == null || hop.credential.kind == JumpCredential.Kind.SAVED_PASSWORD) {
             selection = SshAuthenticationSelection.password(hop.issued.role,
                     hop.profile.username, hop.saved.entryId, clock);
+        } else {
+            throw new VaultException("SSH_JUMP_AUTH_UNSUPPORTED",
+                    "Unsupported per-hop authentication method");
         }
         SshCredentialBridge credential = new SshCredentialBridge(vault, authority, clock,
                 hop.transientPassword, hop.transientKey);
@@ -1577,7 +1662,12 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
             if (hop.mailbox != null) { hop.mailbox.close(); hop.mailbox = null; }
             VaultCodec.wipe(hop.privateBody);
             hop.privateBody = null;
-            if (hop.credential != null) VaultCodec.wipe(hop.credential.password);
+            VaultCodec.wipe(hop.resolvedPassphrase);
+            hop.resolvedPassphrase = null;
+            if (hop.credential != null) {
+                VaultCodec.wipe(hop.credential.password);
+                VaultCodec.wipe(hop.credential.passphrase);
+            }
         }
     }
 

@@ -215,6 +215,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
   SshIdentity? _identity;
   bool _missingAutomaticKey = false;
   SshConfigHost? _configHost;
+  final List<_SshJumpForm> _jumpForms = [];
   bool _identityMode = false, _managing = false;
   bool _keyboardMode = false;
   late bool _automaticMode;
@@ -227,6 +228,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
       _automaticMode || _keyboardMode || _continueKeyboardInteractive;
   bool get _keyboardCapable =>
       _requiresInitialKeyboardSession || (_busy && _attemptId != null);
+  bool get _jumpsRequired => _configHost?.jumps.isNotEmpty == true;
 
   bool get _exposed =>
       mounted &&
@@ -320,6 +322,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     _statusRevision++;
     _password.clear();
     _clearPassphrase();
+    _clearJumpSecrets();
     _stopKeyboardSession();
     setState(() {
       _loading = true;
@@ -702,6 +705,15 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     _useSavedPassphrase = _savePassphrase = false;
   }
 
+  void _clearJumpSecrets() {
+    for (final form in _jumpForms) {
+      form.password.clear();
+      form.passphrase.clear();
+      form.useSavedPassphrase = false;
+      form.savePassword = false;
+    }
+  }
+
   bool get _canOpenSshLibrary =>
       _ready &&
       !_busy &&
@@ -796,7 +808,113 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     }
   }
 
+  void _syncJumpForms() {
+    final jumps = _configHost?.jumps ?? const <SshConfigJump>[];
+    var same = jumps.length == _jumpForms.length;
+    if (same) {
+      for (var index = 0; index < jumps.length; index++) {
+        if (!_jumpForms[index].host.sameEndpoint(jumps[index])) {
+          same = false;
+          break;
+        }
+      }
+    }
+    if (same) return;
+    final stale = List<_SshJumpForm>.of(_jumpForms);
+    _jumpForms
+      ..clear()
+      ..addAll(jumps.map(_SshJumpForm.new));
+    if (stale.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final form in stale) {
+          form.dispose();
+        }
+      });
+    }
+  }
+
+  List<SshJumpCredential>? get _jumpPlan {
+    final jumps = _configHost?.jumps;
+    if (jumps == null || jumps.isEmpty) return null;
+    if (_jumpForms.length != jumps.length) {
+      throw const FormatException('跳板认证信息不完整，请重新选择配置主机。');
+    }
+    return [for (final form in _jumpForms) form.credential()];
+  }
+
   Future<void> _selectConfigHost() => _manageIdentities(hostsOnly: true);
+
+  Future<void> _chooseJumpKey(int index) async {
+    if (_busy || _managing || _loading || !_ready || !_exposed) return;
+    final host = _configHost;
+    if (host == null || index < 0 || index >= _jumpForms.length) return;
+    final form = _jumpForms[index];
+    setState(() => _managing = true);
+    final requestId = widget.api.newRequestId();
+    try {
+      final library = await widget.api.library(requestId);
+      if (!mounted || !_exposed || _busy || _leaving || _closing) return;
+      if (!identical(_configHost, host) ||
+          index >= _jumpForms.length ||
+          !identical(_jumpForms[index], form))
+        return;
+      final keys = library.keys
+          .where((key) => host.keyIds.contains(key.id))
+          .toList(growable: false);
+      final selected = await showDialog<SshIdentity>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('第 ${index + 1} 跳私钥'),
+          content: keys.isEmpty
+              ? const Text('秘密库中没有可用于此配置的私钥，请先在“私钥与配置”中导入。')
+              : SizedBox(
+                  width: double.maxFinite,
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final key in keys)
+                        ListTile(
+                          key: ValueKey('ssh-jump-key-${key.id}'),
+                          title: Text(key.label),
+                          subtitle: Text(
+                            '${key.algorithm}\n${key.fingerprint}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => Navigator.of(dialogContext).pop(key),
+                        ),
+                    ],
+                  ),
+                ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('取消'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || selected == null || !_exposed || _closing) return;
+      if (!identical(_configHost, host) ||
+          index >= _jumpForms.length ||
+          !identical(_jumpForms[index], form))
+        return;
+      setState(() {
+        form.identity = selected;
+        form.passphrase.clear();
+        form.useSavedPassphrase = selected.hasSavedPassphrase;
+        form.method = SshJumpAuth.privateKey;
+        _error = null;
+      });
+    } catch (error) {
+      if (mounted && !_leaving && !_closing) {
+        setState(() => _error = sshMaterialError(error));
+      }
+    } finally {
+      unawaited(_cancelId(requestId));
+      if (mounted) setState(() => _managing = false);
+    }
+  }
 
   Future<void> _manageIdentities({
     bool keysOnly = false,
@@ -1442,6 +1560,15 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
       _revealMessage();
       return;
     }
+    if (_jumpsRequired) {
+      try {
+        _jumpPlan;
+      } on FormatException catch (error) {
+        setState(() => _error = error.message);
+        _revealMessage();
+        return;
+      }
+    }
     final attemptedTarget = _currentConnectionTarget();
     FocusScope.of(context).unfocus();
     final revision = ++_revision;
@@ -1461,7 +1588,8 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     _challenge = null;
     _retireKeyboardResponses();
     _keyboardRetired = Completer<void>();
-    final saving = _savePassword || _identityMode || _automaticMode;
+    final saving =
+        !_jumpsRequired && (_savePassword || _identityMode || _automaticMode);
     final completion = saving ? Completer<void>() : null;
     if (saving) {
       _saveCompletion = completion;
@@ -1475,6 +1603,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     });
     var cancelledForChallenge = false;
     try {
+      final jumps = _jumpsRequired ? _jumpPlan : null;
       final configHost = _configHost;
       final connected = _automaticMode
           ? configHost == null
@@ -1495,6 +1624,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                     keyId: _identity?.id,
                     columns: widget.columns,
                     rows: widget.rows,
+                    jumps: jumps,
                   )
           : _keyboardMode
           ? configHost == null
@@ -1513,6 +1643,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                     username: configHost.username.isEmpty ? _username.text : '',
                     columns: widget.columns,
                     rows: widget.rows,
+                    jumps: jumps,
                   )
           : _identityMode
           ? configHost == null
@@ -1543,6 +1674,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                     username: configHost.username.isEmpty ? _username.text : '',
                     columns: widget.columns,
                     rows: widget.rows,
+                    jumps: jumps,
                   )
           : configHost != null
           ? widget.api.configPasswordConnect(
@@ -1557,6 +1689,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
               autoKeyboardInteractive: !_continueKeyboardInteractive,
               columns: widget.columns,
               rows: widget.rows,
+              jumps: jumps,
             )
           : widget.api.connect(
               requestId: requestId,
@@ -1652,6 +1785,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
       _hostChangedAttemptId = null;
       _password.clear();
       _clearPassphrase();
+      _clearJumpSecrets();
       _dismissReview();
       _challenge = null;
       _attemptId = null;
@@ -2174,6 +2308,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     _statusDebounce?.cancel();
     _password.clear();
     _clearPassphrase();
+    _clearJumpSecrets();
     _dismissReview();
     _dismissHostConflict();
     _challenge = null;
@@ -2203,6 +2338,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     _username.clear();
     _password.clear();
     _clearPassphrase();
+    _clearJumpSecrets();
     _dismissReview();
     _challenge = null;
     _stopKeyboardSession();
@@ -2234,6 +2370,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     });
     _password.clear();
     _clearPassphrase();
+    _clearJumpSecrets();
     final hadAuthenticationDialog =
         _keyboardRoute != null ||
         _secretRoute != null ||
@@ -2353,6 +2490,10 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     _clearPassphrase();
     _password.dispose();
     _passphrase.dispose();
+    for (final form in _jumpForms) {
+      form.dispose();
+    }
+    _jumpForms.clear();
     _scroll.dispose();
     super.dispose();
   }
@@ -2424,6 +2565,168 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
       );
     },
   );
+
+  List<Widget> _jumpFields() {
+    final jumps = _configHost?.jumps ?? const <SshConfigJump>[];
+    if (jumps.isEmpty) return const [];
+    return [
+      const SizedBox(height: 20),
+      _sectionHeading('跳板认证'),
+      const Text('按连接顺序为每个跳板选择认证方式；临时密码可选择加密保存。'),
+      const SizedBox(height: 8),
+      for (var index = 0; index < _jumpForms.length; index++)
+        _jumpRow(index, _jumpForms[index]),
+    ];
+  }
+
+  Widget _jumpRow(int index, _SshJumpForm form) {
+    final enabled = !_busy && !_loading;
+    final key = 'ssh-jump-$index';
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '第 ${index + 1} 跳',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 4),
+            SelectableText(
+              '${form.host.username}@${form.host.host}:${form.host.port}',
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<SshJumpAuth>(
+              key: ValueKey('$key-method'),
+              initialValue: form.method,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: '认证方式'),
+              items: const [
+                DropdownMenuItem(
+                  value: SshJumpAuth.saved,
+                  child: Text('使用已保存密码'),
+                ),
+                DropdownMenuItem(
+                  value: SshJumpAuth.password,
+                  child: Text('临时密码'),
+                ),
+                DropdownMenuItem(
+                  value: SshJumpAuth.privateKey,
+                  child: Text('私钥'),
+                ),
+                DropdownMenuItem(
+                  value: SshJumpAuth.keyboardInteractive,
+                  child: Text('键盘交互'),
+                ),
+              ],
+              onChanged: enabled
+                  ? (value) {
+                      if (value == null) return;
+                      setState(() {
+                        form.method = value;
+                        form.password.clear();
+                        form.passphrase.clear();
+                        form.useSavedPassphrase = false;
+                        form.savePassword = false;
+                        _error = null;
+                      });
+                    }
+                  : null,
+            ),
+            if (form.method == SshJumpAuth.password) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                key: ValueKey('$key-password'),
+                controller: form.password,
+                enabled: enabled,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                keyboardType: TextInputType.visiblePassword,
+                decoration: const InputDecoration(labelText: '跳板登录密码'),
+                validator: (value) => form.method == SshJumpAuth.password
+                    ? sshPasswordError(value ?? '')
+                    : null,
+              ),
+              CheckboxListTile(
+                key: ValueKey('$key-save-password'),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('保存此跳密码'),
+                subtitle: const Text('加密保存到秘密库；连接失败也会保留。'),
+                value: form.savePassword,
+                onChanged: enabled
+                    ? (value) => setState(() {
+                        form.savePassword = value == true;
+                      })
+                    : null,
+              ),
+            ] else if (form.method == SshJumpAuth.privateKey) ...[
+              const SizedBox(height: 12),
+              Text(
+                form.identity == null
+                    ? '尚未选择私钥'
+                    : '${form.identity!.label} · ${form.identity!.algorithm}',
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: ValueKey('$key-select-key'),
+                  onPressed: enabled
+                      ? () => unawaited(_chooseJumpKey(index))
+                      : null,
+                  icon: const Icon(Icons.key),
+                  label: Text(form.identity == null ? '选择私钥' : '更换私钥'),
+                ),
+              ),
+              if (form.identity?.encrypted == true) ...[
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: ValueKey('$key-passphrase'),
+                  controller: form.passphrase,
+                  enabled: enabled && !form.useSavedPassphrase,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  enableIMEPersonalizedLearning: false,
+                  keyboardType: TextInputType.visiblePassword,
+                  decoration: const InputDecoration(labelText: '私钥口令'),
+                  validator: (value) => form.useSavedPassphrase
+                      ? null
+                      : sshPassphraseError(value ?? ''),
+                ),
+                if (form.identity!.hasSavedPassphrase)
+                  CheckboxListTile(
+                    key: ValueKey('$key-use-saved-passphrase'),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('使用已保存私钥口令'),
+                    value: form.useSavedPassphrase,
+                    onChanged: enabled
+                        ? (value) {
+                            form.passphrase.clear();
+                            setState(() {
+                              form.useSavedPassphrase = value == true;
+                            });
+                          }
+                        : null,
+                  ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _authenticationSelector() => Semantics(
     button: true,
@@ -2636,7 +2939,8 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
   ];
 
   List<Widget> _connectionOptions() => [
-    if (!_automaticMode &&
+    if (!_jumpsRequired &&
+        !_automaticMode &&
         !_keyboardMode &&
         (!_identityMode || _identity?.encrypted == true)) ...[
       const SizedBox(height: 24),
@@ -2750,197 +3054,250 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: _leaving || _established,
-    onPopInvokedWithResult: (didPop, result) {
-      if (!didPop) unawaited(_leave());
-    },
-    child: Scaffold(
-      appBar: AppBar(
-        title: const Text('SSH 连接'),
-        leading: IconButton(
-          tooltip: '返回',
-          onPressed: () => unawaited(_leave()),
-          icon: const Icon(Icons.arrow_back),
+  Widget build(BuildContext context) {
+    _syncJumpForms();
+    return PopScope(
+      canPop: _leaving || _established,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_leave());
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('SSH 连接'),
+          leading: IconButton(
+            tooltip: '返回',
+            onPressed: () => unawaited(_leave()),
+            icon: const Icon(Icons.arrow_back),
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: CtosReadingColumn(
-          child: ListView(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-            children: [
-              if (_loading) const LinearProgressIndicator(),
-              if (_error != null) ...[
-                Semantics(liveRegion: true, child: Text(_error!)),
-                const SizedBox(height: 16),
-              ],
-              if (_ready && _keyboardRoute == null)
-                AbsorbPointer(
-                  absorbing: _managing,
-                  child: Form(
-                    key: _form,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 12,
-                          children: [
-                            Text(
-                              '连接目标',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            TextButton.icon(
-                              key: const Key('ssh-select-config-host'),
-                              onPressed: _busy || _statusLoading || _managing
-                                  ? null
-                                  : () => unawaited(_selectConfigHost()),
-                              icon: const Icon(Icons.dns_outlined),
-                              label: Text(
-                                _configHost == null ? '选择配置主机' : '更换配置主机',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        if (_configHost != null) ...[
+        body: SafeArea(
+          child: CtosReadingColumn(
+            child: ListView(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              children: [
+                if (_loading) const LinearProgressIndicator(),
+                if (_error != null) ...[
+                  Semantics(liveRegion: true, child: Text(_error!)),
+                  const SizedBox(height: 16),
+                ],
+                if (_ready && _keyboardRoute == null)
+                  AbsorbPointer(
+                    absorbing: _managing,
+                    child: Form(
+                      key: _form,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                           Wrap(
+                            alignment: WrapAlignment.spaceBetween,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             spacing: 12,
                             children: [
                               Text(
-                                '配置：${_configHost!.alias}',
-                                key: const Key('ssh-config-summary'),
-                                style: Theme.of(context).textTheme.bodyMedium,
+                                '连接目标',
+                                style: Theme.of(context).textTheme.titleMedium,
                               ),
-                              TextButton(
-                                key: const Key('ssh-config-manual'),
-                                onPressed: _busy
+                              TextButton.icon(
+                                key: const Key('ssh-select-config-host'),
+                                onPressed: _busy || _statusLoading || _managing
                                     ? null
-                                    : () {
-                                        _password.clear();
-                                        _clearPassphrase();
-                                        setState(() {
-                                          _configHost = null;
-                                          _savedPassword = _useSavedPassword =
-                                              _savePassword = false;
-                                        });
-                                        if (!_automaticMode &&
-                                            !_identityMode &&
-                                            !_keyboardMode &&
-                                            _validTuple) {
-                                          unawaited(_loadPasswordStatus());
-                                        }
-                                      },
-                                child: const Text('切换到手动连接'),
+                                    : () => unawaited(_selectConfigHost()),
+                                icon: const Icon(Icons.dns_outlined),
+                                label: Text(
+                                  _configHost == null ? '选择配置主机' : '更换配置主机',
+                                ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 4),
-                        ],
-                        _targetFields(),
-                        const SizedBox(height: 24),
-                        _sectionHeading('登录认证'),
-                        if (_automaticMode)
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: TextButton(
-                              key: const Key('ssh-other-authentication'),
-                              onPressed: _busy || _statusLoading
-                                  ? null
-                                  : () => unawaited(_chooseAuthentication()),
-                              child: const Text('其他认证方式'),
+                          if (_configHost != null) ...[
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              children: [
+                                Text(
+                                  '配置：${_configHost!.alias}',
+                                  key: const Key('ssh-config-summary'),
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                                TextButton(
+                                  key: const Key('ssh-config-manual'),
+                                  onPressed: _busy
+                                      ? null
+                                      : () {
+                                          _password.clear();
+                                          _clearPassphrase();
+                                          setState(() {
+                                            _configHost = null;
+                                            _savedPassword = _useSavedPassword =
+                                                _savePassword = false;
+                                          });
+                                          if (!_automaticMode &&
+                                              !_identityMode &&
+                                              !_keyboardMode &&
+                                              _validTuple) {
+                                            unawaited(_loadPasswordStatus());
+                                          }
+                                        },
+                                  child: const Text('切换到手动连接'),
+                                ),
+                              ],
                             ),
-                          )
-                        else
-                          _authenticationSelector(),
-                        const SizedBox(height: 8),
-                        Text(
-                          _automaticMode
-                              ? '先核验主机指纹，再按服务器要求输入密码或回答问题。'
-                              : _keyboardMode
-                              ? '核验目标主机后，回答服务器的认证问题。'
-                              : _identityMode
-                              ? '使用秘密库中的私钥，并核验目标主机密钥。'
-                              : '使用登录密码验证身份；密码默认仅本次使用。',
-                          key: const Key('ssh-authentication-help'),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 16),
-                        ..._credentialFields(),
-                        ..._connectionOptions(),
-                        const SizedBox(height: 24),
-                        FilledButton.icon(
-                          key: const Key('ssh-connect'),
-                          onPressed:
-                              _busy ||
-                                  _pendingConnect != null ||
-                                  _statusLoading ||
-                                  (_requiresInitialKeyboardSession &&
-                                      !_keyboardSessionReady)
-                              ? null
-                              : () => unawaited(_connect()),
-                          icon: const Icon(Icons.login),
-                          label: const Text('连接'),
-                        ),
-                      ],
+                            const SizedBox(height: 4),
+                          ],
+                          _targetFields(),
+                          ..._jumpFields(),
+                          const SizedBox(height: 24),
+                          _sectionHeading('登录认证'),
+                          if (_automaticMode)
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton(
+                                key: const Key('ssh-other-authentication'),
+                                onPressed: _busy || _statusLoading
+                                    ? null
+                                    : () => unawaited(_chooseAuthentication()),
+                                child: const Text('其他认证方式'),
+                              ),
+                            )
+                          else
+                            _authenticationSelector(),
+                          const SizedBox(height: 8),
+                          Text(
+                            _automaticMode
+                                ? '先核验主机指纹，再按服务器要求输入密码或回答问题。'
+                                : _keyboardMode
+                                ? '核验目标主机后，回答服务器的认证问题。'
+                                : _identityMode
+                                ? '使用秘密库中的私钥，并核验目标主机密钥。'
+                                : '使用登录密码验证身份；密码默认仅本次使用。',
+                            key: const Key('ssh-authentication-help'),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 16),
+                          ..._credentialFields(),
+                          ..._connectionOptions(),
+                          const SizedBox(height: 24),
+                          FilledButton.icon(
+                            key: const Key('ssh-connect'),
+                            onPressed:
+                                _busy ||
+                                    _pendingConnect != null ||
+                                    _statusLoading ||
+                                    (_requiresInitialKeyboardSession &&
+                                        !_keyboardSessionReady)
+                                ? null
+                                : () => unawaited(_connect()),
+                            icon: const Icon(Icons.login),
+                            label: const Text('连接'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              if (_busy) ...[
-                const SizedBox(height: 20),
-                const LinearProgressIndicator(),
-                const SizedBox(height: 12),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _forgetting
-                        ? '正在忘记密码…'
-                        : _challenge != null
-                        ? '等待服务器认证问题回答…'
-                        : _state == SshAttemptState.reviewing
-                        ? '等待主机密钥确认…'
-                        : '正在连接…',
+                if (_busy) ...[
+                  const SizedBox(height: 20),
+                  const LinearProgressIndicator(),
+                  const SizedBox(height: 12),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _forgetting
+                          ? '正在忘记密码…'
+                          : _challenge != null
+                          ? '等待服务器认证问题回答…'
+                          : _state == SshAttemptState.reviewing
+                          ? '等待主机密钥确认…'
+                          : '正在连接…',
+                    ),
                   ),
-                ),
+                ],
+                if (!_ready && !_loading && _streamHealthy) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    key: const Key('ssh-reload'),
+                    onPressed: _foreground && _pendingConnect == null
+                        ? () {
+                            final fresh = _requireFreshSelection;
+                            _requireFreshSelection = false;
+                            unawaited(_loadDefaults(applyReconnect: !fresh));
+                          }
+                        : null,
+                    child: const Text('重新读取连接信息'),
+                  ),
+                ],
+                if (_busy && _challenge == null) ...[
+                  const SizedBox(height: 12),
+                  TextButton(
+                    key: const Key('ssh-cancel'),
+                    onPressed: _leaving || _closing
+                        ? null
+                        : () => unawaited(_leave()),
+                    child: Text(_forgetting ? '取消操作' : '取消连接'),
+                  ),
+                ],
+                if (_challenge == null) ...[
+                  const SizedBox(height: 24),
+                  const Divider(),
+                  _connectionManagement(),
+                ],
               ],
-              if (!_ready && !_loading && _streamHealthy) ...[
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  key: const Key('ssh-reload'),
-                  onPressed: _foreground && _pendingConnect == null
-                      ? () {
-                          final fresh = _requireFreshSelection;
-                          _requireFreshSelection = false;
-                          unawaited(_loadDefaults(applyReconnect: !fresh));
-                        }
-                      : null,
-                  child: const Text('重新读取连接信息'),
-                ),
-              ],
-              if (_busy && _challenge == null) ...[
-                const SizedBox(height: 12),
-                TextButton(
-                  key: const Key('ssh-cancel'),
-                  onPressed: _leaving || _closing
-                      ? null
-                      : () => unawaited(_leave()),
-                  child: Text(_forgetting ? '取消操作' : '取消连接'),
-                ),
-              ],
-              if (_challenge == null) ...[
-                const SizedBox(height: 24),
-                const Divider(),
-                _connectionManagement(),
-              ],
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _SshJumpForm {
+  _SshJumpForm(this.host);
+  final SshConfigJump host;
+  final TextEditingController password = TextEditingController();
+  final TextEditingController passphrase = TextEditingController();
+  SshJumpAuth method = SshJumpAuth.saved;
+  SshIdentity? identity;
+  bool useSavedPassphrase = false;
+  bool savePassword = false;
+  bool _disposed = false;
+
+  SshJumpCredential credential() {
+    switch (method) {
+      case SshJumpAuth.saved:
+        return const SshJumpCredential.saved();
+      case SshJumpAuth.password:
+        if (sshPasswordError(password.text) != null) {
+          throw const FormatException('请输入有效的跳板登录密码。');
+        }
+        return SshJumpCredential.password(password.text, save: savePassword);
+      case SshJumpAuth.privateKey:
+        if (identity == null) {
+          throw const FormatException('请为使用私钥的跳板选择私钥。');
+        }
+        if (identity!.encrypted &&
+            !useSavedPassphrase &&
+            sshPassphraseError(passphrase.text) != null) {
+          throw const FormatException('请输入有效的跳板私钥口令。');
+        }
+        return SshJumpCredential.privateKey(
+          keyId: identity!.id,
+          passphrase: passphrase.text,
+          useSavedPassphrase: useSavedPassphrase,
+        );
+      case SshJumpAuth.keyboardInteractive:
+        return const SshJumpCredential.keyboardInteractive();
+    }
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    password.clear();
+    passphrase.clear();
+    password.dispose();
+    passphrase.dispose();
+  }
 }
 
 Widget _credentialOption(BuildContext context, CheckboxListTile option) =>

@@ -32,8 +32,10 @@ direct接口与v1 wire仍严格。新结果必须与受管identityFiles类型／
 本轮实现固定并在spec记录；所有旧getter不得把新提示误解为可读文件授权。
 
 公开`SshConfigHost`保留alias／binding／host／port／username／keyIds，新增可选
-`identityHints: List<String>`（缺省空）。每行≤256条、每条≤512 UTF-8字节，禁止控制字符，
-不静默截断；整次library公开提示文本≤1MiB、提示总行≤4096，超限明确拒绝。
+`identityHints: List<String>`（缺省空）与可选`jumps: List<SshConfigJump>`（缺省空，按旅行
+顺序列出目标之前的跳板实际host／port／username，最多8条，只作展示与填表）。每行
+identity hint ≤256条、每条≤512 UTF-8字节，禁止控制字符，不静默截断；整次library公开
+提示文本≤1MiB、提示总行≤4096，超限明确拒绝。
 keyIds列出当前库内可用私钥ID，按真实key metadata校验；无密钥不使配置导入失败或隐藏
 目标信息。真正配置错误继续用error；不再以电脑IdentityFile缺失产生SSH_KEY_MISSING。
 

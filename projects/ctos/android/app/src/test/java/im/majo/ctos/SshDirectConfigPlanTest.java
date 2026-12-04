@@ -264,7 +264,7 @@ public final class SshDirectConfigPlanTest {
             try (SshConfigEvaluator evaluator = SshConfigEvaluator.prepareProfileDirectDetached(() -> {}, binding)) {
                 evaluator.loadDetached(source(), 0, 31000, request()); evaluator.run();
                 SshConfigEvaluator.ProfilePlan plan = evaluator.profileDirectPlan();
-                java.util.Map<String,Object> row = SshProfilesBridge.profileHostRow("alias", "a".repeat(64), plan, List.of("key_1"));
+                java.util.Map<String,Object> row = SshProfilesBridge.profileHostRow("alias", "a".repeat(64), plan, List.of(), List.of("key_1"));
                 assertEquals(List.of(), row.get("keyIds"));
                 assertFalse(row.containsKey("error"));
                 assertEquals("actual.example", row.get("host"));

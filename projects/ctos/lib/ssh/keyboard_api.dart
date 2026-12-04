@@ -146,6 +146,7 @@ extension SshKeyboardApi on SshPasswordApi {
     required String username,
     required int columns,
     required int rows,
+    List<SshJumpCredential>? jumps,
   }) {
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(binding) ||
         username.isNotEmpty && sshUsernameError(username) != null) {
@@ -156,6 +157,7 @@ extension SshKeyboardApi on SshPasswordApi {
       'alias': _sshAlias(alias),
       'binding': binding,
       'username': username,
+      ..._sshJumpArguments(jumps),
       'columns': columns,
       'rows': rows,
     });
