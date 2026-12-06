@@ -1022,3 +1022,43 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 用户从终端→SSH连接→私钥与配置→导入目录体验新增交互；人工验收和本增量提交许可待反馈，父完整AC继续开放。
+
+
+## Session 80: SSH ProxyJump 多跳、凭据保存与 target-hop 信任闭环
+<!-- trellis-session: v=2 fp=6435c5f7534c8903 -->
+
+**Date**: 2026-12-06
+**Task**: SSH ProxyJump 多跳、凭据保存与 target-hop 信任闭环
+**Branch**: `antitrust`
+
+### Summary
+
+完成 ProxyJump 多跳配置列表、逐跳凭据 UI、临时跳板密码保存，以及 target-hop NEW/CHANGED 保存后停止并重连；真实 sshd、JVM 与 Flutter 通过。
+
+### Main Changes
+
+- 配置列表暴露完整多跳路线；连接页按跳提供已保存密码、临时密码、私钥（一次性/已保存口令）与 KBI，目标凭据沿用原表单。
+- 临时跳板密码可显式保存；连接器在打开受管视图前保存、更新 epoch/revision 与绑定并重新解析路线。
+- target-hop NEW 在审阅后写入，CHANGED 在签名 KEX 后写入；仅确认持久化后返回 SSH_JUMP_TRUST_SAVED，停止当前链并要求重连。
+- 中间跳板 hop 的 NEW/CHANGED 仍 fence；写入与祖先撤销的原子排序记录为限制。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c9905c6` | feat(ctos): expose ProxyJump multi-hop routes and hop credentials |
+| `a53239d` | docs(ctos): design target-hop ProxyJump post-KEX trust |
+| `324bd2c` | feat(ctos): save target-hop NEW/CHANGED trust then stop |
+
+### Testing
+
+- [OK] JVM 73 套/1218 项、Flutter 513 项、flutter analyze 通过。
+- [OK] 真实 sshd fixture 20261204m EXIT=0：multi=pass、jump-save-password、target NEW/CHANGED 保存后重连、用户拒绝不写入；FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 继续私钥口令/KBI 保存、KBI PARTIAL/取消、中间跳板 hop 信任、三类转发产品接线及设备/真实服务器验证。

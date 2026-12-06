@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 79
-- **Last Active**: 2026-10-30
+- **Total Sessions**: 80
+- **Last Active**: 2026-12-06
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1024 | Active |
+| `journal-2.md` | ~1064 | Active |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 80 | 2026-12-06 | SSH ProxyJump 多跳、凭据保存与 target-hop 信任闭环 | `c9905c6`, `a53239d`, `324bd2c` | `antitrust` |
 | 79 | 2026-10-30 | 目录导入新版保留数据安装，待人工体验 | - | `antitrust` |
 | 78 | 2026-10-30 | SSH目录批量导入隔离验证通过，待人工体验 | - | `antitrust` |
 | 77 | 2026-10-30 | SSH encrypted-key lifecycle delivery | `360cca2` | `antitrust` |
