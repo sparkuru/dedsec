@@ -19,7 +19,7 @@ final class SshConfigEvaluator implements AutoCloseable {
     static final int MAX_CATALOG_BYTES = 70424;
     static final int MAX_AUDIT_BYTES = 82732;
     static final int MAX_RESOURCE_AUDIT_BYTES = 107328;
-    static final int MAX_DIRECT_PLAN_BYTES = 72 + 3 * 259 + (256 + 32) * 516;
+    static final int MAX_DIRECT_PLAN_BYTES = 88 + 3 * 259 + (256 + 32) * 516 + 32 * (16 + 2 * 259);
     static final int MAX_PROFILE_ROUTE_BYTES = 12 + 9 * (4 + MAX_DIRECT_PLAN_BYTES);
     static final int MAX_DETACHED_BYTES = 8455704;
     static final int MAX_OPENS = 1024, MAX_READ_BYTES = 64 * 1024 * 1024, MAX_LINES = 16384;
@@ -262,6 +262,35 @@ final class SshConfigEvaluator implements AutoCloseable {
         return Collections.unmodifiableList(methods);
     }
 
+    /** One evaluated forward declaration; no credential or listener is implied. */
+    static final class Forward {
+        static final int LOCAL = 1, DYNAMIC = 2, REMOTE = 3;
+        final int type, listenPort, connectPort;
+        final boolean listenHostSet;
+        final String listenHost, connectHost;
+
+        Forward(int type, boolean listenHostSet, int listenPort, int connectPort,
+                String listenHost, String connectHost) throws IOException {
+            if (type < LOCAL || type > REMOTE || listenPort < 0 || listenPort > 65535
+                    || connectPort < 0 || connectPort > 65535
+                    || listenHostSet != !listenHost.isEmpty()
+                    || type != DYNAMIC && (connectHost.isEmpty() || connectPort < 1)
+                    || type != REMOTE && listenPort < 1) throw invalid();
+            this.type = type; this.listenHostSet = listenHostSet;
+            this.listenPort = listenPort; this.connectPort = connectPort;
+            this.listenHost = listenHost; this.connectHost = connectHost;
+        }
+
+        /** OpenSSH's default local bind is loopback; an explicit wildcard is not. */
+        boolean loopbackListen() {
+            if (!listenHostSet) return true;
+            String host = listenHost;
+            if (host.equals("localhost") || host.equalsIgnoreCase("localhost")) return true;
+            if (host.startsWith("127.") || host.equals("::1") || host.equals("[::1]")) return true;
+            return false;
+        }
+    }
+
     /** Actual supported direct-connection options; the caller still binds a current vault/role. */
     static class DirectPlan {
         final String alias, hostname, user;
@@ -272,15 +301,18 @@ final class SshConfigEvaluator implements AutoCloseable {
         final boolean authenticationOrderKnown;
         final List<AuthenticationMethod> preferredAuthenticationOrder;
         final List<String> identityFiles, userKnownHostsFiles, identityHints;
+        final List<Forward> forwards;
+        final boolean exitOnForwardFailure, clearForwardings;
+        final int gatewayPorts;
         private DirectPlan(byte[] wire) throws IOException { this(wire, false); }
         private DirectPlan(byte[] wire, boolean profile) throws IOException {
             if (wire == null || wire.length < 60 || wire.length > MAX_DIRECT_PLAN_BYTES) throw invalid();
             ByteBuffer buffer = ByteBuffer.wrap(wire);
             if (buffer.getInt() != (profile ? 0x43535050 : 0x43534350)) throw invalid();
             int version = buffer.getInt();
-            if (version < 1 || version > 5 || version >= 2 && wire.length < 64
+            if (version < 1 || version > 6 || version >= 2 && wire.length < 64
                     || version >= 3 && wire.length < 72 || version >= 4 && wire.length < 80
-                    || version == 5 && wire.length < 84) throw invalid();
+                    || version == 5 && wire.length < 84 || version == 6 && wire.length < 100) throw invalid();
             port = buffer.getInt();
             identitiesOnly = flag(buffer.getInt());
             pubkeyAuthentication = flag(buffer.getInt());
@@ -302,11 +334,16 @@ final class SshConfigEvaluator implements AutoCloseable {
             strictHostKeyChecking = buffer.getInt();
             userRequired = flag(buffer.getInt());
             int identities = buffer.getInt(), hosts = buffer.getInt();
+            int forwardCount = version >= 6 ? buffer.getInt() : 0;
+            exitOnForwardFailure = version >= 6 && flag(buffer.getInt());
+            gatewayPorts = version >= 6 ? buffer.getInt() : 0;
+            clearForwardings = version >= 6 && flag(buffer.getInt());
             if (port < 1 || port > 65535 || serverAliveInterval < 0 || serverAliveCountMax < 0
                     || connectTimeoutMillis < 1000 || connectTimeoutMillis > 60000
                     || connectTimeoutMillis % 1000 != 0 || requestTty < 0 || requestTty > 3
                     || (strictHostKeyChecking != 2 && strictHostKeyChecking != 3)
-                    || identities < 0 || identities > 256 || hosts < 1 || hosts > 32) throw invalid();
+                    || identities < 0 || identities > 256 || hosts < 1 || hosts > 32
+                    || forwardCount < 0 || forwardCount > 32 || gatewayPorts < 0 || gatewayPorts > 2) throw invalid();
             alias = readText(buffer, false); hostname = readText(buffer, false); user = readText(buffer, true);
             if (userRequired != user.isEmpty()) throw invalid();
             List<String> keys = new ArrayList<>(identities), known = new ArrayList<>(hosts);
@@ -318,7 +355,16 @@ final class SshConfigEvaluator implements AutoCloseable {
                 }
                 (i < identities ? keys : known).add(path);
             }
+            List<Forward> declared = new ArrayList<>(forwardCount);
+            for (int i = 0; i < forwardCount; i++) {
+                int type = buffer.getInt();
+                boolean listenSet = flag(buffer.getInt());
+                int listenPort = buffer.getInt(), connectPort = buffer.getInt();
+                String listen = readText(buffer, true, 255), connect = readText(buffer, true, 255);
+                declared.add(new Forward(type, listenSet, listenPort, connectPort, listen, connect));
+            }
             if (buffer.hasRemaining()) throw invalid();
+            forwards = Collections.unmodifiableList(declared);
             identityFiles = profile ? Collections.emptyList() : Collections.unmodifiableList(keys);
             identityHints = profile ? Collections.unmodifiableList(keys) : Collections.emptyList();
             userKnownHostsFiles = Collections.unmodifiableList(known);
@@ -347,7 +393,7 @@ final class SshConfigEvaluator implements AutoCloseable {
                 byte[] item = new byte[size];
                 try {
                     input.get(item);
-                    if (ByteBuffer.wrap(item).getInt(4) != 5) throw invalid();
+                    if (ByteBuffer.wrap(item).getInt(4) < 5 || ByteBuffer.wrap(item).getInt(4) > 6) throw invalid();
                     ProfilePlan plan = new ProfilePlan(item);
                     if (!plan.hostname.matches("[A-Za-z0-9.:%\\[\\]-]{1,253}")) throw invalid();
                     if (index < count - 1 && plan.requestTty != 1) throw invalid();

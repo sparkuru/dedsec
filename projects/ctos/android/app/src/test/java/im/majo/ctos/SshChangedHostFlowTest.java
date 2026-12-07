@@ -838,6 +838,17 @@ public final class SshChangedHostFlowTest {
         assertFalse(vault.session.unlocked());
     }
 
+    @Test public void confirmedSaveBeforeTrustCancellationStaysRetryable() throws Exception {
+        assertEquals("SSH_SESSION_CANCELLED", SshPasswordConnectBridge.completionFailure(
+                vault, "SSH_SESSION_CANCELLED", false, true, false));
+        assertEquals("SSH_TIMED_OUT", SshPasswordConnectBridge.completionFailure(
+                vault, "SSH_TIMED_OUT", false, true, false));
+        assertTrue(vault.session.unlocked());
+        assertEquals("VAULT_COMMIT_UNCERTAIN", SshPasswordConnectBridge.completionFailure(
+                vault, "SSH_SESSION_CANCELLED", false, true, true));
+        assertFalse(vault.session.unlocked());
+    }
+
     @Test public void selectedCredentialCannotBeReadBeforeNativeAcknowledgement() throws Exception {
         assertTrue(candidate(records()));
         assertTrue(review(TOKEN, KEY, FINGERPRINT, digest(OLD), digest(NEW)));

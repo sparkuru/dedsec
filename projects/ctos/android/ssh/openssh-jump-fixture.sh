@@ -16,7 +16,8 @@ cleanup() {
 	if [ "$status" -ne 0 ]; then
 		for log in "$FIXTURE_DIR/jump.log" "$FIXTURE_DIR/other.log" "$FIXTURE_DIR/target.log" "$FIXTURE_DIR/negative.log" \
 			"$FIXTURE_DIR/product-profiles.log" "$FIXTURE_DIR/product-gate.log" "$FIXTURE_DIR/product-direct.log" \
-			"$FIXTURE_DIR/product-direct-none.log" "$FIXTURE_DIR/product-multi-jump.log" \
+			"$FIXTURE_DIR/product-direct-none.log" "$FIXTURE_DIR/product-direct-first-trust-save.log" \
+			"$FIXTURE_DIR/product-multi-jump.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-transient-password.log" "$FIXTURE_DIR/product-jump-private-key.log" \
@@ -203,7 +204,7 @@ main() {
 	awk '{print "target.fixture", $1, $2}' "$FIXTURE_DIR/rogue_host.pub" >>"$FIXTURE_DIR/wrong_hosts"
 	write_server_config jump 22221 all ctosjump yes
 	write_server_config other 22223 all ctosother no
-	write_server_config target 22222 no ctostarget no
+	write_server_config target 22222 local ctostarget no
 	write_client_config "$FIXTURE_DIR/client.config" "$FIXTURE_DIR/known_hosts"
 	write_client_config "$FIXTURE_DIR/wrong.config" "$FIXTURE_DIR/wrong_hosts"
 	/usr/sbin/sshd -t -f "$FIXTURE_DIR/jump.config"
@@ -378,6 +379,23 @@ main() {
 			die 'ProxyJump none unexpectedly contacted the jump server'
 		fi
 		jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+		target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+		if ! run_product_jump_case direct-first-trust-save; then
+			cat "$FIXTURE_DIR/product-direct-first-trust-save.log" >&2 || true
+			die 'direct first-trust save-password Java fixture failed'
+		fi
+		cat "$FIXTURE_DIR/product-direct-first-trust-save.log"
+		grep -Fxq 'PRODUCT_DOCKER mode=direct-first-trust-save outcome=direct-first-trust-save-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+			"$FIXTURE_DIR/product-direct-first-trust-save.log" ||
+			die 'direct first-trust save-password result missing'
+		tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+			die 'direct first-trust save-password target password was not accepted'
+		tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session' ||
+			die 'direct first-trust save-password target session was not observed'
+		if tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -Eq 'Connection from|userauth-request|Accepted '; then
+			die 'direct first-trust save-password unexpectedly contacted the jump server'
+		fi
+		jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 		if ! run_product_jump_case local-forward; then
 			cat "$FIXTURE_DIR/product-local-forward.log" >&2 || true
 			die 'local-forward Java fixture failed'
@@ -408,6 +426,18 @@ main() {
 		cat "$FIXTURE_DIR/product-remote-forward.log"
 		grep -Fxq 'PRODUCT_DOCKER mode=remote-forward outcome=remote-forward-tcpip-banner cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
 			"$FIXTURE_DIR/product-remote-forward.log" || die 'remote-forward banner result missing'
+		target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+		if ! run_product_jump_case config-forward; then
+			cat "$FIXTURE_DIR/product-config-forward.log" >&2 || true
+			die 'config-forward Java fixture failed'
+		fi
+		cat "$FIXTURE_DIR/product-config-forward.log"
+		grep -Fxq 'PRODUCT_DOCKER mode=config-forward outcome=config-forward-local-dynamic-banner cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+			"$FIXTURE_DIR/product-config-forward.log" || die 'config-driven forward result missing'
+		tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'ctype direct-tcpip' ||
+			die 'config-forward did not open direct-tcpip on the target'
+		tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'connected to 127.0.0.1 port 22222' ||
+			die 'config-forward did not connect to the target port'
 		if [ "$mode" = --product-open ]; then
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
@@ -597,9 +627,9 @@ main() {
 		fi
 		cat "$FIXTURE_DIR/product-direct.log" "$FIXTURE_DIR/product-direct-none.log"
 		if [ "$mode" = --product-java ]; then
-			printf 'FIXTURE product-direct=password-authenticated target-command=pass jump-gate=no-network proxyjump-none=direct\n'
+			printf 'FIXTURE product-direct=password-authenticated target-command=pass first-trust-save=pass jump-gate=no-network proxyjump-none=direct\n'
 		else
-			printf 'FIXTURE product-direct=password-authenticated target-command=pass proxyjump-none=direct\n'
+			printf 'FIXTURE product-direct=password-authenticated target-command=pass first-trust-save=pass proxyjump-none=direct\n'
 		fi
 	fi
 	if [ "$mode" = --product-open ]; then

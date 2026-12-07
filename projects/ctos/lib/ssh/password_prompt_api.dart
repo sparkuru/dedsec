@@ -139,8 +139,10 @@ extension SshPasswordPromptApi on SshPasswordApi {
     required int rows,
     String? keyId,
     List<SshJumpCredential>? jumps,
+    String forwardExposure = '',
   }) {
-    if (username.isNotEmpty && sshUsernameError(username) != null)
+    if (username.isNotEmpty && sshUsernameError(username) != null ||
+        !_sshForwardDigest(forwardExposure))
       throw _invalid();
     return _automaticConnect('ssh.configAutoConnect', requestId, {
       'requestId': _identifier(requestId),
@@ -149,6 +151,7 @@ extension SshPasswordPromptApi on SshPasswordApi {
       'username': username,
       'keyId': keyId == null ? '' : _identifier(keyId),
       ..._sshJumpArguments(jumps),
+      ..._sshForwardArguments(forwardExposure),
       'columns': columns,
       'rows': rows,
     });

@@ -61,6 +61,20 @@ public final class SshDirectConfigPlanTest {
         text(out, alias); text(out, host); text(out, user); text(out, "/source/key-" + alias);
         text(out, ".ssh/known_hosts"); return bytes.toByteArray();
     }
+    private static byte[] forwardFrame(boolean wildcard) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(); DataOutputStream out = new DataOutputStream(bytes);
+        for (int value : new int[] {0x43535050, 6, 2222, 1, 1, 0, 0, 0, 0, 0, 3, 1 << 16,
+                3000, 0, 3, 1, 0, 1, 3, 1, 0, 0}) out.writeInt(value);
+        text(out, "actual-alias"); text(out, "actual.example"); text(out, "");
+        text(out, ".ssh/known_hosts");
+        out.writeInt(1); out.writeInt(1); out.writeInt(8080); out.writeInt(80);
+        text(out, wildcard ? "0.0.0.0" : "127.0.0.1"); text(out, "dest.internal");
+        out.writeInt(2); out.writeInt(0); out.writeInt(1080); out.writeInt(0);
+        text(out, ""); text(out, "");
+        out.writeInt(3); out.writeInt(0); out.writeInt(9000); out.writeInt(90);
+        text(out, ""); text(out, "rhost.internal");
+        return bytes.toByteArray();
+    }
     private static byte[] routeFrame(byte[]... plans) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream(); DataOutputStream out = new DataOutputStream(bytes);
         out.writeInt(0x43535250); out.writeInt(1); out.writeInt(plans.length);
@@ -254,6 +268,42 @@ public final class SshDirectConfigPlanTest {
         }
     }
 
+    @Test public void versionSixCarriesForwardDeclarationsAndExposure() throws Exception {
+        for (boolean wildcard : List.of(false, true)) {
+            Binding binding = new Binding(); binding.response = forwardFrame(wildcard);
+            try (SshConfigEvaluator evaluator = SshConfigEvaluator.prepareProfileDirectDetached(() -> {}, binding)) {
+                evaluator.loadDetached(source(), 0, 31000, request()); evaluator.run();
+                SshConfigEvaluator.ProfilePlan plan = evaluator.profileDirectPlan();
+                assertEquals(3, plan.forwards.size());
+                assertEquals(SshConfigEvaluator.Forward.LOCAL, plan.forwards.get(0).type);
+                assertEquals(8080, plan.forwards.get(0).listenPort);
+                assertEquals(80, plan.forwards.get(0).connectPort);
+                assertEquals("dest.internal", plan.forwards.get(0).connectHost);
+                assertEquals(SshConfigEvaluator.Forward.DYNAMIC, plan.forwards.get(1).type);
+                assertEquals(SshConfigEvaluator.Forward.REMOTE, plan.forwards.get(2).type);
+                assertTrue(plan.exitOnForwardFailure);
+                java.util.List<SshForwardPlan> forwards = SshForwardPlan.from(plan);
+                assertEquals(wildcard ? SshForwardPlan.Exposure.WILDCARD : SshForwardPlan.Exposure.LOOPBACK,
+                        forwards.get(0).exposure);
+                assertEquals(SshForwardPlan.Exposure.REMOTE, forwards.get(2).exposure);
+                assertTrue(forwards.get(2).serverDecided);
+                assertEquals("", SshForwardPlan.digest(List.of()));
+                java.util.Map<String,Object> row = SshProfilesBridge.profileHostRow(
+                        "alias", "a".repeat(64), plan, List.of(), List.of());
+                assertEquals(3, ((java.util.List<?>) row.get("forwards")).size());
+                assertEquals(SshForwardPlan.digest(forwards), row.get("forwardExposure"));
+                assertNotEquals(SshForwardPlan.digest(forwards), SshForwardPlan.digest(
+                        SshForwardPlan.from(forwardPlan(!wildcard))));
+                binding.clean();
+            }
+        }
+    }
+    private static SshConfigEvaluator.ProfilePlan forwardPlan(boolean wildcard) throws Exception {
+        Binding binding = new Binding(); binding.response = forwardFrame(wildcard);
+        SshConfigEvaluator evaluator = SshConfigEvaluator.prepareProfileDirectDetached(() -> {}, binding);
+        evaluator.loadDetached(source(), 0, 31000, request()); evaluator.run();
+        return evaluator.profileDirectPlan();
+    }
     @Test public void hostProjectionDoesNotRequirePublickeyForPasswordKbiOrNone() throws Exception {
         for (int enabled = 0; enabled < 4; enabled++) {
             Binding binding = new Binding(); byte[] old = frame("remote");

@@ -8,6 +8,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,7 +34,13 @@ final class SshDynamicForwardService implements AutoCloseable {
 
     SshDynamicForwardService(String bindAddress, int bindPort,
             SshLocalForwardService.Channels channels) {
-        if (!loopback(bindAddress)) throw new IllegalArgumentException("DynamicForward bind address must be loopback");
+        this(bindAddress, bindPort, channels, false);
+    }
+
+    SshDynamicForwardService(String bindAddress, int bindPort,
+            SshLocalForwardService.Channels channels, boolean allowExternal) {
+        if (!allowExternal && !loopback(bindAddress))
+            throw new IllegalArgumentException("DynamicForward bind address must be loopback");
         this.bindAddress = bindAddress;
         this.bindPort = bindPort;
         this.channels = channels;
@@ -120,37 +127,43 @@ final class SshDynamicForwardService implements AutoCloseable {
 
     private void pump(Socket socket, InputStream input, OutputStream output,
             SshLocalForwardService.Channel channel) throws Exception {
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        Thread uplink = new Thread(() -> {
-            try {
-                byte[] buffer = new byte[BUFFER];
-                int count;
-                while (!stopped.get() && (count = input.read(buffer)) >= 0) {
-                    if (count == 0) continue;
-                    int offset = 0;
-                    while (offset < count && !stopped.get()) {
-                        byte[] part = new byte[count - offset];
-                        System.arraycopy(buffer, offset, part, 0, part.length);
-                        int accepted = channel.write(part);
-                        if (accepted <= 0) throw new IOException("SSH forward rejected input");
-                        offset += accepted;
-                    }
-                }
-            } catch (Throwable error) { failure.compareAndSet(null, error); }
-        }, "ctos-dynamic-forward-up");
-        uplink.setDaemon(true);
-        uplink.start();
-        byte[] buffer;
+        socket.setSoTimeout(10);
+        byte[] buffer = new byte[BUFFER];
         while (!stopped.get()) {
             channel.step();
-            while ((buffer = channel.read(BUFFER)) != null && buffer.length > 0) {
-                output.write(buffer); output.flush();
+            byte[] received;
+            while ((received = channel.read(BUFFER)) != null && received.length > 0) {
+                output.write(received);
+                output.flush();
+            }
+            int available = input.available();
+            if (available > 0) {
+                int count = input.read(buffer, 0, Math.min(available, buffer.length));
+                if (count < 0) break;
+                if (count > 0) writeAll(channel, buffer, count);
+            } else {
+                try {
+                    int value = input.read();
+                    if (value < 0) break;
+                    writeAll(channel, new byte[] {(byte)value}, 1);
+                } catch (SocketTimeoutException ignored) { }
             }
             if (!channel.live()) break;
-            Thread.sleep(5);
+            Thread.sleep(1);
         }
         closeQuietly(socket);
-        uplink.join(1000);
+    }
+
+    private static void writeAll(SshLocalForwardService.Channel channel, byte[] data, int count)
+            throws Exception {
+        int offset = 0;
+        while (offset < count && !Thread.currentThread().isInterrupted()) {
+            byte[] part = new byte[count - offset];
+            System.arraycopy(data, offset, part, 0, part.length);
+            int accepted = channel.write(part);
+            if (accepted <= 0) throw new IOException("SSH forward rejected input");
+            offset += accepted;
+        }
     }
 
     @Override public void close() {

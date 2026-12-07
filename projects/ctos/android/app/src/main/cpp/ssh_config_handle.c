@@ -350,17 +350,24 @@ int ctos_ssh_config_handle_direct_plan(ctos_ssh_config_token token,
     int ret = read_direct_plan(s, &plan), failure = errno;
     if (ret == 0) {
         unsigned char *p = out;
-        put_u32(&p, 0x43534350U); put_u32(&p, 5);
+        put_u32(&p, 0x43534350U); put_u32(&p, 6);
         uint32_t values[] = {plan->summary.port, plan->identities_only, plan->pubkey_authentication,
             plan->password_authentication, plan->keyboard_interactive_authentication,
             plan->password_then_keyboard_allowed, plan->publickey_then_keyboard_allowed,
             plan->server_alive_interval, plan->server_alive_count_max, plan->preferred_authentication_order,
             plan->connect_timeout_millis, (uint32_t)plan->summary.request_tty,
-            plan->strict_host_key_checking, plan->summary.user_required, plan->identity_count, plan->hostfile_count};
+            plan->strict_host_key_checking, plan->summary.user_required, plan->identity_count, plan->hostfile_count,
+            plan->forward_count, plan->exit_on_forward_failure, plan->gateway_ports, plan->clear_forwardings};
         for (unsigned int i = 0; i < sizeof(values) / sizeof(values[0]); i++) put_u32(&p, values[i]);
         put_text(&p, plan->summary.alias); put_text(&p, plan->summary.hostname); put_text(&p, plan->summary.user);
         for (unsigned int i = 0; i < plan->identity_count; i++) put_text(&p, plan->identity_files[i]);
         for (unsigned int i = 0; i < plan->hostfile_count; i++) put_text(&p, plan->user_hostfiles[i]);
+        for (unsigned int i = 0; i < plan->forward_count; i++) {
+            const struct ctos_ssh_config_forward *forward = &plan->forwards[i];
+            put_u32(&p, forward->type); put_u32(&p, forward->listen_host_set);
+            put_u32(&p, forward->listen_port); put_u32(&p, forward->connect_port);
+            put_text(&p, forward->listen_host); put_text(&p, forward->connect_host);
+        }
         *length = (size_t)(p - out);
         ret = read_direct_plan(s, &plan); failure = errno;
     }
@@ -381,12 +388,13 @@ static int read_profile_direct_plan(struct config_slot *s, const struct ctos_ssh
     if (!s->loaded || s->eval == NULL) return bad(s->open_errno ? s->open_errno : EAGAIN);
     return ctos_ssh_config_eval_profile_direct_plan(s->eval, plan);
 }
-/* The 72-byte v5 fixed header excludes all three length-prefixed names. */
+/* The 88-byte v6 fixed header excludes all length-prefixed names and forwards. */
 static int profile_plan_size(const struct ctos_ssh_config_direct_plan *plan, size_t *size) {
     if (plan == NULL || size == NULL || plan->identity_hint_count > CTOS_SSH_CONFIG_LIST ||
-        plan->hostfile_count == 0 || plan->hostfile_count > CTOS_SSH_CONFIG_HOSTFILES) return bad(EINVAL);
+        plan->hostfile_count == 0 || plan->hostfile_count > CTOS_SSH_CONFIG_HOSTFILES ||
+        plan->forward_count > CTOS_SSH_CONFIG_FORWARDS) return bad(EINVAL);
     const char *names[] = {plan->summary.alias, plan->summary.hostname, plan->summary.user};
-    size_t total = 72;
+    size_t total = 88;
     for (unsigned int i = 0; i < 3; i++) {
         size_t n = strnlen(names[i], CTOS_SSH_CONFIG_NAME_BYTES + 1U);
         if (n > CTOS_SSH_CONFIG_NAME_BYTES || (i < 2 && n == 0)) return bad(EINVAL);
@@ -402,23 +410,42 @@ static int profile_plan_size(const struct ctos_ssh_config_direct_plan *plan, siz
         if (n == 0 || n > 512U) return bad(EINVAL);
         total += 4U + n;
     }
+    for (unsigned int i = 0; i < plan->forward_count; i++) {
+        const struct ctos_ssh_config_forward *forward = &plan->forwards[i];
+        size_t listen = strnlen(forward->listen_host, sizeof(forward->listen_host));
+        size_t connect = strnlen(forward->connect_host, sizeof(forward->connect_host));
+        if (forward->type < CTOS_CONFIG_FORWARD_LOCAL || forward->type > CTOS_CONFIG_FORWARD_REMOTE
+                || forward->listen_host_set > 1 || listen > CTOS_SSH_CONFIG_NAME_BYTES
+                || (forward->listen_host_set && listen == 0) || connect > CTOS_SSH_CONFIG_NAME_BYTES
+                || (forward->type != CTOS_CONFIG_FORWARD_DYNAMIC && connect == 0)
+                || forward->listen_port > 65535 || forward->connect_port > 65535)
+            return bad(EINVAL);
+        total += 16U + 4U + listen + 4U + connect;
+    }
     if (total > CTOS_SSH_CONFIG_DIRECT_BYTES) return bad(EOVERFLOW);
     *size = total;
     return 0;
 }
 static size_t encode_profile_plan(unsigned char *out, const struct ctos_ssh_config_direct_plan *plan) {
     unsigned char *p = out;
-    put_u32(&p, 0x43535050U); put_u32(&p, 5);
+    put_u32(&p, 0x43535050U); put_u32(&p, 6);
     uint32_t values[] = {plan->summary.port, plan->identities_only, plan->pubkey_authentication,
         plan->password_authentication, plan->keyboard_interactive_authentication,
         plan->password_then_keyboard_allowed, plan->publickey_then_keyboard_allowed,
         plan->server_alive_interval, plan->server_alive_count_max, plan->preferred_authentication_order,
         plan->connect_timeout_millis, (uint32_t)plan->summary.request_tty,
-        plan->strict_host_key_checking, plan->summary.user_required, plan->identity_hint_count, plan->hostfile_count};
+        plan->strict_host_key_checking, plan->summary.user_required, plan->identity_hint_count, plan->hostfile_count,
+        plan->forward_count, plan->exit_on_forward_failure, plan->gateway_ports, plan->clear_forwardings};
     for (unsigned int i = 0; i < sizeof(values) / sizeof(values[0]); i++) put_u32(&p, values[i]);
     put_text(&p, plan->summary.alias); put_text(&p, plan->summary.hostname); put_text(&p, plan->summary.user);
     for (unsigned int i = 0; i < plan->identity_hint_count; i++) put_text(&p, plan->identity_hints[i]);
     for (unsigned int i = 0; i < plan->hostfile_count; i++) put_text(&p, plan->user_hostfiles[i]);
+    for (unsigned int i = 0; i < plan->forward_count; i++) {
+        const struct ctos_ssh_config_forward *forward = &plan->forwards[i];
+        put_u32(&p, forward->type); put_u32(&p, forward->listen_host_set);
+        put_u32(&p, forward->listen_port); put_u32(&p, forward->connect_port);
+        put_text(&p, forward->listen_host); put_text(&p, forward->connect_host);
+    }
     return (size_t)(p - out);
 }
 #ifdef CTOS_CONFIG_HANDLE_TEST

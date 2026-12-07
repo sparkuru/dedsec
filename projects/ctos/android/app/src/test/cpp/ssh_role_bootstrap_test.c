@@ -110,8 +110,10 @@ static int child_scope(ctos_ssh_role_token parent_token,
 
 int main(void) {
     unsigned char nonce[32], binding[32], second_nonce[32], second_binding[32];
+    unsigned char third_nonce[32], third_binding[32];
     values(nonce, binding, 1, 2);
     values(second_nonce, second_binding, 3, 4);
+    values(third_nonce, third_binding, 5, 6);
     uint64_t deadline = now_millis() + 5000;
     struct ctos_ssh_role_request first_request = request(0, "connection_0", "view_0",
         nonce, binding, deadline);
@@ -137,11 +139,14 @@ int main(void) {
 
     errno = 0;
     CHECK(ctos_ssh_role_bootstrap_open(&first_request, &replacement) != 0 && errno == EEXIST);
+    /* Distinct direct sessions are allowed: forwarding needs a second hop-0
+     * role while the terminal keeps its own. Only nonce/binding replay is denied. */
     struct ctos_ssh_role_request same_hop_different_connection = request(0,
-        "connection_other", "view_other", second_nonce, second_binding, deadline);
-    errno = 0;
-    CHECK(ctos_ssh_role_bootstrap_open(&same_hop_different_connection, &replacement) != 0
-        && errno == EEXIST);
+        "connection_other", "view_other", third_nonce, third_binding, deadline);
+    CHECK(ctos_ssh_role_bootstrap_open(&same_hop_different_connection, &replacement) == 0
+        && replacement != 0);
+    CHECK(ctos_ssh_role_bootstrap_close(replacement) == 0);
+    replacement = 0;
     struct ctos_ssh_role_request second_request = request(1, "connection_0", "view_1",
         second_nonce, binding, deadline);
     CHECK(ctos_ssh_role_bootstrap_open(&second_request, &second) == 0 && second != 0);

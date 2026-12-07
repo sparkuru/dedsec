@@ -997,3 +997,30 @@ implement，独立 check 复核。下方密码保存切片是已完成本地验�
 - [x] 运行针对性配置、JVM 和原生加密合成 peer 测试；同步设计与验证记录。
 
 Android JNI、设备和真实服务器仍需独立实测，完整父 AC 保持开放。
+
+## 2026-12-06 转发计划层
+
+- 接受最终目标的 `LocalForward`、`DynamicForward` 与固定目标 `RemoteForward`；v6 plan 导出监听/目标端点、`ExitOnForwardFailure`、`GatewayPorts`、`ClearAllForwardings`。
+- ProxyJump 中间 hop 的转发关键字、streamlocal 及单参数远端动态转发继续拒绝。
+- Java 增加 v6 解析、`SshForwardPlan` 暴露分类/digest 与主机行 `forwards` 元数据。
+- 监听器、服务生命周期、连接桥准入、暴露确认 UI 与 Flutter 展示留待下一增量；研究见 `research/forwarding-product-wiring-20261206.md`。
+
+## 2026-12-07 转发监听器脚手架与 native 阻塞
+
+- 实现 `SshForwardManager`/`SshForwardSessions`、服务所有权、连接桥准入与 Flutter 暴露确认/摘要。
+- 真实 fixture 证明终端角色占用 hop 0 后无法建立第二条直连角色（`ssh_role_bootstrap.c` EEXIST）；产品路径暂以 `SSH_FORWARD_UNSUPPORTED` 关闭。
+- 研究与选项见 `research/forwarding-product-wiring-20261206.md`；未开放产品转发。
+
+## 2026-12-07 直连角色放宽与 config-forward
+
+- 用户选择放宽直连角色：`ssh_role_bootstrap.c` 只拒绝相同 nonce 或同 hop 相同 binding；多个 hop 0 角色可并存。
+- 移除产品 gate；真实 fixture 新增 `config-forward`：配置目标同时声明 LocalForward 与 DynamicForward，终端会话保持，两个入口均到达目标 SSH banner。
+- 目标 sshd fixture 局部改为 `AllowTcpForwarding local` 以验证目标侧转发。
+
+## 2026-12-07 首次信任 + 保存密码可重试取消
+
+- 保持既有“显式保存在打开受管视图前提交”的顺序；不把保存移到 KEX 之后（信任写入会撤销视图 lease，实测 `VAULT_CHANGED`）。
+- `SshPasswordConnector.trustWritten()` 暴露 trust receipt 是否已写入；`SshPasswordConnectBridge.completionFailure` 只在“已确认保存、无 trust 写入、普通取消/超时”时保留原错误，不再锁库。
+- 新增真实 sshd `direct-first-trust-save` 模式：未知直连主机审批、NEW trust、保存密码、转发声明保留并进入目标 PTY；夹具同时保留原有 `config-forward` 与全部 profile。
+- 新增 `SshChangedHostFlowTest.confirmedSaveBeforeTrustCancellationStaysRetryable` 与 `SshPasswordConnectBridgeCompletionTest.confirmedSaveBeforeAnyTrustWriteStaysRetryableThroughBridge`；JVM 74 套／1225 项。
+- Release APK `0d7a39d4…` 已保留数据安装到 `192.168.9.14:5555`；设备复测手动新端点 + 保存密码成功，保存的密码可再次连接使用，无 `VAULT_COMMIT_UNCERTAIN`。测试合成账号/主机信任已清理。

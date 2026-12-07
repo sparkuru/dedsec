@@ -133,8 +133,12 @@ entry and target both on admission and release. Foreground, unlocked vault, orig
 validator registration, exact role/selection/KEX, cancellation and final guarded copy all apply.
 
 Status replaces only its exact prior idle guard; cancelled older IDs cannot retire newer work.
-Forget uses its own request/guard and cannot be overtaken by connect. Late cancellation after
-durable mutation reports uncertain and locks as required by the shared pipeline. Complex SSH
+Forget uses its own request/guard and cannot be overtaken by connect. A late cancellation after a
+durable mutation reports uncertain and locks as required by the shared pipeline, except for the
+narrow retryable case: a confirmed explicit password save, no host-trust write at all, and an
+ordinary cancel/timeout. That case leaves the vault fully known and keeps its original
+`SSH_CANCELLED`/`SSH_SESSION_CANCELLED`/`SSH_TIMED_OUT` code without locking, so a slow host-key
+review can be retried; screen/service stops and any trust receipt still remain uncertain. Complex SSH
 restore metadata review remains closed; adding accounts grants no restore approval.
 Pin the original immutable validator registration before queueing and retain its cancellation/
 deadline checks across exact own writes; this metadata-only guard does not grant old-epoch bundle

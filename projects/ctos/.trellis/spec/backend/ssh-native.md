@@ -2876,8 +2876,10 @@ ownership/open seam described below. The C API is bounded and internal:
 - `ctos_ssh_role_bootstrap_open(request, &token)` accepts only `CLIENT` or
   `JUMP`, the calling process's exact PID/UID, hop `< 8`, valid port, non-zero
   32-byte nonce/binding, restricted identifiers and a BOOTTIME deadline within
-  60 seconds. Same owner PID/hop, nonce, or same-hop binding is replay; a
-  distinct hop on the same connection is allowed.
+  60 seconds. A repeated nonce or the same binding on the same hop is replay;
+  distinct direct (hop 0) roles are allowed so one process can keep a terminal
+  session and open a separate authenticated forwarding session. A distinct hop
+  on the same connection is also allowed.
 - `ctos_ssh_role_bootstrap_snapshot/active/close(token)` require the token's
   owner PID/UID to still match the caller. Expiry, close, or revoked public
   view makes the record unavailable and wipes its bounded snapshot.

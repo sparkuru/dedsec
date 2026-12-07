@@ -70,6 +70,11 @@ class SshConfigHost {
     required this.keyIds,
     this.jumps = const [],
     this.identityHints = const [],
+    this.forwards = const [],
+    this.forwardExposure = '',
+    this.exitOnForwardFailure = false,
+    this.gatewayPorts = 0,
+    this.clearForwardings = false,
     this.error,
     this.missingIdentityPaths = const [],
   });
@@ -78,7 +83,17 @@ class SshConfigHost {
     _keys(
       value,
       {'alias', 'binding', 'host', 'port', 'username', 'keyIds'},
-      {'error', 'missingIdentityPaths', 'identityHints', 'jumps'},
+      {
+        'error',
+        'missingIdentityPaths',
+        'identityHints',
+        'jumps',
+        'forwards',
+        'forwardExposure',
+        'exitOnForwardFailure',
+        'gatewayPorts',
+        'clearForwardings',
+      },
     );
     final error = value.containsKey('error')
         ? _sshErrorCode(value['error'])
@@ -111,6 +126,25 @@ class SshConfigHost {
             256,
           ).map((hint) => _sshPublicText(hint, 512)).toList(growable: false)
         : const <String>[];
+    final forwards = value.containsKey('forwards')
+        ? _sshRows(
+            value['forwards'],
+            32,
+          ).map(SshConfigForward.parse).toList(growable: false)
+        : const <SshConfigForward>[];
+    if (error != null && forwards.isNotEmpty) throw _invalid();
+    final exposure = value.containsKey('forwardExposure')
+        ? _sshPublicText(value['forwardExposure'], 64, empty: true)
+        : '';
+    if (exposure.isNotEmpty && !RegExp(r'^[0-9a-f]{64}$').hasMatch(exposure))
+      throw _invalid();
+    if (exposure.isNotEmpty && forwards.isEmpty) throw _invalid();
+    final exitOnFailure = _sshOptionalBoolean(value, 'exitOnForwardFailure');
+    final gatewayPorts = value.containsKey('gatewayPorts')
+        ? _portOrZero(value['gatewayPorts'])
+        : 0;
+    if (gatewayPorts > 2) throw _invalid();
+    final clearForwardings = _sshOptionalBoolean(value, 'clearForwardings');
     return SshConfigHost(
       alias: _sshAlias(value['alias']),
       binding: _sshBinding(value['binding']),
@@ -120,6 +154,11 @@ class SshConfigHost {
       keyIds: List.unmodifiable(keyIds),
       jumps: List.unmodifiable(jumps),
       identityHints: List.unmodifiable(identityHints),
+      forwards: List.unmodifiable(forwards),
+      forwardExposure: exposure,
+      exitOnForwardFailure: exitOnFailure,
+      gatewayPorts: gatewayPorts,
+      clearForwardings: clearForwardings,
       error: error,
       missingIdentityPaths: missingIdentityPaths,
     );
@@ -129,8 +168,95 @@ class SshConfigHost {
   final List<String> keyIds;
   final List<SshConfigJump> jumps;
   final List<String> identityHints;
+  final List<SshConfigForward> forwards;
+  final String forwardExposure;
+  final bool exitOnForwardFailure;
+  final int gatewayPorts;
+  final bool clearForwardings;
   final List<String> missingIdentityPaths;
   final String? error;
+}
+
+/// One evaluated forward declaration; metadata only until the connection starts.
+class SshConfigForward {
+  const SshConfigForward({
+    required this.type,
+    required this.bindHost,
+    required this.bindPort,
+    required this.bindHostExplicit,
+    required this.connectHost,
+    required this.connectPort,
+    required this.exposure,
+    required this.serverDecided,
+    required this.requiresConfirmation,
+  });
+  factory SshConfigForward.parse(Object? raw) {
+    final value = _map(raw);
+    _keys(value, {
+      'type',
+      'bindHost',
+      'bindPort',
+      'bindHostExplicit',
+      'connectHost',
+      'connectPort',
+      'exposure',
+      'serverDecided',
+      'requiresConfirmation',
+    });
+    final type = value['type'];
+    if (type != 'local' && type != 'dynamic' && type != 'remote')
+      throw _invalid();
+    final bindHost = _sshPublicText(value['bindHost'], 255);
+    final bindPort = _portOrZero(value['bindPort']);
+    final connectHost = _sshPublicText(value['connectHost'], 255, empty: true);
+    final connectPort = _portOrZero(value['connectPort']);
+    if (type == 'remote' ? bindPort < 0 : bindPort < 1) throw _invalid();
+    if (type == 'dynamic' ? connectPort != 0 : connectPort < 1) throw _invalid();
+    if (type == 'dynamic' && connectHost.isNotEmpty) throw _invalid();
+    final explicit = _sshOptionalBoolean(value, 'bindHostExplicit');
+    if (!explicit && bindHost != '127.0.0.1' && bindHost != 'localhost')
+      throw _invalid();
+    final exposure = value['exposure'];
+    if (exposure != 'loopback' &&
+        exposure != 'wildcard' &&
+        exposure != 'external' &&
+        exposure != 'remote')
+      throw _invalid();
+    final serverDecided = _sshOptionalBoolean(value, 'serverDecided');
+    final requiresConfirmation = _sshOptionalBoolean(value, 'requiresConfirmation');
+    if (serverDecided != (type == 'remote')) throw _invalid();
+    if (requiresConfirmation != (exposure != 'loopback')) throw _invalid();
+    return SshConfigForward(
+      type: type as String,
+      bindHost: bindHost,
+      bindPort: bindPort,
+      bindHostExplicit: explicit,
+      connectHost: connectHost,
+      connectPort: connectPort,
+      exposure: exposure as String,
+      serverDecided: serverDecided,
+      requiresConfirmation: requiresConfirmation,
+    );
+  }
+  final String type, bindHost, connectHost, exposure;
+  final int bindPort, connectPort;
+  final bool bindHostExplicit, serverDecided, requiresConfirmation;
+  String get direction => switch (type) {
+    'local' => '本地',
+    'dynamic' => '动态代理',
+    _ => '远端',
+  };
+
+  String get endpoint => type == 'dynamic'
+      ? '$bindHost:$bindPort'
+      : '$bindHost:$bindPort → $connectHost:$connectPort';
+
+  String get exposureText => switch (exposure) {
+    'loopback' => '仅本机',
+    'wildcard' => '所有网络接口',
+    'external' => '指定外部地址',
+    _ => '由服务器决定',
+  };
 }
 
 enum SshJumpAuth { saved, password, privateKey, keyboardInteractive }
@@ -592,9 +718,11 @@ extension SshLibraryApi on SshPasswordApi {
     bool continueKeyboardInteractive = false,
     bool autoKeyboardInteractive = false,
     List<SshJumpCredential>? jumps,
+    String forwardExposure = '',
   }) {
     if (username.isNotEmpty && sshUsernameError(username) != null ||
-        (jumps != null && savePassphrase))
+        (jumps != null && savePassphrase) ||
+        !_sshForwardDigest(forwardExposure))
       throw _invalid();
     return _connectIdentity(this, requestId, 'ssh.configConnect', {
       'requestId': _identifier(requestId),
@@ -612,6 +740,7 @@ extension SshLibraryApi on SshPasswordApi {
         savePassphrase,
       ),
       ..._sshJumpArguments(jumps),
+      ..._sshForwardArguments(forwardExposure),
       ..._sshSize(columns, rows),
     });
   }
@@ -627,6 +756,7 @@ extension SshLibraryApi on SshPasswordApi {
     bool continueKeyboardInteractive = false,
     bool autoKeyboardInteractive = false,
     List<SshJumpCredential>? jumps,
+    String forwardExposure = '',
     required int columns,
     required int rows,
   }) {
@@ -634,7 +764,8 @@ extension SshLibraryApi on SshPasswordApi {
         (useSavedPassword
             ? password.isNotEmpty || savePassword
             : sshPasswordError(password) != null) ||
-        (jumps != null && savePassword)) {
+        (jumps != null && savePassword) ||
+        !_sshForwardDigest(forwardExposure)) {
       throw _invalid();
     }
     return _connectIdentity(this, requestId, 'ssh.configPasswordConnect', {
@@ -650,6 +781,7 @@ extension SshLibraryApi on SshPasswordApi {
         autoKeyboardInteractive,
       ),
       ..._sshJumpArguments(jumps),
+      ..._sshForwardArguments(forwardExposure),
       ..._sshSize(columns, rows),
     });
   }
@@ -660,6 +792,12 @@ bool _sshOptionalBoolean(Map<String, Object?> value, String key) {
   if (value[key] case final bool result) return result;
   throw _invalid();
 }
+
+bool _sshForwardDigest(String value) =>
+    value.isEmpty || RegExp(r'^[0-9a-f]{64}$').hasMatch(value);
+
+Map<String, Object> _sshForwardArguments(String value) =>
+    value.isEmpty ? const {} : {'forwardExposure': value};
 
 Map<String, bool> _sshContinuationArguments(bool explicit, bool automatic) {
   if (explicit && automatic) throw _invalid();

@@ -147,9 +147,11 @@ extension SshKeyboardApi on SshPasswordApi {
     required int columns,
     required int rows,
     List<SshJumpCredential>? jumps,
+    String forwardExposure = '',
   }) {
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(binding) ||
-        username.isNotEmpty && sshUsernameError(username) != null) {
+        username.isNotEmpty && sshUsernameError(username) != null ||
+        !_sshForwardDigest(forwardExposure)) {
       throw _invalid();
     }
     return _keyboardConnect('ssh.configKeyboardConnect', requestId, {
@@ -158,6 +160,7 @@ extension SshKeyboardApi on SshPasswordApi {
       'binding': binding,
       'username': username,
       ..._sshJumpArguments(jumps),
+      ..._sshForwardArguments(forwardExposure),
       'columns': columns,
       'rows': rows,
     });

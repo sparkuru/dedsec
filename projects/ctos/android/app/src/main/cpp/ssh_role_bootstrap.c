@@ -291,9 +291,7 @@ int ctos_ssh_role_bootstrap_open(const struct ctos_ssh_role_request *request,
     reclaim_expired_locked(now);
     for (size_t i = 0; i < CTOS_SSH_ROLE_MAX; i++) {
         const struct ctos_ssh_role_snapshot *existing = &roles[i].snapshot;
-        if (roles[i].live && ((existing->owner_pid == request->owner_pid
-                && existing->hop == request->hop)
-            || same32(existing->role_nonce, request->role_nonce)
+        if (roles[i].live && (same32(existing->role_nonce, request->role_nonce)
             || (existing->hop == request->hop
                 && same32(existing->connection_binding, request->connection_binding)))) {
             pthread_mutex_unlock(&roles_lock);

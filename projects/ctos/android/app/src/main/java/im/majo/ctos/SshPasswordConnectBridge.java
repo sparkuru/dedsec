@@ -32,6 +32,8 @@ final class SshPasswordConnectBridge implements AutoCloseable {
     private final CompletionDispatcher completionDispatcher;
     private final java.util.function.Predicate<SshPasswordConnector> publicationLive;
     private final ScheduledExecutorService defaultsWorker = Executors.newSingleThreadScheduledExecutor();
+    private final java.util.concurrent.ExecutorService forwardWorker = Executors.newSingleThreadExecutor(
+            task -> { Thread thread = new Thread(task, "ctos-ssh-forward-start"); thread.setDaemon(true); return thread; });
     private boolean cleanupQueued;
     private final EventChannel channel;
     private EventChannel.EventSink sink;
@@ -56,11 +58,14 @@ final class SshPasswordConnectBridge implements AutoCloseable {
     private static final class Attempt {
         final String id;
         final SshPasswordConnector connector;
+        final SshForwardSessions forwardSessions;
         final MethodChannel.Result result;
         final AtomicBoolean completing = new AtomicBoolean();
         final AtomicBoolean resultAdmitted = new AtomicBoolean();
-        Attempt(String id, SshPasswordConnector connector, MethodChannel.Result result) {
-            this.id = id; this.connector = connector; this.result = result;
+        Attempt(String id, SshPasswordConnector connector, SshForwardSessions forwardSessions,
+                MethodChannel.Result result) {
+            this.id = id; this.connector = connector; this.forwardSessions = forwardSessions;
+            this.result = result;
         }
     }
 
@@ -378,6 +383,7 @@ final class SshPasswordConnectBridge implements AutoCloseable {
         }
         byte[] password = supplied.getBytes(StandardCharsets.UTF_8);
         java.util.List<SshPasswordConnector.JumpCredential> jumps = null;
+        SshForwardSessions forwardSessions = null;
         SshPasswordConnector connector;
         try {
             if (configured) {
@@ -397,10 +403,12 @@ final class SshPasswordConnectBridge implements AutoCloseable {
                 connector.setContinuationMode(continuation);
                 if (jumps != null) {
                     jumps.add(useSaved ? SshPasswordConnector.JumpCredential.savedPassword()
-                            : SshPasswordConnector.JumpCredential.temporaryPassword(password));
+                            : SshPasswordConnector.JumpCredential.temporaryPassword(password, save));
                     connector.setJumpCredentials(jumps);
-                    jumps = null;
                 }
+                if (configured && (useSaved || save))
+                    forwardSessions = SshForwardSessions.password(vault, alias, binding, username, jumps);
+                jumps = null;
             } catch (VaultException | RuntimeException | Error failure) {
                 connector.retireIfUnstarted();
                 throw failure;
@@ -409,7 +417,8 @@ final class SshPasswordConnectBridge implements AutoCloseable {
             VaultCodec.wipe(password);
             wipeJumpPlan(jumps);
         }
-        attach(id, connector, columns, rows, result);
+        if (configured) connector.setForwardExposure(optionalText(call, "forwardExposure"));
+        attach(id, connector, forwardSessions, columns, rows, result);
     }
 
     private void connectKey(MethodCall call, MethodChannel.Result result, boolean configured) throws VaultException {
@@ -418,6 +427,7 @@ final class SshPasswordConnectBridge implements AutoCloseable {
         boolean useSaved = extended && bool(call, "useSavedPassphrase"), save = extended && bool(call, "savePassphrase");
         byte[] phrase = SshKeyPassphrase.bytes(extended ? text(call, "passphrase") : "", true);
         java.util.List<SshPasswordConnector.JumpCredential> jumps = null;
+        SshForwardSessions forwardSessions = null;
         try {
         if (useSaved && (save || phrase.length != 0)) throw parameters();
         String id = id(call), keyId = text(call, "keyId"); VaultManifest.identifier(keyId);
@@ -446,14 +456,18 @@ final class SshPasswordConnectBridge implements AutoCloseable {
                 jumps.add(SshPasswordConnector.JumpCredential.privateKey(keyId,
                         useSaved ? new byte[0] : phrase, useSaved));
                 connector.setJumpCredentials(jumps);
-                jumps = null;
             }
+            if (configured && (useSaved || save || phrase.length == 0))
+                forwardSessions = SshForwardSessions.key(vault, alias, binding, username, keyId,
+                        useSaved || save, jumps);
+            jumps = null;
         }
         catch (VaultException | RuntimeException | Error failure) {
             connector.retireIfUnstarted();
             throw failure;
         }
-        attach(id, connector, columns, rows, result);
+        if (configured) connector.setForwardExposure(optionalText(call, "forwardExposure"));
+        attach(id, connector, forwardSessions, columns, rows, result);
         } finally { VaultCodec.wipe(phrase); wipeJumpPlan(jumps); }
     }
 
@@ -490,7 +504,8 @@ final class SshPasswordConnectBridge implements AutoCloseable {
             wipeJumpPlan(jumps);
             throw failure;
         }
-        attach(id, connector, columns, rows, result);
+        if (configured) connector.setForwardExposure(optionalText(call, "forwardExposure"));
+        attach(id, connector, null, columns, rows, result);
     }
 
     /** Strict per-hop credential plan from the product form; absent means saved-password routing. */
@@ -597,6 +612,7 @@ final class SshPasswordConnectBridge implements AutoCloseable {
         AppSecrets.EffectGuard guard = () -> { if (closed) throw failure("SSH_CANCELLED"); secrets.requireSshConsumer(); };
         long deadline = SystemClock.elapsedRealtime() + 60_000;
         java.util.List<SshPasswordConnector.JumpCredential> jumps = configured ? jumpPlan(call) : null;
+        SshForwardSessions forwardSessions = null;
         SshPasswordConnector connector;
         try {
             connector = keyId.isEmpty()
@@ -608,30 +624,45 @@ final class SshPasswordConnectBridge implements AutoCloseable {
                     jumps.add(keyId.isEmpty() ? SshPasswordConnector.JumpCredential.savedPassword()
                             : SshPasswordConnector.JumpCredential.privateKey(keyId, new byte[0], true));
                     connector.setJumpCredentials(jumps);
-                    jumps = null;
                 }
+                if (configured) forwardSessions = keyId.isEmpty()
+                        ? SshForwardSessions.password(vault, alias, binding, username, jumps)
+                        : SshForwardSessions.key(vault, alias, binding, username, keyId, true, jumps);
+                jumps = null;
             } catch (VaultException | RuntimeException | Error failure) {
                 connector.retireIfUnstarted();
                 throw failure;
             }
         } finally { wipeJumpPlan(jumps); }
-        attach(id, connector, columns, rows, result);
+        if (configured) connector.setForwardExposure(optionalText(call, "forwardExposure"));
+        attach(id, connector, forwardSessions, columns, rows, result);
     }
 
     boolean onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
         return profiles.onActivityResult(requestCode, resultCode, data);
     }
 
-    private void attach(String id, SshPasswordConnector connector, int columns, int rows, MethodChannel.Result result) {
-        Attempt attempt = new Attempt(id, connector, result); active = attempt;
+    /** Compatibility overload for fixtures that do not start forwarding. */
+    private void attach(String id, SshPasswordConnector connector, int columns, int rows,
+            MethodChannel.Result result) {
+        attach(id, connector, null, columns, rows, result);
+    }
+
+    private void attach(String id, SshPasswordConnector connector, SshForwardSessions forwardSessions,
+            int columns, int rows, MethodChannel.Result result) {
+        Attempt attempt = new Attempt(id, connector, forwardSessions, result); active = attempt;
         safeState(id, "connecting", null);
         try {
             attacher.attach(connector, "ssh", columns, rows).whenComplete((mode, failure) -> {
-                Runnable completion = () -> finishAttach(attempt, failure, true);
-                boolean posted = false;
-                try { posted = completionDispatcher.post(completion); }
-                catch (RuntimeException | Error ignored) { /* Deliver the fixed result below. */ }
-                if (!posted) finishAttach(attempt, failure, false);
+                if (failure != null) {
+                    Runnable completion = () -> finishAttach(attempt, failure, true);
+                    boolean posted = false;
+                    try { posted = completionDispatcher.post(completion); }
+                    catch (RuntimeException | Error ignored) { }
+                    if (!posted) finishAttach(attempt, failure, false);
+                    return;
+                }
+                startForwards(attempt);
             });
         } catch (RuntimeException | Error failure) {
             if (connector.retireIfUnstarted()) finishAttach(attempt, failure, true);
@@ -641,6 +672,55 @@ final class SshPasswordConnectBridge implements AutoCloseable {
                 try { connector.cancel(); } catch (RuntimeException | Error ignored) { }
             }
         }
+    }
+
+    /** Start listeners after the terminal session exists; failure follows ExitOnForwardFailure. */
+    private void startForwards(Attempt attempt) {
+        if (attempt.forwardSessions == null || attempt.connector.forwardPlans().isEmpty()) {
+            Runnable completion = () -> finishAttach(attempt, null, true);
+            boolean posted = false;
+            try { posted = completionDispatcher.post(completion); }
+            catch (RuntimeException | Error ignored) { }
+            if (!posted) finishAttach(attempt, null, false);
+            return;
+        }
+        forwardWorker.execute(() -> {
+            // The terminal's saved credential may still be committing; its epoch
+            // advance would make the first forward connector see VAULT_CHANGED.
+            long saveDeadline = SystemClock.elapsedRealtime() + 10_000;
+            while (attempt.connector.automaticSavePending()
+                    && SystemClock.elapsedRealtime() < saveDeadline) {
+                try { Thread.sleep(50); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); break; }
+            }
+            SshForwardManager manager = new SshForwardManager(attempt.connector.forwardPlans(),
+                    attempt.forwardSessions, attempt.connector.forwardExitOnFailure(),
+                    attempt.connector.forwardExposureConfirmed(), attempt.connector.forwardGatewayPorts());
+            Throwable failure = null;
+            try { manager.start(); }
+            catch (Throwable error) {
+                failure = error;
+            }
+            if (failure != null && attempt.connector.forwardExitOnFailure()) {
+                manager.close();
+                final Throwable reported = failure;
+                int generation = SshSessionService.generation();
+                SshSessionService.stop(generation).whenComplete((ignored, stopFailure) -> {
+                    Runnable completion = () -> finishAttach(attempt, reported, true);
+                    boolean posted = false;
+                    try { posted = completionDispatcher.post(completion); }
+                    catch (RuntimeException | Error ignoredError) { }
+                    if (!posted) finishAttach(attempt, reported, false);
+                });
+                return;
+            }
+            SshSessionService.installForwards(manager);
+            Runnable completion = () -> finishAttach(attempt, null, true);
+            boolean posted = false;
+            try { posted = completionDispatcher.post(completion); }
+            catch (RuntimeException | Error ignored) { }
+            if (!posted) finishAttach(attempt, null, false);
+        });
     }
 
     private void finishAttach(Attempt attempt, Throwable failure, boolean onMain) {
@@ -675,7 +755,7 @@ final class SshPasswordConnectBridge implements AutoCloseable {
             boolean automaticWritten = connector.automaticCredentialWritten();
             if (automaticWritten) reason = "VAULT_COMMIT_UNCERTAIN";
             reason = completionFailure(vault, reason, connector.trustPublicationUncertain(),
-                    automaticWritten || connector.durableWrite());
+                    automaticWritten || connector.durableWrite(), connector.trustWritten());
         }
         if (onMain) {
             if (active == attempt) active = null;
@@ -702,7 +782,22 @@ final class SshPasswordConnectBridge implements AutoCloseable {
     /** Interpret the actual connection completion before publishing it to MethodChannel. */
     static String completionFailure(AppSecrets vault, String failure, boolean trustUncertain,
             boolean credentialWritten) {
-        if (failure != null && (trustUncertain || credentialWritten && (isCancelled(failure)
+        return completionFailure(vault, failure, trustUncertain, credentialWritten, true);
+    }
+
+    /**
+     * A confirmed credential save that is followed only by an ordinary connection
+     * cancel/timeout, before any host-trust write, leaves the vault fully known.
+     * Reporting that as an uncertain commit would lock the vault for a retryable
+     * host-review timeout. Screen/service stops and any trust receipt still keep
+     * the conservative uncertain result.
+     */
+    static String completionFailure(AppSecrets vault, String failure, boolean trustUncertain,
+            boolean credentialWritten, boolean trustWritten) {
+        if (failure == null) return null;
+        boolean retryableBeforeTrust = credentialWritten && !trustWritten
+                && (isCancelled(failure) || "SSH_TIMED_OUT".equals(failure));
+        if (!retryableBeforeTrust && (trustUncertain || credentialWritten && (isCancelled(failure)
                 || failure.startsWith("VAULT_") || failure.equals("SSH_TIMED_OUT")
                 || failure.equals("SSH_SCREEN_LOCKED") || failure.equals("SSH_SERVICE_START")))) {
             return uncertainAfterWrite(vault);
@@ -963,6 +1058,12 @@ final class SshPasswordConnectBridge implements AutoCloseable {
     private static String text(MethodCall call, String key) throws VaultException {
         Object value = call.argument(key); if (!(value instanceof String)) throw parameters(); return (String)value;
     }
+    private static String optionalText(MethodCall call, String key) throws VaultException {
+        Object value = call.argument(key);
+        if (value == null) return "";
+        if (!(value instanceof String)) throw parameters();
+        return (String)value;
+    }
     private static boolean bool(MethodCall call, String key) throws VaultException {
         Object value = call.argument(key); if (!(value instanceof Boolean)) throw parameters(); return (Boolean)value;
     }
@@ -979,5 +1080,6 @@ final class SshPasswordConnectBridge implements AutoCloseable {
         if (active != null) active.connector.cancel();
         handedOff = null;
         channel.setStreamHandler(null); sink = null; defaultsWorker.execute(this::finishDefaultsCleanup);
+        forwardWorker.shutdown();
     }
 }

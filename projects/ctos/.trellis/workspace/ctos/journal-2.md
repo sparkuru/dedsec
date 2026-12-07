@@ -1062,3 +1062,38 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 继续私钥口令/KBI 保存、KBI PARTIAL/取消、中间跳板 hop 信任、三类转发产品接线及设备/真实服务器验证。
+
+## Session 81: SSH 首次信任 + 保存密码可重试取消
+
+**Date**: 2026-12-07
+**Task**: 继续原 1008，修复首次信任 + 保存密码的 VAULT_COMMIT_UNCERTAIN
+**Branch**: `antitrust`
+
+### Summary
+
+确认真实根因不是转发监听器，而是 bridge 把“已确认密码保存 + 普通取消/超时”误映射为不确定提交。修复后设备复测通过，合成密码与测试主机信任已清理。
+
+### Main Changes
+
+- `SshPasswordConnectBridge.completionFailure` 区分已确认保存、无 host-trust 写入、普通取消/超时；该组合保留原错误且不锁库，屏锁/服务/`VAULT_*`/trust receipt 仍保守不确定。
+- `SshPasswordConnector.trustWritten()` 暴露 trust receipt 状态。
+- 新增两个 JVM 回归；真实 sshd 新增 `direct-first-trust-save` fixture。
+
+### Git Commits
+
+(No commits - user did not authorize commit)
+
+### Testing
+
+- [OK] JVM 74 套／1225 项，0 失败/错误/跳过。
+- [OK] 真实 sshd `direct-first-trust-save` EXIT=0；新增模式覆盖 NEW trust + 保存密码 + LocalForward/DynamicForward 声明 + 目标 PTY。
+- [OK] AIO-3568J/API30：APK `0d7a39d4…` 保留数据安装；手动新端点 NEW trust + 保存密码成功，sshd 记录 `Accepted password` 与 shell，无 `VAULT_COMMIT_UNCERTAIN`；关闭后用“使用已保存密码”复连成功。
+- [OK] 合成密码与 `192.168.9.5:22225` 主机信任已忘记；测试容器、自有 ADB server 已停止。
+
+### Status
+
+[OK] **Completed**（本地/夹具/设备）
+
+### Next Steps
+
+- 若用户授权，提交本次 bridge 修复、测试、夹具与文档；随后继续转发后台/屏锁/Doze/外部暴露或父任务其他遗留项。

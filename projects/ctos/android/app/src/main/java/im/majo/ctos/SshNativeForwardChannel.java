@@ -65,10 +65,13 @@ final class SshNativeForwardChannel implements SshLocalForwardService.Channel {
         opened = true;
         for (int turn = 0; turn < 200_000; turn++) {
             SshNativeSession.ShellStatus status = session.shellStatus();
-            if (status.phase == SshNativeSession.ShellPhase.RUNNING) return;
+            if (status.phase == SshNativeSession.ShellPhase.RUNNING) {
+                return;
+            }
             if (status.phase == SshNativeSession.ShellPhase.REJECTED
-                    || status.phase == SshNativeSession.ShellPhase.CLOSED)
+                    || status.phase == SshNativeSession.ShellPhase.CLOSED) {
                 throw new VaultException("SSH_FORWARD_OPEN", "The SSH forward channel was rejected");
+            }
             session.step();
         }
         throw new VaultException("SSH_FORWARD_OPEN", "The SSH forward channel did not open");

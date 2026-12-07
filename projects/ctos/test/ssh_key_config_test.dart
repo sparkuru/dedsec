@@ -12,6 +12,108 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('forward metadata is strict and exposure-bound', () {
+    final digest = List.filled(64, 'c').join();
+    final parsed = SshConfigHost.parse({
+      ..._host(),
+      'forwards': [
+        {
+          'type': 'local',
+          'bindHost': '127.0.0.1',
+          'bindPort': 8080,
+          'bindHostExplicit': true,
+          'connectHost': 'dest.internal',
+          'connectPort': 80,
+          'exposure': 'loopback',
+          'serverDecided': false,
+          'requiresConfirmation': false,
+        },
+        {
+          'type': 'remote',
+          'bindHost': 'localhost',
+          'bindPort': 0,
+          'bindHostExplicit': false,
+          'connectHost': 'dest.internal',
+          'connectPort': 90,
+          'exposure': 'remote',
+          'serverDecided': true,
+          'requiresConfirmation': true,
+        },
+      ],
+      'forwardExposure': digest,
+      'exitOnForwardFailure': true,
+      'gatewayPorts': 1,
+      'clearForwardings': false,
+    });
+    expect(parsed.forwards, hasLength(2));
+    expect(parsed.forwards.first.bindPort, 8080);
+    expect(parsed.forwards.last.requiresConfirmation, isTrue);
+    expect(parsed.forwardExposure, digest);
+    expect(parsed.exitOnForwardFailure, isTrue);
+    expect(parsed.gatewayPorts, 1);
+    expect(SshConfigHost.parse(_host()).forwards, isEmpty);
+    for (final bad in [
+      {
+        'type': 'local',
+        'bindHost': '127.0.0.1',
+        'bindPort': 8080,
+        'bindHostExplicit': true,
+        'connectHost': 'dest.internal',
+        'connectPort': 80,
+        'exposure': 'loopback',
+        'serverDecided': false,
+        'requiresConfirmation': true,
+      },
+      {
+        'type': 'remote',
+        'bindHost': 'localhost',
+        'bindPort': 9000,
+        'bindHostExplicit': false,
+        'connectHost': 'dest.internal',
+        'connectPort': 90,
+        'exposure': 'remote',
+        'serverDecided': false,
+        'requiresConfirmation': true,
+      },
+    ]) {
+      expect(
+        () => SshConfigHost.parse({
+          ..._host(),
+          'forwards': [bad],
+          'forwardExposure': digest,
+        }),
+        throwsFormatException,
+      );
+    }
+  });
+
+  _Ui _configuredForwardUi(WidgetTester tester) => _Ui(tester)
+    ..libraryValue = {
+      ..._library(),
+      'hosts': [
+        {
+          ..._host(),
+          'forwards': [
+            {
+              'type': 'local',
+              'bindHost': '0.0.0.0',
+              'bindPort': 8080,
+              'bindHostExplicit': true,
+              'connectHost': 'dest.invalid',
+              'connectPort': 80,
+              'exposure': 'wildcard',
+              'serverDecided': false,
+              'requiresConfirmation': true,
+            },
+          ],
+          'forwardExposure': List.filled(64, 'd').join(),
+          'exitOnForwardFailure': true,
+          'gatewayPorts': 0,
+          'clearForwardings': false,
+        },
+      ],
+    };
+
   test('key library is a strict metadata-only graph', () {
     final parsed = SshLibrarySnapshot.parse(_library());
     expect(parsed.keys.single.path, '.ssh/id_ed25519');
@@ -705,6 +807,50 @@ void main() {
       await ui.remove();
     },
   );
+
+  testWidgets('config forward exposure cancellation sends no request', (
+    tester,
+  ) async {
+    final ui = _configuredForwardUi(tester);
+    await ui.open(manual: true);
+    await ui.tap('ssh-select-config-host');
+    await ui.tap('ssh-config-host-demo');
+    expect(find.text('SSH 转发'), findsOneWidget);
+    expect(find.textContaining('0.0.0.0:8080'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('ssh-password')), 'target-secret');
+    await ui.reveal('ssh-connect');
+    await ui.tap('ssh-connect');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ssh-forward-exposure-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ssh-forward-exposure-cancel')));
+    await tester.pumpAndSettle();
+    expect(ui.arguments('ssh.configPasswordConnect'), isEmpty);
+    await ui.remove();
+  });
+
+  testWidgets('config forward exposure approval sends its exact digest', (
+    tester,
+  ) async {
+    final ui = _configuredForwardUi(tester);
+    await ui.open(manual: true);
+    await ui.tap('ssh-select-config-host');
+    await ui.tap('ssh-config-host-demo');
+    await tester.enterText(find.byKey(const Key('ssh-password')), 'target-secret');
+    await ui.reveal('ssh-connect');
+    await ui.tap('ssh-connect');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ssh-forward-exposure-approve')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('ssh-forward-exposure-dialog')), findsNothing);
+    expect(find.byType(SshPasswordConnectPage), findsOneWidget);
+    expect(find.text('选择配置主机'), findsNothing);
+    final request = ui.arguments('ssh.configPasswordConnect').single;
+    expect(request['forwardExposure'], List.filled(64, 'd').join());
+    ui.connect!.completeError(PlatformException(code: 'SSH_FORWARD_CREDENTIAL'));
+    await ui.pump();
+    await ui.remove();
+  });
 
   testWidgets(
     'cancelling host picker revalidates and restores public selection without passphrase',

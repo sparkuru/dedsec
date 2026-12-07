@@ -986,3 +986,51 @@ passed=true、正式包保持不变、请求/容器/网络清理完成、cleanup
 - 主口令格式、KDF、设备包装、库会话及迁移不再在 SSH 重复实现；旧设备-only 不迁移/每连接系统弹窗方案被统一公共会话取代，库会话锁定/复用与备份外部资源边界仍待收敛。
 - 四 task 全部 planning / requirements_reconvergence，任务 ID/树关系保留，依赖顺序公共底座 → TOTP/SSH。原完整最终审阅候选失效；无实现/构建/设备或真实凭据使用。
 - 本轮共同文档检查结果见 [Authenticator 共同规划检查](../archive/2026-10/10-08-authenticator/check.md) 和公共底座规划；不将历史 awaiting_final_review 当作当前授权或已收敛结论。
+
+## 2026-12-06 转发计划层检查
+
+- 静态原生：`ctos_ssh_config_eval_test` 4506、`ctos_ssh_config_handle_test` 5299、`ctos_ssh_config_managed_detached_test` 16027、`ctos_ssh_config_catalog_test` 71923 项通过，effects=0、capabilities=0。
+- JVM `:app:testReleaseUnitTest --rerun`：73 套／1219 项，0 失败／错误／跳过；新增 v6 转发解析、暴露分类与 digest 用例。
+- 未实现监听器、服务所有权、UI 暴露确认、真实 APK/设备/服务器；`design/verification.md#20261206-ssh-forward-plan` 记录边界。
+
+## 2026-12-07 转发监听器脚手架检查
+
+- JVM 74 套／1223 项、Flutter 516 项、analyze 通过；`SshForwardManagerTest` 覆盖 listener 生命周期与暴露拒绝。
+- 真实 `config-forward` fixture 在第二条直连角色处失败：native `ssh_role_bootstrap.c` 对同 `owner_pid`+hop 返回 EEXIST；产品路径已明确返回 `SSH_FORWARD_UNSUPPORTED`。
+- 未启用监听器；未安装 APK/设备/真实服务器。阻塞与选项见 `design/verification.md#20261206-ssh-forward-plan`。
+
+## 2026-12-07 直连角色与 config-forward 检查
+
+- `testSshRoleBootstrapHost` 通过：同 hop 不同 connection 允许，nonce replay 仍 EEXIST。
+- 真实 sshd `host-product-jump-test.sh` 整轮 EXIT=0，`PRODUCT_DOCKER mode=config-forward outcome=config-forward-local-dynamic-banner cleanup=pass`；证据 `/tmp/ctos-forward-fixture7.log` 与 `build/verify-forward-product-20261207/product-jump9`。
+- JVM 74/1223、Flutter 516、analyze、生产 native `compileSshFiles` 通过；设备/Doze/外部地址/RemoteForward 策略未验证。
+
+## 2026-12-07 最终转发证据
+
+- 真实 sshd `host-product-jump-test.sh` 最终 EXIT=0：`config-forward` 输出 `config-forward-local-dynamic-banner cleanup=pass`；证据 `/tmp/ctos-forward-fixture9.log`。
+- Release APK `66c3bea3e8b362bb4f43ef1a0c90596b03f2db852b8e437ee76a09ac61520704`，v2 验证通过；未替换 dist、未安装设备。
+
+## 2026-12-07 正式包安装
+
+- 用户回复“我授权；”，目标 `192.168.9.14:5555`（AIO-3568J/API30/arm64）保留数据安装新包 `66c3bea3…`；UID10131、dataDir、首次安装时间保持，MainActivity resumed，无 FATAL，自有 ADB 15061 已停止。
+- 旧包 `8b7cf8da…` 已备份，签名一致。证据 `/tmp/ctos-ssh-forward-install-20261207`；真实配置转发人工体验待用户反馈。
+
+## 2026-12-07 设备发现空 digest bug 并修复
+
+- 设备上主机列表报“SSH 连接响应无效”：无转发主机也返回空列表 SHA-256，Dart 因非空 digest + 空 forwards 判无效。
+- 修复 `SshForwardPlan.digest(empty) == ""`；JVM 断言通过；重构建 `b6941ecd…` 并保留数据安装（lastUpdate 11:07:44），主机列表恢复正常。
+- 配置导入会整体替换 `.ssh/config`，自动化在“替换并保存”前停止；测试 config/服务器已准备，待用户选择合并或授权替换。
+
+## 2026-12-07 设备转发实测
+
+- AIO-3568J/API30：配置目标同时含 LocalForward 18080 与 DynamicForward 11080；两入口均 `CTOS_FORWARD_OK`，目标 HTTP 两次 200；Stop 后监听消失。
+- 修复：空 forwards digest；终端保存密码后 configBinding revision 变化导致转发会话 VAULT_CHANGED；local/dynamic/remote 会话 I/O 必须在同一 event-loop 线程。
+- 已知未修：首次信任 + 保存密码同次连接 `VAULT_COMMIT_UNCERTAIN`；测试采用先信任、再保存的顺序。最终 APK `a4ed546d…`，JVM 74/1223，host `config-forward` fixture EXIT=0。
+
+## 2026-12-07 首次信任 + 保存密码可重试取消
+
+- 用真实夹具延迟主机核验批准 35 秒复现：connector 返回 `SSH_SESSION_CANCELLED`；旧 bridge 因“已确认密码保存”把普通取消映射为 `VAULT_COMMIT_UNCERTAIN` 并锁库，解释了设备上认证前的错误。
+- 修复 bridge 完成映射：仅“已确认保存、无 host-trust 写入、普通取消/超时”保留原代码且不锁库；屏锁/服务、`VAULT_*` 与任何 trust receipt 仍不确定。
+- 新增 JVM `confirmedSaveBeforeTrustCancellationStaysRetryable` 与 bridge 完成路径 `confirmedSaveBeforeAnyTrustWriteStaysRetryableThroughBridge`；全量 74 套／1225 项通过。
+- 真实 sshd 新增 `direct-first-trust-save` 回归（NEW trust + 保存密码 + 转发声明 + 目标 PTY），`EXIT=0`。证据 `/tmp/opencode/fwd-repro-1/run13.log`。
+- Release APK `0d7a39d4…` 经用户当次授权保留数据安装到 `192.168.9.14:5555`；设备复测 NEW trust + 保存密码成功（sshd `Accepted password` + shell，无 `VAULT_COMMIT_UNCERTAIN`），关闭后用“使用已保存密码”复连成功；合成密码与主机信任记录已清理。证据 `/tmp/ctos-first-trust-install-20261207/`。

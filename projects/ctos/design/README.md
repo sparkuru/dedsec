@@ -1,5 +1,11 @@
 # ctOS 信息入口
 
+2026-12-07：SSH 首次信任 + 保存密码的 `VAULT_COMMIT_UNCERTAIN` 已修正：已确认密码保存且没有 host-trust 写入时，普通取消/超时保留原代码且不锁库；屏锁/服务、`VAULT_*` 与 trust receipt 仍保守不确定。新增 `direct-first-trust-save` 真实 sshd 回归；JVM 74 套／1225 项通过。APK `0d7a39d4…` 已安装并设备复测通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)
+
+2026-12-07：SSH 配置驱动转发已在 AIO-3568J 设备实测：LocalForward 与 DynamicForward 均返回 CTOS_FORWARD_OK，目标收到真实请求，Stop 关闭监听；修复空 digest、binding revision、event-loop 线程亲和问题。首次信任+保存密码仍会 VAULT_COMMIT_UNCERTAIN。设备后台/屏锁/外部可达性与 RemoteForward 策略未验证。[验证](verification.md#20261207-ssh-forward-device)
+
+2026-12-06：SSH 转发计划层已允许最终目标的 LocalForward／DynamicForward／固定目标 RemoteForward，并导出端点与 ExitOnForwardFailure／GatewayPorts；主机列表携带转发与暴露摘要。监听器、服务生命周期、暴露确认 UI 与可复用凭据规则仍未实现。[验证](verification.md#20261206-ssh-forward-plan)。
+
 2026-12-04：SSH ProxyJump 产品闭环推进：配置列表开放完整多跳路线，连接表单按旅行顺序采集逐跳已保存密码、临时密码、私钥（一次性或已保存口令）或键盘交互，目标凭据沿用原表单；临时跳板密码可显式保存并复用。JVM 73 套／1218 项、Flutter 513 项、analyze 与真实 sshd `multi=pass`、`jump-save-password` fixture 通过。target-hop NEW/CHANGED 已支持保存后停止并重连。仍开放：私钥口令/KBI 保存、KBI PARTIAL／取消、三类转发产品接线、设备与真实服务器。[验证](verification.md#20261204-ssh-target-trust-save-reconnect)。
 
 2026-12-02：SSH 独立执行与审核收尾：17 张测试单全部 approved／0 queued／0 blocked。真实 sshd 已验证 LocalForward／DynamicForward(SOCKS5)／RemoteForward、ProxyJump 临时密码／私钥／KBI、真实三跳路由和跳板首次信任写入＋重连；JVM 73 套／1215 项、host JNI 93 模式及真实转发 fixture 均通过。仍开放：跳板凭据的产品 UI 来源、target-hop NEW/CHANGED、三类转发的配置驱动产品接线、设备 Service／真实服务器与完整父验收。[审核](verification.md#20261202-ssh-stop-cancel-approval)／[转发](verification.md#20261202-ssh-tcp-forward-parser)。

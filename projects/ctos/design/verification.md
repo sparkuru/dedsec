@@ -1,5 +1,67 @@
 # Verification
 
+<a id="20261207-ssh-first-trust-save-retry"></a>
+## 2026-12-07 SSH：首次信任 + 保存密码的可重试取消
+
+- 设备此前在“新主机信任 + 同时保存密码”时收到 `VAULT_COMMIT_UNCERTAIN`（认证前停止，服务器只看到 preauth close）。真实产品夹具中延迟主机核验批准超过 30 秒可得到 `SSH_SESSION_CANCELLED`；密码保存在打开受管视图前已确认写入，旧 bridge 把“已确认写入 + 普通取消/超时”映射为不确定提交并锁定库，造成该现象。
+- 修复：`SshPasswordConnectBridge.completionFailure` 增加“是否发生主机信任写入”的判断。仅当已确认的显式密码保存、没有任何 host-trust 写入、且失败是普通取消/超时时，保留原 `SSH_CANCELLED`／`SSH_SESSION_CANCELLED`／`SSH_TIMED_OUT`，不锁库，允许用户重新核验；屏锁、服务启动、`VAULT_*` 失败以及任何 trust receipt 仍按原保守规则报 `VAULT_COMMIT_UNCERTAIN` 并锁定。
+- 新增 `SshChangedHostFlowTest.confirmedSaveBeforeTrustCancellationStaysRetryable` 与 `SshPasswordConnectBridgeCompletionTest.confirmedSaveBeforeAnyTrustWriteStaysRetryableThroughBridge`；JVM `:app:testReleaseUnitTest --rerun` **74 套／1225 项**，0 失败/错误/跳过。
+- 真实 sshd 产品夹具新增 `direct-first-trust-save`：未知直连主机审批 → NEW trust 写入 → 显式保存密码 → LocalForward/DynamicForward 声明保留 → 目标 PTY；`EXIT=0`，输出 `PRODUCT_DOCKER mode=direct-first-trust-save outcome=direct-first-trust-save-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni`（`/tmp/opencode/fwd-repro-1/run13.log`）。
+- 诊断时用 35 秒延迟批准复现旧链路（`/tmp/opencode/fwd-repro-1/run7.log`）；该延迟未保留为固定测试，仓库保留的是上面的即时审批回归模式和 bridge 单元断言。
+- Release APK：`build/app/outputs/flutter-apk/app-release.apk`，SHA-256 `0d7a39d4384ea8f3bde05a30ef49e07deb3fe251fbbc73190596ad0424be406b`，v2 验证通过，签名为既有 `8d36c8be…`。未替换 `dist/`，未使用真实账号/服务器。
+- 经用户当次授权，已在 `192.168.9.14:5555`（AIO-3568J / API 30 / arm64）保留数据安装该 APK：UID `10131`、dataDir、firstInstallTime 保持，lastUpdate `2026-12-07 15:18:55`；旧包 `a4ed546d…` 已备份。
+- 设备复测（任务自建 sshd `192.168.9.5:22225`，仅密码认证；ED25519 `SHA256:4hDV2Hrx4AEusH0b7A/cGXewW8QOd8bKyeK9Df8kcyU`）：
+  - 手动 SSH 填写新端点并勾选“连接时保存密码”，新主机指纹对话框出现；点击“信任并保存”后，服务器记录 `Accepted password for ctosforward` 与 `Starting session`，终端 shell 正常，**未出现 `VAULT_COMMIT_UNCERTAIN`**。
+  - 关闭会话后重新打开同一表单，“使用已保存密码”出现；不重新输入密码即再次完成认证，服务器再次 `Accepted password` 并启动 shell，证明保存已持久化并可复用。
+  - 清理：已忘记该合成密码与 `192.168.9.5:22225` 的主机信任记录；测试容器、自有 ADB server 已停止，端口无监听。
+- 证据：`/tmp/ctos-first-trust-install-20261207/`（安装前后、旧/新 APK、服务器日志、主机密钥、清理截图 XML、`SUMMARY.txt`）。本轮为手动密码直连，不重复证明配置转发监听器；转发设备证据仍见[上一节](#20261207-ssh-forward-device)。
+
+<a id="20261207-ssh-forward-device"></a>
+## 2026-12-07 SSH：配置驱动转发设备实测
+
+- 目标：`192.168.9.14:5555`，T-CHIP AIO-3568J / Android 11 / API 30 / arm64-v8a；使用任务自建的临时 sshd（`192.168.9.5:22224`）与目标 HTTP 服务（`ctos-forward-target:8080`，返回 `CTOS_FORWARD_OK`），不访问真实账号或库内资料。
+- 配置 Host 同时声明 `LocalForward 127.0.0.1:18080 ctos-forward-target:8080` 与 `DynamicForward 127.0.0.1:11080`；终端会话保持，两个本地入口分别通过 `check-device.sh` 输出 `CTOS_FORWARD_OK`，目标容器记录两次 `GET / HTTP/1.1 200`。关闭会话后设备 18080/11080 监听消失。
+- 设备测试中发现并修复：
+  - 无转发主机也返回空列表 SHA-256，Dart 判为无效，整个 SSH 主机列表报错；改为空列表 digest 为空串。
+  - `configBinding` 含 vault epoch/revision；终端保存密码使 revision 前进，转发通道用旧 binding 报 `VAULT_CHANGED`；启动转发前重新解析 binding 并核对转发声明。
+  - native 会话要求所有 `step/read/write` 在同一 event-loop 线程；Local/Dynamic 原双线程泵改为单线程，RemoteForward 的创建/start/pump 收拢到同一线程。
+- 已知未修复：首次信任新主机时同时勾选“保存密码”会返回 `VAULT_COMMIT_UNCERTAIN`（认证前停止）。设备测试采用“先不保存密码建立信任，再在 KNOWN 主机上保存密码并连接转发 Host”的顺序；该组合仍是产品待修问题，不应被本记录掩盖。
+- 最终 APK `a4ed546dc769ef1bbad21af0342f3038b37206653e0452e257bdeb6a1bffe51e`（移除诊断日志后构建）已保留数据安装，lastUpdate `2026-12-07 12:38:21`，UID10131/dataDir/首次安装保持；功能实测包为 `4f62129c039a99770e43669487cb80f4be77a39576ce104a2c7029b8fff068cb`（同一功能代码带诊断日志）。
+- 主机真实 sshd fixture `config-forward` 在修复后再次通过（`/tmp/ctos-forward-fixture11.log`，EXIT=0）；JVM 74 套／1223 项通过；测试容器/网络已停止。设备 `.ssh/config` 保留了两个测试 Host 条目（真实 Host 未删除），测试服务已停止。
+
+<a id="20261207-ssh-forward-install"></a>
+## 2026-12-07 SSH：配置驱动转发正式包保留数据安装
+
+- 用户回复“我授权；”，在明确目标 `192.168.9.14:5555`（T-CHIP AIO-3568J / Android 11 / API 30 / arm64-v8a）执行保留数据安装，不卸载、不清数据、不读取库内资料或真实账号。
+- 旧包 `base.apk` 备份后 SHA-256 `8b7cf8da61439866674a42c79e45e5b8c1561d3548dcf571452b38f0b6a4bce2`；新包 SHA-256 `66c3bea3e8b362bb4f43ef1a0c90596b03f2db852b8e437ee76a09ac61520704`；两者 v2 signer SHA-256 均为 `8d36c8be418174cb4cda0b897ff3e32b2da6f84032819726e8e5671872df52ef`。
+- 安装后 UID `10131`、dataDir `/data/user/0/im.majo.ctos`、firstInstallTime `2026-09-24 17:16:04` 保持不变；lastUpdateTime `2026-12-07 10:41:26`；MainActivity 启动并 resumed；logcat 未发现 im.majo.ctos 的 FATAL EXCEPTION；自有 ADB server（15061）已停止且无监听。
+- 证据：`/tmp/ctos-ssh-forward-install-20261207/`（旧/新 APK、签名、before/after、安装输出、启动与截图）。
+- 设备回归中发现并修复：无转发主机也返回空列表 SHA-256，Dart 端因“非空 digest + 空 forwards”判为无效，导致整个 SSH 主机列表显示“SSH 连接响应无效”。修复为 `SshForwardPlan.digest(empty) == ""`，新增 JVM 断言；重新构建 `b6941ecd44e5e6280d68d0567a630b5de4a7fe23e72ec6c8d8e7d930a8c4ad90` 并以 `install -r` 保留数据更新（UID10131、dataDir、firstInstallTime 保持，lastUpdateTime `2026-12-07 11:07:44`）。修复后主机列表可正常读取。
+- 限制：配置导入预览会替换 `.ssh/config` 全部既有 Host；为避免破坏用户真实配置，自动化在“替换并保存”前停止，未写入测试 config。未由 agent 使用真实配置/账号完成产品转发人工体验；配置驱动转发的真实 sshd 证据在 host fixture（[计划与接线](#20261206-ssh-forward-plan)），Android Service/Doze/屏锁/外部可达性仍待专项。
+
+<a id="20261206-ssh-forward-plan"></a>
+## 2026-12-06 SSH：转发计划层与配置驱动接线
+
+- native `ssh_config_eval` 现在允许最终目标的 `LocalForward`、`DynamicForward` 与固定目标 `RemoteForward`，并在 profile/direct plan v6 中导出类型、监听端点、目标端点、`ExitOnForwardFailure`、`GatewayPorts`、`ClearAllForwardings`。ProxyJump 中间 hop 出现转发关键字即拒绝；streamlocal 与单参数远端动态转发继续拒绝。
+- Java `SshConfigEvaluator.DirectPlan` 兼容 v1–v5 并解析 v6；新增 `SshForwardPlan` 将每条声明归类为 loopback／wildcard／external／remote-server-decided 并计算稳定 digest。`SshProfilesBridge.profileHostRow` 返回 `forwards`、`forwardExposure`、`exitOnForwardFailure`、`gatewayPorts`、`clearForwardings`。
+- 静态原生矩阵（qemu-aarch64 执行 `android-config-evaluator-build.sh --static-*`）：
+  - `ctos_ssh_config_eval_test`：4506 checks，effects=0，pass；
+  - `ctos_ssh_config_handle_test`：5299 checks，effects=0，pass；
+  - `ctos_ssh_config_managed_detached_test`：16027 checks，effects=0，capabilities=0，pass（含新增 `profile_forwards` 三类型 wire 断言与 jump-hop 拒绝）；
+  - `ctos_ssh_config_catalog_test`：71923 checks，effects=0，pass。
+- JVM `:app:testReleaseUnitTest --rerun`：**73 套／1219 项**，0 失败／错误／跳过。新增 `versionSixCarriesForwardDeclarationsAndExposure` 覆盖 v6 解析、暴露分类、行投影与 digest 变化。
+- Flutter `analyze` 无问题，`flutter test` **514 项**通过；新增 `forward metadata is strict and exposure-bound` 校验 Dart 端字段闭集、端口/类型、remote 的 serverDecided 与确认位。
+- 真实 sshd 产品夹具 `bash android/ssh/host-product-jump-test.sh --output build/verify-forward-plan-20261206/product-jump` 退出 0：`PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0`，`local-forward`／`dynamic-forward`／`remote-forward` 三个真实传输模式 `cleanup=pass`，`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`；证明 v6 计划未破坏既有密码/私钥/KBI/跳板/转发数据通路。
+- 监听器脚手架（未启用）：`SshForwardManager`/`SshForwardSessions` 实现 Local/Dynamic listener、Remote 专用会话与 pump、Stop；`SshSessionService` 随会话停止关闭；连接桥在终端建立后启动；Flutter 增加转发摘要与暴露确认对话框（514→516 项测试）。
+- 原 native 角色层拒绝同 `owner_pid`+hop 的第二条直连角色（EEXIST）。经用户选择，重复检查放宽为只拒绝相同 role nonce 或同 hop 的相同 connection binding；`ssh-native.md` 与 `ssh_role_bootstrap_test.c` 同步更新。多直连角色仍各有独立 nonce/binding/view/期限。
+- 真实 `config-forward` fixture 现通过：配置目标同时含 `LocalForward 127.0.0.1:15080` 与 `DynamicForward 127.0.0.1:15081`，终端会话保持，两个本地入口都读到目标 SSH banner，输出
+  `PRODUCT_DOCKER mode=config-forward outcome=config-forward-local-dynamic-banner cleanup=pass commits=0 peer=real-sshd platform=host-jni`，整轮 `EXIT=0`（`/tmp/ctos-forward-fixture9.log`、`build/verify-forward-product-20261207/product-jump11`）；目标 sshd fixture 为测试局部改为 `AllowTcpForwarding local`。
+- 新增 `SshForwardManagerTest` 4 项（外部监听未确认拒绝、ExitOnForwardFailure、失败保留其他监听、dynamic 启停）。
+- JVM：**74 套／1223 项**，0 失败；Flutter `analyze` 无问题、**516 项**通过。
+- `testSshRoleBootstrapHost` 通过（同 hop 不同 connection 允许，nonce replay 仍 EEXIST）；`compileSshFiles` 生产 native 通过。
+- Release APK 构建通过：`build/app/outputs/flutter-apk/app-release.apk`，SHA-256 `66c3bea3e8b362bb4f43ef1a0c90596b03f2db852b8e437ee76a09ac61520704`，v2 签名验证通过；未替换 `dist/`、未安装设备。
+- 仍未验证：Android Service/设备后台监听、屏锁/Doze/通知 Stop、非 loopback 外部可达性、RemoteForward 服务器策略、真实账号/服务器；连接桥→服务→manager 的 Android 粘合仅编译检查，真实 sshd fixture 直接驱动 manager。不得把本记录扩展为完整 R6/AC3 通过。
+
 <a id="20261204-ssh-target-trust-save-reconnect"></a>
 ## 2026-12-04 SSH：target-hop NEW/CHANGED 保存后停止与重连
 

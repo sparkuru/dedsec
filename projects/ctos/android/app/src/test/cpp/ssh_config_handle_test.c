@@ -421,7 +421,7 @@ static void profile_route_live_view(void) {
     CHECK(at(out) == 0x43535250U && at(out + 4) == 1 && at(out + 8) == 2);
     const unsigned char *first = out + 16;
     CHECK(at(first) == 0x43535050U && at(first + 8) == 2201 && at(first + 52) == REQUEST_TTY_NO);
-    const unsigned char *cursor = first + 72;
+    const unsigned char *cursor = first + 88;
     summary_text(&cursor, "jump"); summary_text(&cursor, "jump.example"); summary_text(&cursor, "alice");
     CHECK(ctos_ssh_view_handle_destroy(view) == 0);
     memset(out, 0xa5, CTOS_SSH_CONFIG_ROUTE_BYTES); n = 1;

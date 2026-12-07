@@ -33,6 +33,7 @@ public final class SshProductDockerTest {
     private static volatile String targetKeyBinding;
     private static volatile String jumpKeyPath;
     private static final int JUMP_PORT = 22221, OTHER_PORT = 22223, TARGET_PORT = 22222;
+    private static final int CONFIG_FORWARD_PORT = 15080, CONFIG_DYNAMIC_PORT = 15081;
     private static final String JUMP_USER = "ctosjump", OTHER_USER = "ctosother", TARGET_USER = "ctostarget";
     private static final long[] CONFIRM_DELAYS_MS = {3500, 1200};
     private static final char[] VAULT_PASSWORD = "disposable local fixture vault".toCharArray();
@@ -129,6 +130,22 @@ public final class SshProductDockerTest {
                             "target host-key approval was rejected"); }
                     catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
                 }, "fixture-target-host-approval-" + order);
+                worker.setDaemon(true);
+                workers.add(worker);
+                worker.start();
+                return;
+            }
+            if ("direct-first-trust-save".equals(mode)) {
+                int order = hostReviews++;
+                require(order == 0 && ticket.hop == 0 && !ticket.changed
+                                && ADDRESS.equals(ticket.host) && ticket.port == TARGET_PORT,
+                        "wrong direct host-key review endpoint: order=" + order + " hop=" + ticket.hop
+                                + " host=" + ticket.host + " port=" + ticket.port);
+                Thread worker = new Thread(() -> {
+                    try { require(connector.decide(ticket.id, ticket.binding, true),
+                            "direct host-key approval was rejected"); }
+                    catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
+                }, "fixture-direct-host-approval-" + order);
                 worker.setDaemon(true);
                 workers.add(worker);
                 worker.start();
@@ -256,8 +273,12 @@ public final class SshProductDockerTest {
                         + "\n Port 22223\n User ctosother\n UserKnownHostsFile ~/.ssh/known_hosts\n" : "")
                 + "Host target\n HostName " + ADDRESS + "\n Port " + TARGET_PORT + "\n User " + TARGET_USER
                 + "\n UserKnownHostsFile ~/.ssh/known_hosts\n"
+                + ("config-forward".equals(mode) || "direct-first-trust-save".equals(mode)
+                        ? " LocalForward 127.0.0.1:" + CONFIG_FORWARD_PORT + " 127.0.0.1:" + TARGET_PORT
+                          + "\n DynamicForward 127.0.0.1:" + CONFIG_DYNAMIC_PORT + "\n"
+                        : "")
                 + ("jump-unknown".equals(mode) || "jump-target-first-trust".equals(mode)
-                        || "jump-changed".equals(mode)
+                        || "jump-changed".equals(mode) || "direct-first-trust-save".equals(mode)
                         ? " StrictHostKeyChecking ask\n" : " StrictHostKeyChecking yes\n")
                 + ("gate".equals(mode) ? " ProxyJump jump\n"
                         : "direct-none".equals(mode) ? " ProxyJump none\n"
@@ -269,7 +290,8 @@ public final class SshProductDockerTest {
                 : "[" + ADDRESS + "]:" + JUMP_PORT + " " + jumpKey + "\n")
                 + ("multi-jump".equals(mode)
                         ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + otherKey + "\n" : "")
-                + ("jump-unknown".equals(mode) || "jump-target-first-trust".equals(mode) ? ""
+                + ("jump-unknown".equals(mode) || "jump-target-first-trust".equals(mode)
+                        || "direct-first-trust-save".equals(mode) ? ""
                         : "[" + ADDRESS + "]:" + TARGET_PORT + " " + targetKey + "\n"))
                 .getBytes(StandardCharsets.US_ASCII);
         Path clientKey = Path.of(jumpKeyPath).resolveSibling("jump_client");
@@ -334,10 +356,11 @@ public final class SshProductDockerTest {
         if (!"jump-save-password".equals(mode))
             entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, jumpPassword.entryId,
                     jumpPassword.target, "Jump", "", 0, 0, jumpSecret));
-        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, targetPassword.entryId,
-                targetPassword.target, "Target", "", 0, 0, targetSecret));
+        if (!"direct-first-trust-save".equals(mode))
+            entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, targetPassword.entryId,
+                    targetPassword.target, "Target", "", 0, 0, targetSecret));
         if (!"jump-save-password".equals(mode)) accounts.add(jumpPassword.account());
-        accounts.add(targetPassword.account());
+        if (!"direct-first-trust-save".equals(mode)) accounts.add(targetPassword.account());
         accounts.add(keyAccount);
         accounts.add(targetKeyAccount);
         try (VaultManifest manifest = new VaultManifest(entries, files,
@@ -346,7 +369,8 @@ public final class SshProductDockerTest {
             plain = manifest.encode();
             return new Store(VaultEnvelope.encrypt(UUID.randomUUID(), 7, salt, key, plain).encode(),
                     "jump-first-trust".equals(mode) || "jump-save-password".equals(mode)
-                            || "jump-target-first-trust".equals(mode) || "jump-changed".equals(mode));
+                            || "jump-target-first-trust".equals(mode) || "jump-changed".equals(mode)
+                            || "direct-first-trust-save".equals(mode));
         } finally {
             VaultCodec.wipe(configBytes); VaultCodec.wipe(hosts); VaultCodec.wipe(salt);
             VaultCodec.wipe(key); VaultCodec.wipe(plain);
@@ -523,16 +547,18 @@ public final class SshProductDockerTest {
         boolean localForward = "local-forward".equals(mode);
         boolean dynamicForward = "dynamic-forward".equals(mode);
         boolean remoteForward = "remote-forward".equals(mode);
+        boolean configForward = "config-forward".equals(mode);
         boolean transientPassword = "jump-transient-password".equals(mode);
         boolean privateKey = "jump-private-key".equals(mode);
         boolean kbi = "jump-kbi".equals(mode);
         boolean firstTrust = "jump-first-trust".equals(mode);
         boolean saveJumpPassword = "jump-save-password".equals(mode);
         boolean targetFirstTrust = "jump-target-first-trust".equals(mode);
+        boolean directFirstTrustSave = "direct-first-trust-save".equals(mode);
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
-                        || cancel || multi || localForward || dynamicForward || remoteForward
+                        || cancel || multi || localForward || dynamicForward || remoteForward || configForward
                         || transientPassword || privateKey || kbi || firstTrust || saveJumpPassword
-                        || targetFirstTrust,
+                        || targetFirstTrust || directFirstTrustSave,
                 "unsupported fixture mode");
         Store store = encryptedStore(mode, jumpSecret, targetSecret, jumpKey, trustedTargetKey);
         AppSecrets vault = new AppSecrets(store, SystemClock::elapsedRealtime);
@@ -827,6 +853,57 @@ public final class SshProductDockerTest {
                                 "remote-forward banner was not observed");
                     }
                 } finally { service.close(); }
+            } else if (configForward) {
+                String forwardBinding = configBinding(vault, deadline, "target");
+                connector = new SshPasswordConnector(vault, "target", forwardBinding, "", new byte[0],
+                        true, false, deadline, () -> { }, events);
+                SshNativeSession terminal = connector.create(() -> false);
+                terminal.beginShell(80, 24);
+                require(connector.forwardPlans().size() == 2,
+                        "config forward plan was not evaluated: " + connector.forwardPlans().size());
+                SshForwardSessions sessions = SshForwardSessions.password(vault, "target", forwardBinding, "", null);
+                SshForwardManager manager = new SshForwardManager(connector.forwardPlans(), sessions,
+                        connector.forwardExitOnFailure(), connector.forwardExposureConfirmed(),
+                        connector.forwardGatewayPorts());
+                try {
+                    manager.start();
+                    try (Socket socket = new Socket(ADDRESS, CONFIG_FORWARD_PORT)) {
+                        socket.setSoTimeout(8000);
+                        byte[] banner = new byte[256];
+                        int count = socket.getInputStream().read(banner);
+                        require(count > 4 && new String(banner, 0, count, StandardCharsets.US_ASCII).startsWith("SSH-"),
+                                "config local forward did not reach the target: " + manager.failureDetail()
+                                        + " " + manager.failureCode());
+                    }
+                    try (Socket socket = new Socket(ADDRESS, CONFIG_DYNAMIC_PORT)) {
+                        socket.setSoTimeout(8000);
+                        OutputStream output = socket.getOutputStream();
+                        DataInputStream input = new DataInputStream(socket.getInputStream());
+                        output.write(new byte[] {5, 1, 0}); output.flush();
+                        require(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 0,
+                                "config dynamic forward negotiation failed");
+                        byte[] request = {5, 1, 0, 1, 127, 0, 0, 1, (byte)(TARGET_PORT >> 8), (byte)TARGET_PORT};
+                        output.write(request); output.flush();
+                        for (int index = 0; index < 10; index++) input.readUnsignedByte();
+                        byte[] banner = new byte[256];
+                        int count = input.read(banner);
+                        require(count > 4 && new String(banner, 0, count, StandardCharsets.US_ASCII).startsWith("SSH-"),
+                                "config dynamic forward did not reach the target");
+                    }
+                } finally { manager.close(); }
+                chain = SshNativeSession.terminalChain(terminal);
+            } else if (directFirstTrustSave) {
+                connector = new SshPasswordConnector(vault, "target", binding, "", targetSecret,
+                        false, true, deadline, () -> { }, events);
+                events.connector = connector;
+                SshNativeSession target = connector.create(() -> false);
+                events.awaitWorkers();
+                require(target != null, "first-trust save-password connection was not established");
+                require(events.hostReviews == 1, "first-trust save-password did not review the host");
+                require(store.commits >= 2, "first-trust save-password did not persist both writes: "
+                        + store.commits);
+                chain = SshNativeSession.terminalChain(target);
+                runCommand(target, chain, deadline, false);
             } else {
                 connector = new SshPasswordConnector(vault, "target", binding, "", targetSecret,
                         false, false, deadline, () -> { }, events);
@@ -837,7 +914,8 @@ public final class SshProductDockerTest {
                         "unexpected direct socket or prompt count");
             }
             if (!"jump-first-trust".equals(mode) && !"jump-save-password".equals(mode)
-                    && !"jump-target-first-trust".equals(mode) && !"jump-changed".equals(mode))
+                    && !"jump-target-first-trust".equals(mode) && !"jump-changed".equals(mode)
+                    && !"direct-first-trust-save".equals(mode))
                 require(store.commits == 0, "unexpected vault write");
         } finally {
             try {
@@ -853,7 +931,8 @@ public final class SshProductDockerTest {
                 // connector; the final close owns that session, so reopen is covered
                 // by the successful fresh reconnect instead.
                 if (unlocked && !"jump-first-trust".equals(mode)
-                        && !"jump-target-first-trust".equals(mode) && !"jump-changed".equals(mode))
+                        && !"jump-target-first-trust".equals(mode) && !"jump-changed".equals(mode)
+                        && !"direct-first-trust-save".equals(mode))
                     verifyViewReopens(vault, SystemClock.elapsedRealtime() + 20_000);
             } finally {
                 vault.session.lock();
@@ -873,7 +952,9 @@ public final class SshProductDockerTest {
                         : saveJumpPassword ? "jump-save-password-reconnect-target-pty"
                         : localForward ? "local-forward-direct-tcpip-banner"
                         : dynamicForward ? "dynamic-forward-socks-banner"
+                        : configForward ? "config-forward-local-dynamic-banner"
                         : remoteForward ? "remote-forward-tcpip-banner"
+                        : directFirstTrustSave ? "direct-first-trust-save-target-pty-command"
                         : jump ? "jump-target-pty-command" : "direct-target-command")
                 + " cleanup=pass commits=0 peer=real-sshd platform=host-jni");
     }

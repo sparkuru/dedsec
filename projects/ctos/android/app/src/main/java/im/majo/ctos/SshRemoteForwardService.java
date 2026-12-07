@@ -45,17 +45,20 @@ final class SshRemoteForwardService implements AutoCloseable {
         throw new VaultException("SSH_REMOTE_FORWARD", "Remote forwarding did not start");
     }
 
-    /** Accepts one remote forwarded-tcpip channel and pumps it to the fixed local target. */
-    void pumpOnce(long timeoutMillis) throws Exception {
+    /** Accepts one remote forwarded-tcpip channel and pumps it to the fixed local target.
+     * @return false when no inbound channel became ready before the timeout. */
+    boolean pumpOnce(long timeoutMillis) throws Exception {
         long deadline = System.nanoTime() + timeoutMillis * 1_000_000L;
+        boolean ready = false;
         while (System.nanoTime() < deadline) {
             SshNativeSession.ShellStatus status = session.shellStatus();
-            if (status.phase == SshNativeSession.ShellPhase.RUNNING) break;
+            if (status.phase == SshNativeSession.ShellPhase.RUNNING) { ready = true; break; }
             if (status.phase == SshNativeSession.ShellPhase.REJECTED)
                 throw new VaultException("SSH_REMOTE_FORWARD", "Remote forwarded channel was rejected");
             session.step();
             Thread.sleep(2);
         }
+        if (!ready) return false;
         try (Socket socket = new Socket(InetAddress.getByName(localHost), localPort)) {
             socket.setTcpNoDelay(true);
             socket.setSoTimeout(5);
@@ -86,6 +89,7 @@ final class SshRemoteForwardService implements AutoCloseable {
                 if (status.phase == SshNativeSession.ShellPhase.CLOSED) break;
             }
         }
+        return true;
     }
 
     @Override public void close() {

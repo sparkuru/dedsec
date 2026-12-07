@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-07 SSH：首次信任 + 保存密码不再误报不确定
+
+- 修正 bridge 的完成映射：已确认的显式密码保存、没有 host-trust 写入、仅普通取消/超时时保留原取消/超时代码，不锁定库；屏锁/服务启动、`VAULT_*` 与任何 trust receipt 仍报 `VAULT_COMMIT_UNCERTAIN`。
+- 真实 sshd 新增 `direct-first-trust-save` 回归：未知主机审批、NEW trust、保存密码、保留转发声明并进入目标 PTY；JVM 74 套／1225 项通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)。
+- Release APK `0d7a39d4…` 已保留数据安装到 `192.168.9.14:5555`；设备复测 NEW trust + 保存密码成功，已保存密码可复用，无 `VAULT_COMMIT_UNCERTAIN`。
+
+## 2026-12-07 SSH：配置驱动转发接线
+
+- 实现转发 manager、每通道可复用凭据工厂、服务所有权、连接桥准入与 Flutter 暴露确认/摘要。
+- 经用户选择放宽 native 直连角色重复检查：允许多个 hop 0 角色，只拒绝相同 nonce 或同 hop 相同 binding；`ssh-native.md` 与 role bootstrap 测试同步。
+- 真实 `config-forward` fixture 通过：终端会话保持，`LocalForward` 与 `DynamicForward` 同时可达目标 SSH banner，`cleanup=pass`、`EXIT=0`。[验证](verification.md#20261206-ssh-forward-plan)／[研究](../.trellis/tasks/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)。
+- 用户授权后，正式包 `66c3bea3…` 已保留数据更新到 `192.168.9.14:5555`（AIO-3568J/API30/arm64）；UID10131、dataDir、首次安装时间保持，MainActivity resumed，无 FATAL，旧包 `8b7cf8da…` 已备份。[安装证据](verification.md#20261207-ssh-forward-install)。
+- 设备实测通过：AIO-3568J/API30 上配置驱动 `LocalForward` 与 `DynamicForward` 均返回 `CTOS_FORWARD_OK`，目标收到真实 HTTP 请求，Stop 后监听关闭。期间修复空列表 digest、保存密码后的 configBinding revision、native 会话 event-loop 线程亲和三个问题；首次信任+保存密码的 `VAULT_COMMIT_UNCERTAIN` 仍是已知未修问题。[设备验证](verification.md#20261207-ssh-forward-device)。
+- 未验证 Android 后台/屏锁/Doze、非 loopback 外部可达性、RemoteForward 服务器策略与真实账号。
+
+## 2026-12-06 SSH：转发计划层
+
+- 配置求值允许最终目标的 `LocalForward`、`DynamicForward` 与固定目标 `RemoteForward`，v6 plan 导出监听/目标端点、`ExitOnForwardFailure`、`GatewayPorts` 与 `ClearAllForwardings`；ProxyJump 中间 hop、streamlocal 与远端动态转发继续拒绝。
+- Java 新增 v6 解析与 `SshForwardPlan` 暴露分类/digest，主机行返回转发条目；尚未启动监听器或接入服务生命周期。[验证](verification.md#20261206-ssh-forward-plan)。
+
 ## 2026-12-04 SSH：ProxyJump 产品多跳与逐跳凭据
 
 - 配置列表开放完整多跳路线并在主机行携带有序跳板端点；连接表单为每个跳板提供已保存密码、临时密码、私钥（一次性或已保存口令）或键盘交互，目标凭据沿用原表单。

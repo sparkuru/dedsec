@@ -68,6 +68,20 @@ enum ctos_ssh_config_auth_method {
     CTOS_CONFIG_AUTH_KEYBOARD_INTERACTIVE = 2,
     CTOS_CONFIG_AUTH_PASSWORD = 3
 };
+/* One evaluated forward declaration. Type is LOCAL (fixed direct-tcpip),
+ * DYNAMIC (loopback SOCKS) or REMOTE (server-side tcpip-forward listener).
+ * A missing listen host means the OpenSSH default; the product decides whether
+ * that is loopback-only exposure. Empty connect fields are never exported. */
+enum ctos_ssh_config_forward_type {
+    CTOS_CONFIG_FORWARD_LOCAL = 1,
+    CTOS_CONFIG_FORWARD_DYNAMIC = 2,
+    CTOS_CONFIG_FORWARD_REMOTE = 3
+};
+struct ctos_ssh_config_forward {
+    unsigned int type, listen_host_set, listen_port, connect_port;
+    char listen_host[CTOS_SSH_CONFIG_NAME_BYTES + 1];
+    char connect_host[CTOS_SSH_CONFIG_NAME_BYTES + 1];
+};
 struct ctos_ssh_config_direct_plan {
     struct ctos_ssh_config_summary summary;
     unsigned int identities_only, pubkey_authentication, password_authentication;
@@ -78,6 +92,8 @@ struct ctos_ssh_config_direct_plan {
     unsigned int server_alive_interval, server_alive_count_max;
     unsigned int preferred_authentication_order;
     unsigned int identity_count, hostfile_count;
+    unsigned int forward_count, exit_on_forward_failure, gateway_ports, clear_forwardings;
+    struct ctos_ssh_config_forward forwards[CTOS_SSH_CONFIG_FORWARDS];
     char identity_files[CTOS_SSH_CONFIG_LIST][513];
     char user_hostfiles[CTOS_SSH_CONFIG_HOSTFILES][513];
     unsigned int identity_hint_count;

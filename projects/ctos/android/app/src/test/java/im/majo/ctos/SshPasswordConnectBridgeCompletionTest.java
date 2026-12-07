@@ -228,6 +228,18 @@ public final class SshPasswordConnectBridgeCompletionTest {
         }
     }
 
+    @Test public void confirmedSaveBeforeAnyTrustWriteStaysRetryableThroughBridge() throws Exception {
+        Fixture fixture = new Fixture();
+        set(fixture.connector, "started", true);
+        set(fixture.connector, "durableWrite", true); // Confirmed manual save, no trust receipt.
+        fixture.attach();
+        fixture.completion.completeExceptionally(failure("SSH_SESSION_CANCELLED"));
+        fixture.queued().run();
+        assertEquals(1, fixture.result.calls);
+        assertEquals("SSH_SESSION_CANCELLED", fixture.result.code);
+        assertTrue(fixture.vault.session.unlocked());
+    }
+
     @Test public void writtenAutomaticCredentialAlsoLocksForAScreenOrServiceFailure() throws Exception {
         for (String reason : new String[]{"SSH_SCREEN_LOCKED", "SSH_SERVICE_START"}) {
             Fixture fixture = new Fixture();

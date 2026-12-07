@@ -41,18 +41,53 @@ int[] SshNativeSession.remoteForwardStatus();
 - An inbound `forwarded-tcpip` open is accepted only when a remote listener is
   active and the shell phase is `DISABLED`, `OPENING` or `CLOSED`; every other
   channel-open type is refused.
-- Local and dynamic listeners must bind loopback. Non-loopback bind addresses
-  are rejected in the service constructor; there is no external exposure
-  confirmation path and no reuse of an older confirmation.
+- Local and dynamic listeners bind loopback by default. The service constructors
+  still reject non-loopback unless the product passes an explicit
+  `allowExternal` flag, which the connection bridge sets only after the exact
+  declaration digest was shown and confirmed for this request. There is no
+  remembered or cross-request exposure approval.
 - STOP closes the listener, active socket and channel, shuts down workers and
   waits for termination; it never retries an already closed resource.
 - Static `LocalForward [bind:]port host:port` parsing is bounded to 32 entries,
   ports `1..65535`, and rejects quotes, `%`, `$`, NUL, extra tokens and
   ambiguous IPv6 forms.
 
-## 4. Verification
+## 4. Product wiring
+
+`SshForwardManager` owns listeners for one live terminal session. Local/dynamic
+listeners open a fresh authenticated session per accepted TCP connection through
+`SshForwardSessions`; only saved passwords, saved key passphrases, or
+unencrypted managed keys may authenticate those sessions. Host-key reviews and
+secret prompts fail closed on the forwarding path. RemoteForward keeps one
+dedicated authenticated session and pumps it. `SshSessionService` closes the
+manager on Stop, screen lock, service release and destroy. The real
+`config-forward` sshd fixture verifies a terminal plus LocalForward and
+DynamicForward on one configured target.
+
+## 5. Evaluated plan export
+
+`DirectPlan`/`ProfilePlan` wire version 6 carries the final target's evaluated
+forwards: type `LOCAL|DYNAMIC|REMOTE`, listen host (with `listen_host_set`), listen
+port, connect host and connect port, plus `ExitOnForwardFailure`, `GatewayPorts`
+and `ClearAllForwardings`. Versions 1–5 remain parseable with no forwards.
+`ClearAllForwardings` exports zero forwards. Streamlocal forwards, remote dynamic
+forwarding (single-argument `RemoteForward`) and any forward declared on a
+ProxyJump intermediate hop are rejected instead of silently dropped. Host names
+are bounded to 255 bytes and ports to `0..65535` (remote listen may be 0);
+`LOCAL`/`DYNAMIC` listen ports are `1..65535`.
+
+A missing listen host means the OpenSSH default (`localhost`/loopback unless
+`GatewayPorts`); it is not the same as an explicit wildcard. Product exposure
+classification and confirmation are separate from this metadata.
+
+## 6. Verification
 
 - JVM: `SshLocalForwardTest`, `SshLocalForwardServiceTest`,
   `SshDynamicForwardServiceTest`.
 - Real Docker sshd: `local-forward`, `dynamic-forward`, `remote-forward` modes
   read the target SSH banner and report `cleanup=pass`.
+- Real Docker sshd `config-forward`: one configured target declares a
+  `LocalForward` and a `DynamicForward`; the terminal session stays live, both
+  local entries reach the target SSH banner, and `cleanup=pass`.
+- Host JVM: `SshForwardManagerTest` covers external-listener confirmation,
+  `ExitOnForwardFailure`, partial failure retention and dynamic stop.

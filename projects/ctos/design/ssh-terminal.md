@@ -1,5 +1,17 @@
 # SSH 终端规划入口
 
+## 2026-12-07 首次信任 + 保存密码的可重试取消
+
+已确认的显式密码保存、没有 host-trust 写入、且连接只是普通取消/超时时，不再误报 `VAULT_COMMIT_UNCERTAIN` 或锁定库；保留原 `SSH_CANCELLED`／`SSH_SESSION_CANCELLED`／`SSH_TIMED_OUT`，用户可重新核验。屏锁、服务启动、`VAULT_*` 失败以及任何 trust receipt 仍按原保守规则处理。真实 sshd 新增 `direct-first-trust-save` 回归（NEW trust + 保存密码 + 转发声明 + 目标 PTY）；JVM 74 套／1225 项通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)
+
+## 2026-12-07 配置驱动转发的产品接线
+
+配置目标现在可在终端会话之外启动 `LocalForward`、`DynamicForward` 和固定目标 `RemoteForward`。转发 manager 由 SSH 前台服务持有，随 Stop/屏锁/服务释放关闭；每个本地通道使用已保存密码、已保存私钥口令或无口令受管私钥重新认证，临时凭据/KBI 被明确拒绝。非 loopback 与远端暴露在连接前按当前请求确认。真实 sshd 已验证终端 + LocalForward + DynamicForward；设备后台、屏锁/Doze、外部地址可达性、RemoteForward 服务器策略与真实账号仍开放。[验证](verification.md#20261206-ssh-forward-plan)／[研究](../.trellis/tasks/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)。
+
+## 2026-12-06 转发计划层与产品接线边界
+
+配置求值现已允许最终目标的 `LocalForward`／`DynamicForward`／固定目标 `RemoteForward`，并以 v6 计划导出监听与目标端点、`ExitOnForwardFailure`、`GatewayPorts` 与 `ClearAllForwardings`；ProxyJump 中间 hop 的转发仍拒绝。主机列表随行返回转发条目与暴露摘要。监听器、服务生命周期、暴露确认对话框和凭据复用规则仍是下一增量，见[研究](.trellis/tasks/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)与[验证](verification.md#20261206-ssh-forward-plan)。
+
 ## 2026-12-02 收尾状态
 
 17 张 SSH 测试单全部 approved、0 queued／0 blocked；LocalForward／DynamicForward(SOCKS5)／RemoteForward、ProxyJump 三方法／真实三跳／jump-hop 首次信任、终端与 native STOP 场景均由独立执行覆盖。target-hop NEW/CHANGED 已实现审阅保存→停止→重连；仍开放的是私钥口令/KBI 保存、KBI PARTIAL／取消、转发产品接线、target-hop 写入的原子排序、设备／真实服务器与完整父验收。[审核](verification.md#20261202-ssh-stop-cancel-approval)。

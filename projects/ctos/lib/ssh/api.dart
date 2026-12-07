@@ -609,6 +609,11 @@ String sshConnectionError(Object error) {
     'SSH_JUMP_HOST_TRUST_REQUIRED' => '跳板连接暂不支持在连接中核验新主机或已变化的主机指纹，请检查主机信任记录。',
     'SSH_JUMP_HOST_TRUST_FAILED' => '跳板连接的主机身份未能验证，连接已停止。请检查主机信任配置。',
     'SSH_JUMP_TRUST_SAVED' => '已保存目标主机密钥。请重新打开 SSH 连接页并重新连接，以使用新的信任记录。',
+    'SSH_FORWARD_EXPOSURE' => '转发监听范围需要确认，或配置已变化。请重新打开连接页并再次确认。',
+    'SSH_FORWARD_CREDENTIAL' => '转发需要已保存密码、已保存私钥口令或无口令的受管私钥；临时密码、一次性口令和键盘交互不能用于后台转发。',
+    'SSH_FORWARD_TRUST' => '转发通道需要重新确认主机密钥。请回到连接页重新连接。',
+    'SSH_FORWARD_FAILED' => '转发监听启动失败，请检查端口占用、服务器策略和网络。',
+    'SSH_FORWARD_UNSUPPORTED' => '当前构建尚不能在终端会话之外建立第二条直连 SSH 角色，转发暂不可用。',
     'SSH_JUMP_AUTH_UNSUPPORTED' => '跳板认证方式不被服务器或配置接受，请为每个跳板选择匹配的密码、私钥或键盘交互方式。',
     'SSH_JUMP_EFFECT_GUARD' => '此跳板连接暂不可用，连接已停止。',
     'SSH_PUBLICKEY_REQUIRED' => '服务器要求公钥登录，请选择对应私钥后重试。',
@@ -738,6 +743,11 @@ String _host(Object? value) {
 
 int _port(Object? value) {
   if (value is! int || value < 1 || value > 65535) throw _invalid();
+  return value;
+}
+
+int _portOrZero(Object? value) {
+  if (value is! int || value < 0 || value > 65535) throw _invalid();
   return value;
 }
 

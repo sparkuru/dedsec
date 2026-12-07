@@ -246,6 +246,9 @@ static int direct_authentication_order(const char *list, struct ctos_ssh_config_
 
 int ctos_config_direct_keyword(const char *keyword, int active, int count, char **args, const char *raw) {
     if (current == NULL || current->direct_plan == NULL || !active) return 0;
+    if (current->parent != NULL && (strcmp(keyword, "localforward") == 0
+            || strcmp(keyword, "dynamicforward") == 0 || strcmp(keyword, "remoteforward") == 0))
+        return ctos_config_reject(CTOS_CONFIG_UNSUPPORTED, ENOTSUP);
     if (strcmp(keyword, "proxyjump") == 0) {
         if (current->profile_route) return 0;
         /* Match parse_jump's raw remainder: tokenizing removes comments and quotes
@@ -256,7 +259,9 @@ int ctos_config_direct_keyword(const char *keyword, int active, int count, char 
     static const char *const accepted[] = {"host", "match", "include", "hostname", "user", "port",
         "identityfile", "identitiesonly", "userknownhostsfile", "stricthostkeychecking", "connecttimeout",
         "requesttty", "pubkeyauthentication", "passwordauthentication", "kbdinteractiveauthentication",
-        "challengeresponseauthentication", "serveraliveinterval", "serveralivecountmax"};
+        "challengeresponseauthentication", "serveraliveinterval", "serveralivecountmax",
+        "localforward", "dynamicforward", "remoteforward", "gatewayports",
+        "exitonforwardfailure", "clearallforwardings"};
     for (size_t i = 0; i < sizeof(accepted) / sizeof(accepted[0]); i++) if (strcmp(keyword, accepted[i]) == 0) {
         if (count == 1 && ((strcmp(keyword, "pubkeyauthentication") == 0 && strcasecmp(args[0], "host-bound") == 0) ||
                 (strcmp(keyword, "userknownhostsfile") == 0 && strcasecmp(args[0], "none") == 0)))
@@ -1052,6 +1057,44 @@ static int profile_route_host(const char *host) {
     }
     return 1;
 }
+static int forward_host(const char *value, char *out, unsigned int *set, int listen) {
+    *set = 0; out[0] = 0;
+    if (value == NULL) return 0;
+    size_t length = strlen(value);
+    if (length == 0 || length > CTOS_SSH_CONFIG_NAME_BYTES) return -1;
+    for (size_t i = 0; i < length; i++) {
+        unsigned char c = (unsigned char)value[i];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                || c == '.' || c == '-' || c == ':' || c == '[' || c == ']'
+                || (listen && c == '*')) continue;
+        return -1;
+    }
+    memcpy(out, value, length + 1);
+    *set = 1;
+    return 0;
+}
+static int copy_forward(struct ctos_ssh_config_forward *out, const struct Forward *fwd,
+        int remote) {
+    if (fwd == NULL || fwd->listen_path != NULL || fwd->connect_path != NULL) return -1;
+    if (fwd->listen_port < 0 || fwd->listen_port > 65535
+            || fwd->connect_port < 0 || fwd->connect_port > 65535) return -1;
+    memset(out, 0, sizeof(*out));
+    if (forward_host(fwd->listen_host, out->listen_host, &out->listen_host_set, 1) != 0) return -1;
+    out->listen_port = (unsigned int)fwd->listen_port;
+    if (fwd->connect_host != NULL && strcmp(fwd->connect_host, "socks") == 0) {
+        if (remote) return -1; /* remote dynamic forwarding is not supported */
+        if (out->listen_port == 0) return -1;
+        out->type = CTOS_CONFIG_FORWARD_DYNAMIC;
+        return 0;
+    }
+    if (fwd->connect_host == NULL) return -1;
+    unsigned int connect_set = 0;
+    if (forward_host(fwd->connect_host, out->connect_host, &connect_set, 0) != 0
+            || connect_set == 0 || fwd->connect_port < 1 || out->listen_port < 1) return -1;
+    out->connect_port = (unsigned int)fwd->connect_port;
+    out->type = remote ? CTOS_CONFIG_FORWARD_REMOTE : CTOS_CONFIG_FORWARD_LOCAL;
+    return 0;
+}
 static int finish_direct_plan(struct ctos_ssh_config_eval *e) {
     struct ctos_ssh_config_direct_plan *plan = e->direct_plan;
     if (plan == NULL) return 0;
@@ -1066,11 +1109,32 @@ static int finish_direct_plan(struct ctos_ssh_config_eval *e) {
              o->request_tty != REQUEST_TTY_NO || o->stdio_forward_host == NULL ||
              strcmp(o->stdio_forward_host, e->parent->summary.hostname) != 0 ||
              o->stdio_forward_port != (int)e->parent->summary.port))) ||
-        !clear_or_none(o->remote_command) || o->num_local_forwards != 0 || o->num_remote_forwards != 0 ||
+        !clear_or_none(o->remote_command) ||
         o->num_certificate_files != 0 || o->host_key_alias != NULL ||
         o->server_alive_interval < 0 || o->server_alive_count_max < 0 ||
         (o->strict_host_key_checking != SSH_STRICT_HOSTKEY_ASK && o->strict_host_key_checking != SSH_STRICT_HOSTKEY_YES))
         return ctos_config_reject(CTOS_CONFIG_UNSUPPORTED, ENOTSUP);
+    /* A ProxyJump hop carries no forwarded listeners; only the final target may. */
+    if (e->parent != NULL && (o->num_local_forwards != 0 || o->num_remote_forwards != 0))
+        return ctos_config_reject(CTOS_CONFIG_UNSUPPORTED, ENOTSUP);
+    plan->exit_on_forward_failure = o->exit_on_forward_failure > 0;
+    plan->gateway_ports = (unsigned int)o->fwd_opts.gateway_ports;
+    plan->clear_forwardings = o->clear_forwardings > 0;
+    plan->forward_count = 0;
+    if (!plan->clear_forwardings) {
+        for (int i = 0; i < o->num_local_forwards; i++) {
+            if (copy_forward(&plan->forwards[plan->forward_count], &o->local_forwards[i], 0) != 0)
+                return ctos_config_reject(CTOS_CONFIG_UNSUPPORTED, ENOTSUP);
+            plan->forward_count++;
+        }
+        for (int i = 0; i < o->num_remote_forwards; i++) {
+            if (copy_forward(&plan->forwards[plan->forward_count], &o->remote_forwards[i], 1) != 0)
+                return ctos_config_reject(CTOS_CONFIG_UNSUPPORTED, ENOTSUP);
+            plan->forward_count++;
+        }
+    }
+    if (plan->forward_count > CTOS_SSH_CONFIG_FORWARDS)
+        return ctos_config_reject(CTOS_CONFIG_LIMIT, E2BIG);
     plan->summary = e->summary;
     plan->identities_only = o->identities_only != 0;
     plan->pubkey_authentication = (o->pubkey_authentication & SSH_PUBKEY_AUTH_UNBOUND) != 0

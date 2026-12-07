@@ -126,10 +126,15 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
     private AppSecrets.SshEntryMutationContext saveContext;
     private volatile AppSecrets.BundleContext automaticSaveOrigin;
     private volatile boolean automaticSaveScheduled, automaticCredentialWritten;
+    private volatile boolean automaticSavePending;
     private ContinuationPolicy continuationPolicy = new ContinuationPolicy(ContinuationMode.NONE, false);
     private final ServerAlivePolicy serverAlivePolicy = new ServerAlivePolicy();
     private final TtyPolicy ttyPolicy = new TtyPolicy();
     private final AuthenticationOrderPolicy authenticationOrderPolicy = new AuthenticationOrderPolicy();
+    private java.util.List<SshForwardPlan> forwardPlans = java.util.List.of();
+    private String forwardExposure = "";
+    private boolean forwardExposureConfirmed, forwardExitOnFailure;
+    private int forwardGatewayPorts;
     private boolean configuredPassword, saveConfigPassword;
     private byte[] pendingConfigPassword;
     private final AppSecrets.BundleContext origin;
@@ -294,6 +299,66 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         catch (VaultException | RuntimeException | Error failure) { retireIfUnstarted(); throw failure; }
     }
 
+    /** Exact exposure digest approved for this request; empty means no exposure was approved. */
+    void setForwardExposure(String digest) {
+        if (started) throw new IllegalStateException("Forward exposure must be set before create");
+        if (digest == null || digest.isEmpty()) { forwardExposure = ""; return; }
+        if (!digest.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("Invalid forward exposure digest");
+        forwardExposure = digest;
+    }
+
+    java.util.List<SshForwardPlan> forwardPlans() { return forwardPlans; }
+    boolean forwardExposureConfirmed() { return forwardExposureConfirmed; }
+    boolean forwardExitOnFailure() { return forwardExitOnFailure; }
+    int forwardGatewayPorts() { return forwardGatewayPorts; }
+
+    /** Freeze the evaluated target forwards and enforce the per-request exposure approval. */
+    private void captureForwards(SshConfigEvaluator.DirectPlan plan) throws VaultException {
+        java.util.List<SshForwardPlan> evaluated = SshForwardPlan.from(plan);
+        if (evaluated.isEmpty()) {
+            forwardPlans = evaluated; forwardExposureConfirmed = false;
+            forwardExitOnFailure = plan.exitOnForwardFailure; forwardGatewayPorts = plan.gatewayPorts;
+            return;
+        }
+        requireForwardJumps();
+        String digest = SshForwardPlan.digest(evaluated);
+        boolean confirmation = false;
+        for (SshForwardPlan forward : evaluated) confirmation |= forward.requiresConfirmation();
+        if (confirmation && !digest.equals(forwardExposure))
+            throw new VaultException("SSH_FORWARD_EXPOSURE",
+                    "Confirm the forwarding exposure before connecting");
+        if (!forwardExposure.isEmpty() && !digest.equals(forwardExposure))
+            throw new VaultException("SSH_FORWARD_EXPOSURE",
+                    "The forwarding configuration changed; review it again");
+        forwardPlans = evaluated;
+        forwardExposureConfirmed = digest.equals(forwardExposure);
+        forwardExitOnFailure = plan.exitOnForwardFailure;
+        forwardGatewayPorts = plan.gatewayPorts;
+    }
+
+    /** Jump credentials are replayed for every forwarded connection; only saved forms qualify. */
+    private void requireForwardJumps() throws VaultException {
+        if (jumpCredentials == null) return;
+        for (JumpCredential credential : jumpCredentials) {
+            boolean reusable = switch (credential.kind) {
+                case SAVED_PASSWORD -> true;
+                case TEMPORARY_PASSWORD -> credential.save;
+                case PRIVATE_KEY -> credential.useSavedPassphrase
+                        || credential.passphrase == null || credential.passphrase.length == 0;
+                case KEYBOARD_INTERACTIVE -> false;
+            };
+            if (!reusable)
+                throw new VaultException("SSH_FORWARD_CREDENTIAL",
+                        "Every jump needs a saved password, saved key passphrase, or unencrypted managed key");
+        }
+    }
+
+    private void requireForwardCredential(boolean reusable) throws VaultException {
+        if (!forwardPlans.isEmpty() && !reusable)
+            throw new VaultException("SSH_FORWARD_CREDENTIAL",
+                    "Forwarding needs a saved password, saved key passphrase, or unencrypted managed key");
+    }
+
     /** Optional per-hop plan; omitted means the existing saved-password routing. */
     void setJumpCredentials(java.util.List<JumpCredential> credentials) {
         if (started) throw new IllegalStateException("Jump credentials must be set before create");
@@ -380,6 +445,9 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
     }
     boolean durableWrite() { return durableWrite; }
     @Override public boolean tracksCredentialSave() { return automaticSaveScheduled || jumpSaveScheduled; }
+
+    /** True while the automatic password/passphrase write is still committing. */
+    boolean automaticSavePending() { return automaticSavePending; }
     @Override public boolean mayWriteTrust() { return true; }
     @Override public SshSessionOwner.Cancellation trustCancellation() { return trustCommit.cancellation; }
     boolean automaticCredentialWritten() { return automaticCredentialWritten; }
@@ -636,6 +704,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         }
     }
     boolean trustPublicationUncertain() { return trustCommit.publicationUncertain(); }
+    boolean trustWritten() { return trustCommit.written(); }
     private boolean trackedWrite() { return durableWrite || trustCommit.written(); }
 
     /** Transfer the caller's receipt to the provider, or wipe it if binding fails. */
@@ -1094,6 +1163,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 throw new VaultException("SSH_JUMP_AUTH_UNSUPPORTED", "One jump credential is required for each hop");
             for (int index = 0; index < route.entries.size(); index++) {
                 SshConfigEvaluator.ProfilePlan plan = route.entries.get(index);
+                if (index + 1 == route.entries.size()) captureForwards(plan);
                 requireJumpUser(plan.userRequired, index + 1 == route.entries.size());
                 if (!plan.authenticationOrderKnown) throw changed();
                 SshPasswordProfile endpoint = new SshPasswordProfile(plan.hostname, plan.port, plan.user);
@@ -2124,6 +2194,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 if (automaticSaveOrigin != null) throw changed();
                 automaticSaveOrigin = context;
                 automaticSaveScheduled = true;
+                automaticSavePending = true;
             }
             long revision = vault.contentRevision;
             check(); callback.requireAuthenticationSelectionLive();
@@ -2180,6 +2251,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
             VaultCodec.wipe(passwordToSave); VaultCodec.wipe(phraseToSave);
             vault.cancelBundleContext(context);
             synchronized (this) { if (automaticSaveOrigin == context) automaticSaveOrigin = null; }
+            automaticSavePending = false;
         }
     }
 
@@ -2301,6 +2373,8 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
             if (plan.userRequired) throw new VaultException("SSH_USER_REQUIRED", "Enter an SSH username");
             if (!plan.passwordAuthentication)
                 throw new VaultException("SSH_PASSWORD_POLICY", "This configuration disables password authentication");
+            captureForwards(plan);
+            requireForwardCredential(useSaved || saveConfigPassword);
             requireChainPolicy(plan, false);
             serverAlivePolicy.accept(plan);
             ttyPolicy.accept(plan);
@@ -2356,6 +2430,8 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 if (plan.userRequired) throw new VaultException("SSH_USER_REQUIRED", "Enter an SSH username");
                 if (!plan.pubkeyAuthentication && !serverDrivenAuthentication)
                     throw new VaultException("SSH_KEY_SELECTION", "This SSH configuration disables public-key authentication");
+                captureForwards(plan);
+                requireForwardCredential(!selectedKey.encrypted || useSavedKeyPassphrase || saveKeyPassphrase);
                 requireChainPolicy(plan, true);
                 serverAlivePolicy.accept(plan);
                 ttyPolicy.accept(plan);
@@ -2405,6 +2481,10 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 if (plan.userRequired) throw new VaultException("SSH_USER_REQUIRED", "Enter an SSH username");
                 if (!plan.keyboardInteractiveAuthentication && !serverDrivenAuthentication)
                     throw new VaultException("SSH_KEYBOARD_POLICY", "This SSH configuration does not allow keyboard-interactive authentication");
+                captureForwards(plan);
+                if (!forwardPlans.isEmpty())
+                    throw new VaultException("SSH_FORWARD_CREDENTIAL",
+                            "Keyboard-interactive authentication cannot drive background forwarding");
                 serverAlivePolicy.accept(plan);
                 ttyPolicy.accept(plan);
                 authenticationOrderPolicy.accept(plan);
@@ -2437,6 +2517,8 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 if (plan.userRequired) throw new VaultException("SSH_USER_REQUIRED", "Enter an SSH username");
                 if (!plan.pubkeyAuthentication && !serverDrivenAuthentication)
                     throw new VaultException("SSH_KEY_SELECTION", "This SSH configuration disables public-key authentication");
+                captureForwards(plan);
+                requireForwardCredential(!key.encrypted || useSavedKeyPassphrase || saveKeyPassphrase);
                 requireChainPolicy(plan, true);
                 serverAlivePolicy.accept(plan);
                 ttyPolicy.accept(plan);

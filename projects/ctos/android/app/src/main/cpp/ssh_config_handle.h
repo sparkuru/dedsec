@@ -12,7 +12,7 @@
 #define CTOS_SSH_CONFIG_CATALOG_BYTES 70424U
 #define CTOS_SSH_CONFIG_RESOURCE_BYTES 107328U
 #define CTOS_SSH_CONFIG_AUDIT_BYTES 82732U
-#define CTOS_SSH_CONFIG_DIRECT_BYTES (72U + 3U * 259U + (256U + 32U) * 516U)
+#define CTOS_SSH_CONFIG_DIRECT_BYTES (88U + 3U * 259U + (256U + 32U) * 516U + 32U * (16U + 2U * 259U))
 #define CTOS_SSH_CONFIG_ROUTE_BYTES (12U + 9U * (4U + CTOS_SSH_CONFIG_DIRECT_BYTES))
 #ifdef CTOS_CONFIG_HANDLE_TEST
 int ctos_ssh_config_handle_test_profile_encode(const struct ctos_ssh_config_direct_plan *,

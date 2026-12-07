@@ -318,7 +318,9 @@ final class SshProfilesBridge implements AutoCloseable {
                     throw failure;
                 hosts.add(VaultCollections.map("alias", alias.alias, "host", "", "port", 22,
                         "username", "", "keyIds", List.of(), "error", configCode(failure),
-                        "binding", SshConnectionMaterial.configBinding(source, alias.alias)));
+                        "binding", SshConnectionMaterial.configBinding(source, alias.alias),
+                        "forwards", List.of(), "forwardExposure", "", "exitOnForwardFailure", false,
+                        "gatewayPorts", 0, "clearForwardings", false));
             }
         }
         return hosts;
@@ -335,9 +337,27 @@ final class SshProfilesBridge implements AutoCloseable {
             if (route.size() >= 8) throw new IllegalArgumentException("Too many jump hops");
             route.add(VaultCollections.map("host", jump.hostname, "port", jump.port, "username", jump.user));
         }
+        List<SshForwardPlan> forwards = SshForwardPlan.from(plan);
+        List<Map<String, Object>> declared = new ArrayList<>(forwards.size());
+        for (SshForwardPlan forward : forwards) declared.add(forwardRow(forward));
         return java.util.Collections.unmodifiableMap(new HashMap<>(VaultCollections.map("alias", alias, "host", plan.hostname,
                 "port", plan.port, "username", plan.user, "keyIds", VaultCollections.copyList(eligible),
-                "identityHints", plan.identityHints, "jumps", VaultCollections.copyList(route), "binding", binding)));
+                "identityHints", plan.identityHints, "jumps", VaultCollections.copyList(route), "binding", binding,
+                "forwards", VaultCollections.copyList(declared),
+                "forwardExposure", SshForwardPlan.digest(forwards),
+                "exitOnForwardFailure", plan.exitOnForwardFailure,
+                "gatewayPorts", plan.gatewayPorts, "clearForwardings", plan.clearForwardings)));
+    }
+
+    static Map<String, Object> forwardRow(SshForwardPlan forward) {
+        String type = forward.type == SshConfigEvaluator.Forward.LOCAL ? "local"
+                : forward.type == SshConfigEvaluator.Forward.DYNAMIC ? "dynamic" : "remote";
+        return VaultCollections.map("type", type, "bindHost", forward.displayBind(),
+                "bindPort", forward.listenPort, "bindHostExplicit", !forward.listenHost.isEmpty(),
+                "connectHost", forward.connectHost, "connectPort", forward.connectPort,
+                "exposure", forward.exposure.name().toLowerCase(java.util.Locale.ROOT),
+                "serverDecided", forward.serverDecided,
+                "requiresConfirmation", forward.requiresConfirmation());
     }
 
     private void deletePreview(MethodCall call, MethodChannel.Result result) throws VaultException {

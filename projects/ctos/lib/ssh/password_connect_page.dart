@@ -1569,6 +1569,18 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
         return;
       }
     }
+    // Freeze the typed credentials before any exposure dialog can outlive an
+    // asynchronous saved-password status refresh.
+    final passwordDraft = _password.text;
+    final passphraseDraft = _passphrase.text;
+    final jumpsDraft = _jumpsRequired ? _jumpPlan : null;
+    final forwardHost = _configHost;
+    var forwardExposure = '';
+    if (forwardHost != null &&
+        forwardHost.forwards.any((forward) => forward.requiresConfirmation)) {
+      if (!await _confirmForwardExposure(forwardHost)) return;
+      forwardExposure = forwardHost.forwardExposure;
+    }
     final attemptedTarget = _currentConnectionTarget();
     FocusScope.of(context).unfocus();
     final revision = ++_revision;
@@ -1603,7 +1615,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     });
     var cancelledForChallenge = false;
     try {
-      final jumps = _jumpsRequired ? _jumpPlan : null;
+      final jumps = jumpsDraft;
       final configHost = _configHost;
       final connected = _automaticMode
           ? configHost == null
@@ -1625,6 +1637,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                     columns: widget.columns,
                     rows: widget.rows,
                     jumps: jumps,
+                    forwardExposure: forwardExposure,
                   )
           : _keyboardMode
           ? configHost == null
@@ -1644,6 +1657,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                     columns: widget.columns,
                     rows: widget.rows,
                     jumps: jumps,
+                    forwardExposure: forwardExposure,
                   )
           : _identityMode
           ? configHost == null
@@ -1653,7 +1667,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                     port: int.parse(_port.text),
                     username: _username.text,
                     keyId: _identity!.id,
-                    passphrase: _passphrase.text,
+                    passphrase: passphraseDraft,
                     useSavedPassphrase: _useSavedPassphrase,
                     savePassphrase: _savePassphrase,
                     continueKeyboardInteractive: _continueKeyboardInteractive,
@@ -1666,7 +1680,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                     alias: configHost.alias,
                     binding: configHost.binding,
                     keyId: _identity!.id,
-                    passphrase: _passphrase.text,
+                    passphrase: passphraseDraft,
                     useSavedPassphrase: _useSavedPassphrase,
                     savePassphrase: _savePassphrase,
                     continueKeyboardInteractive: _continueKeyboardInteractive,
@@ -1675,6 +1689,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                     columns: widget.columns,
                     rows: widget.rows,
                     jumps: jumps,
+                    forwardExposure: forwardExposure,
                   )
           : configHost != null
           ? widget.api.configPasswordConnect(
@@ -1682,7 +1697,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
               alias: configHost.alias,
               binding: configHost.binding,
               username: configHost.username.isEmpty ? _username.text : '',
-              password: _password.text,
+              password: passwordDraft,
               useSavedPassword: _useSavedPassword,
               savePassword: _savePassword,
               continueKeyboardInteractive: _continueKeyboardInteractive,
@@ -1690,13 +1705,14 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
               columns: widget.columns,
               rows: widget.rows,
               jumps: jumps,
+              forwardExposure: forwardExposure,
             )
           : widget.api.connect(
               requestId: requestId,
               host: _host.text,
               port: int.parse(_port.text),
               username: _username.text,
-              password: _password.text,
+              password: passwordDraft,
               useSavedPassword: _useSavedPassword,
               savePassword: _savePassword,
               continueKeyboardInteractive: _continueKeyboardInteractive,
@@ -2579,6 +2595,93 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     ];
   }
 
+  List<Widget> _forwardFields() {
+    final forwards = _configHost?.forwards ?? const <SshConfigForward>[];
+    if (forwards.isEmpty) return const [];
+    return [
+      const SizedBox(height: 20),
+      _sectionHeading('SSH 转发'),
+      const Text('连接成功后启动以下转发；后台通道只使用已保存密码、已保存私钥口令或受管无口令私钥。'),
+      const SizedBox(height: 8),
+      Card(
+        key: const Key('ssh-forward-summary'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final forward in forwards)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: SelectableText(
+                    '${forward.direction}  ${forward.endpoint}  （${forward.exposureText}）',
+                  ),
+                ),
+              if (forwards.any((forward) => forward.requiresConfirmation))
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('连接前会再次展示监听范围并要求确认。'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Future<bool> _confirmForwardExposure(SshConfigHost host) async {
+    final exposed = host.forwards
+        .where((forward) => forward.requiresConfirmation)
+        .toList(growable: false);
+    if (exposed.isEmpty) return true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('ssh-forward-exposure-dialog'),
+        title: const Text('确认 SSH 转发监听范围'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('以下监听可能被本机以外的设备访问：'),
+                const SizedBox(height: 8),
+                for (final forward in exposed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: SelectableText(
+                      '${forward.direction}  ${forward.endpoint}  （${forward.exposureText}）',
+                    ),
+                  ),
+                if (exposed.any((forward) => forward.serverDecided)) ...[
+                  const SizedBox(height: 8),
+                  const Text('远端监听的实际可达范围由服务器决定，客户端无法保证仅本机。'),
+                ],
+                const SizedBox(height: 8),
+                const Text('确认只对本次连接有效；配置或会话变化后需要重新确认。'),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('ssh-forward-exposure-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            key: const Key('ssh-forward-exposure-approve'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('确认并连接'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
   Widget _jumpRow(int index, _SshJumpForm form) {
     final enabled = !_busy && !_loading;
     final key = 'ssh-jump-$index';
@@ -3148,6 +3251,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                           ],
                           _targetFields(),
                           ..._jumpFields(),
+                          ..._forwardFields(),
                           const SizedBox(height: 24),
                           _sectionHeading('登录认证'),
                           if (_automaticMode)

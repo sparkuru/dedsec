@@ -1,5 +1,11 @@
 # ctOS 产品与实施规划
 
+2026-12-07：SSH 首次信任 + 保存密码：修正 bridge 把“已确认密码保存 + 普通取消/超时”误映射为 `VAULT_COMMIT_UNCERTAIN` 的问题；无 trust 写入的普通取消/超时保留原代码且不锁库，屏锁/服务启动、`VAULT_*` 与 trust receipt 仍保守不确定。真实 sshd 新增 `direct-first-trust-save` 回归（NEW trust + 保存密码 + 转发声明 + 目标 PTY）；JVM 74 套／1225 项通过。APK `0d7a39d4…` 已安装并设备复测通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)
+
+2026-12-07：SSH 配置驱动转发接线：manager、每通道复用凭据、服务所有权、桥准入与 Flutter 暴露确认；native 直连角色放宽为多角色，真实 sshd `config-forward` fixture 通过（终端 + LocalForward + DynamicForward）。JVM 74 套／1223 项、Flutter 516 项通过。设备实测 AIO-3568J/API30：LocalForward 与 DynamicForward 均返回 CTOS_FORWARD_OK，Stop 关闭监听；修复空 digest、binding revision、event-loop 线程亲和。首次信任+保存密码仍会 VAULT_COMMIT_UNCERTAIN。后台/屏锁/外部可达性与 RemoteForward 策略仍开放。[验证](verification.md#20261206-ssh-forward-plan)
+
+2026-12-06：SSH 转发计划层：native v6 计划导出最终目标的 LocalForward／DynamicForward／固定目标 RemoteForward 及 ExitOnForwardFailure／GatewayPorts／ClearAllForwardings；Java 模型与主机列表暴露转发摘要。静态原生矩阵与 JVM 73 套／1219 项通过。监听器、服务所有权、暴露确认 UI、可复用凭据规则与设备验证仍未实现。[验证](verification.md#20261206-ssh-forward-plan)。
+
 2026-12-04：SSH ProxyJump 产品闭环推进：配置列表开放完整多跳路线，连接表单按顺序提供逐跳已保存密码、临时密码、私钥（一次性／已保存口令）或键盘交互，目标凭据沿用原表单；临时跳板密码可显式保存并在下次复用。JVM 73 套／1218 项、Flutter 513 项、analyze 及真实 sshd `multi=pass`、`jump-save-password` fixture 通过。target-hop NEW/CHANGED 已支持保存后停止并重连；仍开放私钥口令/KBI 保存、KBI PARTIAL／取消、转发产品接线、设备与真实服务器，父任务保持 `in_progress`。[验证](verification.md#20261204-ssh-target-trust-save-reconnect)。
 
 2026-12-02：SSH 独立执行与审核收尾：17 张测试单全部 approved、无 queued／blocked。真实 sshd 通过 LocalForward／DynamicForward(SOCKS5)／RemoteForward、ProxyJump 临时密码／私钥／KBI、真实三跳路由与跳板首次信任写入＋重连；JVM 73 套／1215 项、host JNI 93 模式、真实转发 fixture EXIT=0。产品仍缺跳板凭据 UI 来源、target-hop NEW/CHANGED、转发配置驱动的产品接线、设备 Service／真实服务器与完整父验收，父任务保持 `in_progress`。[审核](verification.md#20261202-ssh-stop-cancel-approval)／[转发](verification.md#20261202-ssh-tcp-forward-parser)。

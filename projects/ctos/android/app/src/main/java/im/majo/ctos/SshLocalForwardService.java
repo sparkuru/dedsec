@@ -7,6 +7,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -52,10 +53,16 @@ final class SshLocalForwardService implements AutoCloseable {
     Throwable lastFailure() { return lastFailure; }
 
     SshLocalForwardService(SshLocalForward forward, Channels channels) {
+        this(forward, channels, false);
+    }
+
+    SshLocalForwardService(SshLocalForward forward, Channels channels, boolean allowExternal) {
         this.forward = Objects.requireNonNull(forward);
         this.channels = Objects.requireNonNull(channels);
-        if (!loopback(forward.bindAddress))
+        if (!allowExternal && !loopback(forward.bindAddress))
             throw new IllegalArgumentException("LocalForward bind address must be loopback");
+        if (allowExternal && forward.bindAddress.isEmpty())
+            throw new IllegalArgumentException("LocalForward bind address is required");
     }
 
     void start() throws IOException {
@@ -99,40 +106,35 @@ final class SshLocalForwardService implements AutoCloseable {
             activeSocket.set(socket);
             activeChannel.set(channel);
             Channel current = channel;
-            AtomicReference<Throwable> failure = new AtomicReference<>();
-            Thread uplink = new Thread(() -> {
-                try {
-                    InputStream input = socket.getInputStream();
-                    byte[] buffer = new byte[BUFFER];
-                    int count;
-                    while (!stopped.get() && (count = input.read(buffer)) >= 0) {
-                        if (count == 0) continue;
-                        int offset = 0;
-                        while (offset < count && !stopped.get()) {
-                            byte[] part = new byte[count - offset];
-                            System.arraycopy(buffer, offset, part, 0, part.length);
-                            int accepted = current.write(part);
-                            if (accepted <= 0) throw new IOException("SSH forward rejected input");
-                            offset += accepted;
-                        }
-                    }
-                } catch (Throwable error) { failure.compareAndSet(null, error); }
-            }, "ctos-local-forward-up");
-            uplink.setDaemon(true);
-            uplink.start();
+            // The native session requires every step/read/write on the thread
+            // that created it. Keep the whole pump on this worker thread.
+            socket.setSoTimeout(10);
+            InputStream input = socket.getInputStream();
             OutputStream output = socket.getOutputStream();
-            byte[] buffer;
+            byte[] buffer = new byte[BUFFER];
             while (!stopped.get()) {
                 current.step();
-                while ((buffer = current.read(BUFFER)) != null && buffer.length > 0) {
-                    output.write(buffer);
+                byte[] received;
+                while ((received = current.read(BUFFER)) != null && received.length > 0) {
+                    output.write(received);
                     output.flush();
                 }
+                int available = input.available();
+                if (available > 0) {
+                    int count = input.read(buffer, 0, Math.min(available, buffer.length));
+                    if (count < 0) break;
+                    if (count > 0) writeAll(current, buffer, count);
+                } else {
+                    try {
+                        int value = input.read();
+                        if (value < 0) break;
+                        writeAll(current, new byte[] {(byte)value}, 1);
+                    } catch (SocketTimeoutException ignored) { }
+                }
                 if (!current.live()) break;
-                Thread.sleep(5);
+                Thread.sleep(1);
             }
             closeQuietly(socket);
-            uplink.join(1000);
         } catch (Throwable failure) {
             lastFailure = failure;
             closeQuietly(socket);
@@ -140,6 +142,17 @@ final class SshLocalForwardService implements AutoCloseable {
             if (channel != null) channel.cancel();
             activeChannel.compareAndSet(channel, null);
             activeSocket.compareAndSet(socket, null);
+        }
+    }
+
+    private static void writeAll(Channel channel, byte[] data, int count) throws Exception {
+        int offset = 0;
+        while (offset < count && !Thread.currentThread().isInterrupted()) {
+            byte[] part = new byte[count - offset];
+            System.arraycopy(data, offset, part, 0, part.length);
+            int accepted = channel.write(part);
+            if (accepted <= 0) throw new IOException("SSH forward rejected input");
+            offset += accepted;
         }
     }
 

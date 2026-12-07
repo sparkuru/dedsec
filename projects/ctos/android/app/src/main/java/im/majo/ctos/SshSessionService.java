@@ -31,6 +31,7 @@ public final class SshSessionService extends Service {
     private static final SshTerminalState EVENTS = new SshTerminalState();
     private static SshSessionOwner owner;
     private static SshSessionService service;
+    private static SshForwardManager forwards;
     private static ScreenOffRegistration screenOff;
     private SshSessionOwner attached;
     private boolean promoted;
@@ -118,7 +119,29 @@ public final class SshSessionService extends Service {
     static CompletableFuture<Void> stop(int generation) {
         SshSessionOwner selected;
         synchronized (SshSessionService.class) { selected = owner; }
+        closeForwards();
         return selected == null ? failed("SSH_CLOSED", "SSH terminal is closed") : selected.stop(generation);
+    }
+
+    /** Attach the forwarding owner to the current SSH session; a stale owner is closed. */
+    static void installForwards(SshForwardManager manager) {
+        if (manager == null) return;
+        SshForwardManager previous;
+        synchronized (SshSessionService.class) {
+            if (owner == null) { manager.close(); return; }
+            previous = forwards;
+            forwards = manager;
+        }
+        if (previous != null && previous != manager) previous.close();
+    }
+
+    private static void closeForwards() {
+        SshForwardManager current;
+        synchronized (SshSessionService.class) {
+            current = forwards;
+            forwards = null;
+        }
+        if (current != null) current.close();
     }
 
     static void subscribe(SshTerminalState.Listener listener) {
@@ -158,7 +181,10 @@ public final class SshSessionService extends Service {
     }
 
     private static synchronized void stopForScreenLock(SshSessionOwner expected) {
-        if (owner == expected) expected.stopForScreenLock(expected.id);
+        if (owner == expected) {
+            closeForwards();
+            expected.stopForScreenLock(expected.id);
+        }
     }
 
     static void createChannel(Context context) {
@@ -273,6 +299,7 @@ public final class SshSessionService extends Service {
 
     private static synchronized void releaseOwner(SshSessionOwner expected) {
         if (owner != expected) return;
+        closeForwards();
         if (screenOff != null && screenOff.expected == expected) {
             screenOff.context.unregisterReceiver(screenOff.receiver);
             screenOff = null;
@@ -288,6 +315,7 @@ public final class SshSessionService extends Service {
     }
 
     @Override public void onDestroy() {
+        closeForwards();
         SshSessionOwner previous = attached;
         synchronized (SshSessionService.class) {
             if (service == this) service = null;
