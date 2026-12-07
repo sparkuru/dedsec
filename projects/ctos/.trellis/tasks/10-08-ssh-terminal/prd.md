@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-07：用户要求将剩余工作拆为六项 Trellis 子任务并提交进度；复用已有公共秘密库子任务，新增转发、ProxyJump、信任与 Stop、配置导入安全、综合验收五项。父任务继续负责 R1–R11／AC1–AC10 和最终集成；拆分不表示产品实现或验收完成，也不自动启动新子任务。详见 [任务映射](#task-map)。
+
 2026-12-04 当前进度：ProxyJump 产品闭环已接入配置多跳列表、逐跳凭据 UI（已保存密码、临时密码、私钥／一次性或已保存口令、KBI）、临时跳板密码保存，以及 target-hop NEW/CHANGED 的“审阅保存→停止→重连”。真实 sshd fixture `multi=pass`、`jump-save-password`、target 保存后重连、JVM 73 套／1218 项、Flutter 513 项及 analyze 通过。仍开放：target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、三类转发配置驱动接线、Android Service／真实服务器与完整父验收；父任务保持 `in_progress`。[target 验证](../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
 
 2026-12-02 当前进度：17 张 SSH 测试单全部 approved、0 queued／0 blocked。ProxyJump 连接器已通过真实 sshd 的单跳临时密码／私钥／KBI、真实三跳路由及 jump-hop 首次信任写入＋重连；LocalForward／DynamicForward(SOCKS5)／RemoteForward 数据通路也已通过真实 fixture。产品侧仍缺跳板凭据 UI 来源、target-hop NEW/CHANGED、三类转发的配置驱动接线；Android Service／真实服务器与完整父验收开放，父任务保持 `in_progress`。[审核与证据](../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
@@ -422,16 +424,20 @@ R1–R11 汇总用户已确认的需求与达到这些目标所需的具体交�
 
 ## Task Map
 
-本 task 维护 R1–R11 / AC1–AC10 与最终集成；2026-10-26 用户选择的 R10 密码保存切片
-在此直接实施，除此之外不由父任务状态自动启动其他范围。
+父任务维护原 R1–R11／AC1–AC10、子任务间依赖及最终签收。2026-12-07 按用户要求将剩余工作分成以下六项；新增五项保持 `planning`，复用的公共底座保留 `in_progress`。各子任务状态不会自动判定父任务验收通过。
 
-| 子任务 | 责任与验收 | 顺序 |
+| 子任务 | 主要责任与父验收映射 | 状态 |
 | --- | --- | --- |
-| [App 统一秘密库/公共认证](../10-08-app-authentication/prd.md) | R11 / AC10，主口令库、系统认证、统一会话、设备包装与迁移；亦供 TOTP 使用 | 待最终审阅后先交付并验收 |
-| [OpenSSH 终端与认证接入](../archive/2026-10/10-08-ssh-terminal-client/prd.md) | R1–R10 / AC1–AC9，客户端、导入、交互和统一库 SSH adapter | 底座验收后集成，native 可行性探针宜前置 |
-| [Authenticator](../archive/2026-10/10-08-authenticator/prd.md)（独立任务） | 离线 TOTP 业务和共同底座集成 | 同样依赖底座，TOTP 与 SSH 互不依赖 |
+| [配置转发完善](../12-07-ssh-forwarding-completion/prd.md) | SOCKS4/5、三类转发、并发和暴露确认；AC3／AC6 | planning |
+| [ProxyJump 多跳完善](../12-07-ssh-proxyjump-completion/prd.md) | 逐跳信任、认证、凭据和失败恢复；AC3／AC5／AC9 | planning |
+| [信任、Stop 与资源所有权](../12-07-ssh-trust-stop-ownership/prd.md) | 跨层写入、撤销、未知回执及关闭顺序；AC4／AC5／AC6／AC10 | planning |
+| [配置导入与安全验收](../12-07-ssh-config-import-security/prd.md) | config／Include／密钥导入与执行、信任安全矩阵；AC3／AC7／AC8 | planning |
+| [App 统一秘密库／公共认证](../10-08-app-authentication/prd.md) | 复用已有子任务，负责公共底座及混合备份恢复；AC9／AC10 | in_progress |
+| [终端设备与综合验收](../12-07-ssh-terminal-final-acceptance/prd.md) | 汇总上述五项，核验终端、Android 生命周期和父 AC1–AC10 | planning |
 
-跨子任务验收：已保存凭据仅在公共库会话/受限连接请求与 host key 核验通过后用于匹配目标；取消/迟到/前后台/库代次变化不能绕过。Authenticator 是另一业务调用方，依赖同一底座但不依赖 SSH 客户端，依赖已写其 PRD/implement；本机两终端不回退。
+转发、ProxyJump、信任／Stop、配置导入和公共认证按各自合同推进；涉及共享写入、owner 或受管文件图时先协调边界。综合验收依赖其他五项的可审核证据，父任务仍单独负责最终签收。已归档的 [OpenSSH 前台密码客户端](../archive/2026-10/10-08-ssh-terminal-client/prd.md) 是历史里程碑，不代表完整父任务完成；[Authenticator](../archive/2026-10/10-08-authenticator/prd.md) 为依赖同一底座的独立业务任务。
+
+跨子任务验收：已保存凭据仅在公共库会话／受限连接请求与 host key 核验通过后用于匹配目标；取消／迟到／前后台／库代次变化不能绕过。本机两个旧终端不回退。
 
 ## Out of Scope
 

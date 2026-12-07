@@ -1,0 +1,36 @@
+{
+  "id": "ssh-config-import-security",
+  "name": "ssh-config-import-security",
+  "title": "SSH 配置导入与安全验收",
+  "description": "按父任务核验 config、Include、私钥导入、外部源变化及执行边界的完整行为。",
+  "status": "planning",
+  "dev_type": "fullstack",
+  "scope": "ssh,config,import",
+  "package": null,
+  "priority": "P2",
+  "creator": "ctos",
+  "assignee": "ctos",
+  "createdAt": "2026-12-07",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "antitrust",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "10-08-ssh-terminal",
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "parent_requirements": [
+      "R3",
+      "R7",
+      "R9",
+      "AC3",
+      "AC7",
+      "AC8"
+    ],
+    "planning_note": "从 1008 已有范围拆出；保持 planning，不表示实现或验收通过。"
+  }
+}

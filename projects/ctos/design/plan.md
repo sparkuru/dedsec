@@ -1,5 +1,7 @@
 # ctOS 产品与实施规划
 
+2026-12-07：SSH 1008 剩余范围拆成六项可追踪子任务：转发、ProxyJump、信任／Stop、配置导入安全、公共秘密库／认证、终端设备与综合验收。公共底座沿用原 `in_progress` 子任务，新增五项均为 `planning`；综合验收依赖其余五项可审核证据，父 AC1–AC10 及最终签收仍由父任务负责。[任务地图](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)。
+
 2026-12-07：SSH 首次信任 + 保存密码：修正 bridge 把“已确认密码保存 + 普通取消/超时”误映射为 `VAULT_COMMIT_UNCERTAIN` 的问题；无 trust 写入的普通取消/超时保留原代码且不锁库，屏锁/服务启动、`VAULT_*` 与 trust receipt 仍保守不确定。真实 sshd 新增 `direct-first-trust-save` 回归（NEW trust + 保存密码 + 转发声明 + 目标 PTY）；JVM 74 套／1225 项通过。APK `0d7a39d4…` 已安装并设备复测通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)
 
 2026-12-07：SSH 配置驱动转发接线：manager、每通道复用凭据、服务所有权、桥准入与 Flutter 暴露确认；native 直连角色放宽为多角色，真实 sshd `config-forward` fixture 通过（终端 + LocalForward + DynamicForward）。JVM 74 套／1223 项、Flutter 516 项通过。设备实测 AIO-3568J/API30：LocalForward 与 DynamicForward 均返回 CTOS_FORWARD_OK，Stop 关闭监听；修复空 digest、binding revision、event-loop 线程亲和。首次信任+保存密码仍会 VAULT_COMMIT_UNCERTAIN。后台/屏锁/外部可达性与 RemoteForward 策略仍开放。[验证](verification.md#20261206-ssh-forward-plan)

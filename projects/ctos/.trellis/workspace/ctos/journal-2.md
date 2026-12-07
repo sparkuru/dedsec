@@ -1097,3 +1097,38 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 若用户授权，提交本次 bridge 修复、测试、夹具与文档；随后继续转发后台/屏锁/Doze/外部暴露或父任务其他遗留项。
+
+
+## Session 82: 拆分 SSH 1008 剩余任务
+<!-- trellis-session: v=2 fp=780b1d1014d401f0 -->
+
+**Date**: 2026-12-07
+**Task**: 拆分 SSH 1008 剩余任务
+**Branch**: `antitrust`
+
+### Summary
+
+按用户要求将 1008 剩余范围整理为六个子任务：复用公共认证底座并新建五项规划子任务。
+
+### Main Changes
+
+- 建立转发、ProxyJump、信任与 Stop、配置导入安全、终端综合验收任务，保留原父验收及已归档里程碑。
+- 记录任务依赖、验收条件、当前证据边界与长文档直接读取要求；前次转发和信任修复已由 ddcaebf 提交。
+
+### Git Commits
+
+(No commits - planning session)
+
+本次拆分计划与本日志一并提交；提交标识以 Git 历史为准。
+
+### Testing
+
+- [OK] 五个新任务的 Trellis 上下文清单校验通过，父子关系、JSON、清单路径和本地文档链接已检查；本次未运行产品测试。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 新增五项保持 planning，公共认证保持 in_progress；Codex 发起的产品测试按既有交接安排执行并独立审核。

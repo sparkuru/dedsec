@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "项目跨层思考指南与规范入口。"}
+{"file": ".trellis/spec/backend/index.md", "reason": "SSH 与公共宿主规范索引。"}
+{"file": ".trellis/spec/backend/ssh-development-workflow.md", "reason": "实现优先和 Codex 测试交接边界。"}
+{"file": "design/codex-test-management.md", "reason": "Codex 测试分发、证据和独立审核规则。"}
+{"file": ".trellis/spec/backend/ssh-tcp-forwarding.md", "reason": "转发通道、暴露确认及服务所有权合同。"}
+{"file": ".trellis/spec/backend/ssh-background-session.md", "reason": "终端与前台服务生命周期。"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "转发状态与确认界面规范索引。"}
+{"file": ".trellis/tasks/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md", "reason": "现有配置接线、凭据决策与验证限制。"}

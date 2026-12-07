@@ -1,0 +1,38 @@
+{
+  "id": "ssh-trust-stop-ownership",
+  "name": "ssh-trust-stop-ownership",
+  "title": "SSH 信任写入、停止与资源所有权",
+  "description": "收敛信任写入与共享停止、撤销及资源关闭的顺序，处理已知未验证的并发风险。",
+  "status": "planning",
+  "dev_type": "backend",
+  "scope": "ssh,trust,stop",
+  "package": null,
+  "priority": "P2",
+  "creator": "ctos",
+  "assignee": "ctos",
+  "createdAt": "2026-12-07",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "antitrust",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "10-08-ssh-terminal",
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "parent_requirements": [
+      "R4",
+      "R5",
+      "R8",
+      "R11",
+      "AC4",
+      "AC5",
+      "AC6",
+      "AC10"
+    ],
+    "planning_note": "从 1008 已有范围拆出；保持 planning，不表示实现或验收通过。"
+  }
+}

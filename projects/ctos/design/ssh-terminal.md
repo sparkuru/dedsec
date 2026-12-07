@@ -1,5 +1,9 @@
 # SSH 终端规划入口
 
+## 2026-12-07 1008 剩余工作拆分
+
+父任务将剩余工作分为转发、ProxyJump、信任／Stop、配置导入安全、公共秘密库／认证与终端设备综合验收六项；公共认证复用原进行中子任务，其余五项为新规划子任务。综合验收汇总其他五项的可审核证据，父任务保留原 AC1–AC10 与最终签收。[任务地图及依赖](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)。
+
 ## 2026-12-07 首次信任 + 保存密码的可重试取消
 
 已确认的显式密码保存、没有 host-trust 写入、且连接只是普通取消/超时时，不再误报 `VAULT_COMMIT_UNCERTAIN` 或锁定库；保留原 `SSH_CANCELLED`／`SSH_SESSION_CANCELLED`／`SSH_TIMED_OUT`，用户可重新核验。屏锁、服务启动、`VAULT_*` 失败以及任何 trust receipt 仍按原保守规则处理。真实 sshd 新增 `direct-first-trust-save` 回归（NEW trust + 保存密码 + 转发声明 + 目标 PTY）；JVM 74 套／1225 项通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)

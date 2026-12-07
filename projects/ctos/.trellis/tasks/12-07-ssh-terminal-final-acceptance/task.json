@@ -1,0 +1,40 @@
+{
+  "id": "ssh-terminal-final-acceptance",
+  "name": "ssh-terminal-final-acceptance",
+  "title": "SSH 终端设备与父任务综合验收",
+  "description": "汇总六项子任务证据，完成终端、Android 生命周期和父任务端到端验收。",
+  "status": "planning",
+  "dev_type": "fullstack",
+  "scope": "ssh,acceptance",
+  "package": null,
+  "priority": "P2",
+  "creator": "ctos",
+  "assignee": "ctos",
+  "createdAt": "2026-12-07",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "antitrust",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "10-08-ssh-terminal",
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "parent_requirements": [
+      "AC1",
+      "AC2",
+      "AC3",
+      "AC4",
+      "AC5",
+      "AC6",
+      "AC7",
+      "AC8",
+      "AC9",
+      "AC10"
+    ],
+    "planning_note": "从 1008 已有范围拆出；保持 planning，不表示实现或验收通过。"
+  }
+}

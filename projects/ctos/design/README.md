@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-07：按用户要求将 SSH 1008 剩余工作拆为六项子任务：复用公共认证底座，新增转发、ProxyJump、信任／Stop、配置导入安全和综合验收；父任务继续负责原验收及最终签收。[任务地图](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)／[规划](plan.md)。
+
 2026-12-07：SSH 首次信任 + 保存密码的 `VAULT_COMMIT_UNCERTAIN` 已修正：已确认密码保存且没有 host-trust 写入时，普通取消/超时保留原代码且不锁库；屏锁/服务、`VAULT_*` 与 trust receipt 仍保守不确定。新增 `direct-first-trust-save` 真实 sshd 回归；JVM 74 套／1225 项通过。APK `0d7a39d4…` 已安装并设备复测通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)
 
 2026-12-07：SSH 配置驱动转发已在 AIO-3568J 设备实测：LocalForward 与 DynamicForward 均返回 CTOS_FORWARD_OK，目标收到真实请求，Stop 关闭监听；修复空 digest、binding revision、event-loop 线程亲和问题。首次信任+保存密码仍会 VAULT_COMMIT_UNCERTAIN。设备后台/屏锁/外部可达性与 RemoteForward 策略未验证。[验证](verification.md#20261207-ssh-forward-device)

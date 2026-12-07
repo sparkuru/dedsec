@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "项目跨层思考指南与规范入口。"}
+{"file": ".trellis/spec/backend/index.md", "reason": "SSH 与公共宿主规范索引。"}
+{"file": ".trellis/spec/backend/ssh-development-workflow.md", "reason": "实现优先和 Codex 测试交接边界。"}
+{"file": "design/codex-test-management.md", "reason": "Codex 测试分发、证据和独立审核规则。"}
+{"file": ".trellis/spec/backend/ssh-background-session.md", "reason": "前台服务和终端生命周期合同。"}
+{"file": ".trellis/spec/backend/ssh-native-stop-admission.md", "reason": "跨层 Stop 效果与原 owner。"}
+{"file": ".trellis/spec/frontend/app-secrets.md", "reason": "公共设置与敏感页面前端合同。"}
+{"file": ".trellis/spec/frontend/index.md", "reason": "终端与可访问性前端规范索引。"}
+{"file": "design/agent-test-handoff.md", "reason": "交接状态、资源与报告边界。"}
+{"file": ".trellis/tasks/10-08-app-authentication/prd.md", "reason": "既有公共底座需求与联合验收。"}
