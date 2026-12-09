@@ -2,7 +2,7 @@
 
 ## 2026-12-09 信任／Stop：写入准入与三跳中间 hop 取消
 
-信任回执确认原本已与共享 STOP 原子排序，但写入本身在提交前只检查角色存活；Stop 发布后角色尚未释放的窗口里仍可能启动写入。现由逐回执 `TrustCommitObserver.admitTrustWrite()` 在存储暂存完成、原子切换前判定：Stop 先赢拒绝写入（`SSH_CANCELLED`，无提交、无不确定），写入先赢仍按确认规则收敛。JVM 新增提交屏障与祖先 Stop 两项（74 套／1231 项）；真实 sshd 新增 `multi-jump-middle-cancel` 三跳中间 hop 审阅处 Stop（28 模式通过）。Android 生命周期、真实屏锁／服务器与已建立两跳后的完整逆序清理仍开放。[验证](verification.md#20261209-ssh-trust-write-stop-admission)
+信任回执确认原本已与共享 STOP 原子排序，但写入本身在提交前只检查角色存活；Stop 发布后角色尚未释放的窗口里仍可能启动写入。现由逐回执 `TrustCommitObserver.admitTrustWrite()` 在存储暂存完成、原子切换前判定：Stop 先赢拒绝写入（`SSH_CANCELLED`，无提交、无不确定），写入先赢仍按确认规则收敛。JVM 新增提交屏障与祖先 Stop 两项（74 套／1232 项）；真实 sshd 新增 `multi-jump-middle-cancel` 三跳中间 hop 审阅处 Stop（28 模式通过）。Android 生命周期、真实屏锁／服务器与已建立两跳后的完整逆序清理仍开放。[验证](verification.md#20261209-ssh-trust-write-stop-admission)
 
 ## 2026-12-09 设备配置导入与自建跳板（部分）
 

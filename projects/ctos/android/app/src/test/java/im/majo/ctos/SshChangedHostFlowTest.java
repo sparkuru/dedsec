@@ -75,12 +75,18 @@ public final class SshChangedHostFlowTest {
     private static final class Store implements AppSecrets.Store {
         byte[] data;
         Runnable afterCommit;
+        Runnable beforeCommit;
         int commits;
         int reads;
         @Override public byte[] read() { reads++; return data.clone(); }
         @Override public byte[] quickMaterial() { return null; }
         @Override public void commit(byte[] next, byte[] quick, AppSecrets.EffectGuard guard)
                 throws IOException, VaultException {
+            Runnable hook = beforeCommit;
+            if (hook != null) {
+                beforeCommit = null;
+                hook.run();
+            }
             guard.beforeCommit();
             data = next.clone();
             commits++;
@@ -233,6 +239,9 @@ public final class SshChangedHostFlowTest {
                         if (duringProofConfirmation != null) duringProofConfirmation.run();
                         trustCommit.newProofPublished();
                     }
+                    @Override public void admitTrustWrite() throws VaultException {
+                        trustCommit.admitTrustWrite();
+                    }
                 });
         SshKnownHostsCandidateHandoff handoff = provider.nativeCandidateHandoff();
         SshManagedProvider managed = new SshManagedProvider(new SshCredentialBridge(vault, authority, clock),
@@ -364,6 +373,23 @@ public final class SshChangedHostFlowTest {
         assertEquals("SSH_FILE_VIEW", callback.lastFailureCode());
         assertEquals(0, store.commits);
         assertNull(callback.hostProof());
+    }
+
+    @Test public void stopBeforeTheDurableSwitchRejectsTheChangedWriteWithoutCommit()
+            throws Exception {
+        assertTrue(candidate(records()));
+        assertTrue(review(TOKEN, KEY, FINGERPRINT, digest(OLD), digest(NEW)));
+        store.beforeCommit = trustCommit.cancellation::cancel;
+        assertFalse(callback.onNativeKexComplete(1, bytes(32, 9)));
+        assertEquals(0, store.commits);
+        assertArrayEquals(OLD, read(SOURCE));
+        assertArrayEquals(OLD, read(OTHER));
+        assertTrue("a rejected write must not lock the vault", vault.session.unlocked());
+        assertFalse(persisted);
+        assertFalse(published);
+        assertEquals("SSH_CANCELLED", callback.lastFailureCode());
+        assertNull(callback.hostProof());
+        assertNull(callback.kexProof());
     }
 
     @Test public void cancellationDuringRealCommitLocksVaultAndReportsUncertain() throws Exception {
