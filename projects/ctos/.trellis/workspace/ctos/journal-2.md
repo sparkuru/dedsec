@@ -1514,3 +1514,39 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 如需继续合并 ProxyJump 或凭据组，按同方法先核对锚点引用。
+
+
+## Session 94: 合并认证/信任/会话策略 SSH spec
+<!-- trellis-session: v=2 fp=487de23a35ddee9a -->
+
+**Date**: 2026-12-09
+**Task**: 合并认证/信任/会话策略 SSH spec
+**Branch**: `antitrust`
+
+### Summary
+
+将 10 个认证、2 个信任、3 个会话策略 spec 合并为三份，SSH 后端 spec 降到 13 个文件。
+
+### Main Changes
+
+- ssh-authentication.md、ssh-trust.md、ssh-session-policy.md；删除 15 个旧文件。
+- ProxyJump 组同时合并为 ssh-proxyjump.md，5 个场景锚点保留。
+- 路径感知更新链接与 jsonl；指南与索引改为单行入口。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2779525` | docs(ctos): merge authentication, trust and session-policy SSH specs |
+
+### Testing
+
+- [OK] jsonl 可解析、改动文件无坏链、合并文档链接与信任锚点检查通过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 可按需压缩 design 时间线或继续设备 DynamicForward/ProxyJump 验收。

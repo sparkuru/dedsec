@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 93
+- **Total Sessions**: 94
 - **Last Active**: 2026-12-09
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1516 | Active |
+| `journal-2.md` | ~1552 | Active |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 94 | 2026-12-09 | 合并认证/信任/会话策略 SSH spec | `2779525` | `antitrust` |
 | 93 | 2026-12-09 | 物理合并 stop/config SSH 专题 spec | `0a5f84c` | `antitrust` |
 | 92 | 2026-12-09 | 合并精简 SSH spec 与验证入口 | - | `antitrust` |
 | 91 | 2026-12-09 | SSH 设备配置导入与自建跳板（部分） | - | `antitrust` |
