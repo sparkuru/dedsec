@@ -20,11 +20,17 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 <!-- TRELLIS:END -->
 
+## 构建环境
+
+本机工作区是源码权威来源；编译和资源密集型检查优先在 `ssh lab-aio` 的隔离工作区运行项目现有 `./hako`，成功后校验并取回所需产物，避免在本机进行大规模编译。远端网络不足时可先在本机下载所需依赖并校验后同步；源码快照、Gradle wrapper、缓存和签名边界见 [远端编译机设计](../../docs/designs/remote-build.md)。统一构建脚本尚未实现，不得假称流程或产物已验证。
+
 ## 测试设备说明
+
+用户未明确指定要连接的 Android 设备时，优先使用 `ssh lab-aio` 上 `/opt/android-qemu/` 的 Android 10–16 测试模拟器，并按任务选择版本；使用方法见 [测试 Android 引导](../../bsp/qemu/info.md)。用户指定设备时遵循其要求；测试依赖 Thanox Pro、Google Play 激活、root 或真机硬件时，须核实所选设备是否具备相应能力。
 
 ### 可使用的 android 设备说明如下
 
-- android 11 开发板, `product:rk3568_firefly_aioj`, root, 安装了 thanox (pro 激活), 开发板密码为 `0000`, 属于测试密码，可以直接使用，不担心泄露. 尽可能无人值守地使用开发板, 可以通过 adb shell/screenshot 等方式, 确定开发板状态, 自行 `adb tap` 点击开发板屏幕
+- android 11 开发板, `product:rk3568_firefly_aioj`, root, 安装了 thanox (pro 激活), 开发板密码为 `0000`, 属于测试密码，可以直接使用，不担心泄露. 需要使用该开发板时尽可能无人值守, 可以通过 adb shell/screenshot 等方式, 确定开发板状态, 自行 `adb tap` 点击开发板屏幕
 - android 13 手机, `product:lineage_kugo`, root, 安装 thanox pro, google play 激活
 - android 15 手机, `product:xagapro`, root, 安装 thanox pro, google play 激活, 密码为 `0000`
 
