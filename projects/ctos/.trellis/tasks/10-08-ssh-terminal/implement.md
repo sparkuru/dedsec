@@ -146,12 +146,12 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 - [x] 将原连接 shared STOP 接入选定 Java／JNI 凭据复制及 native 认证、签名和传输效果；逐跳效果仍保留原生 generation。独立撤销、信任写入及整链清理未由此完成。[实现](../../../design/verification.md#20261127-ssh-native-stop-effects)／[本地验证](../../../design/verification.md#20261127-ssh-shared-stop-verification)。
 - [x] 为密码／口令／KBI 邮箱及主机指纹审阅的票据、答复和 owner 转交，以及配置凭据 mutation context、自动保存 context／字节接管增加共享 STOP 局部准入；共享 effect fence 撤销异常时仅擦除连接器仍独占的排队字节并取消提示。[实现](../../../design/verification.md#20261127-ssh-prompt-mutation-stop)／[本地验证](../../../design/verification.md#20261127-ssh-shared-stop-verification)。
 - [x] 为选定已启动材料、延迟 key phrase 和自动保存安装加入 shared STOP 局部准入，并按精确 owner 清理不确定回执对应的预览；处理旧 owner 撤销未知时已锁屏的新请求结果。实施时停止测试，后续已做本地回归，Android 生命周期仍未验证。[实现](../../../design/verification.md#20261127-ssh-started-material-preview)／[本地验证](../../../design/verification.md#20261127-ssh-shared-stop-verification)。
-- [x] 服务在同步取消回调前发布精确 owner，创建结果结算不被屏锁／服务拒绝抢先覆盖；bridge 对实际结果最多尝试一次回复，并保留已知不确定回执。[合同](../../spec/backend/ssh-connection-result-delivery.md)／[验证与限制](../../../design/verification.md#20261127-ssh-result-delivery)。
-- [x] 将未启动 connector 的材料退役与真正 create／共享 STOP 准入排序，保留已接管 factory 的原 owner；覆盖构造器和同步 attach 失败。[合同](../../spec/backend/ssh-connector-unstarted-retirement.md)／[最终验证与边界](../../../design/verification.md#20261127-ssh-connector-retirement)。
-- [x] 锁库、后台及 trust epoch 失效失败时擦除 Java key 并保留未确认 lease；真实 lease destroy 失败向 shared owner 报告，保存不确定回执不会被锁库清理异常覆盖。[合同](../../spec/backend/ssh-vault-revocation-ownership.md)／[验证与边界](../../../design/verification.md#20261127-ssh-vault-revocation)。
+- [x] 服务在同步取消回调前发布精确 owner，创建结果结算不被屏锁／服务拒绝抢先覆盖；bridge 对实际结果最多尝试一次回复，并保留已知不确定回执。[合同](../../spec/backend/ssh-stop-ownership.md)／[验证与限制](../../../design/verification.md#20261127-ssh-result-delivery)。
+- [x] 将未启动 connector 的材料退役与真正 create／共享 STOP 准入排序，保留已接管 factory 的原 owner；覆盖构造器和同步 attach 失败。[合同](../../spec/backend/ssh-stop-ownership.md)／[最终验证与边界](../../../design/verification.md#20261127-ssh-connector-retirement)。
+- [x] 锁库、后台及 trust epoch 失效失败时擦除 Java key 并保留未确认 lease；真实 lease destroy 失败向 shared owner 报告，保存不确定回执不会被锁库清理异常覆盖。[合同](../../spec/backend/ssh-stop-ownership.md)／[验证与边界](../../../design/verification.md#20261127-ssh-vault-revocation)。
 - [x] 共享停止及首因先于 native 撤销可见；未附着 owner 清理、终端连接结果和 connector handoff 与停止排序，未确认时保留原 owner，普通可重试关闭仍按原合同等待。[验证及限制](../../../design/verification.md#20261125-ssh-stop-owner-delivery)。
-- [x] 增加 terminal 本地停止准入：native 撤销异常时拒绝新的 terminal I/O 和输出、擦除排队输入并保留未确认的 terminal owner；已准入操作可能稍后完成。[合同](../../spec/backend/ssh-terminal-stop-intent.md)。
-- [x] 为 session 自身及 shared view 的撤销、callback／revoke 和 close 增加独立确认状态；明确未开始可按原对象重试，未知结果保留原 owner。[会话合同](../../spec/backend/ssh-session-cancellation-ownership.md)／[视图合同](../../spec/backend/ssh-shared-view-cancellation.md)。
+- [x] 增加 terminal 本地停止准入：native 撤销异常时拒绝新的 terminal I/O 和输出、擦除排队输入并保留未确认的 terminal owner；已准入操作可能稍后完成。[合同](../../spec/backend/ssh-stop-ownership.md)。
+- [x] 为 session 自身及 shared view 的撤销、callback／revoke 和 close 增加独立确认状态；明确未开始可按原对象重试，未知结果保留原 owner。[会话合同](../../spec/backend/ssh-stop-ownership.md)／[视图合同](../../spec/backend/ssh-stop-ownership.md)。
 - [x] 信任回执确认按停止请求排序，避免 native 撤销仍等待或异常时误确认可能已写入的 NEW／CHANGED 回执；已确认的先前回执保持原结果。[合同](../../spec/backend/ssh-trust-commit-ack.md)／[验证](../../../design/verification.md#20261125-ssh-trust-stop-order)。
 - [ ] 完成跨层取消异常修复：host-review 后的信任写入、其余 mutation／operation、已准入材料后续清理、独立 callback／session／vault 撤销与其他 native 效果、其他显式 operation 移除、vault begin 失败后的独立 lease／role、创建期内部 session 与整链释放仍需统一处理；terminal 首次取消与已准入 close 的新实现仍待测试并保留工厂关闭失败的恢复限制。bridge 至多尝试一次回复，不能证明实际送达。局部门禁不是创建期或持久化保护。[当前实现与边界](../../../design/verification.md#20261127-ssh-first-cancel-close)。
 - [x] 补充 `StrictHostKeyChecking ask` 下真实双 sshd 的未知跳板／未知目标拒绝基线，分别确认认证前无密码、无信任写入；模拟 UI 覆盖两跳指纹和密码的实际 endpoint 顺序。[验证](../../../design/verification.md#20261123-ssh-jump-product-open)。
@@ -196,10 +196,10 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 5. [x] 增加只允许已认证 JUMP 角色使用、绑定下一角色的原生 `direct-tcpip` 通道；扩容至八跳加目标的九个角色，并用双层合成 SSH 验证独立主机证明、认证与终端数据。[验证](../../../design/verification.md#20261118-ssh-proxyjump-channel)。
 6. [x] 增加由跳板通道持有的原生有界本地字节中继，覆盖背压、半关闭、取消与中继／父会话的精确清理顺序；双层 SSH 中下游服务端仍由测试驱动。[验证](../../../design/verification.md#20261118-ssh-proxyjump-relay)。
 7. [x] 增加内部原生子连接与递归祖先证明；保护已排队子端密文、callback 角色／所有权、原线程重试及 fd 复用，并用多层合成链验证。[合同](../../spec/backend/ssh-proxyjump-child.md)、[结果](../../../design/verification.md#20261118-ssh-proxyjump-child)。
-8. [x] 在原生客户端和实时配置求值器之间独占活跃 borrow，保留构造失败、原所有者清理重试及内部线性指针边界。[合同](../../spec/backend/ssh-view-borrow-ownership.md)。
+8. [x] 在原生客户端和实时配置求值器之间独占活跃 borrow，保留构造失败、原所有者清理重试及内部线性指针边界。[合同](../../spec/backend/ssh-stop-ownership.md)。
 9. [x] 修复现有直连 NEW／CHANGED 信任写入和 native 确认之间的取消／屏锁回执，保持凭据保存与服务错误的已有优先级。[合同](../../spec/backend/ssh-trust-commit-ack.md)。
 10. [x] 增加绑定真实 native child 分派回调的顺序祖先证明检查，拒绝伪造/直接调用；这是内部时点检查，不授予效果能力。ARM64 多层专项已通过。[合同](../../spec/backend/ssh-proxyjump-callback-proof.md)、[验证](../../../design/verification.md#20261120-ssh-callback-output)。
-11. [x] 对现有 Java 终端 data 和 replay 快照按 owner／代次与取消顺序准入；已准入 listener 的物理完成、role/view/祖先独立失效仍有明确边界。[合同](../../spec/backend/ssh-terminal-output-cancellation.md)。
+11. [x] 对现有 Java 终端 data 和 replay 快照按 owner／代次与取消顺序准入；已准入 listener 的物理完成、role/view/祖先独立失效仍有明确边界。[合同](../../spec/backend/ssh-stop-ownership.md)。
 12. [x] 增加仅在真实分派范围内可用的私有 JNI 时点检查，绑定精确 Java receiver、callback、原线程与环境，不重入 session 表；该原语尚不参与产品效果。
 13. [x] 用主机 JVM 将真实 JNI callback／session 锁和原生一跳、两跳加密合成链串在一起，验证 host／KEX／选中凭据回调、直接及更深祖先取消、精确 receiver 与字节擦除；测试使用自有 Java receiver 和手工 session 登记，不构成产品连接。[验证](../../../design/verification.md#20261120-ssh-callback-jni-multihop)。
 14. [x] 增加已建立子端后的原生跳板逐跳晋升、双向链证明和认证权限退役；受管视图撤销与最终借用释放共同排序，发布前复核角色期限。该原语没有共享 Java 租约或产品后台 owner。[合同](../../spec/backend/ssh-proxyjump-retained-transport.md)、[验证](../../../design/verification.md#20261120-ssh-jump-retain)。

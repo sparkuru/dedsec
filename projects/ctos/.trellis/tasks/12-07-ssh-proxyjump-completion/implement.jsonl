@@ -5,4 +5,4 @@
 {"file": ".trellis/spec/backend/ssh-proxyjump-route.md", "reason": "逐跳配置路线与身份合同。"}
 {"file": ".trellis/spec/backend/ssh-host-trust-management.md", "reason": "主机信任审阅与写入边界。"}
 {"file": ".trellis/spec/backend/ssh-keyboard-interactive.md", "reason": "真实 KBI 挑战、取消和一次性回答。"}
-{"file": ".trellis/spec/backend/ssh-config-identity-selection.md", "reason": "配置身份和显式私钥选择语义。"}
+{"file": ".trellis/spec/backend/ssh-config-import.md", "reason": "配置身份和显式私钥选择语义。"}

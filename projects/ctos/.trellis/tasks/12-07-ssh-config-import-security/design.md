@@ -1,6 +1,6 @@
 # 配置导入与安全设计边界
 
-产品需求以 [父 PRD](../10-08-ssh-terminal/prd.md) 和 [SSH 规划](../../../design/ssh-terminal.md) 为准，配置审计与资源限制见 [配置审计](../../spec/backend/ssh-config-audit.md)／[配置资源](../../spec/backend/ssh-config-resources.md)。本任务不另建配置语义或秘密存储模型。
+产品需求以 [父 PRD](../10-08-ssh-terminal/prd.md) 和 [SSH 规划](../../../design/ssh-terminal.md) 为准，配置审计与资源限制见 [配置审计](../../spec/backend/ssh-config-import.md)／[配置资源](../../spec/backend/ssh-config-import.md)。本任务不另建配置语义或秘密存储模型。
 
 - 数据流：用户本次 SAF 选择 → 有界读取及来源绑定 → config／Include／身份与信任校验 → 预览确认 → 公共库受管密文事务 → 每次连接重新核验。
 - 外部源、已导入快照和运行期视图分别维护身份与生命周期；禁止用历史授权或来源路径替代当前操作确认。

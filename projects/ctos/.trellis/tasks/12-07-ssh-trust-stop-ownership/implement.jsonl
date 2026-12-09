@@ -2,9 +2,9 @@
 {"file": ".trellis/spec/backend/index.md", "reason": "SSH 与公共宿主规范索引。"}
 {"file": ".trellis/spec/backend/ssh-development-workflow.md", "reason": "实现优先和 Codex 测试交接边界。"}
 {"file": "design/codex-test-management.md", "reason": "Codex 测试分发、证据和独立审核规则。"}
-{"file": ".trellis/spec/backend/ssh-native-stop-admission.md", "reason": "native 效果准入及 Stop 顺序。"}
+{"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "native 效果准入及 Stop 顺序。"}
 {"file": ".trellis/spec/backend/ssh-trust-commit-ack.md", "reason": "信任回执和停止顺序。"}
-{"file": ".trellis/spec/backend/ssh-vault-revocation-ownership.md", "reason": "库撤销未知结果与原 owner。"}
-{"file": ".trellis/spec/backend/ssh-session-cancellation-ownership.md", "reason": "session 取消及清理回执。"}
-{"file": ".trellis/spec/backend/ssh-shared-view-cancellation.md", "reason": "共享视图取消与所有权。"}
+{"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "库撤销未知结果与原 owner。"}
+{"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "session 取消及清理回执。"}
+{"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "共享视图取消与所有权。"}
 {"file": "design/ssh-factory-close-recovery.md", "reason": "工厂关闭恢复研究及未确认边界。"}

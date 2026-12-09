@@ -70,7 +70,7 @@
 
 2026-11-25：当时 SSH 父任务继续补停止与 owner 结果顺序，外层取消先可见、未确认清理保留原 owner，并分别保护终端连接结果和 connector handoff。bridge 异常结果投递、锁库失败及整链清理当时仍未完成。[当时验证](verification.md#20261125-ssh-stop-owner-delivery)。
 
-2026-11-25：SSH 本地终端增加停止准入，单个会话和共享 view 分别跟踪取消与关闭的未确认状态，信任回执与停止请求按同一原子状态排序；创建期、信任写入、独立 callback／lease 和整链生命周期仍待处理。产品重试草案保持撤回。[信任回执验证](verification.md#20261125-ssh-trust-stop-order)／[终端合同](../.trellis/spec/backend/ssh-terminal-stop-intent.md)／[会话合同](../.trellis/spec/backend/ssh-session-cancellation-ownership.md)／[共享 view 合同](../.trellis/spec/backend/ssh-shared-view-cancellation.md)。
+2026-11-25：SSH 本地终端增加停止准入，单个会话和共享 view 分别跟踪取消与关闭的未确认状态，信任回执与停止请求按同一原子状态排序；创建期、信任写入、独立 callback／lease 和整链生命周期仍待处理。产品重试草案保持撤回。[信任回执验证](verification.md#20261125-ssh-trust-stop-order)／[终端合同](../.trellis/spec/backend/ssh-stop-ownership.md)／[会话合同](../.trellis/spec/backend/ssh-stop-ownership.md)／[共享 view 合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 
 2026-11-25：SSH 父任务增加测试候选正文的受限一次性转交；真实信任写入准入、首次信任及重连仍未完成。[验证](verification.md#20261125-ssh-jump-candidate-transfer)。
 

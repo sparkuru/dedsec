@@ -13,7 +13,7 @@ actual keyboardInteractiveAuthentication flag. Explicit config KBI has no select
 retains current source/effective target/trust checks and never falls back to key/password.
 Existing private-key authentication and its key/public ownership proofs remain required.
 
-2026-11-02: the later [explicit config identity selection](ssh-config-identity-selection.md)
+2026-11-02: the later [explicit config identity selection](ssh-config-import.md)
 supersedes product IdentityFile path eligibility below: user CONFIG imports before keys, original
 paths are hints, and the user explicitly chooses a managed key at connection. Generic native
 strict modes remain unchanged; do not remove other config/trust or secret-release checks.

@@ -40,11 +40,7 @@ the detailed contracts; do not restate the shared invariants in them.
 
 | Guide | Scope |
 | --- | --- |
-| [Detached SSH Config](./ssh-detached-config.md) | Native supplied file collection, owned CONFIG copies and selected roots; original lifetime and partial-only semantic scope |
-| [Managed Detached Config](./ssh-detached-config-managed.md) | Two-phase Java/JNI owner, CSDI single protected source, all actual CONFIG roots and aggregate budgets |
-| [CONFIG Audit](./ssh-config-audit.md) | Explicit AUDIT mode, finite all-branch policy, static Include edges/CSCA and direct-reference checks |
-| [CONFIG Resource References](./ssh-config-resources.md) | Explicit resource declarations/CSCR, static typed parent references and unresolved obligations |
-| [Config Identity Selection](./ssh-config-identity-selection.md) | Config-first profiles, explicit managed-key choice and typed IdentityFile hints |
+| [SSH Config Import, Audit and Identity](./ssh-config-import.md) | Detached/managed CONFIG sources, Include and branch audit, typed resource references and config-first identity selection |
 
 ### Credentials and authentication
 
@@ -74,16 +70,7 @@ the detailed contracts; do not restate the shared invariants in them.
 
 | Guide | Scope |
 | --- | --- |
-| [SSH Native STOP Admission](./ssh-native-stop-admission.md) | Connection-specific STOP CAS at selected effects and non-locking liveness snapshot |
-| [SSH Terminal Stop Intent](./ssh-terminal-stop-intent.md) | Local I/O and close-completion admission, deferred port cancellation and fail-closed ownership |
-| [SSH Session Cancellation](./ssh-session-cancellation-ownership.md) | Per-session native cancellation, in-flight close joining and exact owner retention |
-| [SSH Shared-view Cancellation](./ssh-shared-view-cancellation.md) | Shared lease cancellation, confirmed pre-begin retry and unknown invalidation |
-| [Vault and SSH View Revocation](./ssh-vault-revocation-ownership.md) | Local key/epoch and lease admission denial, operation cancel/retire retention and uncertain receipts |
-| [SSH Connector Unstarted Retirement](./ssh-connector-unstarted-retirement.md) | Atomic connector create/retire and shared STOP admission |
-| [SSH Started Material Admission](./ssh-started-material-admission.md) | STOP ordering for selected connector/key material and saving contexts |
-| [SSH Connection Result Delivery](./ssh-connection-result-delivery.md) | Published service owner, factory settlement and at-most-once bridge reply |
-| [SSH Terminal Output Cancellation](./ssh-terminal-output-cancellation.md) | Owner/generation-bound data and replay-snapshot admission versus cancellation |
-| [SSH View-borrow Ownership](./ssh-view-borrow-ownership.md) | Exclusive native claims and internal Java shared-lease owner |
+| [SSH Stop, Cancellation and Ownership](./ssh-stop-ownership.md) | Native/terminal STOP admission, session/shared-view cancellation, vault revocation, connector retirement, material admission, result delivery, output cancellation and view-borrow ownership |
 
 ### Forwarding and ProxyJump
 

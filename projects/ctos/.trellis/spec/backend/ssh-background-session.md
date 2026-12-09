@@ -8,7 +8,7 @@ Keep pre-auth file/secret/trust admission and App/Root lifecycle unchanged.
 For a screen lock or service failure racing a possible trust write, also follow the
 [trust commit acknowledgement](ssh-trust-commit-ack.md) owner and result-ordering contract.
 Queued terminal data and replay snapshots also follow the
-[output cancellation ordering](ssh-terminal-output-cancellation.md) admission contract.
+[output cancellation ordering](ssh-stop-ownership.md) admission contract.
 
 ## 2. Signatures
 

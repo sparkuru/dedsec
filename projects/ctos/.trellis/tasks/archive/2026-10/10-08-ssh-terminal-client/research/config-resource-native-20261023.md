@@ -134,7 +134,7 @@ Main owns implementation dispatch, contract/spec/build runner/patch-hash updates
 ### References and related specs
 
 - Local pinned OpenSSH10.6p1 readconf.c/ssh.c/authfile.c/sshconnect.c/sshconnect.h/krl.c only; no external lookup.
-- `.trellis/spec/backend/ssh-config-audit.md`, `ssh-detached-config-managed.md`, `ssh-detached-config.md`, `ssh-native.md`; exact old audit/CSDI owner/usage/material boundaries.
+- `.trellis/spec/backend/ssh-config-import.md`, `ssh-detached-config-managed.md`, `ssh-detached-config.md`, `ssh-native.md`; exact old audit/CSDI owner/usage/material boundaries.
 - `design/ssh-config-audit.md`, `ssh-detached-config-managed.md`, `ssh-config-evaluator.md`, `ssh-manifest-inspection.md`, `ssh-validation-lifecycle.md`; finite policy and admission obligations.
 - Current audit contract now explicitly freezes CanonicalizePermittedCNAMEs exclusive none, original lowercase ControlPersist no/false and exact outer CSCA arithmetic; earlier research scope-choice discussion is historical and these decisions are no longer open.
 

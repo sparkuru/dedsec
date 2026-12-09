@@ -2,8 +2,8 @@
 {"file": ".trellis/spec/backend/index.md", "reason": "SSH 与公共宿主规范索引。"}
 {"file": ".trellis/spec/backend/ssh-development-workflow.md", "reason": "实现优先和 Codex 测试交接边界。"}
 {"file": "design/codex-test-management.md", "reason": "Codex 测试分发、证据和独立审核规则。"}
-{"file": ".trellis/spec/backend/ssh-config-audit.md", "reason": "执行型配置及信任绕过检查。"}
-{"file": ".trellis/spec/backend/ssh-config-resources.md", "reason": "配置文件引用与资源限制。"}
-{"file": ".trellis/spec/backend/ssh-config-identity-selection.md", "reason": "配置身份与选择。"}
+{"file": ".trellis/spec/backend/ssh-config-import.md", "reason": "执行型配置及信任绕过检查。"}
+{"file": ".trellis/spec/backend/ssh-config-import.md", "reason": "配置文件引用与资源限制。"}
+{"file": ".trellis/spec/backend/ssh-config-import.md", "reason": "配置身份与选择。"}
 {"file": ".trellis/spec/backend/ssh-host-trust-management.md", "reason": "主机信任导入和确认边界。"}
 {"file": "design/ssh-manifest.md", "reason": "SSH 受管文件图和生产格式。"}

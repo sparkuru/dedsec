@@ -3,7 +3,7 @@
 {"file": ".trellis/spec/backend/ssh-development-workflow.md", "reason": "实现优先和 Codex 测试交接边界。"}
 {"file": "design/codex-test-management.md", "reason": "Codex 测试分发、证据和独立审核规则。"}
 {"file": ".trellis/spec/backend/ssh-background-session.md", "reason": "前台服务和终端生命周期合同。"}
-{"file": ".trellis/spec/backend/ssh-native-stop-admission.md", "reason": "跨层 Stop 效果与原 owner。"}
+{"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "跨层 Stop 效果与原 owner。"}
 {"file": ".trellis/spec/frontend/app-secrets.md", "reason": "公共设置与敏感页面前端合同。"}
 {"file": ".trellis/spec/frontend/index.md", "reason": "终端与可访问性前端规范索引。"}
 {"file": "design/agent-test-handoff.md", "reason": "交接状态、资源与报告边界。"}

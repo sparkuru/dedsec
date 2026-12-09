@@ -62,17 +62,17 @@
 
 2026-11-27：SSH 开发按用户要求优先实现、禁止过度测试；此前用户要求的本地验证已有历史结果，当前测试由用户安排其他 agent／session 执行，Codex 负责交接与审核。[SSH 开发规范](../.trellis/spec/backend/ssh-development-workflow.md)。
 
-2026-11-27：SSH 补充已启动材料的局部 STOP 准入、锁库后精确预览退役及锁屏新请求的错误处理；实施时按要求停测，后续本地验证见最新记录。[实现、已完成检查和剩余缺口](verification.md#20261127-ssh-started-material-preview)／[接管](handoff-ssh-terminal-client.md)／[材料合同](../.trellis/spec/backend/ssh-started-material-admission.md)。
+2026-11-27：SSH 补充已启动材料的局部 STOP 准入、锁库后精确预览退役及锁屏新请求的错误处理；实施时按要求停测，后续本地验证见最新记录。[实现、已完成检查和剩余缺口](verification.md#20261127-ssh-started-material-preview)／[接管](handoff-ssh-terminal-client.md)／[材料合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 
-2026-11-27：继续 SSH 父任务，服务在取消回调之前发布原 owner，创建结果结算与屏锁／启动失败排序；bridge 对已知回执最多尝试一次回复。已启动材料、整链取消和 Android 生命周期仍待处理。[验证](verification.md#20261127-ssh-result-delivery)／[接管](handoff-ssh-terminal-client.md)／[合同](../.trellis/spec/backend/ssh-connection-result-delivery.md)。
+2026-11-27：继续 SSH 父任务，服务在取消回调之前发布原 owner，创建结果结算与屏锁／启动失败排序；bridge 对已知回执最多尝试一次回复。已启动材料、整链取消和 Android 生命周期仍待处理。[验证](verification.md#20261127-ssh-result-delivery)／[接管](handoff-ssh-terminal-client.md)／[合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 
-2026-11-27：此前完成未启动 connector 的材料退役与 create／STOP 排序，保留已经接管的 owner。[当时验证](verification.md#20261127-ssh-connector-retirement)／[合同](../.trellis/spec/backend/ssh-connector-unstarted-retirement.md)。
+2026-11-27：此前完成未启动 connector 的材料退役与 create／STOP 排序，保留已经接管的 owner。[当时验证](verification.md#20261127-ssh-connector-retirement)／[合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 
-2026-11-27：继续 SSH 父任务，锁库失效或文件视图撤销结果不明时擦除 Java key、保留原 owner；保存结果不确定时保留回执。桥接结果投递和完整链撤销仍待处理。[本轮验证](verification.md#20261127-ssh-vault-revocation)／[接管](handoff-ssh-terminal-client.md)／[合同](../.trellis/spec/backend/ssh-vault-revocation-ownership.md)。
+2026-11-27：继续 SSH 父任务，锁库失效或文件视图撤销结果不明时擦除 Java key、保留原 owner；保存结果不确定时保留回执。桥接结果投递和完整链撤销仍待处理。[本轮验证](verification.md#20261127-ssh-vault-revocation)／[接管](handoff-ssh-terminal-client.md)／[合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 
-2026-11-25：当时继续 SSH 父任务，停止状态、未附着 owner 清理和连接结果增加顺序保护；桥接结果投递及锁库失败仍有具体未修缺口。[当时验证](verification.md#20261125-ssh-stop-owner-delivery)／[接管](handoff-ssh-terminal-client.md)／[合同](../.trellis/spec/backend/ssh-terminal-stop-intent.md)。
+2026-11-25：当时继续 SSH 父任务，停止状态、未附着 owner 清理和连接结果增加顺序保护；桥接结果投递及锁库失败仍有具体未修缺口。[当时验证](verification.md#20261125-ssh-stop-owner-delivery)／[接管](handoff-ssh-terminal-client.md)／[合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 
-2026-11-25：SSH 增加终端停止准入，单个会话和共享 view 跟踪撤销及未确认所有权；信任回执也不能越过已发布的停止请求。创建期、信任写入、独立 callback／lease 与整链取消仍未统一完成。[信任回执验证](verification.md#20261125-ssh-trust-stop-order)／[会话与视图验证](verification.md#20261125-ssh-session-view-cancel)／[会话合同](../.trellis/spec/backend/ssh-session-cancellation-ownership.md)／[视图合同](../.trellis/spec/backend/ssh-shared-view-cancellation.md)。
+2026-11-25：SSH 增加终端停止准入，单个会话和共享 view 跟踪撤销及未确认所有权；信任回执也不能越过已发布的停止请求。创建期、信任写入、独立 callback／lease 与整链取消仍未统一完成。[信任回执验证](verification.md#20261125-ssh-trust-stop-order)／[会话与视图验证](verification.md#20261125-ssh-session-view-cancel)／[会话合同](../.trellis/spec/backend/ssh-stop-ownership.md)／[视图合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 
 2026-11-25：继续 [ProxyJump 首次信任](ssh-proxyjump.md#首次主机信任的下一步设计未实现)，增加测试候选正文的一次性受限转交；产品写入及首次信任仍未开放。[验证与剩余边界](verification.md#20261125-ssh-jump-candidate-transfer)。
 

@@ -3,7 +3,7 @@
 For all SSH work, follow the [implementation-first and testing limits](ssh-development-workflow.md), including the current user instruction to stop tests.
 
 2026-11-18 current increment: native live clients and CONFIG evaluators reserve each borrow
-exclusively under the [view-borrow ownership](ssh-view-borrow-ownership.md) contract. Existing
+exclusively under the [view-borrow ownership](ssh-stop-ownership.md) contract. Existing
 direct NEW/CHANGED trust write completion follows the separate
 [trust acknowledgement](ssh-trust-commit-ack.md) contract; it is not an ancestor-chain grant.
 
@@ -75,13 +75,13 @@ for this complete narrow password subset. Android runtime evidence remains a sep
 
 2026-10-23：新增[显式key pair规范](ssh-key-association.md)，精确supplied IDs/口令与plain subject的固定本地签名证明；旧CSMI/auth不变，不作为完整validator/信任/恢复准入。
 
-2026-10-23: [explicit resource auditing](ssh-config-resources.md) adds fourth-mode CSCR with typed literal-base/direct-parent references and explicit context/cwd/key-resolution deferrals. Existing modes below stay unchanged; no material/math/trust/admission proof. [Evidence](../../../design/verification.md#20261023-config-resources).
+2026-10-23: [explicit resource auditing](ssh-config-import.md) adds fourth-mode CSCR with typed literal-base/direct-parent references and explicit context/cwd/key-resolution deferrals. Existing modes below stay unchanged; no material/math/trust/admission proof. [Evidence](../../../design/verification.md#20261023-config-resources).
 
-2026-10-23: the later [CONFIG audit spec](ssh-config-audit.md) adds explicit AUDIT/CSCA, finite all-branch policy and actual static Include direct-reference checks. Original effective/catalog/input contracts below remain; audit is partial-only and does not open semantic provider/restore. [Evidence](../../../design/verification.md#20261023-config-audit).
+2026-10-23: the later [CONFIG audit spec](ssh-config-import.md) adds explicit AUDIT/CSCA, finite all-branch policy and actual static Include direct-reference checks. Original effective/catalog/input contracts below remain; audit is partial-only and does not open semantic provider/restore. [Evidence](../../../design/verification.md#20261023-config-audit).
 
-2026-10-23 managed detached configuration inspection: [focused spec](ssh-detached-config-managed.md) extends Java/JNI actual-manifest input with reserve/load owner, single protected CSDI copy, remaining native IO/line budgets and all CONFIG declaration catalogs. Original cancellation/deadline and retryable cleanup govern final publication; report remains partial-only. No full semantic provider/restore/connector. [Evidence](../../../design/verification.md#20261023-detached-managed).
+2026-10-23 managed detached configuration inspection: [focused spec](ssh-config-import.md) extends Java/JNI actual-manifest input with reserve/load owner, single protected CSDI copy, remaining native IO/line budgets and all CONFIG declaration catalogs. Original cancellation/deadline and retryable cleanup govern final publication; report remains partial-only. No full semantic provider/restore/connector. [Evidence](../../../design/verification.md#20261023-detached-managed).
 
-2026-10-23 detached native configuration input: use the focused [API/ownership spec](ssh-detached-config.md) and [contract](../../../design/ssh-detached-config.md). Own CONFIG copies without synthetic live view/tuple, retain original root ordinal/deadline/cancel, preserve live borrow and errno precedence. Failed construction can return a CLOSING cleanup owner. Current input is C-only; Include-edge/full-manifest semantics and production provider/restore remain pending. [Actual evidence](../../../design/verification.md#20261023-detached-config).
+2026-10-23 detached native configuration input: use the focused [API/ownership spec](ssh-config-import.md) and [contract](../../../design/ssh-detached-config.md). Own CONFIG copies without synthetic live view/tuple, retain original root ordinal/deadline/cancel, preserve live borrow and errno precedence. Failed construction can return a CLOSING cleanup owner. Current input is C-only; Include-edge/full-manifest semantics and production provider/restore remain pending. [Actual evidence](../../../design/verification.md#20261023-detached-config).
 
 2026-10-22 typed-secret lifecycle: [focused contract](../../../design/ssh-secret-read-lifecycle.md)
 preserves original role deadline/view, selected host/KEX/receipt guard through detached admission

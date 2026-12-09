@@ -54,7 +54,7 @@
 
 - `.trellis/spec/frontend/component-guidelines.md`：Material 3，语义主题颜色、840 dp 阅读列、48 dp 控件、窄屏/大字体和真实字体视觉检查。
 - `.trellis/spec/frontend/terminal-interaction.md`：表单、保护会话和换键确认；其中 2026-11-02 配置选择及 2026-11-04 默认关闭 KBI 的规定属于既有用户决定。若用户现在明确改变，应由主会话更新对应合同，而不是声称旧规则原本如此。
-- `.trellis/spec/backend/ssh-config-identity-selection.md` 和 `ssh-key-config-connect.md`：config 为实际求值的权威，IdentityFile 是非授权提示，key 显式选、binding 与后端最终校验不可移除。
+- `.trellis/spec/backend/ssh-config-import.md` 和 `ssh-key-config-connect.md`：config 为实际求值的权威，IdentityFile 是非授权提示，key 显式选、binding 与后端最终校验不可移除。
 
 ## External references
 

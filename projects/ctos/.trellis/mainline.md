@@ -64,7 +64,7 @@ ProxyJump 子任务仍为 in_progress：中间跳板 NEW/CHANGED 信任重连、
 
 ## 2026-11-25 继续 SSH 父任务：停止与 owner 结果顺序
 
-共享停止及首因、未附着 owner 清理、终端结果与 connector handoff 增加顺序保护；普通可重试关闭继续等待，native 结果未知时保留原 owner。[合同](spec/backend/ssh-terminal-stop-intent.md)／[验证](../design/verification.md#20261125-ssh-stop-owner-delivery)。
+共享停止及首因、未附着 owner 清理、终端结果与 connector handoff 增加顺序保护；普通可重试关闭继续等待，native 结果未知时保留原 owner。[合同](spec/backend/ssh-stop-ownership.md)／[验证](../design/verification.md#20261125-ssh-stop-owner-delivery)。
 
 下一步优先处理 bridge 在取消／锁库异常时的结果交付、敏感材料所有权与 VaultSession／lease 撤销确认；本机 probe 已显示 lock begin 抛错可留下未擦除的 Java key。创建期内部 session、信任写入与整链清理仍开放；父任务 in_progress，不推定设备、账号、安装或提交授权。
 
@@ -74,13 +74,13 @@ NEW／CHANGED 信任回执确认与停止请求的原子发布排序：停止先
 
 ## 2026-11-25 继续 SSH 父任务：会话与共享视图取消
 
-单个 session 和 shared view 分别记录其原生失效、callback／lease、关闭准入及未知结果；可确认未开始时保留同一 owner 并允许重试，未知时拒绝重复或提前释放。[会话合同](../.trellis/spec/backend/ssh-session-cancellation-ownership.md)／[视图合同](../.trellis/spec/backend/ssh-shared-view-cancellation.md)／[验证](../design/verification.md#20261125-ssh-session-view-cancel)。
+单个 session 和 shared view 分别记录其原生失效、callback／lease、关闭准入及未知结果；可确认未开始时保留同一 owner 并允许重试，未知时拒绝重复或提前释放。[会话合同](spec/backend/ssh-stop-ownership.md)／[视图合同](spec/backend/ssh-stop-ownership.md)／[验证](../design/verification.md#20261125-ssh-session-view-cancel)。
 
 原任务保持 in_progress：外层创建期、信任提交、独立 callback／lease、terminal 自动重试与整链生命周期仍未统一完成，不能据此开放首次信任或重连。
 
 ## 2026-11-25 继续 SSH 父任务：终端停止准入
 
-共享取消现在先发布本地停止意图，终端各 I/O 与输出依次准入；共享 native 失效或 port 取消结果不明时保留 terminal owner。已准入动作与更早开始的关闭可能在停止后结束。[合同](../.trellis/spec/backend/ssh-terminal-stop-intent.md)。
+共享取消现在先发布本地停止意图，终端各 I/O 与输出依次准入；共享 native 失效或 port 取消结果不明时保留 terminal owner。已准入动作与更早开始的关闭可能在停止后结束。[合同](spec/backend/ssh-stop-ownership.md)。
 
 原 `10-08-ssh-terminal` 保持 in_progress。创建期、信任写入、各 hop／共享 view 失效及 Android 生命周期仍需单独修复和验证；不得把局部终端门禁当作完整跨层取消或首次信任实现。
 

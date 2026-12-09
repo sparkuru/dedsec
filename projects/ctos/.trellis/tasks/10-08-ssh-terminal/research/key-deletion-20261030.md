@@ -68,7 +68,7 @@ The main session confirmed the following during this research: tolerate only sto
 
 - `.trellis/workflow.md` — persistent task research and package-spec workflow.
 - `design/README.md`, `design/plan.md`, `design/constraints.md` — current 1008/encrypted-key progress, scope, authorization and evidence boundaries.
-- `.trellis/spec/backend/ssh-config-resources.md` — exact CSCRv1 states, static path policy, physical declaration audit, no guessed suffix/source lookup.
+- `.trellis/spec/backend/ssh-config-import.md` — exact CSCRv1 states, static path policy, physical declaration audit, no guessed suffix/source lookup.
 - `.trellis/spec/backend/ssh-key-config-connect.md` — exact library/config selection, single supported graph, actual direct plan, guarded bundle and no fallback.
 - `.trellis/spec/backend/ssh-encrypted-key-connect.md` — exact phrase ownership, replacement removal, original tickets, save/forget and uncertainty.
 - `.trellis/spec/backend/ssh-background-session.md` — established transport ownership and authentication retirement.

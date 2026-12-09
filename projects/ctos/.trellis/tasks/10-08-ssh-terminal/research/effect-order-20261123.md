@@ -67,7 +67,7 @@ None. This research uses local project source and specs only.
 - `.trellis/spec/backend/ssh-proxyjump-callback-proof.md`: callback scope, receiver checks and drain-only EOF limits.
 - `.trellis/spec/backend/ssh-proxyjump-child.md`: fresh-child fence, parent/child ownership and separate Java assembly admission.
 - `.trellis/spec/backend/ssh-trust-commit-ack.md`: durable write and cancellation acknowledgement/uncertainty rules.
-- `.trellis/spec/backend/ssh-view-borrow-ownership.md` and `ssh-proxyjump-retained-transport.md`: exact view/role lifetime and cleanup.
+- `.trellis/spec/backend/ssh-stop-ownership.md` and `ssh-proxyjump-retained-transport.md`: exact view/role lifetime and cleanup.
 
 ## Caveats / Not Found
 

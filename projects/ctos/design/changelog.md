@@ -253,11 +253,11 @@
 ## 2026-11-27 SSH：连接结果与服务 owner（进行中）
 
 - 服务先发布原 owner，再绑定可同步触发的取消回调；工厂的创建／结果结算与屏锁及服务失败排序，保留实际不确定回执。
-- bridge 固定已知结果并最多尝试一次回复；状态事件、取消与锁库异常不覆盖回执。回调异常可能发生在发送前，不能推定送达或 owner 已释放。[合同](../.trellis/spec/backend/ssh-connection-result-delivery.md)／[验证与未完成边界](verification.md#20261127-ssh-result-delivery)。
+- bridge 固定已知结果并最多尝试一次回复；状态事件、取消与锁库异常不覆盖回执。回调异常可能发生在发送前，不能推定送达或 owner 已释放。[合同](../.trellis/spec/backend/ssh-stop-ownership.md)／[验证与未完成边界](verification.md#20261127-ssh-result-delivery)。
 
 ## 2026-11-25 SSH：停止状态与 owner 结果顺序（进行中）
 
-- 停止请求和首因先于 native 撤销可见；未附着 owner 在撤销未知时保留，终端清理状态和连接／handoff 交付各自与停止排序。保存结果与可重试关闭按实际完成边界处理。[合同](../.trellis/spec/backend/ssh-terminal-stop-intent.md)。
+- 停止请求和首因先于 native 撤销可见；未附着 owner 在撤销未知时保留，终端清理状态和连接／handoff 交付各自与停止排序。保存结果与可重试关闭按实际完成边界处理。[合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 - 完整 JVM、host JNI 故障集和隔离双 sshd 的范围及限制见[验证](verification.md#20261125-ssh-stop-owner-delivery)。桥接错误投递、锁库失败和真实 Android 生命周期仍未完成。
 
 ## 2026-11-25 SSH：信任回执与停止请求排序（进行中）
@@ -267,13 +267,13 @@
 
 ## 2026-11-25 SSH：会话与共享视图取消所有权（进行中）
 
-- 单个 session 及 shared view 在自身撤销前先停止本地新用，区分明确未开始和原生结果未知；未知时保留各自原 owner，已确认未开始时允许同一对象重试。[会话合同](../.trellis/spec/backend/ssh-session-cancellation-ownership.md)／[视图合同](../.trellis/spec/backend/ssh-shared-view-cancellation.md)。
+- 单个 session 及 shared view 在自身撤销前先停止本地新用，区分明确未开始和原生结果未知；未知时保留各自原 owner，已确认未开始时允许同一对象重试。[会话合同](../.trellis/spec/backend/ssh-stop-ownership.md)／[视图合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 - JVM、真实 host JNI 故障注入和隔离双 sshd 回归的范围与结果见[验证](verification.md#20261125-ssh-session-view-cancel)。
 - 这不代表外层创建期、信任提交、独立 callback／lease 和跨链清理已统一排序；产品首次信任和重连仍未开放。
 
 ## 2026-11-25 SSH：终端停止准入（跨层取消仍进行中）
 
-- 取消请求先拒绝新的终端 I/O 和输出准入；原生撤销或终端 port 取消结果不明确时，终端保留原 owner，不重复未确认的操作。仅 callback native 取消失败时仍按既有独立关闭路径重试，不能称为取消已确认；已准入动作可以稍后结束。[合同](../.trellis/spec/backend/ssh-terminal-stop-intent.md)。
+- 取消请求先拒绝新的终端 I/O 和输出准入；原生撤销或终端 port 取消结果不明确时，终端保留原 owner，不重复未确认的操作。仅 callback native 取消失败时仍按既有独立关闭路径重试，不能称为取消已确认；已准入动作可以稍后结束。[合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 - JVM、host JNI 故障注入、隔离双 sshd 和 release 构建的结果见[验证](verification.md#20261125-ssh-terminal-stop-intent)。此改动不覆盖创建期、信任写入、各跳和共享 view 的所有失效／清理顺序；产品首次信任和重连仍未开放。
 
 ## 2026-11-25 SSH：取消异常复现（未修复）
@@ -384,7 +384,7 @@
 
 ## 2026-11-18 SSH ProxyJump：借用所有权与信任回执
 
-- 原生客户端和实时配置求值器共用借用独占登记；未公开构造失败可归还 claim，正式清理沿原 owner 重试。[设计](ssh-proxyjump.md)、[借用合同](../.trellis/spec/backend/ssh-view-borrow-ownership.md)。
+- 原生客户端和实时配置求值器共用借用独占登记；未公开构造失败可归还 claim，正式清理沿原 owner 重试。[设计](ssh-proxyjump.md)、[借用合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 - 现有直连的 NEW／CHANGED 信任写入在 native KEX 确认前保留可能已提交的回执；屏锁及服务拒绝与在途写入有明确结果顺序，无法确认时锁库并报告不确定。[验证与边界](verification.md#20261118-ssh-borrow-trust)。跨跳效果、JNI 产品跳板和真实服务器互通仍开放。
 
 ## 2026-11-18 SSH ProxyJump：原生受管子连接

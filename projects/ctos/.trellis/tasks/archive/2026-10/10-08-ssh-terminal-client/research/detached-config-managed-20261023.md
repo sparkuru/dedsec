@@ -118,7 +118,7 @@ An independent fixture exact JNI method should compile using real public input o
 
 ### References, specs and existing evidence
 
-- Related specs: `.trellis/spec/backend/ssh-detached-config.md`, `ssh-native.md` managed/catalog sections, `app-secrets.md` actual loan/deadline/cancellation boundaries, `quality-guidelines.md`, `error-handling.md`.
+- Related specs: `.trellis/spec/backend/ssh-config-import.md`, `ssh-native.md` managed/catalog sections, `app-secrets.md` actual loan/deadline/cancellation boundaries, `quality-guidelines.md`, `error-handling.md`.
 - Design: `design/ssh-detached-config.md`, `ssh-config-managed.md`, `ssh-config-catalog.md`, `ssh-manifest-inspection.md`, `ssh-validation-lifecycle.md`.
 - Local pinned OpenSSH10.6p1/NDK27.0.12077973 and API28 baseline only; no external sources accessed.
 - Main-provided previous native evidence directory `/tmp/ctos-ssh-detached-config-20261023.mUF8aSF0` exists and contains final logs/manifests. This research did not execute or revalidate those artifacts. Source final7/protected272 is main-session provenance, not a new verification claim.

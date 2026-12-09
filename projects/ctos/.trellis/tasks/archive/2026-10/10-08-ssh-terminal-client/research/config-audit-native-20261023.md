@@ -33,7 +33,7 @@ Keep existing CSEQ/CSES/CSCD wire and effective/catalog results unchanged. Audit
 | `android/app/src/main/cpp/ssh_file_io.[ch]` | Managed-only source lookup/readers, precise budgets and lifetime checks; no new IO implementation needed. |
 | `android/app/src/main/cpp/ssh_config_handle.c:172-219`, `:349-389` | Issued owner before load, cancellation inheritance, retained failed owner and retryable cleanup. |
 | `android/app/src/main/cpp/ssh_config_eval_hooks.h` | New audit predicate/policy reporting hooks must remain parser-TU scoped. |
-| `design/ssh-detached-config-managed.md`, `.trellis/spec/backend/ssh-detached-config-managed.md` | Existing all-root source order, aggregate budgets, one original deadline, protected single copy and owner/cancel contracts. |
+| `design/ssh-detached-config-managed.md`, `.trellis/spec/backend/ssh-config-import.md` | Existing all-root source order, aggregate budgets, one original deadline, protected single copy and owner/cancel contracts. |
 
 Pinned source paths/line numbers above refer to original local OpenSSH10.6p1; patch hunks change generated parser line numbers. Never modify the pinned source tree in place.
 
@@ -161,8 +161,8 @@ Rerun current actual evaluator/catalog/handle/direct-detached/managed-detached a
 
 ### Related specs, references and versions
 
-- `.trellis/spec/backend/ssh-detached-config-managed.md`: current input/owner/budget/cancel/cleanup contracts.
-- `.trellis/spec/backend/ssh-detached-config.md`, `ssh-native.md`: native source and catalog/effective separation, fixed parser/no-effects, real test gates.
+- `.trellis/spec/backend/ssh-config-import.md`: current input/owner/budget/cancel/cleanup contracts.
+- `.trellis/spec/backend/ssh-config-import.md`, `ssh-native.md`: native source and catalog/effective separation, fixed parser/no-effects, real test gates.
 - `design/ssh-config-{catalog,evaluator,managed}.md`, `ssh-detached-config-managed.md`, `ssh-validation-lifecycle.md`: explicit partial obligations and closed production gates.
 - Local OpenSSH10.6p1 readconf/misc and current production parser patch only; no external lookup. Existing NDK27.0.12077973/API28 remains the native build baseline; no fresh version verification.
 

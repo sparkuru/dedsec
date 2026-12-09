@@ -131,7 +131,7 @@ style while retaining destructive text/icon color; use theme state feedback for 
 Do not stretch each card action into full-width banners. Keep destructive error color and
 the existing exact impact confirmation; layout must support clear and saved-phrase keys.
 
-2026-11-02: [config identity selection](../backend/ssh-config-identity-selection.md) makes a
+2026-11-02: [config identity selection](../backend/ssh-config-import.md) makes a
 valid imported profile independent of its original IdentityFile paths. Parse optional
 identityHints as bounded protected public text, never managed paths. Keep no-key profiles visible.
 When choosing private-key authentication, use an explicit scrollable chooser, even for one key,

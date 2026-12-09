@@ -66,7 +66,7 @@ There is an immediate R5 gap worth doing, but it is **not an existing ready-made
 - `.trellis/spec/backend/ssh-encrypted-key-connect.md` — actual encrypted import proof, original-ticket unlock and phrase replacement rules.
 - `.trellis/spec/backend/ssh-key-deletion.md` — exact graph edits, stored incomplete identities vs strict new-config closure, metadata refresh and ticket/uncertain outcomes.
 - `.trellis/spec/backend/app-secrets.md`, `.trellis/spec/frontend/app-secrets.md` — original source/registration/budget, once mutation and protected terminal receipts.
-- `.trellis/spec/backend/ssh-config-resources.md`, `.trellis/spec/backend/ssh-detached-config-managed.md` — actual resource paths and aggregate native audit budgets.
+- `.trellis/spec/backend/ssh-config-import.md`, `.trellis/spec/backend/ssh-config-import.md` — actual resource paths and aggregate native audit budgets.
 - `.trellis/spec/frontend/type-safety.md`, `.trellis/spec/frontend/quality-guidelines.md` — typed batch preview boundary and representative UI vs actual Android evidence.
 
 ## External references

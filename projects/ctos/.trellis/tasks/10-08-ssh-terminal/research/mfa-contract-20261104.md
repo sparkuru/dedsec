@@ -125,7 +125,7 @@ Phase receipt must not enter UI payloads/logs; normal attempt/ticket/binding/rou
 - `.trellis/spec/backend/ssh-native.md`: immutable selection/KEX proof and SUCCESS-only shell promotion.
 - `.trellis/spec/backend/ssh-keyboard-interactive.md`: bounded current challenge/response, original deadline, method-aware packet60 and distinct evidence gates.
 - `.trellis/spec/backend/ssh-password-connect.md`: exact saved-password target, own-write continuation and no generic credential fallback.
-- `.trellis/spec/backend/ssh-config-identity-selection.md`: actual config source/effective target and imported bytes preservation.
+- `.trellis/spec/backend/ssh-config-import.md`: actual config source/effective target and imported bytes preservation.
 - `.trellis/spec/backend/ssh-background-session.md`: original owner retirement and RAM reconnect.
 
 ## Caveats / Not Found

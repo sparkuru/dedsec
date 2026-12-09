@@ -93,9 +93,9 @@ No internet or external service accessed. Findings are grounded in the repositor
 ## Related specs
 
 - `.trellis/spec/backend/ssh-native.md` (config evaluator, catalog, virtual path and lifetime contracts)
-- `.trellis/spec/backend/ssh-detached-config-managed.md`
-- `.trellis/spec/backend/ssh-config-audit.md`
-- `.trellis/spec/backend/ssh-config-resources.md`
+- `.trellis/spec/backend/ssh-config-import.md`
+- `.trellis/spec/backend/ssh-config-import.md`
+- `.trellis/spec/backend/ssh-config-import.md`
 - `.trellis/spec/backend/ssh-manifest.md`
 - `.trellis/spec/backend/ssh-password-connect.md`
 - `.trellis/spec/backend/app-secrets.md`

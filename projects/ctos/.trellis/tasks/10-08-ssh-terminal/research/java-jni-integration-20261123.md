@@ -43,7 +43,7 @@ This would first join real production Java callback + session + fresh-source rec
 
 - `.trellis/spec/backend/ssh-proxyjump-child.md` — fresh source, JNI owner, admission and disabled effect paths.
 - `.trellis/spec/backend/ssh-proxyjump-callback-proof.md` — exact native callback scope and non-atomic ancestor checks.
-- `.trellis/spec/backend/ssh-view-borrow-ownership.md` — lease, borrow and retryable cleanup ownership.
+- `.trellis/spec/backend/ssh-stop-ownership.md` — lease, borrow and retryable cleanup ownership.
 - `.trellis/spec/backend/quality-guidelines.md` — distinguish host, device and actual-server evidence.
 
 ## External references
