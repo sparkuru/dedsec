@@ -1,5 +1,7 @@
 # ctOS 产品与实施规划
 
+2026-12-09：SSH ProxyJump 逐跳 KBI 取消：KBI 回答按父任务不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。真实 sshd `jump-kbi-cancel` 通过（跳板收到键盘挑战、取消后返回 `SSH_CANCELLED`、目标未被连接），`jump-kbi` 正常路径保持通过。标准 PAM 夹具只产生单轮挑战，多轮与 PARTIAL 仍无独立夹具。[验证](verification.md#20261209-ssh-jump-kbi-cancel)
+
 2026-12-09：SSH ProxyJump 中间跳板 NEW：所有 `hop > 0` child 均可审阅并保存 NEW，确认后停止整链并要求重连；根跳保持写入后继续。真实 sshd `multi-jump-middle-trust` 三跳夹具通过（审阅→保存→停止→重连→目标 PTY），JVM 74 套／1229 项通过。中间 hop CHANGED 夹具、设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-trust)
 
 2026-12-09：SSH ProxyJump 逐跳私钥口令保存：跳板私钥行可显式保存口令，桥接严格校验 `save` 与已保存口令／空口令互斥，连接器在打开视图前按精确密钥身份写入并重新解析路线；转发会话按保存后可复用处理。真实 sshd `jump-save-passphrase` 夹具验证保存→重连→目标 PTY；JVM 74 套／1229 项、`flutter analyze` 与 `ssh_key_config_test` 61 项通过。未覆盖设备、中间跳板信任重连、KBI 保存与 PARTIAL／取消。[验证](verification.md#20261209-ssh-jump-passphrase-save)

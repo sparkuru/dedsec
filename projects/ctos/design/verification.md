@@ -1,5 +1,15 @@
 # Verification
 
+<a id="20261209-ssh-jump-kbi-cancel"></a>
+## 2026-12-09 SSH ProxyJump：逐跳 KBI 取消与保存边界
+
+- 设计边界：跳板 KBI 回答只用于当次挑战，按父任务要求**不保存**；因此本轮不实现“KBI 保存”。现有 `completeJumpKeyboardAuthentication` 已按真实 `CHALLENGE` 循环支持多轮，并把取消/停止映射为 `SSH_CANCELLED`。若跳板 KBI 收到 `PARTIAL`，当前失败关闭为 `SSH_JUMP_KEYBOARD_INTERACTIVE`；逐跳计划每个 hop 只携带一个凭据，不存在可继续的后续方法配置，故不自动续接或猜测。
+- 真实 sshd：新增 `jump-kbi-cancel` 模式，在第一个真实键盘挑战上调用取消，断言整条连接返回 `SSH_CANCELLED`、跳板日志出现 keyboard-interactive 请求、目标服务器没有收到任何连接。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-kbicancel-20261209104501 --expect-jump-open` 退出 0：
+  - `PRODUCT_DOCKER mode=jump-kbi-cancel outcome=jump-kbi-cancelled cleanup=pass commits=0 peer=real-sshd platform=host-jni`；
+  - `PRODUCT_DOCKER mode=jump-kbi outcome=jump-kbi-target-pty-command cleanup=pass` 保持通过；
+  - `FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+- 未覆盖：标准 PAM 夹具只产生单轮挑战，多轮循环虽在代码中按 `CHALLENGE` 继续，但没有独立真实夹具；KBI 后 `PARTIAL` 没有夹具证明。设备、真实账号仍未验证。
+
 <a id="20261209-ssh-jump-middle-trust"></a>
 ## 2026-12-09 SSH ProxyJump：中间跳板 NEW 审阅、保存与重连
 

@@ -17,3 +17,7 @@
 
 - 所有 `hop > 0` child hop 均可写入审阅后的 NEW（并设置 stopAfter）；任一 child 写入确认后整链停止并返回 `SSH_JUMP_TRUST_SAVED`，重连不再审阅。根跳 `hop 0` 保持写入后继续。
 - 真实 sshd `multi-jump-middle-trust` 通过：审阅 hop 1、保存、停止、重连、目标 PTY。CHANGED 独立夹具、设备与跨跳原子排序仍开放。[验证](../../../design/verification.md#20261209-ssh-jump-middle-trust)。
+
+## 2026-12-09 进展：逐跳 KBI 取消
+
+- KBI 回答按父任务不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。真实 sshd `jump-kbi-cancel` 通过，目标未被连接；多轮虽由 `CHALLENGE` 循环支持，但标准 PAM 夹具只产生单轮。[验证](../../../design/verification.md#20261209-ssh-jump-kbi-cancel)。

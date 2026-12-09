@@ -1,6 +1,10 @@
 # SSH 受管 ProxyJump
 
-状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop 与中间 child hop 的 NEW 现支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环（中间 hop 的 CHANGED 尚无独立夹具）。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连、target-hop NEW/CHANGED 保存后重连以及中间 hop NEW 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI PARTIAL／取消未覆盖；跨跳写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
+状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop 与中间 child hop 的 NEW 现支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环（中间 hop 的 CHANGED 尚无独立夹具）。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连、target-hop NEW/CHANGED 保存后重连以及中间 hop NEW 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI 取消已由真实夹具覆盖，KBI 后 PARTIAL 失败关闭且无独立夹具；跨跳写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
+
+## 2026-12-09 逐跳 KBI 取消与保存边界
+
+跳板 KBI 回答只用于当次挑战，按父任务要求不保存；现有 `completeJumpKeyboardAuthentication` 已按真实 `CHALLENGE` 循环支持多轮，并把取消/停止映射为 `SSH_CANCELLED`。跳板 KBI 收到 `PARTIAL` 时失败关闭为 `SSH_JUMP_KEYBOARD_INTERACTIVE`，因为逐跳计划每 hop 只携带一个凭据，不存在配置化的后续方法。真实 sshd `jump-kbi-cancel` 已验证在第一个键盘挑战取消后返回 `SSH_CANCELLED`、目标未被连接。[验证](verification.md#20261209-ssh-jump-kbi-cancel)。
 
 ## 2026-12-09 中间跳板 NEW 审阅、保存与重连
 

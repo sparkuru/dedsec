@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-09 SSH ProxyJump：逐跳 KBI 取消与保存边界
+
+- 跳板 KBI 回答按父任务只用于当次挑战，不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。
+- 真实 sshd `jump-kbi-cancel` 在第一个键盘挑战取消后返回 `SSH_CANCELLED`，目标服务器未被连接；`jump-kbi` 正常路径保持通过。[验证](verification.md#20261209-ssh-jump-kbi-cancel)。
+- 标准 PAM 夹具只产生单轮挑战，KBI 多轮与 PARTIAL 仍无独立真实夹具。
+
 ## 2026-12-09 SSH ProxyJump：中间跳板 NEW 审阅、保存与重连
 
 - 所有 child hop（`hop > 0`）均可写入审阅后的 NEW，并在确认后停止整链、返回 `SSH_JUMP_TRUST_SAVED`；重连不再审阅。根跳 `hop 0` 保持写入后继续。

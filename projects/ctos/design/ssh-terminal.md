@@ -1,5 +1,9 @@
 # SSH 终端规划入口
 
+## 2026-12-09 ProxyJump 逐跳 KBI 取消
+
+跳板 KBI 回答只用于当次挑战、不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。真实 sshd `jump-kbi-cancel` 在第一个键盘挑战取消后返回 `SSH_CANCELLED`，目标服务器未被连接；`jump-kbi` 正常路径保持通过。标准 PAM 夹具只产生单轮挑战，多轮与 PARTIAL 仍无独立夹具。[验证](verification.md#20261209-ssh-jump-kbi-cancel)
+
 ## 2026-12-09 ProxyJump 中间跳板 NEW 审阅、保存与重连
 
 三跳路线中的中间 child hop（如 `other`）现在也可在审阅实际 endpoint 后写入 NEW 主机密钥；确认写入后整条连接停止并返回 `SSH_JUMP_TRUST_SAVED`，重连不再审阅。根跳保持既有的写入后继续。真实 sshd `multi-jump-middle-trust` 已验证“审阅→保存→停止→重连→目标 PTY”；JVM 74 套／1229 项通过。中间 hop 的 CHANGED 独立夹具、设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-trust)

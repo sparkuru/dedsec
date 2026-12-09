@@ -1,5 +1,11 @@
 # ctOS Mainline
 
+## 2026-12-09 SSH ProxyJump：逐跳 KBI 取消
+
+跳板 KBI 回答按设计不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。真实 sshd `jump-kbi-cancel` 已验证第一个键盘挑战取消后返回 `SSH_CANCELLED` 且目标未被连接；`jump-kbi` 正常路径保持通过。[验证](../design/verification.md#20261209-ssh-jump-kbi-cancel)。
+
+仍开放：KBI 多轮与 PARTIAL 独立夹具、中间 hop CHANGED、跨跳原子排序、设备与真实账号。
+
 ## 2026-12-09 SSH ProxyJump：中间跳板 NEW 审阅、保存与重连
 
 所有 child hop（`hop > 0`）现在可写入审阅后的 NEW，确认后整链停止并返回 `SSH_JUMP_TRUST_SAVED`；重连不再审阅，根跳保持写入后继续。真实 sshd `multi-jump-middle-trust`（三跳、other 未知）通过审阅→保存→停止→重连→目标 PTY；JVM 全量 74 套／1229 项通过。[验证](../design/verification.md#20261209-ssh-jump-middle-trust)。

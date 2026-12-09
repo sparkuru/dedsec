@@ -1275,3 +1275,37 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 中间跳板 CHANGED 独立夹具、逐跳 KBI 保存与 PARTIAL／取消、设备与真实账号。
+
+
+## Session 87: SSH 逐跳 KBI 取消与保存边界
+<!-- trellis-session: v=2 fp=7445d24a9cce81c9 -->
+
+**Date**: 2026-12-09
+**Task**: SSH 逐跳 KBI 取消与保存边界
+**Branch**: `antitrust`
+
+### Summary
+
+补真实 sshd 跳板 KBI 取消夹具，明确 KBI 不保存与 PARTIAL 失败关闭。
+
+### Main Changes
+
+- 新增 jump-kbi-cancel 产品模式：在第一个真实键盘挑战取消，断言 SSH_CANCELLED 且目标未被连接。
+- 确认跳板 KBI 回答按父任务不保存；PARTIAL 失败关闭，多轮由 CHALLENGE 循环支持但夹具单轮。
+- 同步验证、ProxyJump/终端文档、任务 implement/design、changelog/plan/mainline。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 真实 sshd /tmp/ctos-product-jump-kbicancel-20261209104501：jump-kbi-cancel 与 jump-kbi cleanup=pass，FIXTURE checks=pass，PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 中间 hop CHANGED 独立夹具、KBI 多轮/PARTIAL 夹具、跨跳原子排序、设备与真实账号。

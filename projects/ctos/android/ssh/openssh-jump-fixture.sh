@@ -24,6 +24,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
 			"$FIXTURE_DIR/product-jump-transient-password.log" "$FIXTURE_DIR/product-jump-private-key.log" \
 			"$FIXTURE_DIR/product-jump-kbi.log" \
+			"$FIXTURE_DIR/product-jump-kbi-cancel.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
 			"$FIXTURE_DIR/product-jump-cancel.log"; do
 			if [ -f "$log" ]; then
@@ -573,6 +574,22 @@ main() {
 				die 'per-hop KBI jump authentication was not accepted'
 			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
 				die 'per-hop KBI target password was not accepted'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-kbi-cancel; then
+				cat "$FIXTURE_DIR/product-jump-kbi-cancel.log" >&2 || true
+				die 'jump-kbi-cancel Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-kbi-cancel outcome=jump-kbi-cancelled cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-kbi-cancel.log" || die 'per-hop KBI cancellation result missing'
+			cat "$FIXTURE_DIR/product-jump-kbi-cancel.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" |
+				grep -q 'userauth-request for user ctosjump service ssh-connection method keyboard-interactive' ||
+				die 'per-hop KBI cancellation did not reach a keyboard request'
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -Eq 'Connection from|userauth-request|Accepted '; then
+				die 'cancelled jump KBI reached the target server'
+			fi
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			run_product_jump_case jump
