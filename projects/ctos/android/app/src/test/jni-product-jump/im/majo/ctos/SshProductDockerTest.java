@@ -7,6 +7,8 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -34,6 +36,11 @@ public final class SshProductDockerTest {
     private static volatile String jumpKeyPath;
     private static final int JUMP_PORT = 22221, OTHER_PORT = 22223, TARGET_PORT = 22222;
     private static final int CONFIG_FORWARD_PORT = 15080, CONFIG_DYNAMIC_PORT = 15081;
+    private static final int CONFIG_FORWARD_IPV6_PORT = 15082;
+    private static final int CONFIG_FORWARD_CONFLICT_PORT = 15083;
+    private static final int CONFIG_FORWARD_DENIED_PORT = 15084;
+    private static final int CONFIG_FORWARD_UNREACHABLE_PORT = 15085;
+    private static final int CONFIG_REMOTE_FORWARD_PORT = 15086;
     private static final String JUMP_USER = "ctosjump", OTHER_USER = "ctosother", TARGET_USER = "ctostarget";
     private static final long[] CONFIRM_DELAYS_MS = {3500, 1200};
     private static final String JUMP_KEY_PASSPHRASE = "fixture-jump-passphrase";
@@ -168,12 +175,14 @@ public final class SshProductDockerTest {
                 worker.start();
                 return;
             }
-            if ("multi-jump-middle-trust".equals(mode)) {
+            if ("multi-jump-middle-trust".equals(mode) || "multi-jump-middle-changed".equals(mode)) {
+                boolean changed = "multi-jump-middle-changed".equals(mode);
                 int order = hostReviews++;
-                require(order == 0 && ticket.hop == 1 && !ticket.changed
+                require(order == 0 && ticket.hop == 1 && ticket.changed == changed
                                 && ADDRESS.equals(ticket.host) && ticket.port == OTHER_PORT,
                         "wrong middle-hop host-key review endpoint: order=" + order + " hop=" + ticket.hop
-                                + " host=" + ticket.host + " port=" + ticket.port);
+                                + " changed=" + ticket.changed + " host=" + ticket.host
+                                + " port=" + ticket.port);
                 Thread worker = new Thread(() -> {
                     try { require(connector.decide(ticket.id, ticket.binding, true),
                             "middle-hop host-key approval was rejected"); }
@@ -281,6 +290,75 @@ public final class SshProductDockerTest {
         if (!condition) throw new AssertionError(message);
     }
 
+    private static void requireForwardBanner(Socket socket, String label) throws Exception {
+        try (Socket current = socket) {
+            current.setSoTimeout(8000);
+            byte[] banner = new byte[256];
+            int count = current.getInputStream().read(banner);
+            if (count <= 4 || !new String(banner, 0, count, StandardCharsets.US_ASCII).startsWith("SSH-"))
+                throw new AssertionError(label + " banner was not observed");
+        }
+    }
+
+    private static void requireForwardRejected(String host, int port, String label,
+            SshForwardManager manager, long deadline) throws Exception {
+        try (Socket socket = new Socket()) {
+            socket.connect(new java.net.InetSocketAddress(InetAddress.getByName(host), port), 800);
+            socket.setSoTimeout(10_000);
+            byte[] buffer = new byte[256];
+            int count;
+            try { count = socket.getInputStream().read(buffer); }
+            catch (java.net.SocketTimeoutException stalled) {
+                throw new AssertionError(label + " listener did not close the failed connection");
+            }
+            if (count > 0)
+                throw new AssertionError(label + " produced data: "
+                        + new String(buffer, 0, count, StandardCharsets.US_ASCII));
+        }
+        long until = Math.min(deadline, SystemClock.elapsedRealtime() + 10_000);
+        while (SystemClock.elapsedRealtime() < until) {
+            String detail = manager.failureDetail();
+            if (detail.contains("SSH_FORWARD_OPEN")) return;
+            Thread.sleep(10);
+        }
+        throw new AssertionError(label + " failure was not recorded: " + manager.failureDetail());
+    }
+
+    private static String forwardExposureDigest(AppSecrets vault, long deadline, String alias)
+            throws Exception {
+        AppSecrets.BundleContext context = vault.newBundleContext(deadline, () -> { });
+        try (SshConnectionMaterial.Snapshot snapshot = vault.sshLibrarySnapshot(context)) {
+            SshConfigEvaluator.ProfilePlan plan = SshConnectionMaterial.profilePlan(snapshot.manifest,
+                    SshConnectionMaterial.ROOT, alias, "", deadline, () -> { });
+            return SshForwardPlan.digest(SshForwardPlan.from(plan));
+        } finally { vault.cancelBundleContext(context); }
+    }
+
+    private static String remoteListeningState(SshForwardManager manager) {
+        for (Map<String, Object> state : manager.status())
+            if ("remote".equals(state.get("type"))) return state.toString();
+        return null;
+    }
+
+    private static void requireRefusedEventually(String host, int port, String label, long deadline)
+            throws Exception {
+        long until = Math.min(deadline, SystemClock.elapsedRealtime() + 5_000);
+        while (SystemClock.elapsedRealtime() < until) {
+            try (Socket socket = new Socket()) {
+                socket.connect(new java.net.InetSocketAddress(InetAddress.getByName(host), port), 400);
+            } catch (IOException refused) { return; }
+            Thread.sleep(50);
+        }
+        throw new AssertionError(label + " still accepts connections");
+    }
+
+    private static void requireRefused(String host, int port, String label) throws Exception {
+        try (Socket socket = new Socket()) {
+            socket.connect(new java.net.InetSocketAddress(InetAddress.getByName(host), port), 800);
+            throw new AssertionError(label + " still accepts connections");
+        } catch (IOException expected) { }
+    }
+
     private static String publicKey(Path path) throws Exception {
         String[] fields = Files.readString(path, StandardCharsets.US_ASCII).trim().split("\\s+");
         require(fields.length >= 2 && "ssh-ed25519".equals(fields[0]) && fields[1].matches("[A-Za-z0-9+/=]+"),
@@ -298,9 +376,10 @@ public final class SshProductDockerTest {
                 + ("jump-unknown-root".equals(mode) || "jump-first-trust".equals(mode)
                         ? " StrictHostKeyChecking ask\n" : " StrictHostKeyChecking yes\n")
                 + ("multi-jump".equals(mode) || "multi-jump-middle-trust".equals(mode)
+                        || "multi-jump-middle-changed".equals(mode)
                         ? "Host other\n HostName " + ADDRESS
                         + "\n Port 22223\n User ctosother\n UserKnownHostsFile ~/.ssh/known_hosts\n"
-                        + ("multi-jump-middle-trust".equals(mode)
+                        + ("multi-jump-middle-trust".equals(mode) || "multi-jump-middle-changed".equals(mode)
                                 ? " StrictHostKeyChecking ask\n" : "")
                         : "")
                 + "Host target\n HostName " + ADDRESS + "\n Port " + TARGET_PORT + "\n User " + TARGET_USER
@@ -308,21 +387,36 @@ public final class SshProductDockerTest {
                 + ("config-forward".equals(mode) || "direct-first-trust-save".equals(mode)
                         ? " LocalForward 127.0.0.1:" + CONFIG_FORWARD_PORT + " 127.0.0.1:" + TARGET_PORT
                           + "\n DynamicForward 127.0.0.1:" + CONFIG_DYNAMIC_PORT + "\n"
-                        : "")
+                        : "config-forward-duplicate".equals(mode)
+                                ? " LocalForward 127.0.0.1:" + CONFIG_FORWARD_PORT + " 127.0.0.1:" + TARGET_PORT
+                                  + "\n LocalForward 127.0.0.1:" + CONFIG_FORWARD_PORT + " 127.0.0.1:" + TARGET_PORT
+                                  + "\n LocalForward [::1]:" + CONFIG_FORWARD_IPV6_PORT + " 127.0.0.1:" + TARGET_PORT
+                                  + "\n LocalForward 127.0.0.1:" + CONFIG_FORWARD_CONFLICT_PORT + " 127.0.0.1:" + TARGET_PORT + "\n"
+                        : "config-forward-failures".equals(mode)
+                                ? " LocalForward 127.0.0.1:" + CONFIG_FORWARD_DENIED_PORT + " 127.0.0.1:22227"
+                                  + "\n LocalForward 127.0.0.1:" + CONFIG_FORWARD_UNREACHABLE_PORT + " 127.0.0.1:22228\n"
+                        : "config-remote-forward".equals(mode)
+                                ? " RemoteForward 127.0.0.1:" + CONFIG_REMOTE_FORWARD_PORT + " 127.0.0.1:" + TARGET_PORT + "\n"
+                                : "")
                 + ("jump-unknown".equals(mode) || "jump-target-first-trust".equals(mode)
                         || "jump-changed".equals(mode) || "direct-first-trust-save".equals(mode)
                         ? " StrictHostKeyChecking ask\n" : " StrictHostKeyChecking yes\n")
                 + ("gate".equals(mode) ? " ProxyJump jump\n"
                         : "direct-none".equals(mode) ? " ProxyJump none\n"
                         : "multi-jump".equals(mode) || "multi-jump-middle-trust".equals(mode)
+                                || "multi-jump-middle-changed".equals(mode)
                                 ? " ProxyJump jump,other\n"
                         : mode.startsWith("jump") ? " ProxyJump jump\n ConnectTimeout 2\n" : "");
         byte[] configBytes = config.getBytes(StandardCharsets.US_ASCII);
         String otherKey = publicKey(Path.of(jumpKeyPath).resolveSibling("other_host.pub"));
+        String rogueKey = publicKey(Path.of(jumpKeyPath).resolveSibling("rogue_host.pub"));
         byte[] hosts = (("jump-unknown-root".equals(mode) || "jump-first-trust".equals(mode) ? ""
                 : "[" + ADDRESS + "]:" + JUMP_PORT + " " + jumpKey + "\n")
                 + ("multi-jump".equals(mode)
-                        ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + otherKey + "\n" : "")
+                        ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + otherKey + "\n"
+                        : "multi-jump-middle-changed".equals(mode)
+                                ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + rogueKey + "\n"
+                                : "")
                 + ("jump-unknown".equals(mode) || "jump-target-first-trust".equals(mode)
                         || "direct-first-trust-save".equals(mode) ? ""
                         : "[" + ADDRESS + "]:" + TARGET_PORT + " " + targetKey + "\n"))
@@ -406,6 +500,7 @@ public final class SshProductDockerTest {
                     "jump-first-trust".equals(mode) || "jump-save-password".equals(mode)
                             || "jump-save-passphrase".equals(mode)
                             || "multi-jump-middle-trust".equals(mode)
+                            || "multi-jump-middle-changed".equals(mode)
                             || "jump-target-first-trust".equals(mode) || "jump-changed".equals(mode)
                             || "direct-first-trust-save".equals(mode));
         } finally {
@@ -582,10 +677,14 @@ public final class SshProductDockerTest {
         boolean cancel = "jump-cancel".equals(mode);
         boolean multi = "multi-jump".equals(mode);
         boolean middleTrust = "multi-jump-middle-trust".equals(mode);
+        boolean middleChanged = "multi-jump-middle-changed".equals(mode);
         boolean localForward = "local-forward".equals(mode);
         boolean dynamicForward = "dynamic-forward".equals(mode);
         boolean remoteForward = "remote-forward".equals(mode);
         boolean configForward = "config-forward".equals(mode);
+        boolean configForwardDuplicate = "config-forward-duplicate".equals(mode);
+        boolean configForwardFailures = "config-forward-failures".equals(mode);
+        boolean configRemoteForward = "config-remote-forward".equals(mode);
         boolean transientPassword = "jump-transient-password".equals(mode);
         boolean privateKey = "jump-private-key".equals(mode);
         boolean kbi = "jump-kbi".equals(mode);
@@ -596,8 +695,9 @@ public final class SshProductDockerTest {
         boolean targetFirstTrust = "jump-target-first-trust".equals(mode);
         boolean directFirstTrustSave = "direct-first-trust-save".equals(mode);
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
-                        || cancel || multi || middleTrust || localForward || dynamicForward || remoteForward
-                        || configForward || transientPassword || privateKey || kbi || kbiCancel || firstTrust
+                        || cancel || multi || middleTrust || middleChanged || localForward || dynamicForward
+                        || remoteForward
+                        || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || firstTrust
                         || saveJumpPassword
                         || saveJumpPassphrase || targetFirstTrust || directFirstTrustSave,
                 "unsupported fixture mode");
@@ -615,7 +715,7 @@ public final class SshProductDockerTest {
             unlocked = true;
             long deadline = SystemClock.elapsedRealtime() + 55_000;
             String binding = selectionBinding(vault, deadline, directNone);
-            if (multi || middleTrust) verifyMultiJumpConfig(vault, deadline);
+            if (multi || middleTrust || middleChanged) verifyMultiJumpConfig(vault, deadline);
             else if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
                     || kbiCancel || firstTrust || saveJumpPassword || saveJumpPassphrase || targetFirstTrust)
                 verifyJumpTargetConfig(vault, deadline);
@@ -625,7 +725,7 @@ public final class SshProductDockerTest {
             HostLinux.resetSocketEvidence();
             nativeDescriptors();
             descriptors = nativeDescriptors();
-            if (gate || multi || middleTrust || jump || changed || unknown || unknownRoot || cancel
+            if (gate || multi || middleTrust || middleChanged || jump || changed || unknown || unknownRoot || cancel
                     || transientPassword || privateKey || kbi || kbiCancel || firstTrust || saveJumpPassword
                     || saveJumpPassphrase || targetFirstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
@@ -651,7 +751,7 @@ public final class SshProductDockerTest {
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
-                if (middleTrust) connector.setJumpCredentials(Arrays.asList(
+                if (middleTrust || middleChanged) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
@@ -774,13 +874,14 @@ public final class SshProductDockerTest {
                     require(events.passwordPrompts == 0, "multi-hop transient credentials requested a prompt");
                     runCommand(target, chain, deadline, true);
                     require(HostLinux.socketCount() == 1, "multi-hop opened unexpected TCP sockets");
-                } else if (middleTrust) {
+                } else if (middleTrust || middleChanged) {
+                    String label = middleChanged ? "middle-hop changed trust" : "middle-hop trust";
                     require(rejected != null && "SSH_JUMP_TRUST_SAVED".equals(rejected.code),
-                            "middle-hop trust did not stop with a saved receipt: "
+                            label + " did not stop with a saved receipt: "
                                     + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
                     events.awaitWorkers();
                     require(events.hostReviews == 1 && store.commits >= 1,
-                            "middle-hop trust did not review and persist the host");
+                            label + " did not review and persist the host");
                     events.requirePrompts(0, false);
                     connector.close();
                     vault.session.foreground(true);
@@ -797,10 +898,10 @@ public final class SshProductDockerTest {
                             SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                             SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
                     SshNativeSession reconnect = connector.create(() -> false);
-                    require(reconnect != null, "middle-hop trust reconnect did not establish");
+                    require(reconnect != null, label + " reconnect did not establish");
                     reconnectEvents.awaitWorkers();
                     require(reconnectEvents.hostReviews == 0,
-                            "middle-hop trust reconnect requested another host review");
+                            label + " reconnect requested another host review");
                     reconnectEvents.requirePrompts(0, false);
                     chain = SshNativeSession.terminalChain(reconnect);
                     runCommand(reconnect, chain, deadline, true);
@@ -1022,6 +1123,105 @@ public final class SshProductDockerTest {
                     }
                 } finally { manager.close(); }
                 chain = SshNativeSession.terminalChain(terminal);
+            } else if (configForwardDuplicate) {
+                String forwardBinding = configBinding(vault, deadline, "target");
+                connector = new SshPasswordConnector(vault, "target", forwardBinding, "", new byte[0],
+                        true, false, deadline, () -> { }, events);
+                SshNativeSession terminal = connector.create(() -> false);
+                terminal.beginShell(80, 24);
+                // OpenSSH coalesces the identical duplicate declaration; the IPv6 loopback
+                // and the pre-occupied port remain distinct plans.
+                require(connector.forwardPlans().size() == 3,
+                        "duplicate forward plan was not coalesced as expected: " + connector.forwardPlans().size());
+                ServerSocket occupied = new ServerSocket();
+                occupied.setReuseAddress(false);
+                occupied.bind(new java.net.InetSocketAddress(
+                        InetAddress.getByName(ADDRESS), CONFIG_FORWARD_CONFLICT_PORT));
+                SshForwardSessions sessions = SshForwardSessions.password(vault, "target", forwardBinding, "", null);
+                SshForwardManager manager = new SshForwardManager(connector.forwardPlans(), sessions,
+                        false, connector.forwardExposureConfirmed(), connector.forwardGatewayPorts());
+                try {
+                    manager.start();
+                    int listening = 0, failed = 0;
+                    for (Map<String, Object> state : manager.status()) {
+                        if ("listening".equals(state.get("state"))) listening++;
+                        else if ("failed".equals(state.get("state"))) {
+                            failed++;
+                            require("SSH_FORWARD_FAILED".equals(state.get("error")),
+                                    "conflicting forward failed for an unexpected reason: " + state.get("error"));
+                        }
+                    }
+                    require(listening == 2 && failed == 1,
+                            "conflicting forward expected 2 listeners and 1 failure: " + manager.status());
+                    requireForwardBanner(new Socket(ADDRESS, CONFIG_FORWARD_PORT), "coalesced IPv4 forward");
+                    requireForwardBanner(new Socket(InetAddress.getByName("::1"), CONFIG_FORWARD_IPV6_PORT),
+                            "IPv6 loopback forward");
+                } finally { manager.close(); }
+                requireRefused(ADDRESS, CONFIG_FORWARD_PORT, "closed coalesced IPv4 forward");
+                requireRefused("::1", CONFIG_FORWARD_IPV6_PORT, "closed IPv6 forward");
+                SshForwardManager strict = new SshForwardManager(connector.forwardPlans(), sessions,
+                        true, connector.forwardExposureConfirmed(), connector.forwardGatewayPorts());
+                boolean stopped = false;
+                try { strict.start(); }
+                catch (Exception expected) { stopped = true; }
+                finally { strict.close(); }
+                require(stopped, "ExitOnForwardFailure did not stop the conflicting forward");
+                requireRefused(ADDRESS, CONFIG_FORWARD_PORT, "strict-mode IPv4 forward");
+                requireRefused("::1", CONFIG_FORWARD_IPV6_PORT, "strict-mode IPv6 forward");
+                occupied.close();
+                chain = SshNativeSession.terminalChain(terminal);
+            } else if (configForwardFailures) {
+                String forwardBinding = configBinding(vault, deadline, "target");
+                connector = new SshPasswordConnector(vault, "target", forwardBinding, "", new byte[0],
+                        true, false, deadline, () -> { }, events);
+                SshNativeSession terminal = connector.create(() -> false);
+                terminal.beginShell(80, 24);
+                require(connector.forwardPlans().size() == 2,
+                        "failure forward plan was not evaluated: " + connector.forwardPlans().size());
+                SshForwardSessions sessions = SshForwardSessions.password(vault, "target", forwardBinding, "", null);
+                SshForwardManager manager = new SshForwardManager(connector.forwardPlans(), sessions,
+                        false, connector.forwardExposureConfirmed(), connector.forwardGatewayPorts());
+                try {
+                    manager.start();
+                    requireForwardRejected(ADDRESS, CONFIG_FORWARD_DENIED_PORT,
+                            "server-denied forward", manager, deadline);
+                    requireForwardRejected(ADDRESS, CONFIG_FORWARD_UNREACHABLE_PORT,
+                            "unreachable-destination forward", manager, deadline);
+                } finally { manager.close(); }
+                requireRefusedEventually(ADDRESS, CONFIG_FORWARD_DENIED_PORT,
+                        "closed denied forward", deadline);
+                requireRefusedEventually(ADDRESS, CONFIG_FORWARD_UNREACHABLE_PORT,
+                        "closed unreachable forward", deadline);
+                chain = SshNativeSession.terminalChain(terminal);
+            } else if (configRemoteForward) {
+                String forwardBinding = configBinding(vault, deadline, "target");
+                connector = new SshPasswordConnector(vault, "target", forwardBinding, "", new byte[0],
+                        true, false, deadline, () -> { }, events);
+                connector.setForwardExposure(forwardExposureDigest(vault, deadline, "target"));
+                SshNativeSession terminal = connector.create(() -> false);
+                terminal.beginShell(80, 24);
+                require(connector.forwardPlans().size() == 1,
+                        "remote forward plan was not evaluated: " + connector.forwardPlans().size());
+                SshForwardPlan remotePlan = connector.forwardPlans().get(0);
+                require(remotePlan.type == SshConfigEvaluator.Forward.REMOTE && remotePlan.serverDecided,
+                        "remote forward was not classified as server-decided");
+                require(connector.forwardExposureConfirmed(),
+                        "remote forward exposure was not confirmed for this request");
+                SshForwardSessions sessions = SshForwardSessions.password(vault, "target", forwardBinding, "", null);
+                SshForwardManager manager = new SshForwardManager(connector.forwardPlans(), sessions,
+                        false, connector.forwardExposureConfirmed(), connector.forwardGatewayPorts());
+                try {
+                    manager.start();
+                    String state = remoteListeningState(manager);
+                    require(state != null && state.contains("listening"),
+                            "remote forward did not report a listener: " + manager.status()
+                                    + " " + manager.failureDetail());
+                    requireForwardBanner(new Socket(ADDRESS, CONFIG_REMOTE_FORWARD_PORT),
+                            "config-driven RemoteForward");
+                } finally { manager.close(); }
+                requireRefusedEventually(ADDRESS, CONFIG_REMOTE_FORWARD_PORT,
+                        "closed remote forward", deadline);
+                chain = SshNativeSession.terminalChain(terminal);
             } else if (directFirstTrustSave) {
                 connector = new SshPasswordConnector(vault, "target", binding, "", targetSecret,
                         false, true, deadline, () -> { }, events);
@@ -1045,6 +1245,7 @@ public final class SshProductDockerTest {
             }
             if (!"jump-first-trust".equals(mode) && !"jump-save-password".equals(mode)
                     && !"jump-save-passphrase".equals(mode) && !"multi-jump-middle-trust".equals(mode)
+                    && !"multi-jump-middle-changed".equals(mode)
                     && !"jump-target-first-trust".equals(mode) && !"jump-changed".equals(mode)
                     && !"direct-first-trust-save".equals(mode))
                 require(store.commits == 0, "unexpected vault write");
@@ -1073,6 +1274,7 @@ public final class SshProductDockerTest {
         System.out.println("PRODUCT_DOCKER mode=" + mode + " outcome="
                 + (gate ? "jump-gate-rejected-before-socket" : multi ? "multi-jump-target-pty-command"
                         : middleTrust ? "multi-jump-middle-trust-saved-reconnect-target-pty"
+                        : middleChanged ? "multi-jump-middle-changed-saved-reconnect-target-pty"
                         : changed ? "changed-target-first-trust-saved-reconnect" : unknown ? "unknown-before-target-auth"
                         : unknownRoot ? "unknown-jump-before-auth"
                         : cancel ? "target-prompt-cancelled"
@@ -1087,6 +1289,9 @@ public final class SshProductDockerTest {
                         : localForward ? "local-forward-direct-tcpip-banner"
                         : dynamicForward ? "dynamic-forward-socks-banner"
                         : configForward ? "config-forward-local-dynamic-banner"
+                        : configForwardDuplicate ? "config-forward-duplicate-ipv6-stop"
+                        : configForwardFailures ? "config-forward-denied-unreachable-stop"
+                        : configRemoteForward ? "config-remote-forward-banner-stop"
                         : remoteForward ? "remote-forward-tcpip-banner"
                         : directFirstTrustSave ? "direct-first-trust-save-target-pty-command"
                         : jump ? "jump-target-pty-command" : "direct-target-command")

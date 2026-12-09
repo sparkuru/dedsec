@@ -59,6 +59,19 @@ int[] SshNativeSession.remoteForwardStatus();
   failure reply `0x5B`, and never opens a channel for a rejected request. The
   handshake has a bounded read timeout so a stalled client cannot pin a worker
   through STOP.
+- A listener whose bind fails must close the not-yet-bound `ServerSocket` before
+  reporting failure; otherwise a port conflict leaks a descriptor. OpenSSH
+  coalesces identical duplicate declarations, so they do not create a second
+  listener or a self-conflict.
+- A refused forward channel open (server `PermitOpen`/policy denial or an
+  unreachable destination) closes that accepted client socket without delivering
+  bytes and does not kill the listener. The manager must retain a stable failure
+  code; `failureDetail()` includes the `VaultException` code, not only its
+  message.
+- RemoteForward success handling follows RFC 4254: the server returns an assigned
+  port only when the request used port 0. A fixed port succeeds with an empty
+  success payload; the client must keep the requested port and must not require a
+  port field.
 - Static `LocalForward [bind:]port host:port` parsing is bounded to 32 entries,
   ports `1..65535`, and rejects quotes, `%`, `$`, NUL, extra tokens and
   ambiguous IPv6 forms.
@@ -102,5 +115,13 @@ classification and confirmation are separate from this metadata.
 - Real Docker sshd `config-forward`: one configured target declares a
   `LocalForward` and a `DynamicForward`; the terminal session stays live, both
   local entries reach the target SSH banner, and `cleanup=pass`.
+- Real Docker sshd `config-forward-duplicate`/`config-forward-failures`:
+  coalesced duplicate declarations, IPv6 loopback, listener conflict with
+  `ExitOnForwardFailure`, and per-connection policy denial/unreachable
+  destination are distinguished from a successful transfer.
+- Real Docker sshd `config-remote-forward`: a configured fixed-port
+  `RemoteForward` is requested through the product manager after the exposure
+  digest is approved; the remote listener relays the target banner and Stop
+  cancels it. The zero-port path remains covered by `remote-forward`.
 - Host JVM: `SshForwardManagerTest` covers external-listener confirmation,
   `ExitOnForwardFailure`, partial failure retention and dynamic stop.

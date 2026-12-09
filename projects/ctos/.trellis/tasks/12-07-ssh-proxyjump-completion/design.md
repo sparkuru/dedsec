@@ -13,6 +13,12 @@
 - 连接器在打开视图前按该跳精确受管密钥身份写入口令，刷新 epoch/revision 与配置绑定后重新解析路线；转发会话把待保存口令的跳板私钥视为保存后可复用。
 - 复用／忘记沿用既有密钥口令入口。真实 sshd `jump-save-passphrase` 夹具已验证“保存→以已保存口令重连→目标 PTY”；设备、KBI 保存与 KBI PARTIAL／取消仍开放。证据见 [验证](../../../design/verification.md#20261209-ssh-jump-passphrase-save)。
 
+## 2026-12-09 进展：中间跳板 CHANGED
+
+- 新增真实 sshd `multi-jump-middle-changed`：`other` 的 known_hosts 记录为 `rogue_host` 错误密钥，审阅 `hop=1`、`changed=true`，批准后写入并返回 `SSH_JUMP_TRUST_SAVED`；重连不再审阅并执行目标 PTY。
+- 首次运行失败来自夹具 `Store.allowCommit` 未包含新模式（`AssertionError: unexpected vault commit`），不是产品缺陷；只修夹具后通过。产品代码、native 库未改。证据见 [验证](../../../design/verification.md#20261209-ssh-jump-middle-changed)。
+- 仍开放：设备、真实账号；KBI 多轮／PARTIAL；跨跳原子排序。
+
 ## 2026-12-09 进展：中间跳板 NEW
 
 - 所有 `hop > 0` child hop 均可写入审阅后的 NEW（并设置 stopAfter）；任一 child 写入确认后整链停止并返回 `SSH_JUMP_TRUST_SAVED`，重连不再审阅。根跳 `hop 0` 保持写入后继续。

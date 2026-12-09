@@ -167,6 +167,7 @@ struct ctos_ssh_native_client {
     int remote_forward_listening;
     int remote_forward_channel;
     uint32_t remote_forward_port;
+    uint32_t remote_forward_requested_port;
     int jump_mode;
     struct ctos_ssh_native_jump_relay *jump_relay;
     struct ctos_ssh_native_jump_relay *upstream_relay;
@@ -3297,6 +3298,7 @@ int ctos_ssh_native_client_begin_remote_forward(struct ctos_ssh_native_client *c
     client->remote_forward_pending = 1;
     client->remote_forward_listening = 0;
     client->remote_forward_port = 0;
+    client->remote_forward_requested_port = bind_port;
     client->remote_forward_channel = 0;
     client->shell.phase = CTOS_SSH_SHELL_OPENING;
     return 0;
@@ -3868,8 +3870,14 @@ static int shell_packet(struct ctos_ssh_native_client *client, int type) {
                 client->remote_forward_listening = 0;
                 return terminal_error(client, EACCES);
             }
-            if (sshpkt_get_u32(ssh, &value) != 0 || value == 0 || value > 65535U
-                    || sshpkt_get_end(ssh) != 0) goto bad;
+            /* RFC 4254: the assigned port is returned only for a requested port
+             * of 0; a fixed port succeeds with an empty payload. */
+            value = client->remote_forward_requested_port;
+            if (value == 0) {
+                if (sshpkt_get_u32(ssh, &value) != 0 || value == 0 || value > 65535U)
+                    goto bad;
+            }
+            if (sshpkt_get_end(ssh) != 0) goto bad;
             client->remote_forward_port = value;
             client->remote_forward_listening = 1;
             return 0;

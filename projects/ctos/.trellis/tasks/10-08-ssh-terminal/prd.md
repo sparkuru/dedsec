@@ -424,12 +424,12 @@ R1–R11 汇总用户已确认的需求与达到这些目标所需的具体交�
 
 ## Task Map
 
-父任务维护原 R1–R11／AC1–AC10、子任务间依赖及最终签收。2026-12-07 按用户要求将剩余工作分成以下六项；新增五项保持 `planning`，复用的公共底座保留 `in_progress`。各子任务状态不会自动判定父任务验收通过。
+父任务维护原 R1–R11／AC1–AC10、子任务间依赖及最终签收。2026-12-07 按用户要求将剩余工作分成以下六项；转发与 ProxyJump 已进入实施，其余新增项按表内状态保持。各子任务状态不会自动判定父任务验收通过。
 
 | 子任务 | 主要责任与父验收映射 | 状态 |
 | --- | --- | --- |
-| [配置转发完善](../12-07-ssh-forwarding-completion/prd.md) | SOCKS4/5、三类转发、并发和暴露确认；AC3／AC6 | planning |
-| [ProxyJump 多跳完善](../12-07-ssh-proxyjump-completion/prd.md) | 逐跳信任、认证、凭据和失败恢复；AC3／AC5／AC9 | planning |
+| [配置转发完善](../12-07-ssh-forwarding-completion/prd.md) | SOCKS4/5、三类转发、并发和暴露确认；AC3／AC6 | in_progress |
+| [ProxyJump 多跳完善](../12-07-ssh-proxyjump-completion/prd.md) | 逐跳信任、认证、凭据和失败恢复；AC3／AC5／AC9 | in_progress |
 | [信任、Stop 与资源所有权](../12-07-ssh-trust-stop-ownership/prd.md) | 跨层写入、撤销、未知回执及关闭顺序；AC4／AC5／AC6／AC10 | planning |
 | [配置导入与安全验收](../12-07-ssh-config-import-security/prd.md) | config／Include／密钥导入与执行、信任安全矩阵；AC3／AC7／AC8 | planning |
 | [App 统一秘密库／公共认证](../10-08-app-authentication/prd.md) | 复用已有子任务，负责公共底座及混合备份恢复；AC9／AC10 | in_progress |

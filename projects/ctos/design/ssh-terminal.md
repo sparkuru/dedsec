@@ -14,15 +14,27 @@
 
 ## 2026-12-09 ProxyJump 中间跳板 NEW 审阅、保存与重连
 
-三跳路线中的中间 child hop（如 `other`）现在也可在审阅实际 endpoint 后写入 NEW 主机密钥；确认写入后整条连接停止并返回 `SSH_JUMP_TRUST_SAVED`，重连不再审阅。根跳保持既有的写入后继续。真实 sshd `multi-jump-middle-trust` 已验证“审阅→保存→停止→重连→目标 PTY”；JVM 74 套／1229 项通过。中间 hop 的 CHANGED 独立夹具、设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-trust)
+三跳路线中的中间 child hop（如 `other`）现在也可在审阅实际 endpoint 后写入 NEW/CHANGED 主机密钥；确认写入后整条连接停止并返回 `SSH_JUMP_TRUST_SAVED`，重连不再审阅。根跳保持既有的写入后继续。真实 sshd `multi-jump-middle-trust` 与 `multi-jump-middle-changed` 已分别验证 NEW/CHANGED 的“审阅→保存→停止→重连→目标 PTY”；JVM 74 套／1229 项通过。设备与跨跳原子排序仍开放。[NEW](verification.md#20261209-ssh-jump-middle-trust)／[CHANGED](verification.md#20261209-ssh-jump-middle-changed)
 
 ## 2026-12-09 ProxyJump 逐跳私钥口令保存
 
 跳板私钥行可显式保存口令：Dart 只在加密且未使用已保存口令时发送 `save`；桥接拒绝 `save` 与非布尔值、`useSavedPassphrase` 或空口令并存；连接器在打开受管视图前按该跳精确密钥身份写入口令并重新解析路线，转发会话把待保存口令的跳板私钥视为保存后可复用。复用／忘记沿用既有密钥口令入口。JVM 74 套／1229 项、`flutter analyze`、`ssh_key_config_test` 61 项及真实 sshd `jump-save-passphrase`（保存→已保存口令重连→目标 PTY）通过；设备、KBI 保存、KBI PARTIAL／取消与中间跳板信任重连仍未验证。[验证](verification.md#20261209-ssh-jump-passphrase-save)
 
+## 2026-12-09 配置转发：配置驱动 RemoteForward 固定端口
+
+目标 config 的固定端口 `RemoteForward 127.0.0.1:15086 127.0.0.1:22222` 经曝光摘要确认后由 manager 在目标 sshd 上建立监听；客户端连接该远端监听可读到目标 banner，Stop 后监听取消并拒连。首轮失败暴露 native 缺陷：RFC 4254 只在请求端口为 0 时返回分配端口，原实现无条件读取，导致固定端口被误判为失败；现记录请求端口并按条件读取。manager 同时保留远端 pump 失败原因。真实 sshd `config-remote-forward` 与既有的零端口 `remote-forward` 均通过。[验证](verification.md#20261209-ssh-config-remote-forward)
+
+## 2026-12-09 配置转发：服务器拒绝、目的地不可达与失败诊断
+
+目标 sshd 的 `PermitOpen` 拒绝与“允许但目的地无监听”分别通过本地端口连接验证：两种情况下客户端 socket 都被立即关闭且读不到 banner，目标日志出现 `request was denied`／`connect_to ... failed`。单次通道失败不会杀掉 listener，manager 继续报告 `listening`；`SshForwardManager.failureDetail()` 现输出 `code: message`，不再丢失 `SSH_FORWARD_OPEN` 等稳定错误码。真实 sshd `config-forward-failures` 通过。[验证](verification.md#20261209-ssh-forward-denied-unreachable)
+
+## 2026-12-09 配置转发：重复声明合并、IPv6 loopback、监听冲突与 ExitOnForwardFailure
+
+同一 `Host` 中完全相同的 `LocalForward` 会被 OpenSSH 求值器合并为一条计划；`[::1]` loopback 声明可正常绑定并转发到真实 sshd。监听端口被占用时，`exitOnForwardFailure` 否会记录一条 `failed` 状态并继续提供其余监听，是则在 `start()` 抛错并关闭已建立的监听。首轮夹具发现监听冲突时未绑定的 `ServerSocket` 未关闭、释放后仍有 socket 残留；`SshLocalForwardService` 与 `SshDynamicForwardService` 已在绑定失败路径关闭该 socket。真实 sshd 产品夹具 `config-forward-duplicate` 通过，`config-forward` 等其余 23 个模式同轮通过。非 loopback 外部可达、服务器拒绝/目的地不可达与设备生命周期仍未覆盖。[验证](verification.md#20261209-ssh-forward-config-duplicate-ipv6)
+
 ## 2026-12-09 DynamicForward SOCKS4/4a 与多连接 Stop
 
-同一个 loopback `DynamicForward` 监听器现在按首字节分派 SOCKS4/4a/5；SOCKS4 支持 IPv4 CONNECT 与 4a 域名、丢弃 USERID、拒绝 BIND（`0x5B`），并设置 30 秒握手超时。`SshLocalForwardService` 与 `SshDynamicForwardService` 改为 Stop 时关闭全部活动 socket 与 channel，未完成握手可立即解阻，修正了此前只跟踪单个活动连接的静态并发疑虑。定向 JVM 16 项与真实 sshd 产品夹具（`dynamic-forward` 先 SOCKS5 再 SOCKS4 读取目标 banner；`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`）通过；非 loopback 真实外部可达性、重复声明／IPv4/IPv6、Android 生命周期与真实账号仍未覆盖。[验证](verification.md#20261209-ssh-socks4-stop)
+同一个 loopback `DynamicForward` 监听器现在按首字节分派 SOCKS4/4a/5；SOCKS4 支持 IPv4 CONNECT 与 4a 域名、丢弃 USERID、拒绝 BIND（`0x5B`），并设置 30 秒握手超时。`SshLocalForwardService` 与 `SshDynamicForwardService` 改为 Stop 时关闭全部活动 socket 与 channel，未完成握手可立即解阻，修正了此前只跟踪单个活动连接的静态并发疑虑。定向 JVM 16 项与真实 sshd 产品夹具（`dynamic-forward` 先 SOCKS5 再 SOCKS4 读取目标 banner；`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`）通过；非 loopback 真实外部可达性、Android 生命周期与真实账号仍未覆盖。[验证](verification.md#20261209-ssh-socks4-stop)
 
 ## 2026-12-07 1008 剩余工作拆分
 

@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-09 SSH 转发：配置驱动 RemoteForward 固定端口
+
+- 真实 sshd `config-remote-forward`：曝光摘要确认后，目标 sshd 监听固定端口 `15086`，客户端读取目标 banner；Stop 后远端监听取消并拒连。
+- 修复 native 固定端口缺陷：RFC 4254 仅在请求端口为 0 时返回分配端口，原实现无条件读取导致固定端口成功回复被当失败；现按请求端口条件读取。既有 `remote-forward`（端口 0）保持通过。[验证](verification.md#20261209-ssh-config-remote-forward)。
+- `SshForwardManager` 保留远端 pump 失败原因；GatewayPorts／非 loopback 远端、设备与真实服务器仍开放。
+
+## 2026-12-09 SSH 转发：服务器拒绝、目的地不可达与失败诊断
+
+- 真实 sshd `config-forward-failures`：`PermitOpen` 拒绝与目的地无监听均关闭该客户端连接、不产生 banner；listener 继续存活，manager 记录 `SSH_FORWARD_OPEN`。
+- `SshForwardManager.failureDetail()` 保留稳定错误码（`code: message`），避免诊断只剩 message；目标日志分别验证 `request was denied` 与 `connect_to ... failed`。[验证](verification.md#20261209-ssh-forward-denied-unreachable)。
+- 非 loopback 外部可达、会话中途撤销、设备生命周期与转发失败界面仍开放。
+
+## 2026-12-09 SSH 转发：重复声明合并、IPv6 loopback、监听冲突与 ExitOnForwardFailure
+
+- 真实 sshd 产品夹具 `config-forward-duplicate`：相同 `LocalForward` 被合并、`[::1]` loopback 可转发、端口冲突按 `exitOnForwardFailure` 否/是分别保留/关闭其余监听，Stop 后端口拒绝连接。
+- 首轮夹具发现监听冲突时未绑定 `ServerSocket` 泄漏；`SshLocalForwardService` 与 `SshDynamicForwardService` 在绑定失败时关闭该 socket。[验证](verification.md#20261209-ssh-forward-config-duplicate-ipv6)。
+- 非 loopback 外部可达、服务器拒绝/目的地不可达与设备生命周期仍开放。
+
+## 2026-12-09 SSH ProxyJump：中间跳板 CHANGED 审阅、保存与重连
+
+- 新增真实 sshd `multi-jump-middle-changed` 三跳夹具：hop 1（`other`）已记录错误主机密钥，第一连接审阅 CHANGED、批准写入后停止并返回 `SSH_JUMP_TRUST_SAVED`；重连不再审阅并执行目标 PTY。
+- 产品代码与 native 库未修改；首次失败根因是测试夹具的 `Store.allowCommit` 未包含新模式，补齐后通过。[验证](verification.md#20261209-ssh-jump-middle-changed)。
+- 设备、真实账号与跨跳原子排序仍开放。
+
 ## 2026-12-09 SSH：设备配置导入与自建跳板（部分）
 
 - 用户授权替换受管 config；设备 DocumentsUI 不响应注入点击，改用应用“编辑配置”追加 `jump`/`target`/`fwd` 测试 Host 并保存成功，主机选择器可见。
@@ -27,7 +51,7 @@
 
 - 所有 child hop（`hop > 0`）均可写入审阅后的 NEW，并在确认后停止整链、返回 `SSH_JUMP_TRUST_SAVED`；重连不再审阅。根跳 `hop 0` 保持写入后继续。
 - 真实 sshd `multi-jump-middle-trust` 通过（审阅→保存→停止→重连→目标 PTY）；JVM 74 套／1229 项通过。[验证](verification.md#20261209-ssh-jump-middle-trust)。
-- 中间 hop 的 CHANGED 独立夹具、设备与跨跳原子排序仍开放。
+- 中间 hop 的 CHANGED 已由独立夹具覆盖（见上条）；设备与跨跳原子排序仍开放。
 
 ## 2026-12-09 SSH ProxyJump：逐跳私钥口令保存
 
@@ -42,7 +66,7 @@
 - `SshDynamicForwardService` 在同一 loopback 监听器按首字节分派 SOCKS4/4a/5；SOCKS4 支持 IPv4 CONNECT 与 4a 域名、丢弃 USERID、拒绝 BIND（`0x5B`），并设置 30 秒握手超时。
 - `SshLocalForwardService`／`SshDynamicForwardService` 改为 Stop 时关闭全部活动 socket 与 channel；未完成握手可立即解阻，修正此前单 `activeSocket`／`activeChannel` 的静态并发疑虑。
 - 定向 JVM 16 项通过；真实 sshd 产品夹具 `dynamic-forward` 先 SOCKS5 再 SOCKS4 读取目标 banner，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[验证](verification.md#20261209-ssh-socks4-stop)。
-- 未覆盖：重复声明／IPv4/IPv6、非 loopback 真实外部可达性、Android Service／锁屏／Doze、真实账号。
+- 未覆盖：非 loopback 真实外部可达性、Android Service／锁屏／Doze、真实账号；重复声明／IPv4／IPv6 已由后续夹具覆盖。
 
 ## 2026-12-07 SSH：1008 剩余工作拆分
 

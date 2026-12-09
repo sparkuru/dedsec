@@ -8,11 +8,19 @@
 
 2026-12-09：SSH ProxyJump 逐跳 KBI 取消：KBI 回答按父任务不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。真实 sshd `jump-kbi-cancel` 通过（跳板收到键盘挑战、取消后返回 `SSH_CANCELLED`、目标未被连接），`jump-kbi` 正常路径保持通过。标准 PAM 夹具只产生单轮挑战，多轮与 PARTIAL 仍无独立夹具。[验证](verification.md#20261209-ssh-jump-kbi-cancel)
 
+2026-12-09：SSH 配置驱动 RemoteForward 固定端口：曝光摘要确认后目标 sshd 监听固定端口并可双向传输 banner，Stop 取消监听；发现并修复 native 在端口非 0 的成功回复上错误读取分配端口的缺陷（RFC 4254 仅在端口 0 时返回端口）。真实 sshd 27 模式与定向 JVM 14 项通过。GatewayPorts／非 loopback 远端与设备仍开放。[验证](verification.md#20261209-ssh-config-remote-forward)
+
+2026-12-09：SSH 转发服务器拒绝／目的地不可达：`config-forward-failures` 中目标 sshd 拒绝 `22227`、允许但无监听的 `22228` 都在本地连接时立即关闭且无 banner，listener 保持存活；`failureDetail()` 改为保留稳定错误码（`SSH_FORWARD_OPEN`）。定向 JVM 14 项与真实 sshd 夹具通过。非 loopback 外部可达、会话中途撤销与设备生命周期仍开放。[验证](verification.md#20261209-ssh-forward-denied-unreachable)
+
+2026-12-09：SSH 转发重复声明／IPv6／冲突：相同 `LocalForward` 由 OpenSSH 合并，`[::1]` loopback 可绑定转发，监听端口被占用时按 `ExitOnForwardFailure` 否/是分别记录失败并保活／抛错关闭全部监听；Stop 后端口拒绝连接。首轮夹具发现绑定失败泄漏未绑定的 `ServerSocket`，两个 Local/Dynamic 服务已修复。真实 sshd `config-forward-duplicate` 通过。非 loopback 外部可达、服务器拒绝/目的地不可达与设备生命周期仍开放。[验证](verification.md#20261209-ssh-forward-config-duplicate-ipv6)
+
+2026-12-09：SSH ProxyJump 中间跳板 CHANGED：新增真实 sshd `multi-jump-middle-changed` 三跳夹具，hop 1 记录错误主机密钥时审阅并保存后停止，重连不再审阅并执行目标 PTY；产品代码与 native 库未改，首次失败为夹具 `allowCommit` 漏配。设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-changed)
+
 2026-12-09：SSH ProxyJump 中间跳板 NEW：所有 `hop > 0` child 均可审阅并保存 NEW，确认后停止整链并要求重连；根跳保持写入后继续。真实 sshd `multi-jump-middle-trust` 三跳夹具通过（审阅→保存→停止→重连→目标 PTY），JVM 74 套／1229 项通过。中间 hop CHANGED 夹具、设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-trust)
 
 2026-12-09：SSH ProxyJump 逐跳私钥口令保存：跳板私钥行可显式保存口令，桥接严格校验 `save` 与已保存口令／空口令互斥，连接器在打开视图前按精确密钥身份写入并重新解析路线；转发会话按保存后可复用处理。真实 sshd `jump-save-passphrase` 夹具验证保存→重连→目标 PTY；JVM 74 套／1229 项、`flutter analyze` 与 `ssh_key_config_test` 61 项通过。未覆盖设备、中间跳板信任重连、KBI 保存与 PARTIAL／取消。[验证](verification.md#20261209-ssh-jump-passphrase-save)
 
-2026-12-09：SSH 转发子任务推进：DynamicForward 同监听器支持 SOCKS4/4a/5，SOCKS4 含 IPv4/4a、USERID 丢弃、BIND 拒绝与握手超时；Local/Dynamic Stop 改为关闭全部活动 socket/channel。定向 JVM 16 项与真实 sshd 产品夹具（先 SOCKS5 后 SOCKS4 读取目标 banner，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`）通过。仍开放重复声明／IPv4/IPv6、非 loopback 真实外部可达性、Android 生命周期与真实账号。[验证](verification.md#20261209-ssh-socks4-stop)
+2026-12-09：SSH 转发子任务推进：DynamicForward 同监听器支持 SOCKS4/4a/5，SOCKS4 含 IPv4/4a、USERID 丢弃、BIND 拒绝与握手超时；Local/Dynamic Stop 改为关闭全部活动 socket/channel。定向 JVM 16 项与真实 sshd 产品夹具（先 SOCKS5 后 SOCKS4 读取目标 banner，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`）通过。重复声明／IPv4／IPv6 已由后续 `config-forward-duplicate` 夹具覆盖；非 loopback 真实外部可达性、Android 生命周期与真实账号仍开放。[验证](verification.md#20261209-ssh-socks4-stop)
 
 2026-12-07：SSH 1008 剩余范围拆成六项可追踪子任务：转发、ProxyJump、信任／Stop、配置导入安全、公共秘密库／认证、终端设备与综合验收。公共底座沿用原 `in_progress` 子任务，新增五项均为 `planning`；综合验收依赖其余五项可审核证据，父 AC1–AC10 及最终签收仍由父任务负责。[任务地图](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)。
 

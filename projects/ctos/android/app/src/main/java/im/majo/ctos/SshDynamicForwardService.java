@@ -56,8 +56,13 @@ final class SshDynamicForwardService implements AutoCloseable {
     void start() throws IOException {
         if (stopped.get()) throw new IOException("SSH forward is closed");
         ServerSocket next = new ServerSocket();
-        next.setReuseAddress(false);
-        next.bind(new InetSocketAddress(InetAddress.getByName(bindAddress), bindPort), 16);
+        try {
+            next.setReuseAddress(false);
+            next.bind(new InetSocketAddress(InetAddress.getByName(bindAddress), bindPort), 16);
+        } catch (IOException | RuntimeException failure) {
+            closeQuietly(next);
+            throw failure;
+        }
         listener = next;
         Thread accept = new Thread(this::acceptLoop, "ctos-dynamic-forward-accept");
         accept.setDaemon(true);

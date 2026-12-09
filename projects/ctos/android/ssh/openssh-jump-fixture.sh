@@ -17,8 +17,12 @@ cleanup() {
 		for log in "$FIXTURE_DIR/jump.log" "$FIXTURE_DIR/other.log" "$FIXTURE_DIR/target.log" "$FIXTURE_DIR/negative.log" \
 			"$FIXTURE_DIR/product-profiles.log" "$FIXTURE_DIR/product-gate.log" "$FIXTURE_DIR/product-direct.log" \
 			"$FIXTURE_DIR/product-direct-none.log" "$FIXTURE_DIR/product-direct-first-trust-save.log" \
+			"$FIXTURE_DIR/product-config-forward-duplicate.log" \
+			"$FIXTURE_DIR/product-config-forward-failures.log" \
+			"$FIXTURE_DIR/product-config-remote-forward.log" \
 			"$FIXTURE_DIR/product-multi-jump.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-trust.log" \
+			"$FIXTURE_DIR/product-multi-jump-middle-changed.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
@@ -55,6 +59,7 @@ write_server_config() {
 	kbd=${5:-no}
 	permit_open=127.0.0.1:22222
 	[ "$name" = jump ] && permit_open='127.0.0.1:22222 127.0.0.1:22223'
+	[ "$name" = target ] && permit_open='127.0.0.1:22222 127.0.0.1:22228'
 	cat >"$FIXTURE_DIR/$name.config" <<CONFIG
 Port $port
 ListenAddress 127.0.0.1
@@ -209,7 +214,7 @@ main() {
 	awk '{print "target.fixture", $1, $2}' "$FIXTURE_DIR/rogue_host.pub" >>"$FIXTURE_DIR/wrong_hosts"
 	write_server_config jump 22221 all ctosjump yes
 	write_server_config other 22223 all ctosother no
-	write_server_config target 22222 local ctostarget no
+	write_server_config target 22222 all ctostarget no
 	write_client_config "$FIXTURE_DIR/client.config" "$FIXTURE_DIR/known_hosts"
 	write_client_config "$FIXTURE_DIR/wrong.config" "$FIXTURE_DIR/wrong_hosts"
 	/usr/sbin/sshd -t -f "$FIXTURE_DIR/jump.config"
@@ -443,6 +448,38 @@ main() {
 			die 'config-forward did not open direct-tcpip on the target'
 		tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'connected to 127.0.0.1 port 22222' ||
 			die 'config-forward did not connect to the target port'
+		target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+		if ! run_product_jump_case config-forward-duplicate; then
+			cat "$FIXTURE_DIR/product-config-forward-duplicate.log" >&2 || true
+			die 'config-forward-duplicate Java fixture failed'
+		fi
+		cat "$FIXTURE_DIR/product-config-forward-duplicate.log"
+		grep -Fxq 'PRODUCT_DOCKER mode=config-forward-duplicate outcome=config-forward-duplicate-ipv6-stop cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+			"$FIXTURE_DIR/product-config-forward-duplicate.log" || die 'duplicate/IPv6 forward result missing'
+		[ "$(tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -c 'connected to 127.0.0.1 port 22222')" -ge 2 ] ||
+			die 'config-forward-duplicate did not open both surviving local forwards'
+		target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+		if ! run_product_jump_case config-forward-failures; then
+			cat "$FIXTURE_DIR/product-config-forward-failures.log" >&2 || true
+			die 'config-forward-failures Java fixture failed'
+		fi
+		cat "$FIXTURE_DIR/product-config-forward-failures.log"
+		grep -Fxq 'PRODUCT_DOCKER mode=config-forward-failures outcome=config-forward-denied-unreachable-stop cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+			"$FIXTURE_DIR/product-config-forward-failures.log" || die 'denied/unreachable forward result missing'
+		tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'but the request was denied' ||
+			die 'target sshd did not refuse the out-of-policy forward'
+		tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -qE 'connect_to 127.0.0.1 port 22228.*failed|connect failed' ||
+			die 'target sshd did not report the unreachable destination'
+		target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+		if ! run_product_jump_case config-remote-forward; then
+			cat "$FIXTURE_DIR/product-config-remote-forward.log" >&2 || true
+			die 'config-remote-forward Java fixture failed'
+		fi
+		cat "$FIXTURE_DIR/product-config-remote-forward.log"
+		grep -Fxq 'PRODUCT_DOCKER mode=config-remote-forward outcome=config-remote-forward-banner-stop cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+			"$FIXTURE_DIR/product-config-remote-forward.log" || die 'config-driven RemoteForward result missing'
+		tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'tcpip-forward listen 127.0.0.1 port 15086' ||
+			die 'target sshd did not receive the tcpip-forward request'
 		if [ "$mode" = --product-open ]; then
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
@@ -486,6 +523,26 @@ main() {
 				die 'middle-hop trust target password was not accepted'
 			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
 				die 'middle-hop trust target PTY shell was not observed'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case multi-jump-middle-changed; then
+				cat "$FIXTURE_DIR/product-multi-jump-middle-changed.log" >&2 || true
+				die 'multi-jump-middle-changed Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-middle-changed outcome=multi-jump-middle-changed-saved-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump-middle-changed.log" || die 'middle-hop changed trust reconnect result missing'
+			cat "$FIXTURE_DIR/product-multi-jump-middle-changed.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'middle-hop changed jump password was not accepted'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'Accepted password for ctosother' ||
+				die 'middle-hop changed other password was not accepted'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'ctype direct-tcpip' ||
+				die 'middle-hop changed other did not open direct-tcpip'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'middle-hop changed target password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'middle-hop changed target PTY shell was not observed'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			if ! run_product_jump_case jump-first-trust; then

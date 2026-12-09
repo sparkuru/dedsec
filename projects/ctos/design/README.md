@@ -2,6 +2,14 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-09：SSH 配置驱动 RemoteForward 固定端口完成真实 sshd 传输：曝光摘要确认后目标 sshd 建立 `127.0.0.1:15086` 监听，客户端读取目标 banner，Stop 后拒连。修复 native 误读固定端口成功回复（RFC 4254 仅端口 0 返回端口）的缺陷；manager 保留远端失败原因。GatewayPorts、非 loopback 远端与设备仍开放。[验证](verification.md#20261209-ssh-config-remote-forward)
+
+2026-12-09：SSH 配置转发补充服务器拒绝与目的地不可达：真实 sshd 夹具确认单条通道失败会关闭该客户端连接、不冒充转发成功，目标日志区分 `PermitOpen` 拒绝与连接失败；listener 保持存活，`failureDetail` 保留稳定错误码。非 loopback 外部可达、会话中途撤销与设备生命周期仍开放。[验证](verification.md#20261209-ssh-forward-denied-unreachable)
+
+2026-12-09：SSH 配置转发补齐重复声明合并、IPv6 loopback 与监听冲突回收：真实 sshd 夹具验证重复声明合并、`[::1]` 转发、`ExitOnForwardFailure` 否/是行为及 Stop 后拒连；首轮发现绑定失败泄漏未绑定的 `ServerSocket`，Local/Dynamic 服务已修复。非 loopback 外部可达与设备生命周期仍开放。[验证](verification.md#20261209-ssh-forward-config-duplicate-ipv6)
+
+2026-12-09：SSH ProxyJump 中间跳板 CHANGED 已有独立真实 sshd 夹具：hop 1 记录错误密钥时审阅并保存后停止，重连不再审阅并到达目标 PTY；产品代码未改，首次失败是夹具 `allowCommit` 漏配。设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-changed)。
+
 2026-12-07：按用户要求将 SSH 1008 剩余工作拆为六项子任务：复用公共认证底座，新增转发、ProxyJump、信任／Stop、配置导入安全和综合验收；父任务继续负责原验收及最终签收。[任务地图](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)／[规划](plan.md)。
 
 2026-12-07：SSH 首次信任 + 保存密码的 `VAULT_COMMIT_UNCERTAIN` 已修正：已确认密码保存且没有 host-trust 写入时，普通取消/超时保留原代码且不锁库；屏锁/服务、`VAULT_*` 与 trust receipt 仍保守不确定。新增 `direct-first-trust-save` 真实 sshd 回归；JVM 74 套／1225 项通过。APK `0d7a39d4…` 已安装并设备复测通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)

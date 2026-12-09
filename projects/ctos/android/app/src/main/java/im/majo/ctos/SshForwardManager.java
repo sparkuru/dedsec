@@ -38,6 +38,7 @@ final class SshForwardManager implements AutoCloseable {
     private volatile boolean closed;
     private volatile String failureCode;
     private volatile Throwable channelFailure;
+    private volatile Throwable remoteFailure;
 
     SshForwardManager(List<SshForwardPlan> plans, Sessions sessions,
             boolean exitOnForwardFailure, boolean allowExternal, int gatewayPorts) {
@@ -119,9 +120,9 @@ final class SshForwardManager implements AutoCloseable {
                     if (service.pumpOnce(REMOTE_PUMP_TIMEOUT_MILLIS)) continue;
                 }
             } catch (Throwable failure) {
-                ready.completeExceptionally(failure);
+                if (!closed) { failureCode = code(failure); remoteFailure = failure; }
                 if (session != null) session.close();
-                if (!closed) failureCode = code(failure);
+                ready.completeExceptionally(failure);
             }
         }, "ctos-remote-forward");
         pump.setDaemon(true);
@@ -175,10 +176,16 @@ final class SshForwardManager implements AutoCloseable {
     String failureCode() { return failureCode; }
 
     String failureDetail() {
-        Throwable detail = channelFailure;
+        Throwable detail = channelFailure != null ? channelFailure : remoteFailure;
         if (detail == null) for (SshLocalForwardService service : locals)
             if (service.lastFailure() != null) { detail = service.lastFailure(); break; }
-        return detail == null ? "" : detail.toString();
+        if (detail == null) return "";
+        // Keep the stable code visible; Throwable.toString() only shows the message.
+        if (detail instanceof VaultException) {
+            VaultException failure = (VaultException) detail;
+            return failure.code + ": " + failure.getMessage();
+        }
+        return detail.toString();
     }
 
     @Override public void close() {

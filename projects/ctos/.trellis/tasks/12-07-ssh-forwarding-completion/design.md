@@ -8,9 +8,27 @@
 - 转发连接使用现有明确选择的可复用凭据，并与公共库锁定、逐跳身份、host key 及 Stop 语义协作；不得将一次性秘密延长到监听周期。
 - 修改前记录行为基线；不满足已确认合同则失败关闭，并保留可回退到已知版本的源码与证据，不改用户已有配置或信任数据。
 
+## 2026-12-09 进展：配置驱动 RemoteForward 固定端口
+
+- 真实 sshd `config-remote-forward`：目标 config 声明固定端口 `RemoteForward 127.0.0.1:15086`，曝光摘要确认后 manager 启动服务器监听，客户端读取目标 banner；Stop 后端口拒绝连接。
+- 发现并修复 native 固定端口缺陷：RFC 4254 只在请求端口为 0 时返回分配端口；原实现无条件读取，导致固定端口成功回复被当作错误。现记录请求端口，仅端口 0 读取载荷。证据见 [验证](../../../design/verification.md#20261209-ssh-config-remote-forward)。
+- `SshForwardManager` 保留远端 pump 失败原因供 `failureDetail()`。仍开放：GatewayPorts／非 loopback 远端绑定、服务器范围展示、设备。
+
+## 2026-12-09 进展：服务器拒绝与目的地不可达
+
+- 真实 sshd `config-forward-failures`：`127.0.0.1:22227` 被目标 `PermitOpen` 拒绝，`127.0.0.1:22228` 允许但无监听；两次本地连接均被关闭且读不到 banner，目标日志分别出现 `request was denied` 与 `connect_to ... failed`。
+- manager 保持 listener 存活并记录失败；`failureDetail()` 现对 `VaultException` 输出 `code: message`，夹具断言 `SSH_FORWARD_OPEN`。证据见 [验证](../../../design/verification.md#20261209-ssh-forward-denied-unreachable)。
+- 仍开放：非 loopback 外部可达、会话中途撤销、RemoteForward 服务器策略、设备生命周期与转发失败的产品界面（当前范围无独立管理界面）。
+
+## 2026-12-09 进展：重复声明、IPv6 loopback、端口冲突
+
+- 真实 sshd `config-forward-duplicate`：相同 `LocalForward` 被合并为一条计划；`[::1]:15082` 可绑定并转发；预先占用的 `127.0.0.1:15083` 在 `exitOnForwardFailure` 否时记录 `failed` 并保留 2 个监听，是时 `start()` 抛错并关闭全部监听。Stop 后两个自建端口均拒绝连接。
+- 首轮夹具的关闭后 socket 残留检查失败，定位为 `SshLocalForwardService`／`SshDynamicForwardService` 在 `ServerSocket.bind` 失败时未关闭未绑定的 socket；两处已修复。证据见 [验证](../../../design/verification.md#20261209-ssh-forward-config-duplicate-ipv6)。
+- 仍开放：非 loopback 外部可达（夹具容器仅 loopback）、服务器拒绝／目的地不可达、RemoteForward 设备路径、Android 生命周期。
+
 ## 2026-12-09 进展
 
 - `SshDynamicForwardService` 在同一 loopback 监听器按首字节分派 SOCKS4/4a/5；SOCKS4 支持 IPv4 CONNECT、4a 域名、USERID 丢弃、BIND 拒绝（`0x5B`）与 30 秒握手超时。
 - `SshDynamicForwardService`／`SshLocalForwardService` 的 Stop 改为关闭全部活动 socket、取消全部 channel；此前单 `activeSocket`／`activeChannel` 的静态并发疑虑已修正，未完成握手可在 Stop 时立即解阻。
 - JVM 定向 10 项与真实 sshd 产品夹具（SOCKS5 后 SOCKS4 读取目标 banner）通过；证据见 [验证](../../../design/verification.md#20261209-ssh-socks4-stop)。
-- 仍开放：重复声明／IPv4/IPv6、非 loopback 的真实外部可达性、Android Service／锁屏／Doze 与真实账号。
+- 仍开放：非 loopback 的真实外部可达性、Android Service／锁屏／Doze 与真实账号；重复声明／IPv4／IPv6 已由本轮后续夹具覆盖。

@@ -68,8 +68,13 @@ final class SshLocalForwardService implements AutoCloseable {
     void start() throws IOException {
         if (stopped.get()) throw new IOException("SSH forward is closed");
         ServerSocket next = new ServerSocket();
-        next.setReuseAddress(false);
-        next.bind(new InetSocketAddress(InetAddress.getByName(forward.bindAddress), forward.bindPort), 16);
+        try {
+            next.setReuseAddress(false);
+            next.bind(new InetSocketAddress(InetAddress.getByName(forward.bindAddress), forward.bindPort), 16);
+        } catch (IOException | RuntimeException failure) {
+            closeQuietly(next);
+            throw failure;
+        }
         listener = next;
         acceptThread = new Thread(this::acceptLoop, "ctos-local-forward-accept");
         acceptThread.setDaemon(true);

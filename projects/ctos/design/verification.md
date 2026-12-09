@@ -8,10 +8,10 @@
 | --- | --- | --- |
 | AC1 无 Root APK、安装 | [设备安装](#20261209-ssh-device-install)、[设备连接](#20261209-ssh-device-acceptance) | 保留数据安装、启动、无 Root 连接自建 Docker sshd |
 | AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
-| AC3 config、Local／Dynamic／Remote 转发 | [SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 与设备 Local/Dynamic；设备 RemoteForward/外部可达未验 |
-| AC3／AC5 ProxyJump | [中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与保存重连；设备 config 导入部分，设备跳板未完成 |
+| AC3 config、Local／Dynamic／Remote 转发 | [配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收与单通道失败诊断；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
+| AC3／AC5 ProxyJump | [中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；设备 config 导入部分，设备跳板未完成 |
 | AC4 状态、取消、重试 | [设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；部分竞态仍分层 |
-| AC5 主机信任 | [首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device)、[中间 hop](#20261209-ssh-jump-middle-trust) | NEW/CHANGED、设备 CHANGED；中间 hop CHANGED 无独立夹具 |
+| AC5 主机信任 | [中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；设备 CHANGED |
 | AC6 生命周期 | [设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；Doze 未验 |
 | AC7 配置导入 | [设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 编辑器追加成功；SAF 选择器自动化受阻 |
 | AC8 配置执行边界 | [配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 原生正反例；设备层未重复 |
@@ -70,7 +70,53 @@
 - 实现：`SshPasswordConnector.prepareJumpCallback` 现在对所有 child hop（`hop > 0`，不限于目标）允许审阅后的 NEW/CHANGED 写入并设置 `stopAfterNew/Changed`；`createJumpConnection` 在任一 child hop 确认写入后抛出 `SSH_JUMP_TRUST_SAVED`，`jumpChildTrustConfirmed()` 按全部 child hop 判定，要求用户重新连接而不是在旧视图上继续。根跳（`hop 0`）保持既有的“写入后继续”行为，`jump-first-trust` 覆盖不变。
 - 真实 sshd：新增 `multi-jump-middle-trust` 三跳模式（jump 已知、other 未知、target 已知）。第一条连接审阅 hop 1（`other`）的实际 endpoint、写入 known_hosts 后停止；重连不再次审阅并执行目标 PTY。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-middletrust-20261209103528 --expect-jump-open` 退出 0：`PRODUCT_DOCKER mode=multi-jump-middle-trust outcome=multi-jump-middle-trust-saved-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni`，`FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
 - JVM 全量 `:app:testReleaseUnitTest` **74 套／1229 项**，0 失败/错误/跳过。
-- 未覆盖：中间跳板 CHANGED 目前没有独立夹具（只验证 NEW）；设备、真实账号、跳板 KBI 保存与 PARTIAL／取消仍未验证。跨跳祖先撤销与写入的原子排序仍由 [信任／Stop 子任务](../.trellis/tasks/12-07-ssh-trust-stop-ownership/prd.md) 负责。
+- 本条记录时未覆盖：中间跳板 CHANGED 独立夹具（后续已由 [CHANGED](#20261209-ssh-jump-middle-changed) 覆盖）；设备、真实账号、跳板 KBI 保存与 PARTIAL／取消仍未验证。跨跳祖先撤销与写入的原子排序仍由 [信任／Stop 子任务](../.trellis/tasks/12-07-ssh-trust-stop-ownership/prd.md) 负责。
+
+<a id="20261209-ssh-config-remote-forward"></a>
+## 2026-12-09 SSH 转发：配置驱动 RemoteForward 固定端口与 Stop
+
+- 夹具：新增 `config-remote-forward`。目标 config 声明 `RemoteForward 127.0.0.1:15086 127.0.0.1:22222`；目标 sshd 的 `AllowTcpForwarding` 从 `local` 放宽为 `all`（容器内合成服务）。测试先按实际求值计划计算曝光摘要，调用 `setForwardExposure` 显式确认本次远端暴露，再创建终端会话并交给 `SshForwardManager` 启动。
+- 行为：manager 报告 `remote/127.0.0.1/15086/listening`；从客户端侧连接 `127.0.0.1:15086` 读取到真实目标 sshd 的 `SSH-` banner，证明服务器监听→`forwarded-tcpip`→客户端固定目标 22222 的双向路径。manager Stop 后远端监听被取消，端口拒绝连接。目标 sshd 日志记录 `tcpip-forward listen 127.0.0.1 port 15086` 与 `Local forwarding listening on 127.0.0.1 port 15086`。
+- 缺陷与修复：首轮 `start()` 返回 `SSH_SESSION_STEP`。追踪确认 `shell_packet` 在 `SSH2_MSG_REQUEST_SUCCESS` 时无条件读取 4 字节分配端口；但 RFC 4254 规定只有请求端口为 0 时才返回端口，固定端口成功的回复为空载荷。既有 `remote-forward` 夹具用端口 0，未覆盖固定端口。`ssh_native_client.c` 现记录请求端口，仅在请求为 0 时读取分配端口，固定端口以空载荷成功后使用请求端口。修复后智能端口（0）路径与固定端口路径均通过。
+- 诊断：`SshForwardManager` 现保存远端 pump 的失败原因到 `remoteFailure`，`failureDetail()` 也会返回该原因；此前远端失败只剩 `failureCode`，无法定位。
+- 命令与结果：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-remotefwd-20261209212000 --expect-jump-open` 退出 0；`PRODUCT_DOCKER mode=config-remote-forward outcome=config-remote-forward-banner-stop cleanup=pass commits=0 peer=real-sshd platform=host-jni`，同轮 27 个模式全部通过，`FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。定向 JVM `SshForwardManagerTest` 4 项 + `SshLocalForwardServiceTest` 4 项 + `SshDynamicForwardServiceTest` 6 项通过。
+- 受测源码：`ssh_native_client.c` `6a664863…`、`SshForwardManager.java` `c9576944…`、`SshProductDockerTest.java` `8f92ef9b…`、`openssh-jump-fixture.sh` `b3cbddf4…`；native `libctos_ssh_files.so` `99c440e4…`，`libctos_host_compat.so` `8f6e51ef…`。
+- 未覆盖：`GatewayPorts`／非 loopback 远端绑定、服务器实际监听范围展示与拒绝、设备路径、真实账号与外部服务器。不得据此宣称远端暴露范围或设备生命周期通过。
+
+<a id="20261209-ssh-forward-denied-unreachable"></a>
+## 2026-12-09 SSH 转发：服务器拒绝、目的地不可达与失败诊断
+
+- 夹具：新增 `config-forward-failures`。目标 config 声明 `LocalForward 127.0.0.1:15084 127.0.0.1:22227`（不在目标 sshd 的 `PermitOpen` 内）与 `LocalForward 127.0.0.1:15085 127.0.0.1:22228`（目标 `PermitOpen` 允许，但容器内没有监听）。为让后者真正走到连接尝试而不是被 `PermitOpen` 提前拒绝，夹具目标 sshd 的 `PermitOpen` 增加 `127.0.0.1:22228`。
+- 行为验证：manager 正常启动两个 listener（状态均为 `listening`）；连接各自端口均被立即关闭且读不到 `SSH-` banner，说明单条转发失败不会被当作成功传输。目标 sshd 日志分别记录 `... port 22227, but the request was denied.` 和 `connect_to 127.0.0.1 port 22228: failed.`。随后 manager Stop 关闭两个 listener，端口拒绝新连接。
+- 诊断修正：`SshForwardManager.failureDetail()` 原先返回 `Throwable.toString()`，只显示 `VaultException` 的 message，丢失稳定错误码；现对 `VaultException` 返回 `code: message`。夹具据此断言 `SSH_FORWARD_OPEN: The SSH forward channel was rejected`。listener 本身在单次通道失败后保持存活，符合“失败的是该连接而不是整个 listener”的边界；当前产品没有独立转发状态界面（父任务范围不引入），失败仅由 manager 状态／detail 提供。
+- 命令与结果：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-fwdfail-20261209182000 --expect-jump-open` 退出 0；`PRODUCT_DOCKER mode=config-forward-failures outcome=config-forward-denied-unreachable-stop cleanup=pass`，同轮 26 个 `PRODUCT_DOCKER` 模式全部通过，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。定向 JVM `SshForwardManagerTest` 4 项 + `SshLocalForwardServiceTest` 4 项 + `SshDynamicForwardServiceTest` 6 项通过（0 跳过/失败/错误）。
+- 受测源码：`SshForwardManager.java` `e17c6f5b…`、`SshProductDockerTest.java` `8db7cd2e…`、`openssh-jump-fixture.sh` `f02f952f…`；native 库仍为 `8329b35d…`／`8f6e51ef…`。
+- 未覆盖：非 loopback 真实外部可达、服务器在会话中途撤销转发、RemoteForward 服务器策略、设备生命周期，以及转发失败的产品告警／界面（当前范围无独立转发管理界面）。
+
+<a id="20261209-ssh-forward-config-duplicate-ipv6"></a>
+## 2026-12-09 SSH 转发：重复声明、IPv4／IPv6 loopback、监听冲突与 ExitOnForwardFailure
+
+- 夹具：新增 `config-forward-duplicate`。目标 config 在同一 `Host` 下声明相同的 `LocalForward 127.0.0.1:15080` 两次、一个 `LocalForward [::1]:15082`，以及一个预先被测试进程占用的 `127.0.0.1:15083`。OpenSSH 求值器会合并完全相同的重复声明，因此计划为 3 条（合并后的 IPv4、IPv6 loopback、冲突端口），而不是 4 条。
+- 缺陷与修复：首次运行时 `PRODUCT_DOCKER` 已走完冲突分支，但夹具的“关闭后无残留 socket”检查失败。定位为 `SshLocalForwardService.start()` 与 `SshDynamicForwardService.start()` 在 `ServerSocket.bind` 失败时只抛异常、不关闭刚创建但未绑定的 socket，导致监听冲突泄漏文件描述符。两处现在都在绑定失败时关闭该 socket 后再抛出；这是本轮唯一的产品代码改动。
+- 行为验证：
+  - `exitOnForwardFailure` 否：3 条计划中 2 条 `listening`、1 条 `failed`（`SSH_FORWARD_FAILED`）；经 `127.0.0.1:15080` 和 `[::1]:15082` 都能读到真实 sshd 的 `SSH-` banner，说明合并声明与 IPv6 loopback 都实际工作。
+  - 停止 manager 后两个监听端口均拒绝新连接；再以 `exitOnForwardFailure` 是启动同一计划，`start()` 抛出并关闭此前已建立的监听，两个端口同样拒绝连接。
+- 命令与结果：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-fwddup-20261209170000 --expect-jump-open` 退出 0；`PRODUCT_DOCKER mode=config-forward-duplicate outcome=config-forward-duplicate-ipv6-stop cleanup=pass commits=0 peer=real-sshd platform=host-jni`，同轮 `config-forward`、`multi-jump-middle-changed` 等 24 个 `PRODUCT_DOCKER` 模式均通过，`FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。目标 sshd 日志记录到至少两次 `direct-tcpip` 连接 `127.0.0.1:22222`。
+- 受测源码：`SshLocalForwardService.java` `4b6638e0…`、`SshDynamicForwardService.java` `ed578121…`、`SshProductDockerTest.java` `5c82743a…`、`openssh-jump-fixture.sh` `19f4d8ac…`；release Java 类由 `./hako bash -lc 'cd android && ./gradlew :app:compileReleaseJavaWithJavac'` 重新编译（BUILD SUCCESSFUL）。定向 JVM `SshLocalForwardServiceTest` 4 项 + `SshDynamicForwardServiceTest` 6 项通过（0 跳过/失败/错误）。native `libctos_ssh_files.so` `8329b35d…`、`libctos_host_compat.so` `8f6e51ef…` 未改。
+- 未覆盖：非 loopback／通配监听的真实外部可达性（夹具容器 `--network none` 只有 loopback，不能证明外部主机可达）、服务器拒绝转发、目的地不可达、RemoteForward 的设备路径，以及 Android 后台／锁屏／Doze。不得把本记录当作完整外部暴露或设备生命周期通过。
+
+<a id="20261209-ssh-jump-middle-changed"></a>
+## 2026-12-09 SSH ProxyJump：中间跳板 CHANGED 审阅、保存与重连
+
+- 范围：沿用 [中间 hop NEW](#20261209-ssh-jump-middle-trust) 的实现，`prepareJumpCallback` 对所有 child hop 设置 `stopAfterChanged`，`SshManagedKnownHostsProvider.writeChanged` 只在原生签名 KEX 完成后写入。本轮不修改产品代码，只补独立真实夹具证明 CHANGED 也走“审阅→保存→停止→重连”。
+- 真实 sshd：新增 `multi-jump-middle-changed` 三跳模式（jump 已知、other 已记录为错误密钥、target 已知；`other` 使用 `StrictHostKeyChecking ask`）。第一条连接收到 hop 1 CHANGED 审阅（断言 `hop=1`、`changed=true`、endpoint 为 `other` 的 `127.0.0.1:22223`），批准并写入 known_hosts 后返回 `SSH_JUMP_TRUST_SAVED`；重连不再审阅并执行目标 PTY。夹具同时检查 jump／other／target 的密码接受、`other` 的 `direct-tcpip` 和目标 `Starting session: shell on`。
+- 调试过程：首次运行返回 `SSH_SESSION_CANCELLED`。用只读 overlay 对 `SshPasswordConnector`／`SshNativeCallbackAdapter` 加临时打印后确认，失败点是夹具自己的 `Store.commit` 抛出 `AssertionError: unexpected vault commit`：`multi-jump-middle-changed` 未加入测试夹具的 `allowCommit` 列表，`writeChanged` 在真正写库前被夹具拒绝。修复仅为夹具加上该模式；产品代码、native 库和主机信任实现均未改动。
+- 命令与结果：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-middletrust-changed-20261209151200 --expect-jump-open` 退出 0：
+  - `PRODUCT_DOCKER mode=multi-jump-middle-trust outcome=multi-jump-middle-trust-saved-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni`；
+  - `PRODUCT_DOCKER mode=multi-jump-middle-changed outcome=multi-jump-middle-changed-saved-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni`；
+  - `FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+  - native `libctos_ssh_files.so` SHA-256 `8329b35d03a71cb6ec74a8c496be2db6075eaa86fd97cd111139e7db905ccc5e`，`libctos_host_compat.so` `8f6e51ef5d4a5d7642391b5be4c5547557cb9ca7ceb08e7bf6a9be6e36435ffb`；受测夹具源 `SshProductDockerTest.java` `80df8748…`，`openssh-jump-fixture.sh` `91c8dc6c…`。
+- 未覆盖：Android 设备、真实账号／服务器；跨跳祖先撤销与写入的原子排序仍由 [信任／Stop 子任务](../.trellis/tasks/12-07-ssh-trust-stop-ownership/prd.md) 负责；KBI 多轮／PARTIAL 夹具仍未补。不得据此称完整逐跳信任已验收。
 
 <a id="20261209-ssh-jump-passphrase-save"></a>
 ## 2026-12-09 SSH ProxyJump：逐跳私钥口令保存
