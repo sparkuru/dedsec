@@ -1479,3 +1479,38 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 如需进一步把专题文件物理合并，可按目录范围更新引用后单独执行。
+
+
+## Session 93: 物理合并 stop/config SSH 专题 spec
+<!-- trellis-session: v=2 fp=aa949022aad67900 -->
+
+**Date**: 2026-12-09
+**Task**: 物理合并 stop/config SSH 专题 spec
+**Branch**: `antitrust`
+
+### Summary
+
+将 10 个停止/所有权与 5 个配置/审计专题 spec 合并为两份，路径感知更新引用。
+
+### Main Changes
+
+- 合并为 ssh-stop-ownership.md 与 ssh-config-import.md；删除 15 个旧文件。
+- 按解析路径重写 md 链接与 jsonl 清单，保留 design/ 同名文档的交叉引用不动。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0a5f84c` | docs(ctos): physically merge the fragmented SSH stop and config specs |
+
+### Testing
+
+- [OK] jsonl 全部可解析；合并文档链接、java-shared-view-owner 锚点与改动文件链接检查通过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 如需继续合并 ProxyJump 或凭据组，按同方法先核对锚点引用。
