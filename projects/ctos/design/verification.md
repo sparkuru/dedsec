@@ -9,9 +9,12 @@
   - 远端 `echo CTOS_DEVICE_OK` 输出 `CTOS_DEVICE_OK`；`cat /tmp/utf8.txt` 正确显示中文 `中文终端 OK`（UTF-8）。
   - “关闭会话”后应用回到终端选择页，容器记录 `Connection closed` / `Close session`。
   - Home 后台再回到应用，同一会话仍显示终端，容器未出现新的连接或关闭（未自动重连）。
+  - 开启“不保留活动”（`always_finish_activities=1`）后 Home/重开，Activity 重建但同一 SSH 会话仍显示终端，容器未新增连接；随后恢复设置。
+  - 通知栏展开 ctOS “SSH 会话”通知并点“停止”，应用回到终端选择页，容器记录 `Connection closed` / `Close session`。
   - 熄屏/锁屏后容器记录 `Connection closed` / `Close session`；应用显示“已因锁屏断开 / 重新连接需要解锁秘密库”与“重新连接”入口，不自动重连、不重放命令。
-- 证据：`/tmp/ctos-device-20261209/`（安装前后、APK、主机指纹、终端输出、UTF-8、Stop 与锁屏截图/XML、容器日志）。合成 sshd 容器已删除。
-- 未覆盖：DynamicForward/SOCKS4、ProxyJump 与中间跳板信任需要配置导入（会替换当前受管 config，本轮未执行）；通知 Stop、Activity 重建、Doze、混合库备份恢复与完整 AC1–AC10 仍待专项。设备上保留了一条合成 `192.168.9.5:22225` 主机信任记录（库当时已锁，未在锁库状态下修改）。
+- 主机密钥变化：重建测试容器后指纹变化，对话框显示实际新旧指纹，点“信任新指纹并继续”后连接成功，容器记录新的 `Accepted password`。这验证了单步 CHANGED 审阅路径，但也意味着设备端合成了 `192.168.9.5:22225` 的信任记录。
+- 证据：`/tmp/ctos-device-20261209/`（安装前后、APK、主机指纹、终端输出、UTF-8、Stop/通知 Stop/锁屏/重建截图与 XML、容器日志）。合成 sshd 容器已删除。
+- 未覆盖：DynamicForward/SOCKS4、ProxyJump 与中间跳板信任需要配置导入（会替换当前受管 config，本轮未执行）；Doze、混合库备份恢复与完整 AC1–AC10 仍待专项。设备上保留了一条合成 `192.168.9.5:22225` 主机信任记录（库当时已锁，未在锁库状态下修改）。
 
 <a id="20261209-ssh-device-install"></a>
 ## 2026-12-09 SSH：当前源码 APK 保留数据安装与验收阻塞

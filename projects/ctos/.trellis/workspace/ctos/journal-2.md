@@ -1377,3 +1377,37 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 配置导入依赖的 DynamicForward/ProxyJump 设备场景、通知 Stop、Activity 重建、Doze、混合库恢复与完整 AC1–AC10。
+
+
+## Session 90: SSH 设备端：通知 Stop、Activity 重建与 CHANGED 指纹
+<!-- trellis-session: v=2 fp=4a5c1d02c02c44c7 -->
+
+**Date**: 2026-12-09
+**Task**: SSH 设备端：通知 Stop、Activity 重建与 CHANGED 指纹
+**Branch**: `antitrust`
+
+### Summary
+
+补设备端通知 Stop、Activity 重建保持会话与 CHANGED 指纹单步更新；清理合成 sshd 并锁屏。
+
+### Main Changes
+
+- 通知栏展开 ctOS SSH 会话并点停止，服务器记录关闭，应用回选择页。
+- always_finish_activities=1 下 Home/重开，Activity 重建但同一 SSH 会话保持；随后恢复设置。
+- 重建容器导致指纹变化，对话框显示新旧指纹，信任新指纹并继续后连接成功。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 容器日志与截图证据更新至 design/verification.md#20261209-ssh-device-acceptance；合成 sshd 已删除，设备已锁屏。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 配置导入依赖的 DynamicForward/ProxyJump 设备场景、Doze、混合库恢复与完整 AC1–AC10。

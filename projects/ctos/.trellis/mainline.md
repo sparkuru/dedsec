@@ -2,9 +2,9 @@
 
 ## 2026-12-09 SSH 设备端验收（自建 Docker OpenSSH）
 
-AIO-3568J/API30 上手动密码连接自建 Docker sshd（合成账号）：主机指纹一致并保存；终端命令与中文 UTF-8 正常；Stop 关闭；Home 后台保持同一会话；熄屏/锁屏断开会话并显示“重新连接”，不自动重连。合成 sshd 已删除。[验证](../design/verification.md#20261209-ssh-device-acceptance)。
+AIO-3568J/API30 上手动密码连接自建 Docker sshd（合成账号）：主机指纹一致并保存；终端命令与中文 UTF-8 正常；Stop、通知“停止”、熄屏/锁屏均结束会话，Home 后台与 Activity 重建保持同一会话；CHANGED 指纹单步更新并连接。合成 sshd 已删除。[验证](../design/verification.md#20261209-ssh-device-acceptance)。
 
-仍开放：配置导入依赖的 DynamicForward/ProxyJump 设备场景、通知 Stop、Activity 重建、Doze、混合库备份恢复、真实账号（按用户指示改用自建服务）与完整父 AC1–AC10。
+仍开放：配置导入依赖的 DynamicForward/ProxyJump 设备场景、Doze、混合库备份恢复、真实账号（按用户指示改用自建服务）与完整父 AC1–AC10。
 
 ## 2026-12-09 SSH ProxyJump：逐跳 KBI 取消
 

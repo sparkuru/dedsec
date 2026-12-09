@@ -3,8 +3,8 @@
 ## 2026-12-09 SSH：设备端连接、UTF-8、Stop、后台保持与锁屏断开
 
 - 用自建 Docker OpenSSH（合成账号，无真实账号/服务器）在 AIO-3568J/API30 上完成手动密码 SSH：主机指纹与容器一致并保存，终端执行命令、显示中文 UTF-8。
-- Stop 关闭会话；Home 后台恢复保持同一会话；熄屏/锁屏结束后应用显示“已因锁屏断开/重新连接”，容器记录关闭，不自动重连。[验证](verification.md#20261209-ssh-device-acceptance)。
-- 未覆盖：配置导入依赖的 DynamicForward/ProxyJump 设备场景、通知 Stop、Activity 重建、Doze、混合库恢复与完整 AC1–AC10。
+- Stop 关闭会话；Home 后台与 Activity 重建保持同一会话；通知“停止”关闭会话；熄屏/锁屏结束后应用显示“已因锁屏断开/重新连接”，容器记录关闭，不自动重连。重建容器后的指纹变化通过“信任新指纹并继续”单步更新并连接。[验证](verification.md#20261209-ssh-device-acceptance)。
+- 未覆盖：配置导入依赖的 DynamicForward/ProxyJump 设备场景、Doze、混合库恢复与完整 AC1–AC10。
 
 ## 2026-12-09 SSH：当前 APK 保留数据安装（设备 SSH 验收待解锁）
 
