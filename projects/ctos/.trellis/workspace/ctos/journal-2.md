@@ -1445,3 +1445,37 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 设备 DynamicForward/ProxyJump、Doze、混合库恢复与完整 AC1–AC10；必要时改进文件选择器自动化。
+
+
+## Session 92: 合并精简 SSH spec 与验证入口
+<!-- trellis-session: v=2 fp=5526880afed72c69 -->
+
+**Date**: 2026-12-09
+**Task**: 合并精简 SSH spec 与验证入口
+**Branch**: `antitrust`
+
+### Summary
+
+新增 SSH 统一入口与共享不变量，重排 spec 索引，并在验证记录顶部加当前证据索引与去重预算。
+
+### Main Changes
+
+- 新增 .trellis/spec/backend/ssh-guide.md：合同归属、共享不变量、验证预算、修改规则。
+- backend/index.md 按主题分组（原生/配置/凭据/信任/停止/转发跳板/生命周期），覆盖全部原有文件。
+- ssh-development-workflow.md 的测试预算改为引用指南；design/verification.md 顶部加当前证据索引；design/README.md 加入口。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 链接与锚点检查通过；未删除专题合同文件，避免破坏现有引用。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 如需进一步把专题文件物理合并，可按目录范围更新引用后单独执行。

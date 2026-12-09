@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 91
+- **Total Sessions**: 92
 - **Last Active**: 2026-12-09
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1447 | Active |
+| `journal-2.md` | ~1481 | Active |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 92 | 2026-12-09 | 合并精简 SSH spec 与验证入口 | - | `antitrust` |
 | 91 | 2026-12-09 | SSH 设备配置导入与自建跳板（部分） | - | `antitrust` |
 | 90 | 2026-12-09 | SSH 设备端：通知 Stop、Activity 重建与 CHANGED 指纹 | - | `antitrust` |
 | 89 | 2026-12-09 | SSH 设备端连接、UTF-8、Stop、后台与锁屏 | - | `antitrust` |

@@ -1,5 +1,26 @@
 # Verification
 
+## 当前证据索引（先看这里）
+
+本表是当前状态与最新证据的入口；下面的按时间记录是详细历史。新增证据时先在表内更新一行并写一条详细记录，不要把同一“未验证”边界复制到 PRD、design 和本文件多处。
+
+| 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
+| --- | --- | --- |
+| AC1 无 Root APK、安装 | [设备安装](#20261209-ssh-device-install)、[设备连接](#20261209-ssh-device-acceptance) | 保留数据安装、启动、无 Root 连接自建 Docker sshd |
+| AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
+| AC3 config、Local／Dynamic／Remote 转发 | [SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 与设备 Local/Dynamic；设备 RemoteForward/外部可达未验 |
+| AC3／AC5 ProxyJump | [中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与保存重连；设备 config 导入部分，设备跳板未完成 |
+| AC4 状态、取消、重试 | [设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；部分竞态仍分层 |
+| AC5 主机信任 | [首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device)、[中间 hop](#20261209-ssh-jump-middle-trust) | NEW/CHANGED、设备 CHANGED；中间 hop CHANGED 无独立夹具 |
+| AC6 生命周期 | [设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；Doze 未验 |
+| AC7 配置导入 | [设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 编辑器追加成功；SAF 选择器自动化受阻 |
+| AC8 配置执行边界 | [配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 原生正反例；设备层未重复 |
+| AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
+| AC10 公共库／认证 | [Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
+| KBI／MFA | [跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 取消已验；跳板 PARTIAL／多轮无夹具 |
+
+以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
 <a id="20261209-ssh-device-config-import"></a>
 ## 2026-12-09 SSH：设备配置导入与自建跳板连接（部分）
 
