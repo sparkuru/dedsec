@@ -32,6 +32,7 @@
 
 ## 参考
 
+- [无线 ADB 程序化开启与端口获取：桌面调研](research/wireless-adb-20261207.md)：截至 2026-12-07 的资料调研，未在目标设备实测。
 - [RFC 5116](https://www.rfc-editor.org/rfc/rfc5116.html)：认证加密的接口不替代防重放与访问控制。
 - [RFC 8085](https://www.rfc-editor.org/rfc/rfc8085.html)：UDP 的可靠性、重复和报文大小相关注意事项。
 - [Android 前台服务后台启动限制](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)：后台接收能力须结合实际平台限制设计及验证。
