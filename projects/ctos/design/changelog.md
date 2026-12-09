@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-09 SSH 信任／Stop：写入准入与中间 hop 取消
+
+- 信任写入现在在存储暂存完成、原子切换之前用逐回执共享 STOP 准入：`TrustCommitObserver.admitTrustWrite()` 被组合进 provider 交给 `AppSecrets.updateTrust` 的 `EffectGuard`，`beforeCommit()` 拒绝已发布 Stop 的未持久化写入。STOP 先赢返回 `SSH_CANCELLED`，回执保持 UNWRITTEN、不锁库、不产生不确定结果；写入先赢仍由 `confirmTrust` 收敛。该判定是非阻塞快照，不排空原生失效。[验证](verification.md#20261209-ssh-trust-write-stop-admission)。
+- JVM：`SshTrustReceiptsTest` 增加提交入口屏障与祖先 Stop 两项，先移除准入再运行均失败；恢复后全量 74 套／1231 项通过。
+- 真实 sshd：新增 `multi-jump-middle-cancel` 三跳模式，在 hop 1 的 NEW 审阅处 Stop，断言 `SSH_CANCELLED`、0 次提交、目标未连接；同轮 28 个产品模式通过。Android 生命周期、真实屏锁／服务器与已建立两跳后的完整逆序清理仍开放。
+
 ## 2026-12-09 SSH 转发：配置驱动 RemoteForward 固定端口
 
 - 真实 sshd `config-remote-forward`：曝光摘要确认后，目标 sshd 监听固定端口 `15086`，客户端读取目标 banner；Stop 后远端监听取消并拒连。

@@ -34,7 +34,7 @@ OpenCode 的两项新 JVM 场景对真实 `Cancellation` 对象验证：另一�
 
 仍需分别实现并审核：target-hop 写入与祖先撤销的原子排序；私钥口令／KBI 等逐跳凭据的保存／忘记；KBI PARTIAL／取消；循环／超限及失败逆序清理的产品覆盖；Android／真实服务器验证。产品多跳列表、逐跳凭据 UI、临时密码保存和 target-hop NEW/CHANGED 保存后重连已接入，本地 JVM、Flutter 与真实 sshd fixture 通过，但不含设备与真实账号。验证时使用不同的合成 endpoint／账号，分别覆盖拒绝、STOP、来源版本变化、部分失败与新请求，不将测试票据或 native 合成 child 当成产品授权。
 
-实际信任写入与共享 STOP、mutation／operation 的共同顺序尚未统一；仅有信任回执确认顺序不能推定写入受保护。已有单跳对目标认证回复前的全上游输出保守排空可能受无关输出背压影响，尚未动态复现，应以可控背压场景验证而非直接将其写成已发生缺陷。
+实际信任写入现在除回执确认外还增加了一次共享 STOP 准入：provider 在存储暂存完成、原子切换前用逐回执的 `Cancellation.admitTerminalIo()` 判定，STOP 先赢即拒绝写入并返回 `SSH_CANCELLED`，不产生不确定写入；写入先赢时仍由确认规则收敛为不确定。该准入是非阻塞快照，不排空原生失效，也不覆盖 mutation／operation 或其他逐资源回执；Java 屏障与真实 sshd 中间 hop Stop 结果见 [信任／Stop 任务](../.trellis/tasks/12-07-ssh-trust-stop-ownership/design.md)。已有单跳对目标认证回复前的全上游输出保守排空可能受无关输出背压影响，尚未动态复现，应以可控背压场景验证而非直接将其写成已发生缺陷。
 
 ## 当前边界
 

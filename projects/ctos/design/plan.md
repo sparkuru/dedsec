@@ -1,5 +1,7 @@
 # ctOS 产品与实施规划
 
+2026-12-09：SSH 信任／Stop 写入准入：信任回执确认原本已与共享 STOP 原子排序，但写入本身在提交前只检查角色存活，Stop 发布后角色尚未释放的窗口内仍可能启动写入并收敛为不确定。现由逐回执 `TrustCommitObserver.admitTrustWrite()` 在存储暂存完成、原子切换前判定；STOP 先赢则拒绝写入（`SSH_CANCELLED`，无提交、无不确定）。JVM 新增提交屏障与祖先 Stop 两项测试（全量 74 套／1231 项），真实 sshd 新增 `multi-jump-middle-cancel` 三跳中间 hop 审阅处 Stop（28 模式通过）。Android 生命周期、真实屏锁／服务器与已建立两跳后的逆序清理仍开放。[验证](verification.md#20261209-ssh-trust-write-stop-admission)
+
 2026-12-09：SSH 设备配置导入与自建跳板（部分）：用户授权替换受管 config；因设备 DocumentsUI 不响应注入点击，改用应用“编辑配置”追加 `jump`/`target`/`fwd` 并保存成功，主机选择器可见。自建 Docker OpenSSH 重建并保持运行，`jump` 手动连接在设备打开终端；DynamicForward SOCKS4 与 ProxyJump 目标连接未完成（文件选择器、认证提示过期、容器到期）。合成容器/临时密码已删除，设备已锁屏；受管 config 保留测试 Host，原 config 备份在证据目录。[验证](verification.md#20261209-ssh-device-config-import)
 
 2026-12-09：SSH 设备端验收（自建 Docker OpenSSH，合成账号）：AIO-3568J/API30 上手动密码连接成功，主机指纹一致并保存；终端执行命令、中文 UTF-8 输出正常；Stop、通知“停止”、熄屏/锁屏均结束会话，Home 后台与 Activity 重建保持同一会话；重建容器后的 CHANGED 指纹通过“信任新指纹并继续”更新并连接。未覆盖配置导入依赖的 DynamicForward/ProxyJump、Doze、混合库恢复与完整 AC1–AC10。[验证](verification.md#20261209-ssh-device-acceptance)

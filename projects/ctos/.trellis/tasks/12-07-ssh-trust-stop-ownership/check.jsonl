@@ -8,3 +8,4 @@
 {"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "session 取消及清理回执。"}
 {"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "共享视图取消与所有权。"}
 {"file": "design/ssh-factory-close-recovery.md", "reason": "工厂关闭恢复研究及未确认边界。"}
+{"file": ".trellis/tasks/12-07-ssh-trust-stop-ownership/research/trust-stop-write-ordering-20261209.md", "reason": "复核写入准入与多跳共享取消顺序"}
