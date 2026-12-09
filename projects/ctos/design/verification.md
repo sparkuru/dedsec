@@ -1,5 +1,18 @@
 # Verification
 
+<a id="20261209-ssh-device-acceptance"></a>
+## 2026-12-09 SSH：设备端连接、UTF-8、Stop、后台保持与锁屏断开
+
+- 目标 `192.168.9.14:5555`（AIO-3568J / Android 11 / API 30 / arm64），APK `2a088718…`；用户提供开发板快捷解锁凭据后，秘密库设备快捷解锁成功。
+- 设备侧用自建 Docker OpenSSH（`192.168.9.5:22225`，仅容器内合成账号 `ctosdev`，不涉及真实账号/服务器）完成：
+  - 手动 SSH 密码连接；主机密钥对话框显示 `192.168.9.5:22225`、`ssh-ed25519`、`SHA256:Qote+vRDzZVYVmQ8JzkUkdcjKGzfanzH46tUY0HFJHs`，与容器 `ssh-keygen -lf` 完全一致；信任并保存后进入终端。
+  - 远端 `echo CTOS_DEVICE_OK` 输出 `CTOS_DEVICE_OK`；`cat /tmp/utf8.txt` 正确显示中文 `中文终端 OK`（UTF-8）。
+  - “关闭会话”后应用回到终端选择页，容器记录 `Connection closed` / `Close session`。
+  - Home 后台再回到应用，同一会话仍显示终端，容器未出现新的连接或关闭（未自动重连）。
+  - 熄屏/锁屏后容器记录 `Connection closed` / `Close session`；应用显示“已因锁屏断开 / 重新连接需要解锁秘密库”与“重新连接”入口，不自动重连、不重放命令。
+- 证据：`/tmp/ctos-device-20261209/`（安装前后、APK、主机指纹、终端输出、UTF-8、Stop 与锁屏截图/XML、容器日志）。合成 sshd 容器已删除。
+- 未覆盖：DynamicForward/SOCKS4、ProxyJump 与中间跳板信任需要配置导入（会替换当前受管 config，本轮未执行）；通知 Stop、Activity 重建、Doze、混合库备份恢复与完整 AC1–AC10 仍待专项。设备上保留了一条合成 `192.168.9.5:22225` 主机信任记录（库当时已锁，未在锁库状态下修改）。
+
 <a id="20261209-ssh-device-install"></a>
 ## 2026-12-09 SSH：当前源码 APK 保留数据安装与验收阻塞
 

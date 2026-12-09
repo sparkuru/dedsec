@@ -26,6 +26,16 @@ not fall back to another online target. Every subsequent command uses
 address. Current task authorization remains required for installation or
 state changes; recording this address alone does not establish a device pass.
 
+### Development board unlock credential (test only)
+
+2026-12-09: the user supplied `0000` as the isolated AIO-3568J development
+board's unlock credential for ctOS vault or device quick-unlock during
+authorized device tests. Treat it as a synthetic test-board value only: never
+reuse it for a real account, device, or server, and do not present it as a
+product default. Recording it is not authorization for installation, vault
+operations, or other device state changes; each still requires the current task
+scope.
+
 ### Task-owned ADB cleanup
 
 Use an initially unused task-owned server port and explicit `adb -P "$TASK_ADB_PORT"

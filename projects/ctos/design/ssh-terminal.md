@@ -1,5 +1,9 @@
 # SSH 终端规划入口
 
+## 2026-12-09 设备端连接、UTF-8、Stop、后台保持与锁屏断开
+
+用自建 Docker OpenSSH（合成账号，不涉及真实账号/服务器）在 AIO-3568J/API30 上完成手动密码 SSH：主机指纹与容器一致并保存，终端执行命令、显示中文 UTF-8；Stop 关闭会话，Home 后台保持同一会话，熄屏/锁屏断开会话并显示“重新连接”，不自动重连。未覆盖配置导入依赖的 DynamicForward/ProxyJump、通知 Stop、Activity 重建、Doze、混合库恢复与完整 AC1–AC10。[验证](verification.md#20261209-ssh-device-acceptance)
+
 ## 2026-12-09 ProxyJump 逐跳 KBI 取消
 
 跳板 KBI 回答只用于当次挑战、不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。真实 sshd `jump-kbi-cancel` 在第一个键盘挑战取消后返回 `SSH_CANCELLED`，目标服务器未被连接；`jump-kbi` 正常路径保持通过。标准 PAM 夹具只产生单轮挑战，多轮与 PARTIAL 仍无独立夹具。[验证](verification.md#20261209-ssh-jump-kbi-cancel)

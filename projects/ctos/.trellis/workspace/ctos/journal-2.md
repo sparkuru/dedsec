@@ -1343,3 +1343,37 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 请用户解锁秘密库或提供当次可用解锁方式后继续设备 SSH 验收。
+
+
+## Session 89: SSH 设备端连接、UTF-8、Stop、后台与锁屏
+<!-- trellis-session: v=2 fp=eaaa2a4c7fe7ea3e -->
+
+**Date**: 2026-12-09
+**Task**: SSH 设备端连接、UTF-8、Stop、后台与锁屏
+**Branch**: `antitrust`
+
+### Summary
+
+用自建 Docker sshd 在开发板完成 SSH 连接、UTF-8、Stop、后台保持与锁屏断开验收；开发板解锁凭据写入 spec。
+
+### Main Changes
+
+- validation spec 记录开发板测试快捷解锁凭据（仅隔离测试板，禁止复用）。
+- 设备手动密码连接自建 Docker OpenSSH（合成账号），主机指纹一致并保存。
+- 终端执行命令与中文 UTF-8 输出正常；Stop、Home 后台保持、熄屏/锁屏断开会话均已观察。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 容器日志 Accepted/Starting session/Close session/Connection closed 与截图证据在 /tmp/ctos-device-20261209/。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 配置导入依赖的 DynamicForward/ProxyJump 设备场景、通知 Stop、Activity 重建、Doze、混合库恢复与完整 AC1–AC10。

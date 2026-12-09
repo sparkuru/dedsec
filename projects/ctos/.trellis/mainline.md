@@ -1,5 +1,11 @@
 # ctOS Mainline
 
+## 2026-12-09 SSH 设备端验收（自建 Docker OpenSSH）
+
+AIO-3568J/API30 上手动密码连接自建 Docker sshd（合成账号）：主机指纹一致并保存；终端命令与中文 UTF-8 正常；Stop 关闭；Home 后台保持同一会话；熄屏/锁屏断开会话并显示“重新连接”，不自动重连。合成 sshd 已删除。[验证](../design/verification.md#20261209-ssh-device-acceptance)。
+
+仍开放：配置导入依赖的 DynamicForward/ProxyJump 设备场景、通知 Stop、Activity 重建、Doze、混合库备份恢复、真实账号（按用户指示改用自建服务）与完整父 AC1–AC10。
+
 ## 2026-12-09 SSH ProxyJump：逐跳 KBI 取消
 
 跳板 KBI 回答按设计不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。真实 sshd `jump-kbi-cancel` 已验证第一个键盘挑战取消后返回 `SSH_CANCELLED` 且目标未被连接；`jump-kbi` 正常路径保持通过。[验证](../design/verification.md#20261209-ssh-jump-kbi-cancel)。
