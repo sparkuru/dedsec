@@ -1550,3 +1550,38 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 可按需压缩 design 时间线或继续设备 DynamicForward/ProxyJump 验收。
+
+
+## Session 95: SSH 信任写入 Stop 准入与三跳中间 hop 取消
+<!-- trellis-session: v=2 fp=0384c5a2378e0818 -->
+
+**Date**: 2026-12-09
+**Task**: SSH 信任写入 Stop 准入与三跳中间 hop 取消
+**Branch**: `antitrust`
+
+### Summary
+
+信任写入在存储原子切换前与共享 STOP 排序；补真实 vault 屏障、祖先 Stop 与真实 sshd 三跳中间 hop 取消证据。
+
+### Main Changes
+
+- TrustCommitObserver 增加 admitTrustWrite，provider 的 EffectGuard 在 beforeCommit 调用；TrustCommitState 用共享 Cancellation.admitTerminalIo，STOP 先赢拒绝写入且无提交/无不确定。SshTrustReceiptsTest 新增提交屏障与祖先 Stop 两项。真实 sshd 新增 multi-jump-middle-cancel。更新 spec、design、父 PRD 与 12-07 任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f6e083f` | feat(ctos): order SSH trust writes against the shared stop |
+| `c03d326` | docs(ctos): record trust-write stop ordering and evidence |
+
+### Testing
+
+- [OK] JVM :app:testReleaseUnitTest 74 套／1231 项通过（先移除准入时两项失败）；host-product-jump-test EXIT=0，28 个 PRODUCT_DOCKER 模式通过，FIXTURE checks=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Android 生命周期/真实屏锁与服务器、已建立两跳后的完整逆序清理、mutation/其他逐资源回执仍开放；任务保持 in_progress。
