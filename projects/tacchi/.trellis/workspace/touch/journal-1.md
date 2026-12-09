@@ -72,3 +72,37 @@ Authorized work and both initialization archives completed; child 0400e02, paren
 ### Next Steps
 
 - Guided P0 planning awaits user selection and device/target details. UUPM exact notice provenance remains recorded.
+
+
+## Session 3: Resume P0 on authorized AIO_3568J
+<!-- trellis-session: v=2 fp=99cad6438d8661d1 -->
+
+**Date**: 2026-10-26
+**Task**: Resume P0 on authorized AIO_3568J
+**Branch**: `antitrust`
+
+### Summary
+
+Partial P0 device acceptance: native UI and selected Binder/caller rejection passed; Vector, authorized host IPC, hardware and TalkBack remain open.
+
+### Main Changes
+
+- Corrected protocol-valid manager rejection test; kept malformed request coverage and documented evidence boundaries.
+- Installed matching debug/fixture/test APKs with user authorization; final manager replaced with optimized release. Restored display, font and night settings.
+
+### Git Commits
+
+(No new commits - implementation test correction and partial device validation)
+
+### Testing
+
+- [OK] Offline strict full build passed151 tasks;29 existing passing JVM results reused as up-to-date. Focused debug/test/lint build passed73 tasks.
+- [OK] AIO_3568J:3 instrumentation tests passed; UI-only portrait and landscape font1.5/dark runs each passed1 test. Release launch/refresh and shell-UID Binder denials passed.
+
+### Status
+
+**P0 in progress — partial device acceptance recorded; not archived.**
+
+### Next Steps
+
+- P0 remains in_progress: validate Vector loading/scope, authorized fixture IPC, hostile identities, hardware per-operation authentication/cancellation and TalkBack on a suitable configured device.

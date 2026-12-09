@@ -48,3 +48,19 @@ Both use the existing local development certificate SHA-256 `80e7d879cd2f911f44e
 ## Remaining acceptance
 
 `human-required`: actual native UI/Vector scope behavior, host injection, Binder identity rejection and hardware biometric/lifecycle checks remain in `device-validation.md`. The P0 task stays in progress. On2026-10-26, after receiving these limitations and the final artifact results, the user requested a work snapshot commit (“提交一版”). This authorizes the current implementation commit while retaining incomplete device acceptance. No archive or later payment phase is authorized.
+
+## Subsequent continuation, 2026-10-26
+
+The implementation is now tracked by imported snapshot `8ec6606`; no duplicate work snapshot is needed. Restored the existing task and validated both12-entry contexts. Re-ran the full native build with `HAKO_NETWORK=none` and Gradle `--offline --dependency-verification=strict`:151 tasks successful,13 executed/138 up-to-date;29 existing JVM results remain passing, with the unit-test task up-to-date. Log: `/tmp/tacchi-p0-resume-build.log`. Main release and fixture SHA-256 remain exactly as above.
+
+Independent review found the original claimed-package test could also fail because its extra field is malformed. Added a valid manager-originated `loaded` request that must be denied without ticket, preserving malformed coverage separately. Focused offline `:app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` build passed:73 tasks,23 executed/50 up-to-date; `/tmp/tacchi-p0-device-build.log`. Independent diff review found no remaining issue.
+
+Both continuation build logs were absent from `/tmp` when checked on 2026-12-09; the recorded results cannot be rechecked against those original logs.
+
+Snapshot verification on 2026-12-09: `HAKO_NETWORK=none ./hako bash -c 'cd android && ./gradlew :app:assembleDebugAndroidTest :app:lintDebug --offline --dependency-verification=strict --console=plain --no-daemon'` succeeded with 56 tasks, including 55 up-to-date. The Android test APK build reused existing outputs; no device test was executed in this verification.
+
+User explicitly authorized AIO_3568J installation and controlled tests. All3 instrumentation tests passed; UI-only runs also passed at narrow portrait/landscape, font1.5 and night mode. Optimized release launch and actual refresh passed without a framework connection. Separate shell-UID Binder `loaded`/`begin` requests returned only `ok=false`. Display settings were restored and verified. Final installed manager is the optimized release; fixture and test packages remain installed. See `device-validation.md` for exact environment, commands, limits and evidence paths.
+
+Additional test artifacts: debug manager2,580,925 bytes/SHA-256 `a3b1d86e312a1acaeb43e88b032e39a71bcff66ae58047ef16f38097d2e96a0d`; instrumentation751,529 bytes/SHA-256 `d5123b16c8a00a92aa81c90309111057e39604d8ad0ee6da60734b75fd0b1a46`. The release remains92,229 bytes. These are local development-signed packages, not production signing.
+
+Still `human-required`: no live Vector connection/injection, authorized fixture IPC, hardware authentication or TalkBack acceptance. The board advertised no biometric/StrongBox features; no Vector/LSPosed manager was detected by the scoped package check. No framework/root configuration changes or hardware probe were attempted. P0 remains in progress; no archive or new payment phase is authorized.

@@ -4,7 +4,7 @@
 
 - title: tacchi foundation and offline Android payment assistance
 - parent task: `.trellis/tasks/archive/2026-10/00-bootstrap-guidelines/` for initialization only
-- current approved objective: native P0 size/scope/package feedback is locally addressed; complete native UI/host/hardware acceptance before closure
+- current approved objective: native P0 feedback and partial AIO_3568J UI/caller validation pass; complete Vector/authorized-host/hardware/TalkBack acceptance before closure
 - owner decision: 2026-10-25 user requested an initialization task, confirmed Flutter + Kotlin and UUPM, then approved the initialization plan with “开始”
 
 ## Requirements and sources
@@ -37,7 +37,7 @@ Reference evidence: `archive/refer-repo/`, FingerprintPay `4fe083e077cecb625bad7
 | Order | Task or proposed phase | State | Readiness/dependencies |
 | --- | --- | --- | --- |
 | 1 | `.trellis/tasks/archive/2026-10/10-25-trellis-plus-init/` | complete | Work commit `b0133ec`; child archive `0400e02`; parent archive `0095533` |
-| 2 | `.trellis/tasks/10-25-p0-capability-prototype/` | in progress | Kotlin native Views;92,229-byte im.majo.tacchi APK; API101.0.1/service101.0.0;29 JVM tests and strict build pass. Actual native UI/host/hardware/Binder acceptance remains open |
+| 2 | `.trellis/tasks/10-25-p0-capability-prototype/` | in progress | Kotlin native Views;92,229-byte im.majo.tacchi APK;29 JVM results/strict offline build pass;3 Android tests plus narrow/dark/large-font UI runs and shell-UID Binder denial pass. Vector/authorized-host/hardware/TalkBack acceptance remains open |
 | 3 | P1 configuration/loading | proposed | Kotlin platform Views/applicationId/minSdk/toolchain selected; production signing and P0 device evidence needed |
 | 4 | P2 credential lifecycle | proposed | P0 host authentication/identity proof and P1 control contracts |
 | 5 | P3 one-app payment flow | proposed | P2 and exact target scenario evidence |
@@ -52,7 +52,7 @@ The phases are imported from the design, not authorization to create/execute a b
 - Independent check: eight complete documents in each implement/check context, actual native worker injection, 87 unchanged protected files, exact available notice copies and local links verified. Final checklist: 23 PASS, 1 GAP, 1 UNKNOWN, 9 N/A; task `check-results.md` distinguishes remaining provenance/update/closure evidence.
 - User authorized the presented commit/archive plan with “归档” on 2026-10-25. Child archive commit `0400e02` and parent archive commit `0095533` verified, both with completed status/date and one Codex trailer each. Active task list is empty; initialization closure is complete.
 - Exact UUPM notice/source provenance is unresolved; see `third_party/index.md`. Generated assets remain local and raw research is not distributed.
-- Next permitted action: record the user's requested P0 work commit, then continue explicitly authorized device acceptance or concrete review feedback. Do not recreate initialization or re-request settled UI/API decisions. Real device installation/archive have not been performed; no P1/payment work is implied.
+- Next permitted action: continue remaining P0 acceptance on a suitably configured device or address concrete review feedback. Imported commit `8ec6606` contains the previous implementation snapshot; AIO_3568J installation/tests are now explicitly authorized and partially executed. Do not recreate initialization, duplicate the snapshot or re-request settled UI/API decisions. P0 remains open; no archive or P1/payment work is implied.
 
 - 2026-10-25 correction: user explicitly selected libxposed API 101+ and rejected device-version collection as a prerequisite to development. Target the API 101 minimum contract, pin actual dependencies, and defer device-specific compatibility proof without claiming it passes.
 
@@ -65,3 +65,5 @@ The phases are imported from the design, not authorization to create/execute a b
 - Feedback implementation complete locally: main APK92,229 bytes (99.8092% smaller), no Flutter/native-engine libraries, identity im.majo.tacchi, staticScope=false with fixture-only runtime guard.29 JVM tests and strict checksum build pass; independent check found no implementation blocker. Actual native UI/Vector/Binder/biometric tests remain unexecuted (readonly adb listing found no connected devices). Disable the old module before testing the new matched pair. Current commands/artifact hashes are in active task feedback-results.md. No commit/archive/install performed by the agent.
 
 - Work-commit authorization2026-10-26: user requested “提交一版” after reviewing the native implementation and remaining device-validation limits. Commit the application/build/test/tooling, applicable exact notices, project-owned specs and task evidence as one coherent P0 snapshot. Preserve unrelated untracked Trellis/platform/reference files; retain task in progress and do not archive or push.
+
+- Continuation2026-10-26: restored the existing task in the imported monorepo snapshot `8ec6606` on `antitrust`; tacchi began clean. Offline strict full build passed151 tasks, reusing29 passing JVM results. Corrected identity instrumentation to distinguish protocol-valid manager rejection from malformed requests; focused build and independent review pass. User authorized AIO_3568J install/tests:3 instrumentation tests plus portrait/landscape font1.5/dark UI runs pass, release launch/refresh pass, shell-UID Binder `loaded`/`begin` both deny. Original display settings restored. Final device retains release manager, fixture and instrumentation packages. Framework connection remains unavailable and no biometric features are advertised; Vector, authorized transport, hardware and TalkBack acceptance remain open. Details: active task `device-validation.md`.

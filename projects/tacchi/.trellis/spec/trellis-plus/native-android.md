@@ -46,6 +46,8 @@ Applies to native diagnostic UI, package/IPC identity, libxposed entry metadata 
 
 Run native diagnostic/session, framework, identity and ticket JVM tests. Compile Activity and IPC instrumentation tests; execute on Android for actual View layout, font scaling, insets and Binder evidence. Record unexecuted cases rather than reusing old Flutter test results.
 
+Identity rejection tests must include a protocol-valid request: `call("loaded", null, null)` must return `ok=false` with no ticket for a manager-originated caller. A `begin` request containing a claimed `package` is malformed and cannot isolate the identity guard. Install the matching fixture before this test so missing-package rejection cannot mask the identity decision. The instrumentation target runs in the manager process; record it separately from a shell-UID cross-process `adb -s SERIAL shell content call --uri content://im.majo.tacchi.probe --method loaded` rejection. Neither case proves authorized fixture transport or rejection of a separately signed hostile application.
+
 Inspect the final optimized manifest/DEX: entry constructor/callbacks present, API class definitions absent, correct provider/query identities, runtime license notices retained, no Flutter/Dart assets or native-engine libraries, and no `INTERNET`. Measure APK bytes from the actual file. With no native libraries, a single APK covers architectures; ABI splitting adds no value.
 
 ## 7. Wrong versus correct

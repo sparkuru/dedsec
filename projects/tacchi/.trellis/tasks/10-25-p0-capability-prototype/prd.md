@@ -35,7 +35,7 @@ Kotlin handles the single-page native configuration/diagnostics UI, Android, mod
 - [x] R9: Packaged scope metadata permits manager selection; runtime still rejects unsupported packages/processes. Actual installed Vector UI behavior remains a device check.
 - [x] R10: Final manifest/DEX/module registration and both sides of IPC consistently use the new main identity; tests and signed artifacts pass. Package-name change installs a separate Android application and does not migrate the previous installation automatically.
 
-Current local verification is recorded in `feedback-results.md`; original Flutter checks remain historical in `check-results.md`. R2/R6 native diagnostic state and contrast tests pass, while actual native layout/TalkBack acceptance remains open alongside host/hardware/Binder checks in `device-validation.md`.
+Current local verification is recorded in `feedback-results.md`; original Flutter checks remain historical in `check-results.md`. R2/R6 native diagnostic state and contrast tests pass. On2026-10-26 authorized AIO_3568J execution also passed3 instrumentation tests plus narrow portrait/landscape large-font/dark UI runs, release startup/refresh and shell-UID Binder denial. TalkBack, Vector/authorized-host transport and hardware acceptance remain open in `device-validation.md`; combined acceptance boxes stay unchecked.
 
 ## Out of scope and deferred decisions
 
