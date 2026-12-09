@@ -1,5 +1,11 @@
 # ctOS Mainline
 
+## 2026-12-09 SSH 设备配置导入与自建跳板（部分）
+
+用户授权替换受管 config。设备 DocumentsUI 不响应注入点击，改用应用编辑配置追加 `jump`/`target`/`fwd` 并保存成功，主机选择器可见；自建 Docker OpenSSH 重建后 `jump` 手动连接在设备打开终端。DynamicForward SOCKS4 与 ProxyJump 目标连接未完成（文件选择器、认证提示过期、容器到期）。合成容器/临时密码已删除，设备已锁屏；config 保留测试 Host，原 config 备份在证据目录。[验证](../design/verification.md#20261209-ssh-device-config-import)。
+
+仍开放：设备 DynamicForward/ProxyJump、Doze、混合库备份恢复与完整父 AC1–AC10。
+
 ## 2026-12-09 SSH 设备端验收（自建 Docker OpenSSH）
 
 AIO-3568J/API30 上手动密码连接自建 Docker sshd（合成账号）：主机指纹一致并保存；终端命令与中文 UTF-8 正常；Stop、通知“停止”、熄屏/锁屏均结束会话，Home 后台与 Activity 重建保持同一会话；CHANGED 指纹单步更新并连接。合成 sshd 已删除。[验证](../design/verification.md#20261209-ssh-device-acceptance)。

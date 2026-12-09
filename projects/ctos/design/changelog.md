@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-09 SSH：设备配置导入与自建跳板（部分）
+
+- 用户授权替换受管 config；设备 DocumentsUI 不响应注入点击，改用应用“编辑配置”追加 `jump`/`target`/`fwd` 测试 Host 并保存成功，主机选择器可见。
+- 自建 Docker OpenSSH 重建并保持运行；`jump` 手动连接在设备上打开终端，主机密钥 CHANGED 更新可用。DynamicForward SOCKS4 与 ProxyJump 目标连接未完成（文件选择器、认证提示过期、容器到期）。[验证](verification.md#20261209-ssh-device-config-import)。
+- 合成容器与临时密码已删除，设备已锁屏；受管 config 保留测试 Host，原 config 备份在证据目录。
+
 ## 2026-12-09 SSH：设备端连接、UTF-8、Stop、后台保持与锁屏断开
 
 - 用自建 Docker OpenSSH（合成账号，无真实账号/服务器）在 AIO-3568J/API30 上完成手动密码 SSH：主机指纹与容器一致并保存，终端执行命令、显示中文 UTF-8。

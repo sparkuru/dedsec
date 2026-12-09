@@ -1,5 +1,14 @@
 # Verification
 
+<a id="20261209-ssh-device-config-import"></a>
+## 2026-12-09 SSH：设备配置导入与自建跳板连接（部分）
+
+- 用户授权替换当前受管 config。设备 `DocumentsUI` 的文件网格在本机 `adb input` 下不响应（列表/网格的普通点击与长按均无效，仅顶部筛选/视图按钮可用），因此没有走 SAF 文件选择；改用应用“编辑配置”把测试 Host 追加到现有 config 并通过“检查并预览保存”写入秘密库，提示“SSH 配置已保存到秘密库”。
+- 追加的测试 Host 在主机选择器中出现：`jump`（`ctosdev@192.168.9.5:22225`）、`target`（`ctostarget@127.0.0.1:22226`，`ProxyJump jump`）、`fwd`（`ctosdev@192.168.9.5:22225`，`DynamicForward 127.0.0.1:1080`）。原 config 同时保留，完整备份在同次证据目录 `config-backup.txt`（1138 字节）。
+- 自建 Docker OpenSSH 再次重建后保持运行；`jump` 手动连接在设备上打开终端，说明密码认证与主机密钥 CHANGED 更新可用。容器使用持久化 host key；本轮未抓到 `sshd` 的 `Accepted` 日志（daemon 写 syslog，容器未运行 syslog）。
+- 未完成：DynamicForward SOCKS4 设备侧传输、ProxyJump 目标连接。原因包括设备文件选择器不响应注入点击、认证提示在自动化间隔内过期，以及测试容器首次因 `sleep 300` 到期退出。合成容器与临时密码已删除，设备已锁屏；受管 config 中保留了上述测试 Host（用户已授权替换），如需恢复原样可用备份文件重新导入。
+- 结论：不能把本轮记作设备 DynamicForward/ProxyJump 通过；核心设备连接/生命周期证据仍以 [上一节](#20261209-ssh-device-acceptance) 为准。
+
 <a id="20261209-ssh-device-acceptance"></a>
 ## 2026-12-09 SSH：设备端连接、UTF-8、Stop、后台保持与锁屏断开
 

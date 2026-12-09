@@ -1,5 +1,7 @@
 # ctOS 产品与实施规划
 
+2026-12-09：SSH 设备配置导入与自建跳板（部分）：用户授权替换受管 config；因设备 DocumentsUI 不响应注入点击，改用应用“编辑配置”追加 `jump`/`target`/`fwd` 并保存成功，主机选择器可见。自建 Docker OpenSSH 重建并保持运行，`jump` 手动连接在设备打开终端；DynamicForward SOCKS4 与 ProxyJump 目标连接未完成（文件选择器、认证提示过期、容器到期）。合成容器/临时密码已删除，设备已锁屏；受管 config 保留测试 Host，原 config 备份在证据目录。[验证](verification.md#20261209-ssh-device-config-import)
+
 2026-12-09：SSH 设备端验收（自建 Docker OpenSSH，合成账号）：AIO-3568J/API30 上手动密码连接成功，主机指纹一致并保存；终端执行命令、中文 UTF-8 输出正常；Stop、通知“停止”、熄屏/锁屏均结束会话，Home 后台与 Activity 重建保持同一会话；重建容器后的 CHANGED 指纹通过“信任新指纹并继续”更新并连接。未覆盖配置导入依赖的 DynamicForward/ProxyJump、Doze、混合库恢复与完整 AC1–AC10。[验证](verification.md#20261209-ssh-device-acceptance)
 
 2026-12-09：SSH 当前 APK 保留数据安装：`2a088718…` 安装到 AIO-3568J/API30，UID/dataDir/首次安装保持、启动无 FATAL。进入 SSH 页面需要解锁公共秘密库，本轮无设备快捷解锁凭据且未绕过，设备 SSH 登录/转发/ProxyJump 场景未执行；合成 sshd 已清理。安装与启动不记作终端或父 AC 通过。[验证](verification.md#20261209-ssh-device-install)

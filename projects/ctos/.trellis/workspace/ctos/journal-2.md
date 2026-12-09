@@ -1411,3 +1411,37 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 配置导入依赖的 DynamicForward/ProxyJump 设备场景、Doze、混合库恢复与完整 AC1–AC10。
+
+
+## Session 91: SSH 设备配置导入与自建跳板（部分）
+<!-- trellis-session: v=2 fp=a1043c973ce0257c -->
+
+**Date**: 2026-12-09
+**Task**: SSH 设备配置导入与自建跳板（部分）
+**Branch**: `antitrust`
+
+### Summary
+
+授权替换 config 后用编辑器追加测试 Host，jump 连接成功；DynamicForward/ProxyJump 设备路径受文件选择器与提示过期阻塞。
+
+### Main Changes
+
+- 设备 DocumentsUI 不响应注入点击；改用应用编辑配置追加 jump/target/fwd 并保存成功。
+- 自建 Docker OpenSSH 重建并保持运行；jump 手动连接在设备打开终端，CHANGED 指纹单步更新。
+- 合成容器/临时密码已删除，设备已锁屏；config 保留测试 Host，原 config 备份在 /tmp/ctos-device-20261209/config-backup.txt。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 部分设备证据；DynamicForward SOCKS4 与 ProxyJump 目标连接未完成，不记为通过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备 DynamicForward/ProxyJump、Doze、混合库恢复与完整 AC1–AC10；必要时改进文件选择器自动化。
