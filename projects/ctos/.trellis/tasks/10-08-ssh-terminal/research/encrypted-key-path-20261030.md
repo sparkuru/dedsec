@@ -72,10 +72,10 @@ No internet lookup was needed or performed. This research uses the repository's 
 
 ## Related Specs
 
-- `.trellis/spec/backend/ssh-key-config-connect.md`: public derivation, exact import and direct native plan; its current encrypted refusal is the behavior being extended.
-- `.trellis/spec/backend/ssh-password-connect.md`: default transient and explicit persistence, original-context mutation and guarded delivery.
+- `.trellis/spec/backend/ssh-authentication.md`: public derivation, exact import and direct native plan; its current encrypted refusal is the behavior being extended.
+- `.trellis/spec/backend/ssh-authentication.md`: default transient and explicit persistence, original-context mutation and guarded delivery.
 - `.trellis/spec/backend/app-secrets.md`: original contexts, detached validations/loans, final typed guard and uncertain-effect handling; current sections300-305 describe exact private bundles.
-- `.trellis/spec/backend/ssh-private-material.md`: strict context-free proof and ambiguous phrase ownership, which must remain separate from the new production bounded encrypted subset.
+- `.trellis/spec/backend/ssh-authentication.md`: strict context-free proof and ambiguous phrase ownership, which must remain separate from the new production bounded encrypted subset.
 - `.trellis/spec/backend/ssh-manifest.md`: one model and content-based restore gate; preserve TOTP and metadata.
 - `.trellis/spec/frontend/app-secrets.md`, `.trellis/spec/frontend/terminal-interaction.md`, `.trellis/spec/trellis-plus/validation.md`: sensitive routes, safe async state, native device/human review boundaries.
 

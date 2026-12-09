@@ -25,4 +25,4 @@ session 通道已打开后，服务器可能在 PTY 或 shell 请求的成功答
 顺序交付。现有 session／窗口／保活回归继续执行。不同服务器和修正版设备表现只按
 实际验证报告；[本地记录](verification.md#20261116-ssh-screen-lock-and-early-output)、
 [指定板复测](verification.md#20261116-ssh-early-output-device)，
-[可执行契约](../.trellis/spec/backend/ssh-shell-early-output.md)。
+[可执行契约](../.trellis/spec/backend/ssh-session-policy.md)。

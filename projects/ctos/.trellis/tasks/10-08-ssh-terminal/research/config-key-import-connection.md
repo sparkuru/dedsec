@@ -97,7 +97,7 @@ No internet or external service accessed. Findings are grounded in the repositor
 - `.trellis/spec/backend/ssh-config-import.md`
 - `.trellis/spec/backend/ssh-config-import.md`
 - `.trellis/spec/backend/ssh-manifest.md`
-- `.trellis/spec/backend/ssh-password-connect.md`
+- `.trellis/spec/backend/ssh-authentication.md`
 - `.trellis/spec/backend/app-secrets.md`
 - `design/ssh-terminal.md`, `design/ssh-manifest.md`, `design/constraints.md`
 

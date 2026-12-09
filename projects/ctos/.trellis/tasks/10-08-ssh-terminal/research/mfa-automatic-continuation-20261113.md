@@ -41,9 +41,9 @@
 
 ## Related specs
 
-- `.trellis/spec/backend/ssh-mfa-authentication.md:13-29,31-85,89-101` — existing default-off API, explicit-plan admission and tests; must be updated if product policy changes.
-- `.trellis/spec/backend/ssh-keyboard-interactive.md:28-44,49-82` — standalone method, challenge and lifecycle boundaries.
-- `.trellis/spec/backend/ssh-host-trust-management.md` — same-connection changed-host transaction; unchanged by the choice to present actual server questions.
+- `.trellis/spec/backend/ssh-authentication.md:13-29,31-85,89-101` — existing default-off API, explicit-plan admission and tests; must be updated if product policy changes.
+- `.trellis/spec/backend/ssh-authentication.md:28-44,49-82` — standalone method, challenge and lifecycle boundaries.
+- `.trellis/spec/backend/ssh-trust.md` — same-connection changed-host transaction; unchanged by the choice to present actual server questions.
 - `design/ssh-mfa-authentication.md` and `design/ssh-keyboard-interactive.md` — user-facing scope/history; distinguish historical authorization from the new decision.
 
 ## External references

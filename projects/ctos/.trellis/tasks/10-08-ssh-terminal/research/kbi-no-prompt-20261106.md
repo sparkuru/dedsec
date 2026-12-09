@@ -51,8 +51,8 @@ If a product diagnostic change is pursued, keep its boundary to distinguishing a
 
 ## Related specs and references
 
-- `.trellis/spec/backend/ssh-keyboard-interactive.md`, sections 3–6: actual INFO_REQUEST only, no automatic credential use, no shell for rejection/partial; fixed recoverable errors.
-- `.trellis/spec/backend/ssh-mfa-authentication.md`: separately opted-in password/publickey PARTIAL→KBI plan, distinct from standalone kind3.
+- `.trellis/spec/backend/ssh-authentication.md`, sections 3–6: actual INFO_REQUEST only, no automatic credential use, no shell for rejection/partial; fixed recoverable errors.
+- `.trellis/spec/backend/ssh-authentication.md`: separately opted-in password/publickey PARTIAL→KBI plan, distinct from standalone kind3.
 - `.trellis/spec/frontend/terminal-interaction.md`, standalone KBI paragraph: actual bounded current questions, strict lifecycle and empty/zero-prompt semantics.
 - `design/ssh-keyboard-interactive.md` and `design/ssh-mfa-authentication.md`: project product/protocol contracts referenced by those specs.
 - External references: none newly fetched. Findings are derived from the checked project source, not assumed OpenSSH defaults or live server settings.

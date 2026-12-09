@@ -46,7 +46,7 @@ The inspected source is the locally built pinned OpenSSH 10.6p1 at `/tmp/ctos-va
 
 ### Related specs
 
-See `.trellis/spec/backend/ssh-proxyjump-child.md`, especially the signed fixture review and bounded extension input scenario, `.trellis/spec/backend/ssh-proxyjump-relay.md` for relay ownership/EOF and `.trellis/spec/backend/ssh-trust-commit-ack.md` for separate persistence authorization.
+See `.trellis/spec/backend/ssh-proxyjump.md`, especially the signed fixture review and bounded extension input scenario, `.trellis/spec/backend/ssh-proxyjump.md` for relay ownership/EOF and `.trellis/spec/backend/ssh-trust.md` for separate persistence authorization.
 
 ## Caveats / Not Found
 

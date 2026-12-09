@@ -77,9 +77,9 @@ Tests for this alternative must distinguish intentional teardown from real cance
 
 ## Related specs
 
-- `.trellis/spec/backend/ssh-trust-commit-ack.md` — uncertain writes, cancellation and native acknowledgement.
-- `.trellis/spec/backend/ssh-host-trust-management.md` — exact source/candidate, signed pin and review constraints.
-- `.trellis/spec/backend/ssh-proxyjump-child.md` — shared owner, child sources, non-reentrant JNI and cleanup ownership.
+- `.trellis/spec/backend/ssh-trust.md` — uncertain writes, cancellation and native acknowledgement.
+- `.trellis/spec/backend/ssh-trust.md` — exact source/candidate, signed pin and review constraints.
+- `.trellis/spec/backend/ssh-proxyjump.md` — shared owner, child sources, non-reentrant JNI and cleanup ownership.
 - `.trellis/spec/frontend/terminal-interaction.md` — per-hop endpoints, ordered review and protected input.
 - `design/ssh-proxyjump.md` — present single-jump constraints and first-trust candidate direction.
 

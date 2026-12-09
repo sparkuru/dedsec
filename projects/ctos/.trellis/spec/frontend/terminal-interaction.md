@@ -66,7 +66,7 @@ first method still uses the standalone authentication choice;
 automatic continuation is not general first-method discovery.
 
 2026-11-13: an eligible changed server key uses the single-decision transaction in
-[host-trust management](../backend/ssh-host-trust-management.md#scenario-same-connection-changed-host-key).
+[host-trust management](../backend/ssh-trust.md#scenario-same-connection-changed-host-key).
 The older independent View/Forget flow remains a separate management operation and is not
 the normal recovery route for the live changed-key event.
 
@@ -78,7 +78,7 @@ with filled actions; preserve destructive color and the separate preview/confirm
 Widget tests check actual theme Material/InkWell shapes and interaction states; device visual
 acceptance is separate.
 
-2026-11-04 historical wire compatibility: [MFA continuation](../backend/ssh-mfa-authentication.md)
+2026-11-04 historical wire compatibility: [MFA continuation](../backend/ssh-authentication.md)
 added the explicit default-off `continueKeyboardInteractive` parameter for password/key,
 including configPassword/config-key; the current form uses the automatic mode described above.
 Config-password retains actual alias/binding/User policy
@@ -105,7 +105,7 @@ theme field fill, 8 dp separation and normal visible hover/focus/press feedback.
 the checkbox does not bound the row's state layer. Verify actual hovered/focused renders, not
 just the static checkbox tree; selecting a new method must preserve existing secret clearing.
 
-2026-11-02: [standalone KBI](../backend/ssh-keyboard-interactive.md) adds explicit manual/config
+2026-11-02: [standalone KBI](../backend/ssh-authentication.md) adds explicit manual/config
 authentication choice and current-round `keyboardChallenge`/`keyboardChallengeDismissed` events.
 A config profile with no key may choose KBI; key authentication still requires an explicit key.
 Display all bounded server prompts together in a protected dialog, including
@@ -145,7 +145,7 @@ until terminal mutation outcome is acknowledged. Retain profiles and original hi
 deletion; an unavailable selected ID needs fresh choice, never silent fallback. Real config
 error rows remain disabled with readable explicit theme onSurface/onSurfaceVariant and icon.
 
-2026-10-30: [encrypted private-key flows](../backend/ssh-encrypted-key-connect.md) extend the
+2026-10-30: [encrypted private-key flows](../backend/ssh-authentication.md) extend the
 protected library/connection route. Library exposes only encrypted/saved-state flags; locked
 imports unlock the original ticket before fingerprint confirmation. Mask phrase inputs, disable
 suggestions/autocorrect, default to one-use, and send saved reuse with empty plaintext. Reset
@@ -158,7 +158,7 @@ after onChanged before reading rebuilt checkbox state.
 
 Use this contract when changing the Flutter terminal page, its IME input, PTY shortcuts, output selection, or the `ctos/native` terminal method calls. App and Root PTYs remain separate from the persistent Root collector. ctOS no longer has a Vector bridge.
 The SSH form hierarchy and changed-host recovery also follow this contract and the
-[host-trust transaction contract](../backend/ssh-host-trust-management.md).
+[host-trust transaction contract](../backend/ssh-trust.md).
 
 ## 2. Signatures
 

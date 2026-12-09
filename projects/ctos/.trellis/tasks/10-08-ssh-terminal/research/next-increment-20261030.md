@@ -62,8 +62,8 @@ There is an immediate R5 gap worth doing, but it is **not an existing ready-made
 
 ## Related specs
 
-- `.trellis/spec/backend/ssh-key-config-connect.md` — native single source, explicit import kinds, no URI reread/plaintext staging or silent trust/fallback.
-- `.trellis/spec/backend/ssh-encrypted-key-connect.md` — actual encrypted import proof, original-ticket unlock and phrase replacement rules.
+- `.trellis/spec/backend/ssh-authentication.md` — native single source, explicit import kinds, no URI reread/plaintext staging or silent trust/fallback.
+- `.trellis/spec/backend/ssh-authentication.md` — actual encrypted import proof, original-ticket unlock and phrase replacement rules.
 - `.trellis/spec/backend/ssh-key-deletion.md` — exact graph edits, stored incomplete identities vs strict new-config closure, metadata refresh and ticket/uncertain outcomes.
 - `.trellis/spec/backend/app-secrets.md`, `.trellis/spec/frontend/app-secrets.md` — original source/registration/budget, once mutation and protected terminal receipts.
 - `.trellis/spec/backend/ssh-config-import.md`, `.trellis/spec/backend/ssh-config-import.md` — actual resource paths and aggregate native audit budgets.

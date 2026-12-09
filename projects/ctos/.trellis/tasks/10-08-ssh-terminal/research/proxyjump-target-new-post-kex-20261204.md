@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Status: design only for the full post-KEX hardened path. The product now uses the narrower reviewed save-then-stop flow documented in `design/verification.md#20261204-ssh-target-trust-save-reconnect`; this note remains the hardening target for atomic ordering and intermediate hops.
-- Related: `design/verification.md#20261204-ssh-target-new-boundary`, `design/ssh-proxyjump.md`, `.trellis/spec/backend/ssh-proxyjump-child.md`
+- Related: `design/verification.md#20261204-ssh-target-new-boundary`, `design/ssh-proxyjump.md`, `.trellis/spec/backend/ssh-proxyjump.md`
 
 ## Why the pre-KEX write cannot be used
 

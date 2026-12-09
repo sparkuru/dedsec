@@ -56,8 +56,8 @@ None. Only local source, existing project research and specifications were exami
 
 ## Related specs
 
-- `.trellis/spec/backend/ssh-proxyjump-child.md`: signed-only review, bounded input, owner and cleanup contracts.
-- `.trellis/spec/backend/ssh-trust-commit-ack.md`: direct-path write and acknowledgement/uncertainty contract.
+- `.trellis/spec/backend/ssh-proxyjump.md`: signed-only review, bounded input, owner and cleanup contracts.
+- `.trellis/spec/backend/ssh-trust.md`: direct-path write and acknowledgement/uncertainty contract.
 - `.trellis/tasks/10-08-ssh-terminal/research/proxyjump-new-write-boundaries-20261123.md`: broader candidate, persistence and reconnect boundaries.
 
 ## Caveats / Not Found

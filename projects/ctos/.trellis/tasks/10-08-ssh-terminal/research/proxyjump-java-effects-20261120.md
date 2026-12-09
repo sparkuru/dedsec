@@ -1,6 +1,6 @@
 # Research: ProxyJump Java trust and credential effects
 
-This research predates the private receiver-bound JNI point-in-time check added later on 2026-11-20. The new check does not supply a durable chain capability, effect ordering, JNI child construction, or a product connection; its current contract is in `.trellis/spec/backend/ssh-proxyjump-callback-proof.md`.
+This research predates the private receiver-bound JNI point-in-time check added later on 2026-11-20. The new check does not supply a durable chain capability, effect ordering, JNI child construction, or a product connection; its current contract is in `.trellis/spec/backend/ssh-proxyjump.md`.
 
 - Query: Where can a real, revocable ancestor-chain proof guard NEW/CHANGED trust persistence and selected credentials, and what ordering and ownership does that require?
 - Scope: internal source and local task specs; no device, real account, service, execution test, or internet access.
@@ -59,9 +59,9 @@ Meaningful future tests should drive the real managed NEW and CHANGED callback/C
 
 ## Related specs
 
-* `.trellis/spec/backend/ssh-proxyjump-child.md` — original-lifetime native child/proof and retryable ownership; explicitly excludes callback-internal atomicity.
-* `.trellis/spec/backend/ssh-trust-commit-ack.md` — direct NEW/CHANGED durable receipt, owner cancellation and screen-lock ordering.
-* `.trellis/spec/backend/ssh-password-connect.md` and `ssh-background-session.md` — proof-bound selected reads and established-session retirement.
+* `.trellis/spec/backend/ssh-proxyjump.md` — original-lifetime native child/proof and retryable ownership; explicitly excludes callback-internal atomicity.
+* `.trellis/spec/backend/ssh-trust.md` — direct NEW/CHANGED durable receipt, owner cancellation and screen-lock ordering.
+* `.trellis/spec/backend/ssh-authentication.md` and `ssh-background-session.md` — proof-bound selected reads and established-session retirement.
 * `design/ssh-proxyjump.md` — current implementation, product refusal and outstanding chain lifecycle.
 
 ## External references

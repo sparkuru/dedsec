@@ -71,7 +71,7 @@ The project-owned readconf patch has a hook after shared keyword/argv parsing an
 
 ## Related specs
 
-`.trellis/spec/backend/ssh-key-config-connect.md`, `ssh-config-resources.md`, `ssh-directory-import.md`, and `design/ssh-directory-import.md` describe the examined behavior. The directory contract is historical once the user-directed removal lands; do not promote this diagnosis into a path-migration requirement.
+`.trellis/spec/backend/ssh-authentication.md`, `ssh-config-resources.md`, `ssh-directory-import.md`, and `design/ssh-directory-import.md` describe the examined behavior. The directory contract is historical once the user-directed removal lands; do not promote this diagnosis into a path-migration requirement.
 
 ## External references
 

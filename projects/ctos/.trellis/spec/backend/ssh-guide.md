@@ -8,12 +8,12 @@
 | --- | --- | --- |
 | 原生与配置求值 | [ssh-native.md](./ssh-native.md) | 受管清单、CSCD、readconf、角色、KEX、host proof、PTY、JNI 门禁 |
 | 配置导入 | [ssh-config-import.md](./ssh-config-import.md) | SAF 快照、Include、审计、资源、身份选择 |
-| 凭据与认证 | [ssh-password-connect.md](./ssh-password-connect.md)、[ssh-encrypted-key-connect.md](./ssh-encrypted-key-connect.md)、[ssh-key-config-connect.md](./ssh-key-config-connect.md)、[ssh-key-association.md](./ssh-key-association.md)、[ssh-private-material.md](./ssh-private-material.md)、[ssh-certificate-facts.md](./ssh-certificate-facts.md)、[ssh-keyboard-interactive.md](./ssh-keyboard-interactive.md)、[ssh-mfa-authentication.md](./ssh-mfa-authentication.md)、[ssh-auth-discovery.md](./ssh-auth-discovery.md)、[ssh-authentication-order.md](./ssh-authentication-order.md) | 密码、私钥、口令、KBI、MFA、方法顺序 |
-| 信任 | [ssh-host-trust-management.md](./ssh-host-trust-management.md)、[ssh-trust-commit-ack.md](./ssh-trust-commit-ack.md)、[ssh-manifest.md](./ssh-manifest.md) | known_hosts 查询／写入／回执、清单 |
+| 凭据与认证 | [ssh-authentication.md](./ssh-authentication.md) | 密码、私钥、口令、KBI、MFA、方法顺序 |
+| 信任 | [ssh-trust.md](./ssh-trust.md)、[ssh-manifest.md](./ssh-manifest.md) | known_hosts 查询／写入／回执、清单 |
 | 停止与所有权 | [ssh-stop-ownership.md](./ssh-stop-ownership.md) | STOP、取消、owner、回执 |
 | 转发 | [ssh-tcp-forwarding.md](./ssh-tcp-forwarding.md) | Local／Dynamic／Remote、暴露确认、Stop |
-| 跳板 | [ssh-proxyjump-declaration.md](./ssh-proxyjump-declaration.md)、[ssh-proxyjump-route.md](./ssh-proxyjump-route.md)、[ssh-proxyjump-channel.md](./ssh-proxyjump-channel.md)、[ssh-proxyjump-relay.md](./ssh-proxyjump-relay.md)、[ssh-proxyjump-child.md](./ssh-proxyjump-child.md)、[ssh-proxyjump-fixture-transfer.md](./ssh-proxyjump-fixture-transfer.md)、[ssh-proxyjump-retained-transport.md](./ssh-proxyjump-retained-transport.md)、[ssh-proxyjump-callback-proof.md](./ssh-proxyjump-callback-proof.md) | 声明、路由、通道、relay、child、retained、callback |
-| 生命周期 | [ssh-background-session.md](./ssh-background-session.md) | 前台服务、锁屏、通知 Stop、Activity 重建 |
+| 跳板 | [ssh-proxyjump.md](./ssh-proxyjump.md) | 声明、路由、通道、relay、child、retained、callback |
+| 生命周期 | [ssh-background-session.md](./ssh-background-session.md)、[ssh-session-policy.md](./ssh-session-policy.md) | 前台服务、锁屏、通知 Stop、Activity 重建、保活／TTY／早期输出 |
 | 开发流程 | [ssh-development-workflow.md](./ssh-development-workflow.md) | 实现优先、验证预算、独立测试交接 |
 
 ## 2. 共享不变量（只在此处陈述一次）

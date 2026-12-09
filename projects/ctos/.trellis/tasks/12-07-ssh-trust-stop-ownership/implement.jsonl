@@ -3,7 +3,7 @@
 {"file": ".trellis/spec/backend/ssh-development-workflow.md", "reason": "实现优先和 Codex 测试交接边界。"}
 {"file": "design/codex-test-management.md", "reason": "Codex 测试分发、证据和独立审核规则。"}
 {"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "native 效果准入及 Stop 顺序。"}
-{"file": ".trellis/spec/backend/ssh-trust-commit-ack.md", "reason": "信任回执和停止顺序。"}
+{"file": ".trellis/spec/backend/ssh-trust.md", "reason": "信任回执和停止顺序。"}
 {"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "库撤销未知结果与原 owner。"}
 {"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "session 取消及清理回执。"}
 {"file": ".trellis/spec/backend/ssh-stop-ownership.md", "reason": "共享视图取消与所有权。"}

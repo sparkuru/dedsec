@@ -78,7 +78,7 @@ The independent forget path blocks concurrent connect and active services (`SshP
 
 ## Related specs and references
 
-- `.trellis/spec/backend/ssh-host-trust-management.md` — current explicit separation of forget and fresh user-started connection, exact group, source snapshot and commit/uncertain contracts.
+- `.trellis/spec/backend/ssh-trust.md` — current explicit separation of forget and fresh user-started connection, exact group, source snapshot and commit/uncertain contracts.
 - `.trellis/spec/frontend/terminal-interaction.md` — target-bound conflict actions, config source uncertainty, explicit preview, receipt acknowledgement, foreground/lifecycle guards and secret clearing.
 - `design/ssh-host-trust-management.md` and `design/ssh-mfa-authentication.md` — product contracts and recorded verified scope.
 - The pinned upstream source is OpenSSH 10.6p1 as named by the repository patch; no external browsing or version assertions were needed for this internal source investigation.

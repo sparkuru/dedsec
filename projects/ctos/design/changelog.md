@@ -262,7 +262,7 @@
 
 ## 2026-11-25 SSH：信任回执与停止请求排序（进行中）
 
-- NEW／CHANGED 信任回执确认改为与停止请求的发布排序，即使 native 撤销仍在等待或抛错、旧取消位尚未设置，也不能事后确认；此前已确认的回执保持原结果。[合同](../.trellis/spec/backend/ssh-trust-commit-ack.md)／[验证](verification.md#20261125-ssh-trust-stop-order)。
+- NEW／CHANGED 信任回执确认改为与停止请求的发布排序，即使 native 撤销仍在等待或抛错、旧取消位尚未设置，也不能事后确认；此前已确认的回执保持原结果。[合同](../.trellis/spec/backend/ssh-trust.md)／[验证](verification.md#20261125-ssh-trust-stop-order)。
 - 这只排序确认，不授权信任写入或证明整个撤销已完成；产品首次信任与跨层清理仍待实现。
 
 ## 2026-11-25 SSH：会话与共享视图取消所有权（进行中）
@@ -288,7 +288,7 @@
 
 ## 2026-11-23 SSH ProxyJump：候选保留夹具（进行中）
 
-- 测试专用签名 child 的模拟同意可生成绑定精确候选的一次性非授权保留；候选消费、关闭和邮箱完成点按各自锁序检查。该保留不产生 host proof、信任写入或凭据权限。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-approved-fixture-candidate-reservation)。
+- 测试专用签名 child 的模拟同意可生成绑定精确候选的一次性非授权保留；候选消费、关闭和邮箱完成点按各自锁序检查。该保留不产生 host proof、信任写入或凭据权限。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-approved-fixture-candidate-reservation)。
 - 最终 host JNI／合成 SSH、独立清理故障、隔离双 sshd 及 Android 构建结果见[验证](verification.md#20261123-ssh-jump-candidate-reservation)；首跳 NEW、跨链写入准入和设备验收仍未完成。
 
 ## 2026-11-23 SSH ProxyJump：待审调度夹具（进行中）
@@ -363,7 +363,7 @@
 
 ## 2026-11-20 SSH ProxyJump：已建立链的原生传输晋升
 
-- 仅在精确子端及其下游已建立后，允许原生跳板从内向外晋升，并持续检查完整上游和下游传输证明；认证视图与凭据选择随晋升退役。[设计](ssh-proxyjump.md#原生已建立链的传输晋升)、[合同](../.trellis/spec/backend/ssh-proxyjump-retained-transport.md)。
+- 仅在精确子端及其下游已建立后，允许原生跳板从内向外晋升，并持续检查完整上游和下游传输证明；认证视图与凭据选择随晋升退役。[设计](ssh-proxyjump.md#原生已建立链的传输晋升)、[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 - 在受管视图撤销锁内完成活性检查与借用释放，发布前复核角色期限，并修正已建立会话的认证接口重复探测导致会话失败的问题。原生验证不等同于共享租约、Java 效果 guard、产品后台或真实服务器通过。[验证](verification.md#20261120-ssh-jump-retain)。
 - 真实加密库基础夹具确认信任提交后旧操作及旧摘要均不能覆盖新内容；这仍不是产品共享 view 或真实多跳流程验证。
 
@@ -374,12 +374,12 @@
 
 ## 2026-11-20 SSH ProxyJump：绑定接收者的回调 JNI 检查
 
-- 原生 child 的同步回调增加私有 JNI 祖先时点检查，要求精确 Java receiver、JNI 验证器、原线程和实际 native 分派作用域；错误身份或取消时拒绝。[设计](ssh-proxyjump.md)、[合同](../.trellis/spec/backend/ssh-proxyjump-callback-proof.md)。
+- 原生 child 的同步回调增加私有 JNI 祖先时点检查，要求精确 Java receiver、JNI 验证器、原线程和实际 native 分派作用域；错误身份或取消时拒绝。[设计](ssh-proxyjump.md)、[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 - 保持现有产品跳板拒绝：该原语尚未接入逐跳连接，不使信任写入或凭据复制与祖先撤销原子排序。[验证及限制](verification.md#20261120-ssh-callback-jni)。
 
 ## 2026-11-20 SSH ProxyJump：回调祖先检查与输出取消顺序
 
-- 原生子连接在自身真实分派的同步回调内可顺序检查上游证明；checker 绑定 callback 和原线程客户端，拒绝直接伪调用。该内部检查不是原子链快照或持久效果授权。[设计](ssh-proxyjump.md)、[合同](../.trellis/spec/backend/ssh-proxyjump-callback-proof.md)。
+- 原生子连接在自身真实分派的同步回调内可顺序检查上游证明；checker 绑定 callback 和原线程客户端，拒绝直接伪调用。该内部检查不是原子链快照或持久效果授权。[设计](ssh-proxyjump.md)、[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 - 现有 SSH 输出和 replay 快照与同代次 owner 取消建立原子准入；取消先发生时不公布新字节，已先准入的 listener 仍可能在取消返回后完成。[验证和边界](verification.md#20261120-ssh-callback-output)。
 
 ## 2026-11-18 SSH ProxyJump：借用所有权与信任回执

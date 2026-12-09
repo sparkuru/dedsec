@@ -6,11 +6,11 @@
 恢复逐侧auth后/validator前检查实际关系/账号metadata审阅缺口，bind亦防御，纯TOTP/
 empty不按tag拒绝。原source-first/provider/guard/所有权不变；覆盖下方历史格式政策。
 
-2026-10-24：[证书事实规范](ssh-certificate-facts.md)新增全CERT/CSCF168公开事实和嵌入签名政策；CA/time/principal/revocation仍未验证，不改变生产证书拒绝/完整provider/恢复门。
+2026-10-24：[证书事实规范](ssh-authentication.md)新增全CERT/CSCF168公开事实和嵌入签名政策；CA/time/principal/revocation仍未验证，不改变生产证书拒绝/完整provider/恢复门。
 
-2026-10-23：[全部private与凭据归属](ssh-private-material.md)新增CSKP实际self-proof及v1元数据唯一owner扫描；不改变v1/生产provider/恢复，完整graph/password account/trust仍待完成。
+2026-10-23：[全部private与凭据归属](ssh-authentication.md)新增CSKP实际self-proof及v1元数据唯一owner扫描；不改变v1/生产provider/恢复，完整graph/password account/trust仍待完成。
 
-2026-10-23：新增[显式key pair规范](ssh-key-association.md)，精确supplied IDs/口令与plain subject的固定本地签名证明；旧CSMI/auth不变，不作为完整validator/信任/恢复准入。
+2026-10-23：新增[显式key pair规范](ssh-authentication.md)，精确supplied IDs/口令与plain subject的固定本地签名证明；旧CSMI/auth不变，不作为完整validator/信任/恢复准入。
 
 ## TOTP mutation and preview origin (2026-10-23)
 
@@ -304,7 +304,7 @@ CSKBv1 total <=1MiB. Final host/KEX/role guards run after the last store read an
 immediately before any credential, key or bundle receiver. Generic passphrase
 target identity is never substituted for the actual remote target.
 
-2026-10-30 production extension: [encrypted-key connection](ssh-encrypted-key-connect.md)
+2026-10-30 production extension: [encrypted-key connection](ssh-authentication.md)
 adds exact entry+KeyBinding save/forget candidates on the same entry-mutation pipeline. Default
 one-use phrases use an opaque SshTransientKey-backed typed PRIVATE context with the same
 CSASv2 selection and final host/KEX proof, followed by one guarded CSKB assembly; synthetic

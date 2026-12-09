@@ -495,7 +495,7 @@ Native reserve/getter names are `reserveProfileDirect` / `profileDirectPlan`.
 Profile plan CSPP: magic0x43535050/version2; same ordered scalar header, tuple and hostfile
 strings as strict CSCP, with hint_count in the identity_count slot. Max149437 bytes,
 hint_count<=256, each hint<=512 UTF8 bytes; hostfile strings remain managed paths.
-The [KBI extension](ssh-keyboard-interactive.md) adds one u32 keyboardInteractiveAuthentication
+The [KBI extension](ssh-authentication.md) adds one u32 keyboardInteractiveAuthentication
 after passwordAuthentication in both CSCP/CSPPv2. Java accepts oldv1 as KBI=false; missing
 policy never grants KBI. Strict/profile distinction remains the magic and selected getter.
 Profile resource CSCR: magic0x43534352/version2/flags3, original nested CSCA and six-u32
@@ -505,7 +505,7 @@ CSCRv1/flags1 and CSCP reject profile modes/frames; profile getters reject gener
 Public `ssh.library` host adds optional `identityHints:List<String>` default empty. Keep existing
 alias/binding/host/port/username/keyIds fields; configConnect binds exact alias/binding/
 keyId/username/size/phrase fields. Its optional automatic-continuation intent cannot override
-effective config policy; see [the continuation contract](ssh-mfa-authentication.md).
+effective config policy; see [the continuation contract](ssh-authentication.md).
 The protected library selection distinguishes a host choice from an explicit key choice;
 choosing a host returns its target data without requiring a premature authentication choice.
 

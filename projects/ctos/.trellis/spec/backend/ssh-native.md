@@ -5,27 +5,27 @@ For all SSH work, follow the [implementation-first and testing limits](ssh-devel
 2026-11-18 current increment: native live clients and CONFIG evaluators reserve each borrow
 exclusively under the [view-borrow ownership](ssh-stop-ownership.md) contract. Existing
 direct NEW/CHANGED trust write completion follows the separate
-[trust acknowledgement](ssh-trust-commit-ack.md) contract; it is not an ancestor-chain grant.
+[trust acknowledgement](ssh-trust.md) contract; it is not an ancestor-chain grant.
 
-2026-11-18 earlier increment: [ProxyJump native channel](ssh-proxyjump-channel.md) admits at most eight jump roles plus one target role. The native role, KEX and callback capacities are nine; older sections describing an eight-role limit are historical. A single authenticated JUMP channel remains bound to its live next role and original deadline; at this point no native relay or product ProxyJump connection was enabled.
+2026-11-18 earlier increment: [ProxyJump native channel](ssh-proxyjump.md) admits at most eight jump roles plus one target role. The native role, KEX and callback capacities are nine; older sections describing an eight-role limit are historical. A single authenticated JUMP channel remains bound to its live next role and original deadline; at this point no native relay or product ProxyJump connection was enabled.
 
-2026-11-18 later increment: the internal [bounded byte relay](ssh-proxyjump-relay.md) was added without child authorization or a product entry. The subsequent [native child constructor](ssh-proxyjump-child.md) adds recursive native proof and cleanup ownership; cross-layer effect atomicity, complete lifecycle orchestration, JNI and product entry remain open.
+2026-11-18 later increment: the internal [bounded byte relay](ssh-proxyjump.md) was added without child authorization or a product entry. The subsequent [native child constructor](ssh-proxyjump.md) adds recursive native proof and cleanup ownership; cross-layer effect atomicity, complete lifecycle orchestration, JNI and product entry remain open.
 
-2026-11-16: [early channel output](ssh-shell-early-output.md) may be buffered once the
+2026-11-16: [early channel output](ssh-session-policy.md) may be buffered once the
 session channel opens, including while PTY/shell requests await replies. Only actual
 shell success permits publication; failures before success wipe the pending bytes.
 
-2026-11-16: [server-alive](ssh-server-alive.md) adds owner-bound encrypted global requests
+2026-11-16: [server-alive](ssh-session-policy.md) adds owner-bound encrypted global requests
 and ordered replies to the established shell pump. CSCP/CSPPv4 carry actual config values;
 older scenarios that reject keepalive describe their earlier implementation only.
 
-2026-11-13: the approved [same-connection CHANGED transaction](ssh-host-trust-management.md#scenario-same-connection-changed-host-key)
+2026-11-13: the approved [same-connection CHANGED transaction](ssh-trust.md#scenario-same-connection-changed-host-key)
 supersedes older blanket CHANGED-rejection statements in the dated scenarios below. It uses a
 separate provisional pin, verified signature/NEWKEYS and exact-source guarded CAS before
 formal proof/credential release. REVOKED/CERTIFICATE/INVALID and unsafe CHANGED records
 remain fail-closed. The legacy NEW and independent forget contracts are unchanged.
 
-2026-11-02: [standalone keyboard-interactive](ssh-keyboard-interactive.md) adds an explicit
+2026-11-02: [standalone keyboard-interactive](ssh-authentication.md) adds an explicit
 CSASv1 kind3 with no stored credential fields and method-aware INFO_REQUEST/RESPONSE.
 CSKI/CSKR bind owned bounded current rounds, original host/KEX/role/view and one response.
 CSCP/CSPPv2 expose the actual fixed Options KBI policy. Local implementation/checks passed;
@@ -47,7 +47,7 @@ and terminal-state guards outrank diagnostics. Preserve negative-class zero-call
 output clearing/wrong owner/close tests, untyped spoof rejection and lifecycle precedence.
 Actual Android host-key error delivery is a separate device gate from C/JVM tests.
 
-2026-10-30: [encrypted private-key production export](ssh-encrypted-key-connect.md) adds
+2026-10-30: [encrypted private-key production export](ssh-authentication.md) adds
 SshKeyMaterial.Native.inspectWithPassphrase and a phrase-aware public C export. Existing strict
 context-free exports/inspectors keep their behavior. CSKEv1 parsed flags1/3 distinguish clear/
 encrypted actual self-proved keys; BAD_PASSPHRASE appends status4, with empty proof fields.
@@ -60,7 +60,7 @@ SUCCESS-promoted transport from authentication lease revocation. Native releases
 and selection; Java releases lease/auth providers before any I/O/publication. Preauth admission,
 new secret/file/trust requests and exact transport cancellation/owner/KEX checks remain mandatory.
 
-2026-10-25: [foreground password connection](ssh-password-connect.md) now connects the
+2026-10-25: [foreground password connection](ssh-authentication.md) now connects the
 production UI, supported whole-manifest admission, actual TCP and managed host-key approval.
 The current session JNI surface has 20 exports: the previous 19 plus caller-owned TCP
 descriptor preparation for API28. Known-host matching/writing binds the actual port and
@@ -69,11 +69,11 @@ SUCCESS may promote that same client to shell-only lifetime; original auth/file/
 remain unchanged. Historical factory-only/no-provider statements below are superseded only
 for this complete narrow password subset. Android runtime evidence remains a separate gate.
 
-2026-10-24：[证书事实规范](ssh-certificate-facts.md)新增全CERT/CSCF168公开事实和嵌入签名政策；CA/time/principal/revocation仍未验证，不改变生产证书拒绝/完整provider/恢复门。
+2026-10-24：[证书事实规范](ssh-authentication.md)新增全CERT/CSCF168公开事实和嵌入签名政策；CA/time/principal/revocation仍未验证，不改变生产证书拒绝/完整provider/恢复门。
 
-2026-10-23：[全部private与凭据归属](ssh-private-material.md)新增CSKP实际self-proof及v1元数据唯一owner扫描；不改变v1/生产provider/恢复，完整graph/password account/trust仍待完成。
+2026-10-23：[全部private与凭据归属](ssh-authentication.md)新增CSKP实际self-proof及v1元数据唯一owner扫描；不改变v1/生产provider/恢复，完整graph/password account/trust仍待完成。
 
-2026-10-23：新增[显式key pair规范](ssh-key-association.md)，精确supplied IDs/口令与plain subject的固定本地签名证明；旧CSMI/auth不变，不作为完整validator/信任/恢复准入。
+2026-10-23：新增[显式key pair规范](ssh-authentication.md)，精确supplied IDs/口令与plain subject的固定本地签名证明；旧CSMI/auth不变，不作为完整validator/信任/恢复准入。
 
 2026-10-23: [explicit resource auditing](ssh-config-import.md) adds fourth-mode CSCR with typed literal-base/direct-parent references and explicit context/cwd/key-resolution deferrals. Existing modes below stay unchanged; no material/math/trust/admission proof. [Evidence](../../../design/verification.md#20261023-config-resources).
 

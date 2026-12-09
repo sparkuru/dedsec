@@ -41,7 +41,7 @@
 
 - 用户第 6 张截图显示当前同一弹窗内有本次指纹、保存的指纹和可展开来源。这只能证明弹窗已显示；不能从截图推断用户已点击信任、同连接写入/认证/终端成功。第 7 张截图显示另一操作停在 `SSH_AUTH_PARTIAL` 提示，不能推断其他认证分支通过。
 - `_ChangedHostKeyDialog` 是自定义 `AlertDialog` 内容列（`lib/ssh/password_connect_page.dart:2559-2579,2676-2776`）；来源用未专门定制形状的 `ExpansionTile`（`:2754-2775`），来源和新旧算法默认分成额外正文行，截图展开状态存在明显分隔线和紧贴按钮的问题。布局调整宜围绕层级、留白和一致性评估，不能以隐藏或省略指纹代替排版。
-- 已有实现只展示“本次收到”的新指纹，明确动作才允许决定；旧记录多达 128 条、可滚动，内容溢出时必须能查看旧指纹并在末尾可见后才能确认；键盘、辅助功能滚动、route coverage、过期、错误及伪造结果保护不应因视觉调整被删除（`lib/ssh/password_connect_page.dart:2574-2667,2699-2794`）。现有 widget 验证见 `test/ssh_password_connect_test.dart:1269-1317,1669-1777`。实际服务器签名/来源单次 CAS/相同连接等约束以 `.trellis/spec/backend/ssh-host-trust-management.md` 为准。
+- 已有实现只展示“本次收到”的新指纹，明确动作才允许决定；旧记录多达 128 条、可滚动，内容溢出时必须能查看旧指纹并在末尾可见后才能确认；键盘、辅助功能滚动、route coverage、过期、错误及伪造结果保护不应因视觉调整被删除（`lib/ssh/password_connect_page.dart:2574-2667,2699-2794`）。现有 widget 验证见 `test/ssh_password_connect_test.dart:1269-1317,1669-1777`。实际服务器签名/来源单次 CAS/相同连接等约束以 `.trellis/spec/backend/ssh-trust.md` 为准。
 
 ### 与现有测试的关联
 

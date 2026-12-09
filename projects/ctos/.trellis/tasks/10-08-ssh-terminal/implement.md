@@ -152,14 +152,14 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 - [x] 共享停止及首因先于 native 撤销可见；未附着 owner 清理、终端连接结果和 connector handoff 与停止排序，未确认时保留原 owner，普通可重试关闭仍按原合同等待。[验证及限制](../../../design/verification.md#20261125-ssh-stop-owner-delivery)。
 - [x] 增加 terminal 本地停止准入：native 撤销异常时拒绝新的 terminal I/O 和输出、擦除排队输入并保留未确认的 terminal owner；已准入操作可能稍后完成。[合同](../../spec/backend/ssh-stop-ownership.md)。
 - [x] 为 session 自身及 shared view 的撤销、callback／revoke 和 close 增加独立确认状态；明确未开始可按原对象重试，未知结果保留原 owner。[会话合同](../../spec/backend/ssh-stop-ownership.md)／[视图合同](../../spec/backend/ssh-stop-ownership.md)。
-- [x] 信任回执确认按停止请求排序，避免 native 撤销仍等待或异常时误确认可能已写入的 NEW／CHANGED 回执；已确认的先前回执保持原结果。[合同](../../spec/backend/ssh-trust-commit-ack.md)／[验证](../../../design/verification.md#20261125-ssh-trust-stop-order)。
+- [x] 信任回执确认按停止请求排序，避免 native 撤销仍等待或异常时误确认可能已写入的 NEW／CHANGED 回执；已确认的先前回执保持原结果。[合同](../../spec/backend/ssh-trust.md)／[验证](../../../design/verification.md#20261125-ssh-trust-stop-order)。
 - [ ] 完成跨层取消异常修复：host-review 后的信任写入、其余 mutation／operation、已准入材料后续清理、独立 callback／session／vault 撤销与其他 native 效果、其他显式 operation 移除、vault begin 失败后的独立 lease／role、创建期内部 session 与整链释放仍需统一处理；terminal 首次取消与已准入 close 的新实现仍待测试并保留工厂关闭失败的恢复限制。bridge 至多尝试一次回复，不能证明实际送达。局部门禁不是创建期或持久化保护。[当前实现与边界](../../../design/verification.md#20261127-ssh-first-cancel-close)。
 - [x] 补充 `StrictHostKeyChecking ask` 下真实双 sshd 的未知跳板／未知目标拒绝基线，分别确认认证前无密码、无信任写入；模拟 UI 覆盖两跳指纹和密码的实际 endpoint 顺序。[验证](../../../design/verification.md#20261123-ssh-jump-product-open)。
 - [x] 为真实 child NEW 增加 native-only 临时 pin 与签名 KEX pending，禁止由其产生凭据证明、认证或 shell；默认生产路径继续拒绝 NEW。ARM64/QEMU 合成加密子连接专项及独立源码复核通过，JNI 和持久化仍未接入。
 - [x] 用测试专用 JNI hook 接入真实 Java callback、加密库和 child：核验 receiver/source/候选身份、重放和清理重试；生产 JNI 不注册 hooks，时点检查不等于写入授权。
 - [x] 修复 provider/source/receipt 嵌套 invalidation 失败时的精确 owner 清理重试；区分禁止新用、清理完成与 begin/end 结果不确定，不重复结束全局 invalidator，child 关闭未完成时也不得继续发送。已 adopted 与未 adopted 路径均经真实 JNI 故障夹具验证；旧的其他 invalidation 路径不由此推定覆盖。[结果](../../../design/verification.md#20261123-ssh-jump-provisional-new)。
-- [x] 增加受原始逐跳期限和 effect generation 约束的 native-only 保守空闲快照，以及独立的邮箱锁外轮询骨架；前者拒绝任何已观察到的 child 入站数据，后者仍使用普通 Review，二者没有接入产品或互相接通。[合同](../../spec/backend/ssh-proxyjump-child.md#scenario-provisional-new-idle-snapshot-and-review-waiting)。
-- [x] 在测试专用真实 child／JNI 中构造绑定原始签名候选和来源的一次性非授权审阅对象；新增独立的 AEAD 受限输入原语，可分段检查并丢弃一条合法广告的 `EXT_INFO`。该阶段两项均非产品能力，后续测试夹具接线见下条。[合同](../../spec/backend/ssh-proxyjump-child.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
+- [x] 增加受原始逐跳期限和 effect generation 约束的 native-only 保守空闲快照，以及独立的邮箱锁外轮询骨架；前者拒绝任何已观察到的 child 入站数据，后者仍使用普通 Review，二者没有接入产品或互相接通。[合同](../../spec/backend/ssh-proxyjump.md#scenario-provisional-new-idle-snapshot-and-review-waiting)。
+- [x] 在测试专用真实 child／JNI 中构造绑定原始签名候选和来源的一次性非授权审阅对象；新增独立的 AEAD 受限输入原语，可分段检查并丢弃一条合法广告的 `EXT_INFO`。该阶段两项均非产品能力，后续测试夹具接线见下条。[合同](../../spec/backend/ssh-proxyjump.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
 - [x] 测试夹具内将签名票据绑定精确 child，以原逐跳期限在 owner 线程推进父连接／relay／受限 JNI poll；同意后非 idle 继续等待，缺 poll 入口及失效状态拒绝。该切片不提交信任或交付凭据。[验证](../../../design/verification.md#20261123-ssh-jump-pending-integrated)。
 - [x] 测试夹具内在同意和提示关闭后一次性保留精确候选；provider 与候选别名的消费竞争、关闭及邮箱取消按各自锁序拒绝或撤销。保留不授予写入、凭据或跨链取消准入。[验证](../../../design/verification.md#20261123-ssh-jump-candidate-reservation)。
 - [x] 由原 provider 一次性转交已保留的测试候选正文，保持原 owner／child 约束及相关关闭时擦除；该对象仍不授予信任写入或认证能力。[验证及代次反例](../../../design/verification.md#20261125-ssh-jump-candidate-transfer)。
@@ -195,14 +195,14 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 4. [x] 在同一受保护配置快照上实现原生逐跳有效配置、嵌套优先级、有限循环检查和累计预算；链构建失败不公布部分结果，清理失败可重试。[验证](../../../design/verification.md#20261118-ssh-proxyjump-route)。
 5. [x] 增加只允许已认证 JUMP 角色使用、绑定下一角色的原生 `direct-tcpip` 通道；扩容至八跳加目标的九个角色，并用双层合成 SSH 验证独立主机证明、认证与终端数据。[验证](../../../design/verification.md#20261118-ssh-proxyjump-channel)。
 6. [x] 增加由跳板通道持有的原生有界本地字节中继，覆盖背压、半关闭、取消与中继／父会话的精确清理顺序；双层 SSH 中下游服务端仍由测试驱动。[验证](../../../design/verification.md#20261118-ssh-proxyjump-relay)。
-7. [x] 增加内部原生子连接与递归祖先证明；保护已排队子端密文、callback 角色／所有权、原线程重试及 fd 复用，并用多层合成链验证。[合同](../../spec/backend/ssh-proxyjump-child.md)、[结果](../../../design/verification.md#20261118-ssh-proxyjump-child)。
+7. [x] 增加内部原生子连接与递归祖先证明；保护已排队子端密文、callback 角色／所有权、原线程重试及 fd 复用，并用多层合成链验证。[合同](../../spec/backend/ssh-proxyjump.md)、[结果](../../../design/verification.md#20261118-ssh-proxyjump-child)。
 8. [x] 在原生客户端和实时配置求值器之间独占活跃 borrow，保留构造失败、原所有者清理重试及内部线性指针边界。[合同](../../spec/backend/ssh-stop-ownership.md)。
-9. [x] 修复现有直连 NEW／CHANGED 信任写入和 native 确认之间的取消／屏锁回执，保持凭据保存与服务错误的已有优先级。[合同](../../spec/backend/ssh-trust-commit-ack.md)。
-10. [x] 增加绑定真实 native child 分派回调的顺序祖先证明检查，拒绝伪造/直接调用；这是内部时点检查，不授予效果能力。ARM64 多层专项已通过。[合同](../../spec/backend/ssh-proxyjump-callback-proof.md)、[验证](../../../design/verification.md#20261120-ssh-callback-output)。
+9. [x] 修复现有直连 NEW／CHANGED 信任写入和 native 确认之间的取消／屏锁回执，保持凭据保存与服务错误的已有优先级。[合同](../../spec/backend/ssh-trust.md)。
+10. [x] 增加绑定真实 native child 分派回调的顺序祖先证明检查，拒绝伪造/直接调用；这是内部时点检查，不授予效果能力。ARM64 多层专项已通过。[合同](../../spec/backend/ssh-proxyjump.md)、[验证](../../../design/verification.md#20261120-ssh-callback-output)。
 11. [x] 对现有 Java 终端 data 和 replay 快照按 owner／代次与取消顺序准入；已准入 listener 的物理完成、role/view/祖先独立失效仍有明确边界。[合同](../../spec/backend/ssh-stop-ownership.md)。
 12. [x] 增加仅在真实分派范围内可用的私有 JNI 时点检查，绑定精确 Java receiver、callback、原线程与环境，不重入 session 表；该原语尚不参与产品效果。
 13. [x] 用主机 JVM 将真实 JNI callback／session 锁和原生一跳、两跳加密合成链串在一起，验证 host／KEX／选中凭据回调、直接及更深祖先取消、精确 receiver 与字节擦除；测试使用自有 Java receiver 和手工 session 登记，不构成产品连接。[验证](../../../design/verification.md#20261120-ssh-callback-jni-multihop)。
-14. [x] 增加已建立子端后的原生跳板逐跳晋升、双向链证明和认证权限退役；受管视图撤销与最终借用释放共同排序，发布前复核角色期限。该原语没有共享 Java 租约或产品后台 owner。[合同](../../spec/backend/ssh-proxyjump-retained-transport.md)、[验证](../../../design/verification.md#20261120-ssh-jump-retain)。
+14. [x] 增加已建立子端后的原生跳板逐跳晋升、双向链证明和认证权限退役；受管视图撤销与最终借用释放共同排序，发布前复核角色期限。该原语没有共享 Java 租约或产品后台 owner。[合同](../../spec/backend/ssh-proxyjump.md)、[验证](../../../design/verification.md#20261120-ssh-jump-retain)。
 15. [x] 用真实加密库的基础测试确认第一次信任提交推进 epoch、使旧请求失效，并拒绝新请求携带的旧内容摘要；夹具使用兼容测试入口和内存 Store，不等同产品多跳。
 16. [x] 用同一真实 native 受管句柄和三个独立 borrow 运行三层 SSH／目标 JNI 合成链，覆盖逐跳晋升、统一撤销、回调内撤销及确认句柄最终释放；Java 共享 lease 和实际信任效果仍未实现。[验证](../../../design/verification.md#20261120-ssh-shared-view-native)。
 17. [ ] 沿[连接主线](../../../design/ssh-proxyjump.md#连接主线与阻塞顺序2026-11-20)完成产品链，而不是继续把孤立前置测试视为交付：

@@ -79,7 +79,7 @@ Existing starting seams: `ssh_config_resource_test.c`, `ssh_config_eval_test.c`,
 
 ## Related specs
 
-`.trellis/spec/backend/ssh-key-config-connect.md`, `ssh-config-resources.md`, `ssh-key-deletion.md`, `ssh-encrypted-key-connect.md`, `app-secrets.md`; frontend `app-secrets.md`, `type-safety.md`, `terminal-interaction.md`. The new product policy must explicitly supersede old path-eligibility rules without weakening generic native contracts or unrelated trust/dependency rules.
+`.trellis/spec/backend/ssh-authentication.md`, `ssh-config-resources.md`, `ssh-key-deletion.md`, `ssh-encrypted-key-connect.md`, `app-secrets.md`; frontend `app-secrets.md`, `type-safety.md`, `terminal-interaction.md`. The new product policy must explicitly supersede old path-eligibility rules without weakening generic native contracts or unrelated trust/dependency rules.
 
 ## External references
 

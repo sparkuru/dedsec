@@ -1,6 +1,6 @@
 # ProxyJump 子任务设计边界
 
-需求权威为 [父 PRD](../10-08-ssh-terminal/prd.md)；产品边界和已有证据见 [ProxyJump 设计](../../../design/ssh-proxyjump.md) 与 [逐跳路线合同](../../spec/backend/ssh-proxyjump-route.md)。本文件不预先选定未研究的写入或认证实现。
+需求权威为 [父 PRD](../10-08-ssh-terminal/prd.md)；产品边界和已有证据见 [ProxyJump 设计](../../../design/ssh-proxyjump.md) 与 [逐跳路线合同](../../spec/backend/ssh-proxyjump.md)。本文件不预先选定未研究的写入或认证实现。
 
 - 每跳独立绑定实际 endpoint、账号、配置快照、host key 证明、认证材料和原请求；目标及祖先角色的存活不得互相冒充。
 - 新／变化信任审阅、持久化回执和重连在原 owner 下结算；祖先撤销与写入的共同顺序由信任／Stop 子任务共同约束。

@@ -58,7 +58,7 @@ OpenCode 的两项新 JVM 场景对真实 `Cancellation` 对象验证：另一�
 
 ## 首次主机信任的下一步设计（未实现）
 
-2026-11-23 接续：测试专用的真实 Java／JNI child 已可将原始候选、来源、签名周期和会话绑定到一次性非授权审核对象；查询 native 签名与输出排空状态时不持 Java 的 session／callback／vault 锁。界面侧只提交决定，owner 在返回前重新检查来源、候选、角色和期限；界面可能暂时显示过期票据，决定本身不授权任何效果。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
+2026-11-23 接续：测试专用的真实 Java／JNI child 已可将原始候选、来源、签名周期和会话绑定到一次性非授权审核对象；查询 native 签名与输出排空状态时不持 Java 的 session／callback／vault 锁。界面侧只提交决定，owner 在返回前重新检查来源、候选、角色和期限；界面可能暂时显示过期票据，决定本身不授权任何效果。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
 
 固定 OpenSSH 的受限待审输入原语只对未认证、未压缩的 AEAD 连接检查并丢弃一条客户端初始提案实际广告过的 `EXT_INFO`，限制每次读取和报文总量，不执行认证或重协商。现已在测试专用真实 Java／JNI child 中与签名票据接通：精确 owner 在邮箱锁外分步推进父连接、relay 和受限 poll；已同意但仍有半包或待推进数据时，在原期限内继续等待。入站无数据只是时点观察；产品连接器未接通，临时连接不能交付凭据或提交信任。生产入口、信任写入的原子准入和清理后重连仍是后续关卡。[本轮验证](verification.md#20261123-ssh-jump-pending-integrated)。
 
@@ -66,9 +66,9 @@ OpenCode 的两项新 JVM 场景对真实 `Cancellation` 对象验证：另一�
 
 目标只经跳板可达时，当前拒绝 NEW 会阻塞首次使用。不能只把现有审批回调打开：child 在候选交付前拒绝 NEW，逐跳 provider 没有允许写入的授权；一次信任 CAS 在最终写盘前推进库 revision 并使 jump effect generation 失效。即使同一 attached view 保留，它仍是旧文件快照，child receipt 和已冻结的 epoch／revision 也不能继续授权密码。现有 factory 只创建一次连接，没有确认写入后重建整条链的机制。
 
-已增加一跳 provisional NEW 状态：真实 child 的候选和签名 KEX 可在不产生正式 host proof 的情况下到达 pending，认证和 shell 仍拒绝；ready 只观察签名和当前输出排空，不是可持久化的信任授权。测试宏下的 Java/JNI 夹具使用真实 receiver、source 和候选；生产 JNI 尚未注册该路径，回调仍为同步且不能等待产品界面。测试票据可在 JNI 返回后模拟决定；产品审阅、写入与重连未实现。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-provisional-new-child-key-native-only)。
+已增加一跳 provisional NEW 状态：真实 child 的候选和签名 KEX 可在不产生正式 host proof 的情况下到达 pending，认证和 shell 仍拒绝；ready 只观察签名和当前输出排空，不是可持久化的信任授权。测试宏下的 Java/JNI 夹具使用真实 receiver、source 和候选；生产 JNI 尚未注册该路径，回调仍为同步且不能等待产品界面。测试票据可在 JNI 返回后模拟决定；产品审阅、写入与重连未实现。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-provisional-new-child-key-native-only)。
 
-早先的内部一跳 child 保守空闲检查逐项检查原生输入与半包、中继缓存、父连接及套接字；发现 child 入站数据或已观察的关闭就拒绝，父连接仍有待处理数据或输出未排空则要求继续 pump。该旧检查不解码报文，因此连合法的 `EXT_INFO` 也会拒绝；新增受限输入原语与其分开，不能把旧检查的拒绝结果视作新解码器的异常报文测试。多处检查都是时点观察，不能证明其后没有数据或关闭。[内部合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-provisional-new-idle-snapshot-and-review-waiting)。
+早先的内部一跳 child 保守空闲检查逐项检查原生输入与半包、中继缓存、父连接及套接字；发现 child 入站数据或已观察的关闭就拒绝，父连接仍有待处理数据或输出未排空则要求继续 pump。该旧检查不解码报文，因此连合法的 `EXT_INFO` 也会拒绝；新增受限输入原语与其分开，不能把旧检查的拒绝结果视作新解码器的异常报文测试。多处检查都是时点观察，不能证明其后没有数据或关闭。[内部合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-provisional-new-idle-snapshot-and-review-waiting)。
 
 此过程中修复了 child 信任提供器、来源和 receipt 的清理重试：明确尚未开始的原生失效可由原 owner 重试；开始或结束结果不明确时保留 owner 和父连接，不重复结束全局 invalidator。子连接一旦进入关闭，普通父子发送入口拒绝新用；先前清理步骤失败时仍尝试擦除独立候选数据。真实 JNI 的可重试和不确定结果分别经同 JVM 与独立进程验证；该合同不覆盖所有其他旧失效调用。[结果](verification.md#20261123-ssh-jump-provisional-new)。
 
@@ -76,13 +76,13 @@ OpenCode 的两项新 JVM 场景对真实 `Cancellation` 对象验证：另一�
 
 后续写入还必须在同一授权边界保留或转移精确候选：单独的候选身份检查只是时点采样，候选可在之后被消费，而 native generation 不会因此自动变化；generation 本身也不包含逐跳期限。现有受管库的 revision 校验和写入回执可以复用，但不能替代候选所有权、期限和取消的共同排序；先退役旧链再写入同样需要新的受保护交接与 view 生命周期合同。[调用链研究](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-new-write-boundaries-20261123.md)。
 
-现已在测试夹具中增加非授权候选保留：只有真实签名票据经模拟同意、受限 poll 空闲及提示关闭成功后，邮箱才签发绑定精确 child／来源／候选的一次性 claim；provider 与候选各自在锁内阻止 proposal 或别名重复消费，关闭仍可撤销和擦除。这个保留不转交候选正文，也不允许写入或认证；其邮箱完成点只与该邮箱取消及已观察的撤销排序，不能替代跨链效果准入。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-approved-fixture-candidate-reservation)／[验证](verification.md#20261123-ssh-jump-candidate-reservation)。
+现已在测试夹具中增加非授权候选保留：只有真实签名票据经模拟同意、受限 poll 空闲及提示关闭成功后，邮箱才签发绑定精确 child／来源／候选的一次性 claim；provider 与候选各自在锁内阻止 proposal 或别名重复消费，关闭仍可撤销和擦除。这个保留不转交候选正文，也不允许写入或认证；其邮箱完成点只与该邮箱取消及已观察的撤销排序，不能替代跨链效果准入。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-approved-fixture-candidate-reservation)／[验证](verification.md#20261123-ssh-jump-candidate-reservation)。
 
-2026-11-25：测试 child 的已批准保留现在可由原 owner 一次性转交原候选正文，原候选不再保留字节或接受重复消费；转交仍由原 provider 管理，候选、审核或 provider 撤销会擦除正文。这是夹具所有权原型，产品连接器没有调用它，也没有可交付写库的接口。来源、角色或 view 失效使后续检查失败，但正文仍须等既有 owner 清理；独立反例确认仅 native generation 已失效时 Java 转交仍可能成功。真正写入必须另外建立原 generation、原期限与所有撤销的准入顺序，并处理结果不确定和旧链清理。[合同](../.trellis/spec/backend/ssh-proxyjump-fixture-transfer.md)／[验证](verification.md#20261125-ssh-jump-candidate-transfer)。
+2026-11-25：测试 child 的已批准保留现在可由原 owner 一次性转交原候选正文，原候选不再保留字节或接受重复消费；转交仍由原 provider 管理，候选、审核或 provider 撤销会擦除正文。这是夹具所有权原型，产品连接器没有调用它，也没有可交付写库的接口。来源、角色或 view 失效使后续检查失败，但正文仍须等既有 owner 清理；独立反例确认仅 native generation 已失效时 Java 转交仍可能成功。真正写入必须另外建立原 generation、原期限与所有撤销的准入顺序，并处理结果不确定和旧链清理。[合同](../.trellis/spec/backend/ssh-proxyjump.md)／[验证](verification.md#20261125-ssh-jump-candidate-transfer)。
 
 同日发现现有取消错误路径：真实测试 JNI 的 native 失效 begin 抛错后，旧的模拟 terminal 仍可执行排队 write 和 step。现已增加终端本地停止准入，并分别保护 session 及 shared view 自己的取消／关闭；创建期、信任写入、独立 callback／lease 和整链清理仍未统一完成，已准入操作或关闭也可能在停止后物理结束。重试草案因服务启动未确认与取消／链清理边界保持撤回。[终端合同](../.trellis/spec/backend/ssh-stop-ownership.md)／[会话合同](../.trellis/spec/backend/ssh-stop-ownership.md)／[本轮验证](verification.md#20261125-ssh-session-view-cancel)／[原始复现](verification.md#20261125-ssh-cancel-invalidation-failure)。
 
-信任回执确认现在以停止请求而非仅以 native 已取消位排序：停止先发生时，等待中的失效或失效异常均不会再确认可能已写入的回执；确认先发生时保持原结果。这不建立信任写入本身与祖先撤销的共同准入，也不开放首次信任。[合同](../.trellis/spec/backend/ssh-trust-commit-ack.md)／[验证](verification.md#20261125-ssh-trust-stop-order)。
+信任回执确认现在以停止请求而非仅以 native 已取消位排序：停止先发生时，等待中的失效或失效异常均不会再确认可能已写入的回执；确认先发生时保持原结果。这不建立信任写入本身与祖先撤销的共同准入，也不开放首次信任。[合同](../.trellis/spec/backend/ssh-trust.md)／[验证](verification.md#20261125-ssh-trust-stop-order)。
 
 外层停止现在在 native 撤销前对 connector 可见；未附着 owner 清理、终端运行结果及最终 handoff 分别与停止排序，撤销未知仍保留原资源。当时本机发现锁库 begin 异常可发生在 Java key 擦除之前，bridge 的异常结果也可能未送达。[当时验证](verification.md#20261125-ssh-stop-owner-delivery)。
 
@@ -196,23 +196,23 @@ bash android/ssh/host-product-jump-test.sh --output "$TASK_PRODUCT_OUTPUT"
 
 子求值器借用同一受保护来源，沿原 owner、期限和根取消状态工作，所有跳累计原 opens／read bytes／lines 预算，失败或重试不重置。目标、每跳的 `Host` 和嵌套 `ProxyJump` 逐级求值；显式前缀覆盖当前跳的配置，无前缀时保留其配置。显式用户／端口只覆盖对应跳，目标用户名、回退用户名和远端命令不自动继承。
 
-每跳还模拟固定客户端的 `-W` 配置上下文：下一目标的有效主机和端口、无 PTY／无 shell，以及由固定解析器产生的转发清理等默认值；这些只是配置值，不创建转发通道。链构建全部成功后按实际经过顺序提供摘要及内部只读 Options。中途失败不提供部分链；若清理失败，调用方持有仅供重试清理的对象，来源不能先关闭。[原生合同](../.trellis/spec/backend/ssh-proxyjump-route.md)。
+每跳还模拟固定客户端的 `-W` 配置上下文：下一目标的有效主机和端口、无 PTY／无 shell，以及由固定解析器产生的转发清理等默认值；这些只是配置值，不创建转发通道。链构建全部成功后按实际经过顺序提供摘要及内部只读 Options。中途失败不提供部分链；若清理失败，调用方持有仅供重试清理的对象，来源不能先关闭。[原生合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 最多八跳；相同祖先的别名、显式用户和显式端口组合重复时拒绝，相同别名使用不同显式用户或端口不会仅因此拒绝。此检查是保守的语法限制，不能证明不同别名或最终网络端点没有循环。多跳前缀中单独的 `none` 用等价 URI 保留为主机；这有意避免固定 OpenSSH 子调用的字面 `-J none` 将该前缀当禁用，从而静默漏掉已声明的跳板。
 
 ## 原生跳板通道
 
-原生客户端在跳板自身完成主机证明和实际认证成功后，可向同一连接中紧邻的下一跳角色发起一个 `direct-tcpip` 通道。目标主机和端口取自该角色；角色必须共享原连接、目标绑定和原期限。数据读写、窗口、EOF 和失败沿现有加密包泵受限处理，取消、来源撤销或下一角色关闭会阻止继续发布。跳板角色不能打开终端 shell，最终目标的 `CLIENT` 角色仍按既有成功门禁打开 shell。[原生合同](../.trellis/spec/backend/ssh-proxyjump-channel.md)。
+原生客户端在跳板自身完成主机证明和实际认证成功后，可向同一连接中紧邻的下一跳角色发起一个 `direct-tcpip` 通道。目标主机和端口取自该角色；角色必须共享原连接、目标绑定和原期限。数据读写、窗口、EOF 和失败沿现有加密包泵受限处理，取消、来源撤销或下一角色关闭会阻止继续发布。跳板角色不能打开终端 shell，最终目标的 `CLIENT` 角色仍按既有成功门禁打开 shell。[原生合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 角色、回调和 KEX 表的容量由八个角色调整为九个，以容纳最多八个跳板和一个最终目标；第十个角色仍拒绝。角色主机的既有 ASCII／253 字节限制比配置求值器的原始输入范围窄，接入产品前须对无法表示的目标明确拒绝或完成一致性适配，不能静默更换目标。
 
-该通道在显式晋升前保持原认证和秘密库视图的期限。原生代码有一个受跳板通道约束的本地流字节中继：每个方向最多保留 32 KiB，处理窗口／套接字背压、EOF、远端关闭和取消；父会话必须在中继关闭后才能销毁。双层合成测试使用该中继，在目标独立 KEX、主机证明、密码认证和 PTY shell 之外，由测试代码模拟远端跳板到目标服务的转送。[中继合同](../.trellis/spec/backend/ssh-proxyjump-relay.md)。
+该通道在显式晋升前保持原认证和秘密库视图的期限。原生代码有一个受跳板通道约束的本地流字节中继：每个方向最多保留 32 KiB，处理窗口／套接字背压、EOF、远端关闭和取消；父会话必须在中继关闭后才能销毁。双层合成测试使用该中继，在目标独立 KEX、主机证明、密码认证和 PTY shell 之外，由测试代码模拟远端跳板到目标服务的转送。[中继合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 中继本身不创建或授权子会话。已进入子端 socket 的字节无法由父端撤回，故需要单独对子连接信任、认证和 I/O 复查上游角色。不能把合成夹具证明当作产品链路或完整取消回收。
 
 ## 原生子会话前置能力
 
-内部构造器从已认证跳板和它冻结的下一角色创建私有 socketpair、受管中继及子客户端。子端使用独立的主机证明和凭据，其 KEX、回调、认证结果和终端 I/O 递归复查祖先；正常 EOF 允许已接收的字节排空，取消或上游证明失效阻断继续发布。普通 native open 只接受 hop 0，非零 hop 须经此构造器。具体 API、失败时 cleanup-only owner 和线程／描述符重试合同见[原生规范](../.trellis/spec/backend/ssh-proxyjump-child.md)。
+内部构造器从已认证跳板和它冻结的下一角色创建私有 socketpair、受管中继及子客户端。子端使用独立的主机证明和凭据，其 KEX、回调、认证结果和终端 I/O 递归复查祖先；正常 EOF 允许已接收的字节排空，取消或上游证明失效阻断继续发布。普通 native open 只接受 hop 0，非零 hop 须经此构造器。具体 API、失败时 cleanup-only owner 和线程／描述符重试合同见[原生规范](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 每个客户端独占同角色 callback，子端不能重复使用任何祖先的 view borrow。原生客户端和实时配置求值器现在共用借用登记，跨无关所有者也不能同时占用同一个 borrow；构造失败时归还未公开的 claim，正式关闭失败时保留所有者重试。该约定仍要求借用指针按线性所有权使用，不防止释放后地址重用或外部过早销毁 caller-owned view。[借用合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 
@@ -220,13 +220,13 @@ native 回调前后的检查不能撤销回调内部已发生的信任 CAS 或�
 
 ### JNI 父子会话内部接入（产品编排未实现）
 
-Java 先创建 `JumpChildOwner`，再通过 JNI 为精确父会话预留子 owner；预留持有父 session，只有其已认证跳板通道处于 OPEN 时才允许。实际打开复用父会话精确 view token 和原期限，返回成功或失败前将已产生的 child、relay 或待释放 borrow 保存在原 owner。失败后按状态辨别无 child、仅 child、child 加 relay 或已完全建立；只允许最后一种经后置检查后返回可使用会话。每个未确认的清理阶段可由原线程重试，先关 child、再关／销毁 relay、最后销毁 child 并解除父 pin；`close(fd)` 报错后不能再次关闭可能已经复用的数字描述符。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#java--jni-child-session-ownership)。
+Java 先创建 `JumpChildOwner`，再通过 JNI 为精确父会话预留子 owner；预留持有父 session，只有其已认证跳板通道处于 OPEN 时才允许。实际打开复用父会话精确 view token 和原期限，返回成功或失败前将已产生的 child、relay 或待释放 borrow 保存在原 owner。失败后按状态辨别无 child、仅 child、child 加 relay 或已完全建立；只允许最后一种经后置检查后返回可使用会话。每个未确认的清理阶段可由原线程重试，先关 child、再关／销毁 relay、最后销毁 child 并解除父 pin；`close(fd)` 报错后不能再次关闭可能已经复用的数字描述符。[合同](../.trellis/spec/backend/ssh-proxyjump.md#java--jni-child-session-ownership)。
 
 Java 提供跳板 begin／状态／relay pump／从目标向入口晋升。目标 shell 可以先报告 RUNNING，但它的 shell confirmation 及 Java 输出活性检查须等待全部祖先晋升；链 owner 不能据目标 RUNNING 就发布 connected。祖先活性检查仍是顺序时点检查，不与最终输出准入或秘密库写入原子排序。当前代码没有产品连接器调用方，真实产品链、信任刷新及后台 owner 仍未实现。[分层验证](verification.md#20261120-ssh-jump-jni-owner)。
 
 ## 原生已建立链的传输晋升
 
-原生内部可在目标真正建立通道后，从最靠近目标的跳板向入口逐跳显式晋升。每一跳要求原期限内自己的认证、视图和上游证明有效，已连接的精确子端及其下游已认证并建立，且相关通道当时未 EOF／关闭。晋升保留原角色、callback、KEX 和会话绑定，释放该跳认证 view borrow 和选择信息；视图活性与借用释放在受管句柄的同一把撤销锁内裁决，角色期限在发布前再次检查。后续使用同时复查上游和精确下游，不再凭原始认证期限续用认证、信任或凭据能力。普通 EOF／关闭与撤销分开，已接收数据仍可按证明排空。重复认证请求会被拒绝，不会仅因探测而终止有效的已建立传输。[原生合同](../.trellis/spec/backend/ssh-proxyjump-retained-transport.md)。
+原生内部可在目标真正建立通道后，从最靠近目标的跳板向入口逐跳显式晋升。每一跳要求原期限内自己的认证、视图和上游证明有效，已连接的精确子端及其下游已认证并建立，且相关通道当时未 EOF／关闭。晋升保留原角色、callback、KEX 和会话绑定，释放该跳认证 view borrow 和选择信息；视图活性与借用释放在受管句柄的同一把撤销锁内裁决，角色期限在发布前再次检查。后续使用同时复查上游和精确下游，不再凭原始认证期限续用认证、信任或凭据能力。普通 EOF／关闭与撤销分开，已接收数据仍可按证明排空。重复认证请求会被拒绝，不会仅因探测而终止有效的已建立传输。[原生合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 这是原生前置步骤，不是后台功能：原有直连 Java 会话晋升时关闭其 view，新的共享会话重载及 JNI 跳板晋升尚未接入产品链 owner；原 ARM64 晋升夹具使用各自的 owned fixture view。真实加密库的基础 CAS 夹具确认，第一笔信任写入会推进 vault epoch、使之前签发的操作失效；重新签发操作也不能用旧内容摘要覆盖第一笔写入。这使用测试兼容入口和内存存储，尚未实测产品多跳共享 view；因此后续跳板如何安全获得当前信任内容、操作和原连接证明仍需设计，不能通过忽略 CAS 或自行变更基线解决。跨跳效果与取消排序、产品清理编排和实际服务生命周期仍需实现，产品门禁保持。[验证和限制](verification.md#20261120-ssh-jump-retain)。
 
@@ -243,7 +243,7 @@ Java 提供跳板 begin／状态／relay pump／从目标向入口晋升。目�
 - 一笔信任写入后原 view 的 known_hosts 仍是旧快照，vault epoch 也会变化。新跳不能把旧 view 或旧操作解释成当前信任来源；安全刷新方案尚未实现，届时须绑定原连接、每跳主机证明、当前库版本和精确 CAS，处理并发撤销及可能已提交但未确认的回执。没有这些条件时继续拒绝，不静默覆盖或绕过信任检查。
 - 单独持有共享 lease 不能证明任一祖先仍可授权 secret 或 trust 效果。最终复制／写入仍需与实际链撤销建立共同顺序；不得在 role／view 锁内进入 JNI、等待或执行磁盘操作。完整实现须分别测试真实 Java owner、受管 native 句柄、JNI、真实加密库效果和设备／服务器。
 
-作为跨跳效果保护的前置修正，现有直连的 NEW／CHANGED 主机信任提交分别记录“存储可能已写入”和“当前 native KEX 已确认”；确认与取消、角色和视图撤销按各自的既有所有权顺序裁决。屏锁仍立即撤销，但可能进行信任写入的同步连接工厂退出前不会提前发布最终连接结果；若写入可能已发生而确认未完成，锁定库并返回 `VAULT_COMMIT_UNCERTAIN`。这只覆盖当前单会话回执，不提供祖先链证明。[信任回执合同](../.trellis/spec/backend/ssh-trust-commit-ack.md)。
+作为跨跳效果保护的前置修正，现有直连的 NEW／CHANGED 主机信任提交分别记录“存储可能已写入”和“当前 native KEX 已确认”；确认与取消、角色和视图撤销按各自的既有所有权顺序裁决。屏锁仍立即撤销，但可能进行信任写入的同步连接工厂退出前不会提前发布最终连接结果；若写入可能已发生而确认未完成，锁定库并返回 `VAULT_COMMIT_UNCERTAIN`。这只覆盖当前单会话回执，不提供祖先链证明。[信任回执合同](../.trellis/spec/backend/ssh-trust.md)。
 
 ## 跨跳回调效果与发布：当前研究
 
@@ -251,7 +251,7 @@ Java 提供跳板 begin／状态／relay pump／从目标向入口晋升。目�
 
 真实受管 trust CAS 在最终 `beforeCommit` 后仍会执行文件提交；若取消在效果开始后发生而 native 尚未确认，必须保留“不确定、锁库”的回执。选中凭据、临时密码及密钥的最终受保护复制须在原有 callback／publication／session／operation／role／view 锁序下，与实际祖先撤销建立共同顺序；不能用任意布尔值或静态 role 列表冒充原生链证明，也不能在 role／view 锁内调用 JNI、执行磁盘 I/O 或等待。当前同一秘密库只允许一个活跃公有视图租约，链中各跳不能各自开启新租约，最终目标晋升也不能提前撤销祖先仍需的租约。
 
-原生 child 实际分派回调内可顺序检查祖先证明：真实客户端在原 owner 线程登记，checker 绑定独占 callback，直接调用包装器、固定密钥的手动验证及嵌套／错误身份不能借用此作用域。私有 JNI 入口额外要求调用者是该 callback 注册的精确 Java 接收者，并复用原线程、环境和回调作用域检查，不重入 session 表。每个祖先仍是顺序采样，不是整链原子快照；允许已接收数据排空的 EOF／CLOSED 状态下成功也不表示通道仍可写。该 JNI 原语尚无产品使用方，不提供持续授权或效果原子性。[合同](../.trellis/spec/backend/ssh-proxyjump-callback-proof.md)。
+原生 child 实际分派回调内可顺序检查祖先证明：真实客户端在原 owner 线程登记，checker 绑定独占 callback，直接调用包装器、固定密钥的手动验证及嵌套／错误身份不能借用此作用域。私有 JNI 入口额外要求调用者是该 callback 注册的精确 Java 接收者，并复用原线程、环境和回调作用域检查，不重入 session 表。每个祖先仍是顺序采样，不是整链原子快照；允许已接收数据排空的 EOF／CLOSED 状态下成功也不表示通道仍可写。该 JNI 原语尚无产品使用方，不提供持续授权或效果原子性。[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 主机 JVM 合成测试现将真实 child、原生祖先链和 JNI callback／session 锁放入同一进程，覆盖一跳及两跳的 host、KEX 和选中凭据回调，以及直接父节点／更深祖先在回调内取消。测试使用独立 Java receiver 和信任响应、由测试代码将 child 登记到 session 表，并以 C 驱动祖先；它不证明产品 Java 连接编排、真实库写入或并发撤销的效果顺序。[验证](verification.md#20261120-ssh-callback-jni-multihop)。
 

@@ -52,7 +52,7 @@ The present path already separates auth deadline from shell duration. `SshNative
 
 ## Related specs
 
-- `.trellis/spec/backend/ssh-password-connect.md`: existing SUCCESS-only shell promotion and original secret/file rights; foreground-only path explicitly incomplete for R8.
+- `.trellis/spec/backend/ssh-authentication.md`: existing SUCCESS-only shell promotion and original secret/file rights; foreground-only path explicitly incomplete for R8.
 - `.trellis/spec/backend/ssh-native.md`: exact native ownership/proofs and retryable cleanup.
 - `.trellis/spec/backend/app-secrets.md`: vault key/epoch revocation, original scoped requests and publication fences.
 - `.trellis/spec/frontend/terminal-interaction.md`: typed generation isolation and output/remote input behavior.

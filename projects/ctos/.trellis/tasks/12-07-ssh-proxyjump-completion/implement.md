@@ -1,6 +1,6 @@
 # ProxyJump 子任务执行计划
 
-执行时直接读取 [父 PRD](../10-08-ssh-terminal/prd.md) 的 Requirements／Acceptance Criteria、[逐跳 child 合同](../../spec/backend/ssh-proxyjump-child.md) 与 [公共库合同](../../spec/backend/app-secrets.md) 适用段落以及 [ProxyJump 最新状态](../../../design/ssh-proxyjump.md)；这些长文件不能依赖截断的上下文注入。
+执行时直接读取 [父 PRD](../10-08-ssh-terminal/prd.md) 的 Requirements／Acceptance Criteria、[逐跳 child 合同](../../spec/backend/ssh-proxyjump.md) 与 [公共库合同](../../spec/backend/app-secrets.md) 适用段落以及 [ProxyJump 最新状态](../../../design/ssh-proxyjump.md)；这些长文件不能依赖截断的上下文注入。
 
 - [x] 对照父任务和现有产品入口明确各 hop 的已实现与待实现能力，核对中间跳板信任和身份选择的实际边界。
 - [x] 逐跳私钥口令：桥接/UI 显式 `save`、连接器在打开视图前写入统一库并按密钥身份复用/忘记；转发会话按保存后可复用处理。

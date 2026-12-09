@@ -43,7 +43,7 @@ Flutter 原 `_keyboardCapable` 影响前台会话事件与挑战接收（`lib/ss
 - `android/app/src/main/java/im/majo/ctos/SshAuthenticationSelection.java`：原用户名/凭据和可选后续能力的不可变 CSAS wire。
 - `android/app/src/main/cpp/ssh_config_eval.c`：实际方法启用和偏好顺序。
 - `android/app/src/test/cpp/ssh_native_client_test.c:5336-5415,5445-5517`：现有真实加密协议 PARTIAL/KBI 与换键组合。
-- `.trellis/spec/backend/ssh-mfa-authentication.md`、`.trellis/spec/backend/ssh-keyboard-interactive.md`、`.trellis/spec/backend/ssh-host-trust-management.md`：历史严格路径、独立问题路径和本次换键信任约束；用户新决定落地后需更新相应合同。
+- `.trellis/spec/backend/ssh-authentication.md`、`.trellis/spec/backend/ssh-authentication.md`、`.trellis/spec/backend/ssh-trust.md`：历史严格路径、独立问题路径和本次换键信任约束；用户新决定落地后需更新相应合同。
 
 ## External references
 

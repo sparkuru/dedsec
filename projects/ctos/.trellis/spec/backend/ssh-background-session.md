@@ -6,7 +6,7 @@ Use for SSH foreground service ownership, Activity reattachment, notification ac
 to established transport lifetime. Product contract: [background session](../../../design/ssh-background-session.md).
 Keep pre-auth file/secret/trust admission and App/Root lifecycle unchanged.
 For a screen lock or service failure racing a possible trust write, also follow the
-[trust commit acknowledgement](ssh-trust-commit-ack.md) owner and result-ordering contract.
+[trust commit acknowledgement](ssh-trust.md) owner and result-ordering contract.
 Queued terminal data and replay snapshots also follow the
 [output cancellation ordering](ssh-stop-ownership.md) admission contract.
 

@@ -202,7 +202,7 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 
 以下保留当时状态；共享 `getAsBoolean()` 后续已改为报告本地 STOP，请以上方最新摘要为准。
 
-- **实现**：信任回执确认与停止请求按相同原子状态排序；停止已发布但 native 失效仍在等待或抛错时，NEW／CHANGED 回执不能确认，可能已写入的结果继续不确定。已确认回执不因后续取消被改写。[合同](../.trellis/spec/backend/ssh-trust-commit-ack.md)／[验证](verification.md#20261125-ssh-trust-stop-order)。
+- **实现**：信任回执确认与停止请求按相同原子状态排序；停止已发布但 native 失效仍在等待或抛错时，NEW／CHANGED 回执不能确认，可能已写入的结果继续不确定。已确认回执不因后续取消被改写。[合同](../.trellis/spec/backend/ssh-trust.md)／[验证](verification.md#20261125-ssh-trust-stop-order)。
 - **验证**：最终 1,115 项 JVM、88 场 host JNI 合成链及 31 场独立故障／等待场景、无外网双 sshd 已知主机路径、lint／release 和 APK v2 验签通过；信任的 JNI 测试使用合成回执，双 sshd 不覆盖首次信任写入或 Android service。
 - **剩余**：此确认顺序不保护此前的 trust 写入，不让 `getAsBoolean()` 在 begin 失败后变 true，也不解决创建期、独立 callback／lease、整链释放或 Android 生命周期。需要继续在原 owner 和原 native generation 上处理这些边界；首次信任和重连保持关闭。
 
@@ -230,13 +230,13 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 
 ## 接管摘要：2026-11-25 候选转交（进行中）
 
-- **状态**：原 `10-08-ssh-terminal` 继续进行。测试专用签名 child 的已批准候选可在原 provider 所有权内一次性转交正文；普通消费、错误所有者、重复转交及相关关闭受到限制。该转交未被产品连接器使用，也未授予信任写入或认证能力。[合同](../.trellis/spec/backend/ssh-proxyjump-fixture-transfer.md)。
+- **状态**：原 `10-08-ssh-terminal` 继续进行。测试专用签名 child 的已批准候选可在原 provider 所有权内一次性转交正文；普通消费、错误所有者、重复转交及相关关闭受到限制。该转交未被产品连接器使用，也未授予信任写入或认证能力。[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 - **验证**：最终源码主机真实 Java／JNI 合成链的 88 场、完整 JVM 1,099 项、lint 和 release 构建通过；独立反例确认 native generation 变化后 Java 持有检查仍可能成功，不能当作写入准入。来源／角色失效后正文仍由原 owner 清理。[结果和限制](verification.md#20261125-ssh-jump-candidate-transfer)。
 - **后续**：完成与原 generation、逐跳期限和祖先撤销有共同顺序的写入准入，处理写入不确定、精确旧链释放、重新读取配置和新请求；首跳 NEW 单独处理。不得根据转交或时点活性检查开放产品首次信任。设备、真实账号、安装及提交未由本轮继续指令授权。
 
 ## 接管摘要：2026-11-23 候选保留夹具（进行中）
 
-- **状态**：原 `10-08-ssh-terminal` 仍为 current／in_progress。测试专用签名 child 在模拟同意、受限 poll 空闲和提示关闭成功后，可一次性保留精确候选；provider proposal、候选别名消费与关闭按其各自锁序拒绝或撤销。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-approved-fixture-candidate-reservation)。
+- **状态**：原 `10-08-ssh-terminal` 仍为 current／in_progress。测试专用签名 child 在模拟同意、受限 poll 空闲和提示关闭成功后，可一次性保留精确候选；provider proposal、候选别名消费与关闭按其各自锁序拒绝或撤销。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-approved-fixture-candidate-reservation)。
 - **验证**：最终 host JNI／合成 SSH 默认 78 场、6 场独立清理故障和缺 poll 符号拒绝、本机双 sshd 已知主机回归、1,099 项 JVM、lint／release 及 APK 签名／符号检查通过。[结果与限制](verification.md#20261123-ssh-jump-candidate-reservation)。
 - **下一步**：设计真正的候选转移和信任写入准入，明确跨链取消、逐跳期限、写入不确定与旧链清理／新请求的顺序；另行处理首跳 NEW 与 child 之间的角色、来源和 revision 差异。当前保留不授予持久化或凭据能力，产品首次信任仍未开放；上轮远端 EOF 和协议异常边界仍未验完。
 
@@ -244,7 +244,7 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 
 此节为上一检查点；当前进度以上一节为准。
 
-- **状态**：原 `10-08-ssh-terminal` 仍为 current／in_progress。真实 Java／JNI 测试 child 的签名票据已绑定其 owner，待审时在邮箱锁外有界推进父连接、relay 和受限输入；已同意但非 idle 时继续等待原逐跳期限。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
+- **状态**：原 `10-08-ssh-terminal` 仍为 current／in_progress。真实 Java／JNI 测试 child 的签名票据已绑定其 owner，待审时在邮箱锁外有界推进父连接、relay 和受限输入；已同意但非 idle 时继续等待原逐跳期限。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
 - **验证**：主机真实 JNI／合成 SSH 默认 66 场、6 场独立清理故障及缺 poll 符号场景通过；本机隔离双 sshd 的已知主机路径、1,099 项 JVM、lint／release 构建及 APK 签名／符号核对通过。[结果与限制](verification.md#20261123-ssh-jump-pending-integrated)。
 - **下一步**：补 JNI 待审中的远端断开、view／generation 竞争及异常报文边界；再设计精确候选的写入准入、取消／期限顺序、持久化不确定回执及旧链清理后的新请求。不能把同意或时点 idle 当作写入许可；正常握手在 pending 前也可能处理扩展。产品首次信任和设备／真实账号验收仍未完成。
 
@@ -252,7 +252,7 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 
 此节为上一检查点；当前进度以上一节为准。
 
-- **状态**：原 `10-08-ssh-terminal` 仍为 current／in_progress。测试专用真实 Java／JNI child 已有绑定实际签名候选、来源、会话和原逐跳期限的一次性非授权审阅票据；原生另有受限的 `EXT_INFO` 输入原语。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
+- **状态**：原 `10-08-ssh-terminal` 仍为 current／in_progress。测试专用真实 Java／JNI child 已有绑定实际签名候选、来源、会话和原逐跳期限的一次性非授权审阅票据；原生另有受限的 `EXT_INFO` 输入原语。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
 - **边界**：签名就绪 JNI 不读取入站数据；票据、受限输入与父连接／relay pump 尚未接通，生产 JNI 不注册测试回调。审核决定和任何时点采样都不是信任 CAS／凭据许可；新 child 最终须销毁。
 - **下一步**：将可取消的等待、受限输入和逐层 pump 接成完整受限流程，补 parser 异常与广告负例；再设计原子信任写授权与不确定结果、旧链清理和刷新配置后的新请求。保留 `StrictHostKeyChecking yes` 的 NEW 拒绝；产品首次信任、多跳、Android 设备与真实账户仍未验收。[实际验证与限制](verification.md#20261123-ssh-jump-signed-review-ext)。
 
@@ -261,7 +261,7 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 此节为上一检查点；当前进度以上一节为准。
 
 - **产品状态**：已知主机的受限单跳仍可用；首次／变化指纹确认和写入未开放。本轮未安装设备应用、访问真实账号或提交。
-- **进展**：新增仅限精确 guarded child、签名 KEX 第 1 cycle 的保守空闲快照；观察到 child 入站数据或关闭即拒绝，父链待处理时要求继续 pump。审核邮箱增加锁外轮询、原逐跳期限和审批后复检，但目前只接受普通 `Review`，不是签名待审候选，也尚未接入 JNI 或产品连接器。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-provisional-new-idle-snapshot-and-review-waiting)。
+- **进展**：新增仅限精确 guarded child、签名 KEX 第 1 cycle 的保守空闲快照；观察到 child 入站数据或关闭即拒绝，父链待处理时要求继续 pump。审核邮箱增加锁外轮询、原逐跳期限和审批后复检，但目前只接受普通 `Review`，不是签名待审候选，也尚未接入 JNI 或产品连接器。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-provisional-new-idle-snapshot-and-review-waiting)。
 - **验证与边界**：最终 Android 构建归档的 21 场合成加密原生专项、22 项邮箱定向、1,099 项 JVM、lint／release 构建、APK 符号核对及本机隔离双 sshd 均通过，具体范围及中间失败见[验证](verification.md#20261123-ssh-jump-pending-wait)。该空闲检查会拒绝合法 `EXT_INFO`，也不保证之后没有数据或关闭；poll 失败后 abort 本身失败的组合尚未专项注入。
 - **下一步**：建立绑定真实来源、候选和签名周期的独立非授权 review/ticket，解决合法协议报文的有界等待及 JNI／父 relay pump；再设计与取消、角色／视图失效、期限和 vault revision 原子排序的一次性信任写入，区分不确定提交，最后完成旧链清理与新配置重连。不得通过普通 NEW `Proof`、逐次采样或延长逐跳期限绕过这些门槛；`StrictHostKeyChecking yes` 继续拒绝 NEW。
 
@@ -320,7 +320,7 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 
 ## 接管摘要：2026-11-20 ProxyJump Java／JNI 父子会话内部接入（进行中）
 
-- **本次结果**：Java 先创建 child owner，JNI 两阶段预留／创建并持有精确父 session、共享 view、原期限及所有部分资源；提供跳板状态、relay pump、内到外晋升及逆序重试清理。目标 shell confirmation 等待所有祖先晋升；目标 RUNNING 仍不能代表全链可以发布 connected。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#java--jni-child-session-ownership)。
+- **本次结果**：Java 先创建 child owner，JNI 两阶段预留／创建并持有精确父 session、共享 view、原期限及所有部分资源；提供跳板状态、relay pump、内到外晋升及逆序重试清理。目标 shell confirmation 等待所有祖先晋升；目标 RUNNING 仍不能代表全链可以发布 connected。[合同](../.trellis/spec/backend/ssh-proxyjump.md#java--jni-child-session-ownership)。
 - **验证与边界**：真实 host JNI／加密合成链 10 模式通过；父 session 手工登记、Java receiver 与服务器为测试实现，state 3 为顺序注入。完整 JVM **987 项／61 套**，lint **0 错误／3 个既有警告**，APK `667c5460…` 构建并完成 v2 验签；[命令与实际范围](verification.md#20261120-ssh-jump-jni-owner)。未安装、未连接设备或真实服务器。
 - **下一步**：将内部 owner、跳板角色和 pump 接到产品单跳连接器及服务 owner；解决当前信任来源的 Java／native 同步、祖先撤销与 trust CAS／最终秘密复制／输出准入的共同顺序，并处理可能已提交但未确认的回执。先以真实 Java 回调、加密库和 JNI 完成一条单跳联合测试，再扩多跳与后台；产品门禁保持。不要用 Java 时点检查、目标 RUNNING 或测试替身冒充已完成的原子效果／产品互通。
 - **工作区**：既有修改均保留；本轮未提交。开发板及账号须在有可审阅的具体验证步骤时，依据当次用户授权使用。
@@ -341,7 +341,7 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 
 ## 接管摘要：2026-11-20 ProxyJump 原生跳板传输晋升（进行中）
 
-- **本次实现**：精确子端及其下游已经认证并建立后，原生 JUMP 可在原期限内从目标向入口逐跳晋升。保留每跳原 owner／callback／role／KEX／会话和精确 child／relay 链，释放该跳认证视图借用和选择；后续检查上、下游，普通 EOF 可排空。视图最终活性检查与借用释放和受管句柄撤销由同一把锁排序，发布前再检查角色期限；失败保留 cleanup-only 所有权。认证接口在晋升后拒绝重复请求而不误终止有效传输。[合同](../.trellis/spec/backend/ssh-proxyjump-retained-transport.md)。
+- **本次实现**：精确子端及其下游已经认证并建立后，原生 JUMP 可在原期限内从目标向入口逐跳晋升。保留每跳原 owner／callback／role／KEX／会话和精确 child／relay 链，释放该跳认证视图借用和选择；后续检查上、下游，普通 EOF 可排空。视图最终活性检查与借用释放和受管句柄撤销由同一把锁排序，发布前再检查角色期限；失败保留 cleanup-only 所有权。认证接口在晋升后拒绝重复请求而不误终止有效传输。[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 - **本地证据和界限**：ARM64 多层合成链、正常关闭、各层取消、KEX 失效和清理故障、主机 JNI 联合测试及构建结果以[验证记录](verification.md#20261120-ssh-jump-retain)为准；测试视图分别为 owned fixture，不能代表产品共享租约或真实服务器。
 - **下一步**：建立覆盖全部跳板的 Java 链 owner 和单一视图租约，避免目标 shell 晋升提前关闭仍被祖先使用的 lease。基础真实加密库夹具已验证：一次信任提交使旧请求失效，重新签发也不能以旧摘要覆盖；该夹具使用测试兼容入口和内存存储，尚未验证产品多跳共享 view。须为后续跳安全取得当前信任来源、操作和原连接证明，再将祖先撤销与真实信任 CAS、选中／临时秘密最终复制共同排序，保留 `VAULT_COMMIT_UNCERTAIN`，不能把顺序 JNI 检查当原子许可。再完成整链清理、后台服务、JNI 产品编排及独立互通验证；产品仍拒绝 `ProxyJump`。
 - **工作区**：继续保留现有未提交改动；本轮未连接设备、安装 APK、访问真实账号或提交。构建目录可被清理，复用时核对摘要。
@@ -356,7 +356,7 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 ## 接管摘要：2026-11-20 ProxyJump 回调 JNI 接收者（进行中）
 
 - **目标与范围**：继续既有 `10-08-ssh-terminal`；产品 `ProxyJump` 仍拒绝，不得静默直连。本轮只运行本机合成测试及构建，未连接设备、安装 APK、使用真实账号或提交。
-- **新增原语**：私有 JNI 实例方法只在该 child 的真实 native 分派回调内，使用原 callback token、原线程／环境和注册的精确 Java receiver 顺序检查祖先；callback 所登记的接收者验证器必须为 JNI 私有的同一个函数，避免其他 native 目标替代比较。它不重入 `sessions_lock`，没有产品调用方，也不授予跨跳写入或秘密读取的原子权限。[合同](../.trellis/spec/backend/ssh-proxyjump-callback-proof.md)。
+- **新增原语**：私有 JNI 实例方法只在该 child 的真实 native 分派回调内，使用原 callback token、原线程／环境和注册的精确 Java receiver 顺序检查祖先；callback 所登记的接收者验证器必须为 JNI 私有的同一个函数，避免其他 native 目标替代比较。它不重入 `sessions_lock`，没有产品调用方，也不授予跨跳写入或秘密读取的原子权限。[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 - **当前本地证据**：主机 JVM 实际执行 JNI 调用和回调，但祖先 checker 是测试替身；ARM64 测试在单独的真实多层加密合成链内执行 receiver 入口和实际祖先 checker。最终归档完整原生合成驱动 **5,592,828 次检查**通过，计数含协议循环。JVM 972 项通过；最终 release 构建时 JVM 及 lint 报告命中缓存，lint 0 错误／3 个既有警告。APK `fe6356f1…` 通过 v2 验签且未安装；[检查记录及范围](verification.md#20261120-ssh-callback-jni)。
 - **下一步：真实效果与链所有者**：按[研究](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-java-effects-20261120.md)建立可撤销的共享祖先链 owner／租约，并将所有祖先取消、view／role 撤销、期限与信任 CAS 和最终秘密复制建立共同顺序；保留 `AppSecrets.SshRoleGuard.withRole`、现有锁序与可能提交但未确认的 `VAULT_COMMIT_UNCERTAIN`。单次 JNI true 不能作为效果许可。仍须将 Java 和实际 child JNI 串到同一多跳夹具，证明不重入 `sessions_lock`，再分别验证 Android、后台和真实服务器。
 - **交接约束**：保留现有 SSH、应用细节与相邻项目改动；历史设备、账号和安装授权不自动覆盖本轮。`build/` 与 `/tmp` 可被清理，复用前核对摘要。
@@ -364,7 +364,7 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 ## 接管摘要：2026-11-20 ProxyJump 回调证明与输出取消（进行中）
 
 - **目标与范围**：继续复用 `.trellis/tasks/10-08-ssh-terminal`，1008 保持 `in_progress`，产品 `ProxyJump` 仍拒绝，不得静默直连。本轮没有连接设备、安装 APK、操作真实账号或提交；保留现有 SSH、应用细节及相邻项目改动。
-- **原生增量**：child 的真实同步分派回调可在其专属 callback、原 owner 线程和客户端登记范围内顺序检查各祖先 relay／证明。直接调用 wrapper、PINNED 手动验证、错误身份及嵌套回调不能伪造作用域；这是各祖先的顺序时点采样，不是原子链快照、持续授权或 Java 效果 guard。已接收数据排空时的 EOF／CLOSED 仍可证明，成功不代表通道可写。[合同](../.trellis/spec/backend/ssh-proxyjump-callback-proof.md)。
+- **原生增量**：child 的真实同步分派回调可在其专属 callback、原 owner 线程和客户端登记范围内顺序检查各祖先 relay／证明。直接调用 wrapper、PINNED 手动验证、错误身份及嵌套回调不能伪造作用域；这是各祖先的顺序时点采样，不是原子链快照、持续授权或 Java 效果 guard。已接收数据排空时的 EOF／CLOSED 仍可证明，成功不代表通道可写。[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 - **Java 输出增量**：现有 owner／代次的终端 data 和 replay 快照准入与取消排序。取消先发生时，排队数据不再发布，新订阅在 queued 状态事件之前也不能重放旧字节；状态仍如实报告。先准入的 listener 可以在取消返回之后物理完成，现有同步持 state 锁调用 listener 的锁序未改变，独立 role／view／祖先失效未被该 CAS 覆盖。[合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 - **现有证据**：完整 JVM **972 项／61 套通过**，真实加密逻辑使用内存 Store、native binding 为测试替身；原生回调主机 **56 次检查**，多层 ARM64／QEMU 跳板专项 **2,374,014 次检查**，使用最终 APK 原生归档的完整客户端 **5,593,886 次检查**通过，计数含协议循环。最终 release 构建通过，JVM 命中该完整运行缓存，lint **0 错误／3 个既有警告**，APK `294a3665…` v2 验签通过且未安装。测试驱动不是 APK、JNI、设备或真实服务器；详细命令和限制见[验证](verification.md#20261120-ssh-callback-output)。
 - **下一步：效果与能力**：研究[跨跳设计](ssh-proxyjump.md#跨跳回调效果与发布当前研究)及[源码依据](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-java-effects-20261120.md)。需要为精确 Java receiver 建立只能在真实 native 分派期间使用的祖先能力；当前普通 JNI step 持有非递归 `sessions_lock`，从同步回调重新进入会死锁，不能直接复用。把实际祖先撤销与信任 CAS／秘密最终复制的效果准入建立共同顺序，保留真正的 `AppSecrets.SshRoleGuard.withRole` 和原锁序；写入已开始而结果未确认时保留 `VAULT_COMMIT_UNCERTAIN`，不能用布尔值或顺序证明冒充原子效果 guard。
@@ -374,20 +374,20 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 ## 历史接管摘要：2026-11-18 ProxyJump 借用与信任回执（当时进行中）
 
 - **目标与范围**：复用现有 `10-08-ssh-terminal`，1008 仍为 `in_progress`。完整产品目标是受管单／多跳的逐跳配置、独立信任和认证、取消与回收、后台延续、界面和实际互通；未完成前继续拒绝 `ProxyJump`，不能静默直连。本轮只使用项目内构建和本机合成验证，没有连接设备、安装 APK、操作真实账号或提交。
-- **当前实现**：原生 live 客户端与 live 配置求值器共用 borrow claim，不能跨所有者并发占用同一借用；失败构造可归还私有 claim，正式清理失败保留原所有者。[合同](../.trellis/spec/backend/ssh-stop-ownership.md)。现有直连 NEW／CHANGED 信任写入也分别跟踪实际可能提交与 native KEX 确认，按取消和 role／view 撤销排序；同步工厂可能写信任时，屏锁立即撤销但最终连接结果等待写入状态明确。[合同](../.trellis/spec/backend/ssh-trust-commit-ack.md)。这些不提供真实跨跳 Java effect guard。
+- **当前实现**：原生 live 客户端与 live 配置求值器共用 borrow claim，不能跨所有者并发占用同一借用；失败构造可归还私有 claim，正式清理失败保留原所有者。[合同](../.trellis/spec/backend/ssh-stop-ownership.md)。现有直连 NEW／CHANGED 信任写入也分别跟踪实际可能提交与 native KEX 确认，按取消和 role／view 撤销排序；同步工厂可能写信任时，屏锁立即撤销但最终连接结果等待写入状态明确。[合同](../.trellis/spec/backend/ssh-trust.md)。这些不提供真实跨跳 Java effect guard。
 - **已验证的边界**：最终源码的主机竞争、实际 `munmap` 故障注入及关闭泄漏检测的 ASan／UBSan 已通过；固定 ARM64 CONFIG 求值器 **4,430** 次检查及其他配置回归通过。最终 APK 原生归档的 ARM64 合成 SSH 完整驱动 **5,037,284** 次检查通过，前一归档、同源码版为 **5,040,851** 次，含协议循环；驱动不是 APK 或设备。最终完整 JVM **964 项／61 套通过**，含真实加密逻辑加内存 Store 的屏锁竞争；lint **0 错误／3 个既有警告**。APK `698bbfad…` 已构建、v2 验签，未安装。具体命令、二进制摘要与 JNI／真实服务器等测试限制见[验证](verification.md#20261118-ssh-borrow-trust)。
 - **未完成／关键限制**：内部 borrow 是线性原始指针，不防止释放后的地址重用；真实 destroy 失败可保持 poisoned／EIO。产品还缺逐跳真实角色编排、信任 CAS 和秘密读取的祖先 effect guard、输出最终发布与取消排序、统一清理、后台 retained transport、JNI／界面及真实服务器互通。配置语法循环检查不证明实际端点无环。
-- **下一步：跨跳 effect guard**：先运行 `python3 ./.trellis/scripts/task.py current` 和 `git status --short -- .`，读[设计](ssh-proxyjump.md)、[子连接合同](../.trellis/spec/backend/ssh-proxyjump-child.md)及上述两个新合同。先在 `SshPasswordConnector`、`SshNativeCallbackAdapter`、`SshManagedKnownHostsProvider`、`SshCredentialBridge` 和 `AppSecrets` 确认可证明的原生祖先能力与所有权，再把它带进真实写入／秘密复制的最终 effect guard；保留 `AppSecrets.SshRoleGuard.withRole` 类型与锁顺序，不能用独立布尔值冒充链证明。用真实加密逻辑、明确标识的内存 Store／假 native binding 和可控取消栅栏验证写入前拒绝、写入后 `VAULT_COMMIT_UNCERTAIN`、凭据不外泄及清理重试，分别记录实际 JNI／设备证据。
+- **下一步：跨跳 effect guard**：先运行 `python3 ./.trellis/scripts/task.py current` 和 `git status --short -- .`，读[设计](ssh-proxyjump.md)、[子连接合同](../.trellis/spec/backend/ssh-proxyjump.md)及上述两个新合同。先在 `SshPasswordConnector`、`SshNativeCallbackAdapter`、`SshManagedKnownHostsProvider`、`SshCredentialBridge` 和 `AppSecrets` 确认可证明的原生祖先能力与所有权，再把它带进真实写入／秘密复制的最终 effect guard；保留 `AppSecrets.SshRoleGuard.withRole` 类型与锁顺序，不能用独立布尔值冒充链证明。用真实加密逻辑、明确标识的内存 Store／假 native binding 和可控取消栅栏验证写入前拒绝、写入后 `VAULT_COMMIT_UNCERTAIN`、凭据不外泄及清理重试，分别记录实际 JNI／设备证据。
 - **下一步：生命周期与输出**：`VaultSession.attachRevocation` 只允许一个活跃 public-view lease，直接为每跳开独立 lease 会得到 `BUSY`；目标 shell 晋升时现有 `SshNativeSession` 会关闭 view，不能在祖先仍需它时直接复用当前顺序。输出经 `SshNativeSession`、`SshTerminalSession`、`SshSessionOwner` 再到 `SshTerminalState`，末次检查与监听器发布尚无共同取消线性化；后者同步持锁调用监听器，不可简单在外层持 owner／fence 锁再调用，以免引入锁序或重入死锁。须先明确发布与取消谁先生效，再以受控竞争、订阅快照和整链失效测试验证。
 - **停止条件**：历史设备／账号授权不自动覆盖本轮；设备安装、真实服务器和提交另按当前授权判断。保留现有 SSH 与应用细节未提交改动，不修改相邻项目；被忽略的 `build/` 和 `/tmp` 证据后续可能被清理，重用前须核对摘要。
 
 ## 历史接管摘要：2026-11-18 ProxyJump 原生子连接
 
 - **任务与授权**：用户要求继续并明确复用现有 `10-08-ssh-terminal`，未创建新 Trellis 任务；1008 保持 `in_progress`。本轮只做项目内实现、构建和本机合成验证，未连接开发板、安装 APK、访问真实账号或提交。保留现有 SSH 未提交改动、应用细节任务及相邻项目修改。
-- **当前实现**：在已认证跳板和其精确下一角色上，原生构造器创建私有 socketpair、relay 和子客户端；子端 KEX／认证／输出在 native 侧复查自身与祖先，子端只能经 guarded 构造器使用非零 hop。callback 精确角色独占，拒绝祖先 borrow 别名；子端关闭失败钉住 relay／父端，partial close 按原线程／PID／UID 重试并避免 fd 错误后误关复用编号。[具体合同](../.trellis/spec/backend/ssh-proxyjump-child.md)。
+- **当前实现**：在已认证跳板和其精确下一角色上，原生构造器创建私有 socketpair、relay 和子客户端；子端 KEX／认证／输出在 native 侧复查自身与祖先，子端只能经 guarded 构造器使用非零 hop。callback 精确角色独占，拒绝祖先 borrow 别名；子端关闭失败钉住 relay／父端，partial close 按原线程／PID／UID 重试并避免 fd 错误后误关复用编号。[具体合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 - **证据与限制**：双／三层真实加密合成链、祖先取消与子 socket 排队密文、独立主机证明与认证、正常 EOF、错误身份、KEX 失效、关闭重试等已验证；`v5` 跳板专项 1,724,863 次检查，同产品源码 `v6` 完整原生回归 4,945,902 次检查，及使用最终 APK 归档的 `v7` 完整回归 4,946,706 次检查通过。JVM 为缓存的 939 项、lint 为缓存分析 0 错误／3 既有警告。APK `176c4e3a…` 已构建、v2 验签，未安装。检查计数包含循环；EOF 时仍在父通道／relay 缓冲中的密文、fd `EINTR`／`EIO` 及复制瞬间取消未单独测试。[实际记录](verification.md#20261118-ssh-proxyjump-child)。
 - **仍须完成**：native 前后复验不能撤销同步回调内部已发生的信任 CAS 或秘密读取；跨无关会话的 borrow 全局独占也尚未强制。Java 的逐跳角色／凭据与 callback effect guard、延迟终端发布、完整失败清理／取消、已认证链后台延续、JNI／界面、真实服务器和实际端点循环仍开放。产品入口继续拒绝 ProxyJump，不可静默直连。
-- **下一步**：先读本摘要、[ProxyJump 设计](ssh-proxyjump.md)、[child 合同](../.trellis/spec/backend/ssh-proxyjump-child.md)和[当前验证](verification.md#20261118-ssh-proxyjump-child)。在 Java 生命周期设计共享链 guard：`SshNativeCallbackAdapter` 的 NEW／CHANGED 信任提交和 selected 凭据回调须把祖先取消及证明传入真正的 `AppSecrets` effect guard；自动凭据与保存同样覆盖。保留 `SshRoleGuard.withRole` 的类型及锁顺序，写入已经发生而证明失效时继续使用 `VAULT_COMMIT_UNCERTAIN`，不能宣称未写入。为 `SshNativeSession.shellOutputPublicationLive`、`SshTerminalSession` 和 `SshSessionOwner` 的延迟发布建立全链 guard，再处理统一 owner、borrow 独占和后台 retained transport；以真实 callback／持久化竞争、取消及失败重试测试验证。当前临时密码／密钥只接受 `CLIENT`、hop 0，逐跳身份须单独设计，不能直接放宽判断。
+- **下一步**：先读本摘要、[ProxyJump 设计](ssh-proxyjump.md)、[child 合同](../.trellis/spec/backend/ssh-proxyjump.md)和[当前验证](verification.md#20261118-ssh-proxyjump-child)。在 Java 生命周期设计共享链 guard：`SshNativeCallbackAdapter` 的 NEW／CHANGED 信任提交和 selected 凭据回调须把祖先取消及证明传入真正的 `AppSecrets` effect guard；自动凭据与保存同样覆盖。保留 `SshRoleGuard.withRole` 的类型及锁顺序，写入已经发生而证明失效时继续使用 `VAULT_COMMIT_UNCERTAIN`，不能宣称未写入。为 `SshNativeSession.shellOutputPublicationLive`、`SshTerminalSession` 和 `SshSessionOwner` 的延迟发布建立全链 guard，再处理统一 owner、borrow 独占和后台 retained transport；以真实 callback／持久化竞争、取消及失败重试测试验证。当前临时密码／密钥只接受 `CLIENT`、hop 0，逐跳身份须单独设计，不能直接放宽判断。
 - **停止条件**：历史设备或账号授权不自动覆盖本轮。保持产品门禁；设备安装、真实账号与服务器操作按当前明确授权执行。构建目录与 `/tmp` 证据可能被清理，后续先核对实际工件。
 
 ## 历史接管摘要：2026-11-18 ProxyJump 字节中继
@@ -397,7 +397,7 @@ SSH 后续工作遵循[优先实现、禁止过度测试](../.trellis/spec/backe
 - **尚未完成／待验证**：中继只约束父端和下一角色，不创建或授权子客户端；子端 socket 已排队字节不可由父端撤回。逐跳角色编排、子连接递归复查全部上游证明／取消、信任与凭据回调的跨跳时序、可重试全链路清理、后台延续、JNI／界面和真实服务器均待完成。当前配置语法循环检查不证明不同别名解析后没有端点循环。产品仍拒绝 `ProxyJump`，不得静默回退直连。
 - **工作状态**：工作目录为 `projects/ctos`，分支 `antitrust`，本次核对 HEAD `32672eb`；SSH 增量未提交，须保留已有应用细节任务和相邻项目的修改。历史用户对其他增量的提交、安装或设备授权不自动覆盖本轮；未连接设备、未安装当前 APK。
 - **本地证据**：最终 APK 的 SHA-256 为 `23079b984ba03bba3207382f79713067753239c5a78f01bdc6966df651cddfd0`，仅构建和 v2 验签；相同原生归档的 QEMU 跳板／shell 专项分别 454,605／581,612 次检查通过，同源码前版完整原生回归 3,675,299 次检查通过。JVM 为保留的 939 项结果，lint 0 错误／3 个既有警告。驱动检查次数含循环，且与 Android 设备运行不同。[命令与来源](verification.md#20261118-ssh-proxyjump-relay)。
-- **下一步**：先运行 `python3 ./.trellis/scripts/task.py current` 与 `git status --short -- .`，重读本摘要、`design/ssh-proxyjump.md`、[通道](../.trellis/spec/backend/ssh-proxyjump-channel.md)和[中继](../.trellis/spec/backend/ssh-proxyjump-relay.md)合同。然后在 `android/app/src/main/cpp/ssh_native_client.[ch]`、`ssh_callback_adapter.[ch]` 与 Java SSH 会话生命周期中设计并实现真实子连接所有者：父链必须在每个子端 KEX、主机信任回调、凭据调用和输出发布前后可验证，不能仅依赖中继 pump；失败按逆序保留所有未完成清理 owner。完成判据是含已排队数据、回调期间取消、上游失效、错误 owner、关闭失败重试和多跳的实际加密合成测试，再分别验证 Android 与实际服务器；未证明前保持产品门禁。
+- **下一步**：先运行 `python3 ./.trellis/scripts/task.py current` 与 `git status --short -- .`，重读本摘要、`design/ssh-proxyjump.md`、[通道](../.trellis/spec/backend/ssh-proxyjump.md)和[中继](../.trellis/spec/backend/ssh-proxyjump.md)合同。然后在 `android/app/src/main/cpp/ssh_native_client.[ch]`、`ssh_callback_adapter.[ch]` 与 Java SSH 会话生命周期中设计并实现真实子连接所有者：父链必须在每个子端 KEX、主机信任回调、凭据调用和输出发布前后可验证，不能仅依赖中继 pump；失败按逆序保留所有未完成清理 owner。完成判据是含已排队数据、回调期间取消、上游失效、错误 owner、关闭失败重试和多跳的实际加密合成测试，再分别验证 Android 与实际服务器；未证明前保持产品门禁。
 - **停止条件**：不要用历史设备地址或账号操作记录当作当前授权；设备安装、真实账号、破坏性操作须按当前明确范围执行。不能在尚未解决递归证明或后台生命周期时把中继暴露为完整跳板连接。
 - **最近更新／验证**：2026-11-18；测试使用项目 `./hako` 和主机 QEMU，命令及完整结果见上方验证记录。后续先重新核对产物和工作区，不假定被忽略的 `build/` 工件仍存在。
 
@@ -756,7 +756,7 @@ SHA-256 `42b15865ce39ab6360cb68dec1e3eb6b068b8ba03a36dabafc48a169976fe0ef`；
 ## 接管摘要（最新有效，2026-10-24，全部证书事实与嵌入签名政策）
 
 - 范围/状态：ctOS/antitrust，原task in_progress/parent implementation_complete=false，全部dirty保留；本地未提交，无设备/真实库账号/安装/commit/archive/push/dist。
-- 确认：[合同](ssh-certificate-facts.md)/[规范](../.trellis/spec/backend/ssh-certificate-facts.md)/[实测](verification.md#20261024-certificate-facts)已实现全CERT实际loan及CSCF168；不读current vault/view/role/host/user/wallclock，不复制private/phrase/password/TOTP/其他正文。
+- 确认：[合同](ssh-certificate-facts.md)/[规范](../.trellis/spec/backend/ssh-authentication.md)/[实测](verification.md#20261024-certificate-facts)已实现全CERT实际loan及CSCF168；不读current vault/view/role/host/user/wallclock，不复制private/phrase/password/TOTP/其他正文。
 - 确认：pinned embedded验签后施加明确subject/CA软件及现代CA签名政策，RSA SHA1仅新操作UNSUPPORTED，旧CSMI PARSED真实对照保持。旧API函数体/JNI未改（C前缀仅ssh2.h include）；生产证书拒绝/provider/v1不变。
 - 确认：whole cert保留blob/plain subject/canonical embeddedCA三SHA分别保存，允许同key的subject/CA摘要相等；真实物理recordline在key_result重置前保留。u64 serial/after/before完整bits，不用signed负数拒绝或比较时间。
 - 确认：只导出USER/HOST/kinds/签名算法/数值/section长度/public digest，principal/option raw文本不导出、不声称UTF8/规范性/适用性。过期/未来/空/反向区间、空/重复/尾随NUL/nonUTF8 principal按事实保留；trust/time/principal/revocation报告false、factsOnly=true/admissionComplete=false。
@@ -781,7 +781,7 @@ SHA-256 `42b15865ce39ab6360cb68dec1e3eb6b068b8ba03a36dabafc48a169976fe0ef`；
 ## 接管摘要（最新有效，2026-10-23，全部私钥材料与v1凭据归属）
 
 - 范围/工作状态：ctOS/antitrust，原task继续in_progress/parent implementation_complete=false；所有dirty保留，本地未提交，无设备/真实库账号/安装/commit/archive/push/dist。
-- 确认：[合同](ssh-private-material-ownership.md)/[规范](../.trellis/spec/backend/ssh-private-material.md)/[实测](verification.md#20261023-private-material)已实现每个实际PRIVATE_KEY的self-sign/verify与所有非TOTP凭据的v1元数据归属扫描；不依赖外部peer或current vault。
+- 确认：[合同](ssh-private-material-ownership.md)/[规范](../.trellis/spec/backend/ssh-authentication.md)/[实测](verification.md#20261023-private-material)已实现每个实际PRIVATE_KEY的self-sign/verify与所有非TOTP凭据的v1元数据归属扫描；不依赖外部peer或current vault。
 - 确认：重复private identity且无phrase仍逐一检查；有phrase时private owner/phrase均唯一才选，歧义不复制/不JNI/不按秘密相等消歧。单owner多phrase保留唯一private locator但不选任何phrase。PASSWORD只namespace，target suffix保持opaque，正文不复制。
 - 确认：CSKP60/type2/独立private domain，复用同一strict parser/software/RSA/signing helper；错误Ed seed实际失败，ALLOC/SYSTEM/LIBCRYPTO不吞为MISMATCH。原CSMI/CSKA/challenge/policy不变，新增privateJNI1与原15/19/1/pair1并存。
 - 确认：creator/oneattempt/ThreadLocal、atomiccancel/原<=60s、preflight/cleanup slots/最终wipe fence、每private一次/总private<=8MiB。allPrivateMaterialsVerified及allPassphraseOwnersResolved分别量化有限strict签名与v1归属，不是任意DER/持久graph/password account/trust或完整准入。
@@ -805,7 +805,7 @@ SHA-256 `42b15865ce39ab6360cb68dec1e3eb6b068b8ba03a36dabafc48a169976fe0ef`；
 ## 接管摘要（最新有效，2026-10-23，显式密钥配对证明）
 
 - 目标/范围：原SSH客户端任务继续in_progress/parent implementation_complete=false；本地未提交，无设备/真实库账号/安装/commit/archive/push/dist。
-- 确认：[配对合同](ssh-key-association.md)/[规范](../.trellis/spec/backend/ssh-key-association.md)/[实测](verification.md#20261023-key-association)已实现所选actual private/public/cert subject与精确口令ID；不建立持久关联图、不从同名/后缀/refs猜配。
+- 确认：[配对合同](ssh-key-association.md)/[规范](../.trellis/spec/backend/ssh-authentication.md)/[实测](verification.md#20261023-key-association)已实现所选actual private/public/cert subject与精确口令ID；不建立持久关联图、不从同名/后缀/refs猜配。
 - 确认：固定domain+plain subject SHA256真实sign/verify，公开字段相同但seed不同的Ed25519实际MISMATCH/SIGNER；expired host cert subject可MATCH，report仍trustChecked=false/admissionComplete=false。CSKA60严格闭包，新JNI1与原15/19/1并存。
 - 确认：新pair拒绝legacy encrypted PEM/clear额外口令；RSA全部present字段<=16384bits/no multiprime，旧CSMI/auth/sharedpolicy不改。单parser/KDF/crypto不可抢占，PEM parser内部成本先于新RSA检查；不声称所有堆锁页。
 - 确认：一次owner、ThreadLocal跨实例重入、atomic cancel、原<=60s期限、clone所选文件/phrase一次、cleanup slots/final wipe fence、128pair/64MiB重复工作预算。报告仅量化显式所选列表，空列表拒绝。

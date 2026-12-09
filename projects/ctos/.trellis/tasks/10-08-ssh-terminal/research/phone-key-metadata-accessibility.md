@@ -57,7 +57,7 @@ only yields the fingerprint and cannot supply the preceding ordinary Text.
   lifetime and avoid raw-secret channels.
 - `.trellis/spec/frontend/state-management.md`: UI state belongs to the current
   page and stale results require captured revisions.
-- `.trellis/spec/backend/ssh-key-config-connect.md`: library metadata is public;
+- `.trellis/spec/backend/ssh-authentication.md`: library metadata is public;
   private key bytes stay host-owned and exact source/identity bindings remain.
 
 ### External references

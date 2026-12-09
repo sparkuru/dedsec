@@ -66,10 +66,10 @@ Completing recovery requires actual full coverage of supported CONFIG/key/accoun
 ## Related specs
 
 - `.trellis/spec/backend/ssh-native.md` — real transport/authentication/selected proof/one-shot cleanup; KBI and MFA remain separate.
-- `.trellis/spec/backend/ssh-password-connect.md` — actual host/KEX-first secret delivery, original attempt cleanup, true SUCCESS+PTY handoff and separate device evidence.
-- `.trellis/spec/backend/ssh-key-config-connect.md` and `ssh-config-identity-selection.md` — immutable actual effective plans, explicit selected key, strict nonidentity policy and existing individual Include workflow.
+- `.trellis/spec/backend/ssh-authentication.md` — actual host/KEX-first secret delivery, original attempt cleanup, true SUCCESS+PTY handoff and separate device evidence.
+- `.trellis/spec/backend/ssh-authentication.md` and `ssh-config-identity-selection.md` — immutable actual effective plans, explicit selected key, strict nonidentity policy and existing individual Include workflow.
 - `.trellis/spec/backend/app-secrets.md`, `.trellis/spec/frontend/app-secrets.md` — common vault/guarded outcomes and protected route lifecycle.
-- `.trellis/spec/backend/ssh-host-trust-management.md` — approved query/forget scope; no future incoming-key approval authority.
+- `.trellis/spec/backend/ssh-trust.md` — approved query/forget scope; no future incoming-key approval authority.
 
 ## External references
 

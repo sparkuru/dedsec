@@ -15,5 +15,5 @@ Include 和首个生效值；`auto`、`yes`、`true`、`force` 及手动连接�
 协议依据：[OpenSSH 配置手册](https://man.openbsd.org/ssh_config#RequestTTY)和
 [RFC 4254 的会话通道请求](https://www.rfc-editor.org/rfc/rfc4254.html#section-6.2)；
 值及优先级另对照项目固定 OpenSSH 10.6p1 的 `readconf.c`。完整合同见
-[后端规范](../.trellis/spec/backend/ssh-request-tty.md)，本地测试与未测范围见
+[后端规范](../.trellis/spec/backend/ssh-session-policy.md)，本地测试与未测范围见
 [验证记录](verification.md#20261116-ssh-request-tty)。

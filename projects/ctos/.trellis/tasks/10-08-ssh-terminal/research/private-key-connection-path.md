@@ -247,8 +247,8 @@ Keep source/fixture/APK hashes and runtime cleanup evidence separate from JVM mo
 - `.trellis/spec/backend/ssh-native.md`: actual private auth and selected-key proof contract; retain later encrypted-key additions rather than interpreting older no-private statements as current.
 - `.trellis/spec/backend/ssh-manifest.md`: one latest model/writer, explicit metadata, actual-content restore review.
 - `.trellis/spec/backend/app-secrets.md`: original request/deadline/cancel/validator registration, detached loans, final guarded copy and atomic/uncertain effects.
-- `.trellis/spec/backend/ssh-private-material.md` and `ssh-key-association.md`: fixed self-sign/pair proofs are partial and do not grant graph admission.
-- `.trellis/spec/backend/ssh-password-connect.md`: managed trust/TCP/owner/own-CAS/handoff mechanics to preserve.
+- `.trellis/spec/backend/ssh-authentication.md` and `ssh-key-association.md`: fixed self-sign/pair proofs are partial and do not grant graph admission.
+- `.trellis/spec/backend/ssh-authentication.md`: managed trust/TCP/owner/own-CAS/handoff mechanics to preserve.
 
 ## External References
 

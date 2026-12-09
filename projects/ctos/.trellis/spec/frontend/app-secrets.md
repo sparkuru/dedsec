@@ -76,7 +76,7 @@ reauthorization. `SecretExportPreview`, `SecretExportRemaining`,
 ## 4. Validation & Error Matrix
 
 SSH host-trust management uses independent query and fresh forget-preview flows per
-[the host contract](../backend/ssh-host-trust-management.md). Query actual host+port, show
+[the host contract](../backend/ssh-trust.md). Query actual host+port, show
 both exact groups including absent/empty/policy-blocked, and confirm the returned preview's
 complete old fingerprints. Editing the target or retiring its route invalidates old results;
 late replies must not revive them. Keep the sensitive owner and wait for a management write's

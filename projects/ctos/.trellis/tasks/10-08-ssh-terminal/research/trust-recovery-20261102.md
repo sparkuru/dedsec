@@ -86,7 +86,7 @@ Likely implementation files: focused new native trust helper/header and test, JN
 - `.trellis/spec/backend/app-secrets.md` — original bundle context, owned candidate, one effect, cancellation and uncertain outcomes.
 - `.trellis/spec/backend/ssh-native.md` — actual host evidence and NEW-only trust CAS; fixed parser/build inputs.
 - `.trellis/spec/backend/ssh-key-deletion.md` — exact protected management tickets and preservation across a graph mutation.
-- `.trellis/spec/backend/ssh-key-config-connect.md` — one native configuration source and actual direct target.
+- `.trellis/spec/backend/ssh-authentication.md` — one native configuration source and actual direct target.
 - `.trellis/spec/frontend/app-secrets.md`, `type-safety.md`, `terminal-interaction.md` — protected routes, typed payloads and refused connection behavior.
 
 ## External references

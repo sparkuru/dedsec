@@ -70,7 +70,7 @@ ProxyJump 子任务仍为 in_progress：中间跳板 NEW/CHANGED 信任重连、
 
 ## 2026-11-25 继续 SSH 父任务：信任回执停止顺序
 
-NEW／CHANGED 信任回执确认与停止请求的原子发布排序：停止先发生时，即使 native 撤销正在等待或结果未知，回执仍保持未确认；确认先发生则保留原结果。[合同](../.trellis/spec/backend/ssh-trust-commit-ack.md)／[验证](../design/verification.md#20261125-ssh-trust-stop-order)。这不替代信任写入准入、创建期 owner、独立撤销及整链清理；父任务保持 in_progress。
+NEW／CHANGED 信任回执确认与停止请求的原子发布排序：停止先发生时，即使 native 撤销正在等待或结果未知，回执仍保持未确认；确认先发生则保留原结果。[合同](spec/backend/ssh-trust.md)／[验证](../design/verification.md#20261125-ssh-trust-stop-order)。这不替代信任写入准入、创建期 owner、独立撤销及整链清理；父任务保持 in_progress。
 
 ## 2026-11-25 继续 SSH 父任务：会话与共享视图取消
 

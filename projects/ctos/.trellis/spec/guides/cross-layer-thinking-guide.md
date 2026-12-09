@@ -26,7 +26,7 @@ after a durable write and report an uncertain result. Check the window between c
 future and delivering its receipt, not just the callback that first failed. Preserve the old
 terminal code or carry equivalent explicit state whenever a write or cancellation can still
 change the outcome; test both orderings and the actual final receipt. The SSH example is in
-[host-trust management](../backend/ssh-host-trust-management.md#scenario-report-a-rejected-host-proof-during-key-exchange).
+[host-trust management](../backend/ssh-trust.md#scenario-report-a-rejected-host-proof-during-key-exchange).
 
 ### Step 1: Map the Data Flow
 

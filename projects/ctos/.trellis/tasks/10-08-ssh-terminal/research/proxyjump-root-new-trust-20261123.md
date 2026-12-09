@@ -42,7 +42,7 @@ The direct NEW issuer calls `mailbox.requireApproved(review)` without a transpor
 
 A root trust CAS is not an ordinary in-memory acknowledgement. `AppSecrets.updateTrust` can commit, advances its session epoch for the exact continuation and treats a failure after confirmed persistence as uncertain (`AppSecrets.java:2184-2229`); `commitEncoded.beforeCommit` increments `contentRevision` and invalidates native jump effects (`:3384-3399`). The product's `check()` rejects a jump chain if its current revision differs from the connector's original `initialRevision` (`SshPasswordConnector.java:1943-1953`), and the config-selection binding was checked against that original snapshot before any socket (`:845-852`). Therefore a naive change to allow direct root NEW CAS would conflict with existing jump revision checks and leave the original shared public snapshot and route binding requiring an explicit continuation or fresh-request design. These are source-derived implications, not an observed post-write product trace. Do not accept `revision + 1` as proof of the expected writer or assume the shared view contains the new hostfile bytes.
 
-The existing direct post-write acknowledgement contract remains important: the synchronous factory declares `mayWriteTrust`, screen lock/service rejection can defer its result until it finishes, and the exact role/provider receipt is confirmed only after native completion; possibly durable unconfirmed writes report `VAULT_COMMIT_UNCERTAIN` (`SshSessionOwner.java:16-24,127-151,186-206,220-243`; `.trellis/spec/backend/ssh-trust-commit-ack.md:19-29`). A future root flow must preserve those guarantees and explicitly order cancellation, actual effect admission and its own revision/epoch changes; the current receipt's confirmation is not a pre-write chain-wide reservation.
+The existing direct post-write acknowledgement contract remains important: the synchronous factory declares `mayWriteTrust`, screen lock/service rejection can defer its result until it finishes, and the exact role/provider receipt is confirmed only after native completion; possibly durable unconfirmed writes report `VAULT_COMMIT_UNCERTAIN` (`SshSessionOwner.java:16-24,127-151,186-206,220-243`; `.trellis/spec/backend/ssh-trust.md:19-29`). A future root flow must preserve those guarantees and explicitly order cancellation, actual effect admission and its own revision/epoch changes; the current receipt's confirmation is not a pre-write chain-wide reservation.
 
 ### Credentials, cleanup and tests
 
@@ -58,9 +58,9 @@ No external network or site was used. The inspected local pinned OpenSSH header 
 
 ## Related specs
 
-- `.trellis/spec/backend/ssh-password-connect.md` — non-jump direct NEW, exact proof/CAS and credential gate.
-- `.trellis/spec/backend/ssh-trust-commit-ack.md` — native acknowledgement, cancellation ordering and uncertain persistence.
-- `.trellis/spec/backend/ssh-proxyjump-child.md` — child-only provisional signed NEW, relay and cleanup contracts.
+- `.trellis/spec/backend/ssh-authentication.md` — non-jump direct NEW, exact proof/CAS and credential gate.
+- `.trellis/spec/backend/ssh-trust.md` — native acknowledgement, cancellation ordering and uncertain persistence.
+- `.trellis/spec/backend/ssh-proxyjump.md` — child-only provisional signed NEW, relay and cleanup contracts.
 - `.trellis/tasks/10-08-ssh-terminal/research/proxyjump-new-write-boundaries-20261123.md` — candidate, deadline, revision and fresh-request design gaps.
 
 ## Caveats / Not Found

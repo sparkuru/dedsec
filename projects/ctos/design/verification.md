@@ -578,7 +578,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 
 此节保留实施当时状态；选定 native 效果的后续实现及本次本地验证见上方各节。
 
-源码接入密码／私钥口令和 keyboard-interactive 邮箱的共享 STOP 准入，分别排序票据安装、答复接收和向原 owner 转交；被拒绝的候选由当时的持有人擦除。主机指纹审阅也将本地票据、用户决定和交还 owner 分别与共享 STOP 排序；测试专用签名候选的本地 claim 同样受其邮箱取消状态约束，均不授予信任写入许可。配置密码／私钥口令 mutation context 及自动保存 bundle context 的安装也与 STOP 排序，取消线程在同一连接器锁内取得已安装对象的精确快照。自动保存字节的取出单独准入，STOP 先发生时擦除仍在连接器内的排队副本；已转交的副本继续由原 owner 的 `finally` 清理。连接器取消过程抛错时，保留该异常和未确认的 native／operation owner，同时尝试擦除连接器仍独占的排队数组并取消当前提示；清理本身抛错则附加到原异常。[材料合同](../.trellis/spec/backend/ssh-stop-ownership.md)／[指纹审阅合同](../.trellis/spec/backend/ssh-host-trust-management.md#scenario-order-local-host-review-against-stop)。
+源码接入密码／私钥口令和 keyboard-interactive 邮箱的共享 STOP 准入，分别排序票据安装、答复接收和向原 owner 转交；被拒绝的候选由当时的持有人擦除。主机指纹审阅也将本地票据、用户决定和交还 owner 分别与共享 STOP 排序；测试专用签名候选的本地 claim 同样受其邮箱取消状态约束，均不授予信任写入许可。配置密码／私钥口令 mutation context 及自动保存 bundle context 的安装也与 STOP 排序，取消线程在同一连接器锁内取得已安装对象的精确快照。自动保存字节的取出单独准入，STOP 先发生时擦除仍在连接器内的排队副本；已转交的副本继续由原 owner 的 `finally` 清理。连接器取消过程抛错时，保留该异常和未确认的 native／operation owner，同时尝试擦除连接器仍独占的排队数组并取消当前提示；清理本身抛错则附加到原异常。[材料合同](../.trellis/spec/backend/ssh-stop-ownership.md)／[指纹审阅合同](../.trellis/spec/backend/ssh-trust.md#scenario-order-local-host-review-against-stop)。
 
 遵照用户当前明确要求，本轮没有运行测试、测试夹具、等价探针、lint、构建或设备验证；以上为实现和源码阅读结果，不能作为运行时通过结论，也不能沿用旧 APK 或既有测试计数证明本次改动。未安装应用、连接设备或访问真实账号。
 
@@ -651,7 +651,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 
 以下为本轮之前的历史快照；当前停止状态、验证与剩余问题见[后续检查](#20261125-ssh-stop-owner-delivery)。
 
-信任回执确认现在与共享停止请求的原子发布排序：停止先发生时，即使 native 失效仍等待已准入 effect，或者 begin 抛错、`getAsBoolean()` 仍为 false，NEW／CHANGED 回执也不能确认；确认先发生时，后续取消不反转既有确认。未确认的可能写入仍按 `VAULT_COMMIT_UNCERTAIN` 处理。此处只排序确认，不授权先前写入或证明 native 撤销完成。[合同](../.trellis/spec/backend/ssh-trust-commit-ack.md)。
+信任回执确认现在与共享停止请求的原子发布排序：停止先发生时，即使 native 失效仍等待已准入 effect，或者 begin 抛错、`getAsBoolean()` 仍为 false，NEW／CHANGED 回执也不能确认；确认先发生时，后续取消不反转既有确认。未确认的可能写入仍按 `VAULT_COMMIT_UNCERTAIN` 处理。此处只排序确认，不授权先前写入或证明 native 撤销完成。[合同](../.trellis/spec/backend/ssh-trust.md)。
 
 - 基于上一检查点的真实 host 测试 JNI、最终 release classes 和合成的 persisted 通知，独立复现 native begin 前异常后 `stopRequested=true`、native 撤销未确认，但信任回执仍被确认；没有实际 vault 写入。随后新增 `trust-failure` 和 `trust-drain` 两场回归，在旧 classes 分别因“停止后仍确认”和“失效等待时仍确认”失败，修复后以最终 release classes 均通过。前者检查 NEW／CHANGED 及确认先发生的对照，后者在真实 native effect permit 排空期间检查确认顺序；均为合成回执，不是实际持久化或 Android 证据。
 - 定向 `SshTrustReceiptsTest`、`SshSessionOwnerTest`、`SshTerminalSessionTest` **64 项／3 套**通过。最终项目 Docker 执行 `./hako bash -lc 'cd android && ./gradlew :app:testSshCallbackJniHost :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --offline --console=plain'` 成功：完整 JVM **1,115 项／66 套**、0 失败／错误／跳过，host callback JNI scope 通过；lint **0 错误／3 个警告**。release APK SHA-256 `706fe0113740230c2096e2fa7f4c23805508589eb51a1e4d48430ab120db6ac4`，v2 验签通过，未安装。
@@ -688,7 +688,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 <a id="20261125-ssh-jump-candidate-transfer"></a>
 ## 2026-11-25 SSH ProxyJump：测试候选转交（进行中）
 
-已批准的真实 Java／JNI 测试 child 可将原候选正文一次性移交给仍受原 provider 管理的对象。该对象没有普通 host proof、候选正文交付接口、凭据或信任写入能力，也未接入产品连接器。[合同](../.trellis/spec/backend/ssh-proxyjump-fixture-transfer.md)。
+已批准的真实 Java／JNI 测试 child 可将原候选正文一次性移交给仍受原 provider 管理的对象。该对象没有普通 host proof、候选正文交付接口、凭据或信任写入能力，也未接入产品连接器。[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 - 上轮源码基线通过 `bash android/ssh/host-jni-vault-chain-test.sh --output /tmp/ctos-vault-jni-resume-20261125-unsandboxed`：真实 host JNI／加密内存库／合成 SSH 的 78 场完成，源码及 release classes 的前后清单一致；host JNI 库 SHA-256 `7c2054decb87c36813a88c33242f01698f845421612299af856c10afab3898e3`。
 - 候选转交的 provider 和测试类使用独立 javac overlay，复用上述未改变的 native 库和旧 release classes；`-Xcheck:jni` 的完整默认 **84 场**通过，其中 100–105 六场覆盖原数组转移、错误 owner/session、重复转交、候选／审核／provider 关闭及擦除，信任写入为零。相关 provider、callback、审核邮箱和 trust receipt JVM 回归 **99 项**通过；该结果不是完整新 release 构建或 Android ART 验证。
@@ -712,7 +712,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 <a id="20261123-ssh-jump-candidate-reservation"></a>
 ## 2026-11-23 SSH ProxyJump：测试夹具中的候选保留（进行中）
 
-真实 Java／JNI child 的签名票据在模拟明确同意、原逐跳期限内 poll 到 idle 且关闭提示成功后，获得与同一 child、来源、候选和签名证据绑定的一次性保留。候选仍由原 provider 持有；该保留不包含候选正文、host proof、凭据或信任写入授权。它只排序候选消费和本邮箱的完成点，跨链取消、期限、持久化与重连仍需独立设计。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-approved-fixture-candidate-reservation)。
+真实 Java／JNI child 的签名票据在模拟明确同意、原逐跳期限内 poll 到 idle 且关闭提示成功后，获得与同一 child、来源、候选和签名证据绑定的一次性保留。候选仍由原 provider 持有；该保留不包含候选正文、host proof、凭据或信任写入授权。它只排序候选消费和本邮箱的完成点，跨链取消、期限、持久化与重连仍需独立设计。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-approved-fixture-candidate-reservation)。
 
 - `bash android/ssh/host-jni-vault-chain-test.sh --output /tmp/ctos-vault-jni-candidate-reservation-20261123` 使用最终 release classes、真实 host JNI、加密内存库及合成 SSH peer，在同一 JVM 通过 **78 场**：模式 0–30、33–45、55、60–71、74、79–86、88–99；`-Xcheck:jni` 无警告。源码和 release classes 的前后输入清单一致；host JNI 库 SHA-256 `7c2054decb87c36813a88c33242f01698f845421612299af856c10afab3898e3`。
 - 新增的 12 场检查无审批直调、错误 session／线程、候选先消费或关闭、保留后的别名消费与关闭、provider 关闭、提示 dismiss 失败、邮箱完成点前后取消和用户拒绝。mode 97 在保留安装后用屏障同时放行后台 proposal 与候选别名消费，二者均拒绝；mode 98 用同类后台线程先成功生成 proposal，排除单纯线程门禁的假阳性；mode 99 在最终时间检查处先关闭候选，断言完成点拒绝并撤销保留。目标认证与信任写入均为零；伪造／跨来源 claim 的所有组合未逐一动态注入，依靠私有构造和精确身份检查静态约束。
@@ -724,7 +724,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 <a id="20261123-ssh-jump-pending-integrated"></a>
 ## 2026-11-23 SSH ProxyJump：测试夹具中的待审调度（进行中）
 
-测试专用的真实 Java／JNI child 已把签名候选票据与父连接、relay 和有界 native 输入 poll 接通。原逐跳期限、角色、视图及来源检查保留；同意后若仍有待处理输入，owner 会在锁外继续有界推进。该结果只代表当时收到用户决定及一次空闲采样，不能授权信任写入、认证或凭据；产品连接器和生产 JNI 尚未接入。[设计](ssh-proxyjump.md#首次主机信任的下一步设计未实现)／[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
+测试专用的真实 Java／JNI child 已把签名候选票据与父连接、relay 和有界 native 输入 poll 接通。原逐跳期限、角色、视图及来源检查保留；同意后若仍有待处理输入，owner 会在锁外继续有界推进。该结果只代表当时收到用户决定及一次空闲采样，不能授权信任写入、认证或凭据；产品连接器和生产 JNI 尚未接入。[设计](ssh-proxyjump.md#首次主机信任的下一步设计未实现)／[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
 
 - `bash android/ssh/host-jni-vault-chain-test.sh --output /tmp/ctos-vault-jni-pending-integrated-20261123-final` 使用本轮 release classes、真实 host JNI、加密内存库和合成 SSH peer，在同一 JVM 通过 **66 场**（模式 0–30、33–45、55、60–71、74、79–86）；`-Xcheck:jni` 无警告，源码输入和 release classes 前后清单一致。host JNI 库 SHA-256 `7c2054decb87c36813a88c33242f01698f845421612299af856c10afab3898e3`。
 - mode 79 在真实签名 pending 后分片送入合法 `EXT_INFO`，先提交同意，再经过 57 个有界轮次；首轮明确非 idle，最终 native stage-2 钩子确认该 poll 已验证并消费扩展。mode 86 在不提供测试推进／观察回调的主入口，先确认完整扩展已到 child socket，返回后以只读 native 状态和空 socket 确认实际消费；其日志 `turns=0 status=0` 仅表示没有启用测试 observer。mode 80/81 分别验证邮箱取消及原期限耗尽时不提前批准；82 验证错误 session／callback／线程被拒绝且正确 child 的票据仍可使用；83 和 84 分别为来源关闭和本地 child 关闭，不是远端 EOF。mode 85 在 poll 故障时注入一次 checked 清理失败，验证精确 owner、candidate 和 claim 保留，并由同一 owner 重试关闭；没有单独计数证明 socket 故障的具体 errno，poll 返回的通用错误也不区分清理失败原因。
@@ -738,7 +738,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 
 此节记录接线前的历史快照；当前测试夹具的联通结果见[上节](#20261123-ssh-jump-pending-integrated)。
 
-本轮增加一次性、非授权的签名候选测试票据，并为待销毁 child 增加独立的受限 `EXT_INFO` 输入原语。JNI 签名就绪查询不读取入站数据，两者尚未接通，也不授权信任写入、凭据或产品首次确认。[设计](ssh-proxyjump.md#首次主机信任的下一步设计未实现)及[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
+本轮增加一次性、非授权的签名候选测试票据，并为待销毁 child 增加独立的受限 `EXT_INFO` 输入原语。JNI 签名就绪查询不读取入站数据，两者尚未接通，也不授权信任写入、凭据或产品首次确认。[设计](ssh-proxyjump.md#首次主机信任的下一步设计未实现)及[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
 
 - 隔离构建固定 OpenSSH 与 ARM64/Bionic native 驱动后，`prlimit --memlock=65536:65536 --core=0:0 -- qemu-aarch64 build/ssh-provisional-ext-native-20261123a/test-output/ctos_ssh_native_client_test --provisional-ext-only` 通过 **15 个合成场景**，`checks=302270 gate=pass`；包含 AES-GCM／ChaChaPoly 合法分段、尾部截断、重复扩展、第二包整包或半包、读取和解析后的 generation 失效、CTR 拒绝、取消、view 撤销、期限、EOF 和错误线程。`--provisional-poll-only` 原有空闲检查回归通过 **21 场**，`checks=454816 gate=pass`。检查数包含循环断言，不是独立用例数。隔离归档 SHA-256 `3f50da709415b88bb00a4459ef6d5d2d985e70a6ed70c05a86d214639f289b03`；测试输入清单前后一致，摘要 `4bcf08013732f77e32913ae16cd6f298ca33633727cd4cc6141995de27f552b4`。日志和临时驱动位于 `build/ssh-provisional-ext-native-20261123a/`，该驱动以隔离归档路径编译，不能直接冒充最终 APK 的测试。
 - 随后用第一轮统一构建的 Android 正式归档 `60f5f9914dbf1c437ad136cf915b479f63f186b2dca325e3133c1d86bc4f1793` 构建 `build/ssh-provisional-ext-20261123-final/ctos_ssh_native_client_test`（SHA-256 `6404f6839884d6277ce3236a2025650a8c9df90b8ff165f71d355dfdc1a0e98b`），QEMU 的上述 15 场与原有 21 场分别通过，输出 `checks=302525` 和 `checks=454533`。最终构建使用了后述新归档。
@@ -770,7 +770,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 <a id="20261123-ssh-jump-provisional-new"></a>
 ## 2026-11-23 SSH ProxyJump：native-only NEW 待确认状态（进行中）
 
-本轮新增单跳 child 的独立 provisional NEW 候选、审核和签名 KEX 状态；它不生成正式 host/KEX proof、不允许认证或 shell，也不写入信任。生产 JNI 未注册这些同步 hooks；应用仍不能在跳板连接中首次确认指纹。[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#scenario-provisional-new-child-key-native-only)。
+本轮新增单跳 child 的独立 provisional NEW 候选、审核和签名 KEX 状态；它不生成正式 host/KEX proof、不允许认证或 shell，也不写入信任。生产 JNI 未注册这些同步 hooks；应用仍不能在跳板连接中首次确认指纹。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-provisional-new-child-key-native-only)。
 
 - `./hako bash android/ssh/android-password-client-build.sh --output /app/build/ssh-provisional-new-20261123-h --client` 构建固定 ARM64 合成测试程序；在允许本机 socket 查询的执行环境运行 `qemu-aarch64 .../ctos_ssh_native_client_test --provisional-new-only`，输出 `checks=2672576 gate=pass runtime=synthetic`。该数字包含协议循环断言，不是独立测试数。实际加密 child 覆盖 NEW、KNOWN、CHANGED、REVOKED、错误签名、候选交付或审核失败、abort 多次失败后同 owner 清理重试、根／三层拒绝、输出背压、EOF、view／callback 撤销、错误线程、真实 guarded generation／逐跳超时及 guarded 认证拒绝。随后同一二进制 `--jump-only` 的原有跳板、多层、relay 及认证回归输出 `checks=6160125 gate=pass runtime=synthetic`；二者退出码为 0，源码输入前后摘要一致。适配器独立 C 测试 **73 项通过**，使用 scope 测试替身。
 - 独立源码复核发现并促成修复：provisional 分类时必须同时将 callback 与 environment 置空；候选交付后 abort 失败必须保留 native 清理所有权；已观察的 EOF／撤销及更短的 guarded hop 期限要在 KEX 前后拒绝并保持 cleanup-only；一跳排空检查不得推断多层祖先已排空。短 wire permit 在进入 abort/callback 锁之前释放。复核未发现新的阻塞问题；该结论仅针对 native-only 范围。
@@ -894,7 +894,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261120-ssh-jump-jni-owner"></a>
 ## 2026-11-20 SSH ProxyJump：内部 Java／JNI 父子会话 owner
 
-沿 1008 实现两阶段 Java／JNI 子会话 owner：先预留精确父会话和原线程，再创建 child／relay；异常后保留全部已创建资源并按 child→relay→parent 顺序清理。Java 提供跳板 begin／状态／pump／晋升，并将目标 shell confirmation 推迟到全部祖先晋升。[设计与未完成边界](ssh-proxyjump.md#jni-父子会话内部接入产品编排未实现)、[合同](../.trellis/spec/backend/ssh-proxyjump-child.md#java--jni-child-session-ownership)。这些内部入口没有产品连接器调用方，产品 ProxyJump 继续拒绝。
+沿 1008 实现两阶段 Java／JNI 子会话 owner：先预留精确父会话和原线程，再创建 child／relay；异常后保留全部已创建资源并按 child→relay→parent 顺序清理。Java 提供跳板 begin／状态／pump／晋升，并将目标 shell confirmation 推迟到全部祖先晋升。[设计与未完成边界](ssh-proxyjump.md#jni-父子会话内部接入产品编排未实现)、[合同](../.trellis/spec/backend/ssh-proxyjump.md#java--jni-child-session-ownership)。这些内部入口没有产品连接器调用方，产品 ProxyJump 继续拒绝。
 
 - `bash android/ssh/host-jni-multihop-test.sh` 在宿主提权运行全部 10 个模式通过，`-Xcheck:jni` 未报告警告，末行 `JNI_MULTIHOP_INPUTS unchanged=pass`。模式 0–9 分别 **100,796／89,652／94,869／72,133／60,113／69,532／96,877／74,892／82,110／72,289 次检查**，数值包含协议循环，不是独立用例数。默认沙箱首次运行在 native socket 初始化处以 `errno=22` 失败；该失败不计通过。后续夹具先后修正测试预占 relay 和 probe borrow 清理的设计错误，再完成上述最终运行。
 - 共享场景经生产 JNI session 表预留并创建真实目标 child、pump relay 和晋升跳板，使用真实 native SSH／callback／共享 view，覆盖父 pin、错误 view／期限／下一角色、跨线程拒绝、无 child 的 abort、真实 child-only 状态 2、成功状态 4，以及 relay 已关闭 fd 后实际 `EBADF` 与描述符复用重试。状态 3 在真实 child 与 relay 创建后由夹具顺序注入失败，仅验证 JNI 围栏及清理，不是并发取消竞态实测。错误下一角色场景先确认 slot 已持有真实有效的 pending borrow，abort 后再通过新句柄创建验证无残留。
@@ -925,7 +925,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261120-ssh-jump-retain"></a>
 ## 2026-11-20 SSH ProxyJump：原生已建立链的传输晋升
 
-沿 1008 增加内部原生 JUMP 晋升：最终目标及下游已认证／建立后，原 owner 在原期限内逐跳向入口晋升；成功后保留精确传输和全链证明，退役本跳认证视图及选择。重复认证请求被拒绝而不误终止有效传输。产品入口仍拒绝 ProxyJump，真实效果排序和 Java 全链 owner 尚未实现。[设计](ssh-proxyjump.md#原生已建立链的传输晋升)、[合同](../.trellis/spec/backend/ssh-proxyjump-retained-transport.md)。
+沿 1008 增加内部原生 JUMP 晋升：最终目标及下游已认证／建立后，原 owner 在原期限内逐跳向入口晋升；成功后保留精确传输和全链证明，退役本跳认证视图及选择。重复认证请求被拒绝而不误终止有效传输。产品入口仍拒绝 ProxyJump，真实效果排序和 Java 全链 owner 尚未实现。[设计](ssh-proxyjump.md#原生已建立链的传输晋升)、[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 - ARM64／QEMU 执行同源码 `build/ssh-jump-retire-lock-20261120/ctos_ssh_native_client_test --jump-retain-only`，**734,130 次检查通过**，计数含协议循环。三层真实原生加密引擎配合合成对端覆盖：无子端、子端未建立／仍在 opening、父先于中间跳板、任一后代 EOF 和错误线程均拒绝晋升；更深 EOF 时入口原 borrow 保持可用。目标及两跳逐一晋升后，三个原角色期限真实到期且测试视图标记无效，目标双向数据仍通过两层中继；认证服务、发现、密码、私钥、KBI、续接、挑战响应、提示轮询和选中秘密读取继续拒绝，后续 I/O 仍可用。
 - 同一专项覆盖入口／中间／目标 callback 各自取消后阻断缓存输出、目标 KEX 在晋升前及晋升后失效、原生 view claim 释放注入 `EIO` 后维持 cleanup-only 所有权，以及正常 EOF／CLOSED 后接收数据排空。测试钩子在直连 shell 和跳板晋升的原有 view 活性检查之后、借用释放之前标记 caller-owned fixture view 无效，均拒绝晋升并保留清理所有权；另一用例令测试视图期限长于角色，在晋升中等待角色真实过期，验证即使借用已释放仍不得发布传输。钩子是顺序注入；取消不是并发效果原子性测试。每跳 view 为测试自有对象，不能代表产品只有一个 active lease 的管理方式；数据路径和对端为本地合成，本轮晋升最多验证两跳，也不能代表八跳性能、真实服务器或 Android 后台。
@@ -938,7 +938,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261120-ssh-callback-jni-multihop"></a>
 ## 2026-11-20 SSH ProxyJump：主机 JVM 与真实多跳原生回调
 
-沿 1008 补充上轮分离的 JNI／多跳证据：使用真实 native child、祖先、中继、JNI callback 和 JNI session 表，在同一主机 JVM 中运行一跳及两跳加密合成链。[设计](ssh-proxyjump.md)、[合同](../.trellis/spec/backend/ssh-proxyjump-callback-proof.md)。本轮只添加测试夹具与脚本，没有改变产品连接门禁。
+沿 1008 补充上轮分离的 JNI／多跳证据：使用真实 native child、祖先、中继、JNI callback 和 JNI session 表，在同一主机 JVM 中运行一跳及两跳加密合成链。[设计](ssh-proxyjump.md)、[合同](../.trellis/spec/backend/ssh-proxyjump.md)。本轮只添加测试夹具与脚本，没有改变产品连接门禁。
 
 - `bash android/ssh/host-jni-multihop-test.sh` 在 Linux x86_64、OpenJDK 21.0.13.1 和系统 OpenSSL 3.5.7 下通过。脚本校验固定 OpenSSH 10.6p1 源码包及三份项目补丁的 SHA-256，在 `/tmp` 构建主机测试库并以 `-Xcheck:jni` 运行；测试前后的源码、测试、头文件、JNI 头和脚本摘要一致。该脚本依赖主机 C／OpenSSL／zlib 开发环境、JDK、项目 NDK JNI 头和已准备的固定源码包，不安装依赖或连接设备。
 - 测试代码将真实 child 手工登记到生产 `ssh_session_jni.c` 的 session 表，调用真实 JNI `step` 和 `beginPasswordAuth`；Java 回调通过同一 session mutex 的 `trylock` 确认锁已持有，再调用真实的 receiver-bound JNI 祖先检查。KNOWN host evidence、KEX 和选中密码回调均验证正确 receiver 与 token 可用，错误 receiver／祖先 token、错误线程、回调前后重放被拒绝；进程在 120 秒超时内完成，未报告 JVM JNI 检查警告。
@@ -949,7 +949,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261120-ssh-callback-jni"></a>
 ## 2026-11-20 SSH ProxyJump：绑定接收者的回调 JNI 检查
 
-继续 1008：私有 JNI 实例方法在 child 的真实 native 分派回调内检查注册的精确 Java receiver、JNI 验证函数、callback、线程和环境，再顺序检查实际祖先。该时点原语没有产品调用方，不提供信任写入／秘密复制与祖先撤销的原子顺序；产品 `ProxyJump` 仍拒绝。[设计](ssh-proxyjump.md)、[合同](../.trellis/spec/backend/ssh-proxyjump-callback-proof.md)。
+继续 1008：私有 JNI 实例方法在 child 的真实 native 分派回调内检查注册的精确 Java receiver、JNI 验证函数、callback、线程和环境，再顺序检查实际祖先。该时点原语没有产品调用方，不提供信任写入／秘密复制与祖先撤销的原子顺序；产品 `ProxyJump` 仍拒绝。[设计](ssh-proxyjump.md)、[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 - `./hako bash -lc 'cd android && ./gradlew :app:testSshCallbackJniHost :app:testSshCallbackAdapterHost --offline --console=plain'` 通过。新增主机 JVM 夹具使用真实 JNI 调用和生产 callback adapter，在 Java→JNI→C→Java 的同步回调中验证精确／错误 receiver、无效／其他 token、错误线程、嵌套回调、作用域结束后重放、checker 失效及检查期间取消；`-Xcheck:jni` 未报告错误。该夹具的 Java receiver 是隔离测试类，祖先 checker 是受控替身，并未运行真实多跳 native client 或 Android ART。
 - callback 主机测试 **56 项通过**，另以 UID 包装及 ASan／UBSan（`ASAN_OPTIONS=detect_leaks=0`，不代表泄漏检测）各运行 **56 项通过**。新增断言覆盖缺失、错误或替代的 receiver 验证器；替代函数未被调用，随后原作用域检查仍可用。测试计数含既有用例。
@@ -963,7 +963,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261120-ssh-callback-output"></a>
 ## 2026-11-20 SSH ProxyJump：回调祖先检查与输出取消顺序
 
-继续 1008：在原生子客户端的实际分派回调内，按原 owner、callback 和上游 relay／证明进行顺序检查；在现有 Java 终端数据与 replay 快照上，把输出准入和本次 owner 的取消排序。[原生合同](../.trellis/spec/backend/ssh-proxyjump-callback-proof.md)、[输出合同](../.trellis/spec/backend/ssh-stop-ownership.md)与[设计](ssh-proxyjump.md)。这两个内部增量均不构成 Java 跨跳效果的原子 guard，产品 `ProxyJump` 仍拒绝。
+继续 1008：在原生子客户端的实际分派回调内，按原 owner、callback 和上游 relay／证明进行顺序检查；在现有 Java 终端数据与 replay 快照上，把输出准入和本次 owner 的取消排序。[原生合同](../.trellis/spec/backend/ssh-proxyjump.md)、[输出合同](../.trellis/spec/backend/ssh-stop-ownership.md)与[设计](ssh-proxyjump.md)。这两个内部增量均不构成 Java 跨跳效果的原子 guard，产品 `ProxyJump` 仍拒绝。
 
 - 运行 `./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest -x :app:compileSshConfigEvaluator -x :app:compileSshFiles --offline --console=plain'`，完整 JVM **972 项／61 套，0 失败、0 错误、0 跳过**；该调用明确跳过正在修改的 native 编译，后续原生运行及 APK 构建分别记录。此前五组定向回归 **185 项通过**；复核后又分别运行实际 owner 的锁屏／Stop 快照与 listener 内同步 Stop 用例，各 1 项通过。
 - Java 夹具以真实 `SshSessionOwner`、排队 dispatcher 和假 native session 控制先后：早期活性检查通过后、state 准入前取消时，不增加 replay 或发送新 data；已有 replay 在锁屏或 Stop 后、failed／closed runnable 执行前被新订阅时输出空 bytes，但仍报告当时实际的 running 状态。还覆盖先准入再取消、listener 重入、旧代次、内存缓冲擦除、ack 和原 owner 清理。已准入的事件或快照的 listener 可能在取消返回后物理完成；既有 state monitor 内同步 listener 的锁序没有改变，独立 role／view／祖先失效也未与此 CAS 原子排序。
@@ -995,7 +995,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261118-ssh-proxyjump-child"></a>
 ## 2026-11-18 SSH ProxyJump：原生受管子连接和递归证明
 
-沿 1008 继续原生前置能力：内部构造器从已认证跳板及其精确下一角色创建 socketpair、中继和子客户端；子端 KEX、认证与输出复查祖先，自身 callback 独占绑定角色，子客户端／中继／父客户端按所有权顺序可重试回收。[设计](ssh-proxyjump.md)、[原生合同](../.trellis/spec/backend/ssh-proxyjump-child.md)。这是本地合成验证，产品连接仍拒绝 ProxyJump。
+沿 1008 继续原生前置能力：内部构造器从已认证跳板及其精确下一角色创建 socketpair、中继和子客户端；子端 KEX、认证与输出复查祖先，自身 callback 独占绑定角色，子客户端／中继／父客户端按所有权顺序可重试回收。[设计](ssh-proxyjump.md)、[原生合同](../.trellis/spec/backend/ssh-proxyjump.md)。这是本地合成验证，产品连接仍拒绝 ProxyJump。
 
 - `./hako bash android/ssh/android-password-client-build.sh --output /app/build/ssh-jump-child-20261118-v5 --client` 构建 ARM64 静态驱动，构建结果为 `runtime=not-run`。随后在主机执行 `prlimit --memlock=65536:65536 --core=0:0 -- qemu-aarch64 build/ssh-jump-child-20261118-v5/ctos_ssh_native_client_test --jump-only`，**1,724,863 次检查通过**。完整客户端以同产品源码的 `v6` 执行相同 `prlimit`／QEMU 命令且不带 `--jump-only`，**4,945,902 次检查通过**；`v6` 测试仅比 `v5` 多两处 KEX 解绑前的正向状态断言。计数包含循环，不等于独立测试数。
 - APK 构建重生成原生 OpenSSH 归档后，以 `./hako bash android/ssh/android-password-client-build.sh --output /app/build/ssh-jump-child-20261118-v7 --client` 重建驱动；输入归档 SHA-256 为 `15f02c000e1e8d99a4e11783a7f91cf19dc6c2356191a8528bd8e41464b5f8dd`，与 APK 构建后的归档一致。随后以 `prlimit --memlock=65536:65536 --core=0:0 -- qemu-aarch64 build/ssh-jump-child-20261118-v7/ctos_ssh_native_client_test` 执行完整客户端，**4,946,706 次检查通过**。驱动 SHA-256 为 `fe76532c376799abf0c33ca980c1e6d47eaa963c6c30752eddfca252f2df5e31`；它与 APK 是不同二进制，驱动额外编入测试钩子，不能视为 Android JNI 运行。
@@ -1010,7 +1010,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261118-ssh-proxyjump-relay"></a>
 ## 2026-11-18 SSH ProxyJump：原生有界字节中继
 
-新增仅供原生内部调用的跳板字节中继；它不创建、认证或拥有下一跳 SSH 会话，也不解除产品 `ProxyJump` 拒绝。中继采用已连接本地流、每方向 32 KiB 上限、原父角色与下一角色的存活证明，以及中继先于父会话关闭的所有权顺序。[设计](ssh-proxyjump.md)与[合同](../.trellis/spec/backend/ssh-proxyjump-relay.md)。
+新增仅供原生内部调用的跳板字节中继；它不创建、认证或拥有下一跳 SSH 会话，也不解除产品 `ProxyJump` 拒绝。中继采用已连接本地流、每方向 32 KiB 上限、原父角色与下一角色的存活证明，以及中继先于父会话关闭的所有权顺序。[设计](ssh-proxyjump.md)与[合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 - `./hako bash android/ssh/android-password-client-build.sh --output /app/build/ssh-jump-relay-20261118-v5 --client` 构建 ARM64 静态驱动；构建输出明确为 `runtime=not-run`。之后以 `prlimit --memlock=65536:65536 --core=0:0 -- qemu-aarch64 build/ssh-jump-relay-20261118-v5/ctos_ssh_native_client_test --jump-only` 执行，**454,605 次检查通过**。检查数包含协议驱动循环，不等于互不重复的测试用例数。
 - 跳板专项覆盖真实加密合成对端、双向有序字节、通道窗口及 Unix socket 双向背压、阻塞时取消、EOF、远端关闭及未送出数据、错误线程、无效或重复父描述符、下一角色关闭／视图撤销／回调取消、独占中继和关闭顺序。双层测试使用新增原生中继连接目标原生客户端；目标仍独立进行主机证明、密码认证和 PTY shell，远端跳板与目标服务之间由测试代码转送。它不证明子会话的递归上游检查或真实服务器互通。
@@ -1023,7 +1023,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261118-ssh-proxyjump-channel"></a>
 ## 2026-11-18 SSH ProxyJump：原生通道和双层合成链路
 
-沿[设计](ssh-proxyjump.md)实现仅供内部使用的 `direct-tcpip` 通道：跳板角色必须先完成主机证明及认证，目标来自同一连接的下一跳角色，沿原期限和来源有效性工作。角色、回调和 KEX 容量调整为八跳加目标共九个。[合同与未完成的生产边界](../.trellis/spec/backend/ssh-proxyjump-channel.md)。
+沿[设计](ssh-proxyjump.md)实现仅供内部使用的 `direct-tcpip` 通道：跳板角色必须先完成主机证明及认证，目标来自同一连接的下一跳角色，沿原期限和来源有效性工作。角色、回调和 KEX 容量调整为八跳加目标共九个。[合同与未完成的生产边界](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 - `./hako bash -lc 'cd android && ./gradlew :app:testSshRoleBootstrapHost :app:testSshCallbackAdapterHost :app:compileSshProductionObjects :app:testReleaseUnitTest --tests im.majo.ctos.SshNativeRoleBootstrapTest --tests im.majo.ctos.SshProductionBridgeTest --offline --console=plain'` 通过。主机 C 测试覆盖九个并存角色／回调、第十个拒绝、索引 8 的主机证据和独立释放；JVM 测试覆盖九个角色的真实 wire 解码及注册。
 - 使用 `./hako bash android/ssh/android-password-client-build.sh --output /app/build/ssh-jump-channel-20261118-v7 --client` 编译 ARM64 静态合成驱动；构建本身报告 `runtime=not-run`。随后在主机以 `prlimit --memlock=65536:65536 --core=0:0 -- qemu-aarch64` 执行 `--jump-only`，**388,929 项检查通过**；前一版 `v4` 分别执行 `--shell-only` 和 `--role-capacity-only`，**581,825、42 项检查通过**。九个 KEX 角色测试验证同时绑定与释放，不声称九路同时完成握手。
@@ -1038,7 +1038,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261118-ssh-proxyjump-route"></a>
 ## 2026-11-18 SSH ProxyJump：原生逐跳配置链
 
-在固定 OpenSSH 10.6p1 解析器上实现内部配置链：显式与嵌套跳板逐级使用同一受保护快照、原期限／取消和累计资源预算，全部解析成功后才提供按实际经过顺序排列的配置；清理未完成时保留只能重试清理的 owner。[设计](ssh-proxyjump.md)与[原生合同](../.trellis/spec/backend/ssh-proxyjump-route.md)。
+在固定 OpenSSH 10.6p1 解析器上实现内部配置链：显式与嵌套跳板逐级使用同一受保护快照、原期限／取消和累计资源预算，全部解析成功后才提供按实际经过顺序排列的配置；清理未完成时保留只能重试清理的 owner。[设计](ssh-proxyjump.md)与[原生合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 - `./hako bash -lc 'cd android && ./gradlew :app:testSshConfigEvaluatorStaticHost :app:testSshConfigManagedDetachedStaticHost --offline --console=plain'` 成功；任务输出 `runtime=not-run`，以下 ARM64 运行使用主机 `prlimit --core=0:0 -- qemu-aarch64` 单独执行。
 - `sshConfigEvaluatorStaticHost/ctos_ssh_config_eval_test` 为 **4,399 项通过，effects=0**。覆盖逐跳 Host 配置、显式／嵌套前缀、用户端口优先级、IPv6／URI／`none`、`-W` 配置、八跳及语法循环限制、opens／bytes／lines 分别耗尽、重试不续预算、取消／超时／撤销、错误 owner、来源复制隔离及清理失败重试。独立子进程以 64 KiB memlock 完成 detached 两跳及清理，父进程限制不变。
@@ -1051,7 +1051,7 @@ fresh view 的版本和 binding 由 C 测试夹具构造，使用测试 callback
 <a id="20261118-ssh-proxyjump-declaration"></a>
 ## 2026-11-18 SSH ProxyJump：原生有序声明
 
-在固定 OpenSSH 10.6p1 的真实受管配置解析器上新增只读有序声明，记录显式主机、可选用户与可选端口，不构成逐跳配置或连接计划。[设计](ssh-proxyjump.md)与[原生合同](../.trellis/spec/backend/ssh-proxyjump-declaration.md)。
+在固定 OpenSSH 10.6p1 的真实受管配置解析器上新增只读有序声明，记录显式主机、可选用户与可选端口，不构成逐跳配置或连接计划。[设计](ssh-proxyjump.md)与[原生合同](../.trellis/spec/backend/ssh-proxyjump.md)。
 
 - `./hako bash -lc 'cd android && ./gradlew :app:testSshConfigEvaluatorStaticHost :app:testSshConfigManagedDetachedStaticHost --offline --console=plain'` 构建成功；两个任务均报告 `runtime=not-run`，运行证据如下。
 - 主机分别以 `prlimit --core=0:0 -- qemu-aarch64` 执行 `build/app/verification/sshConfigEvaluatorStaticHost/ctos_ssh_config_eval_test` 和 `build/app/verification/sshConfigManagedDetachedStaticHost/ctos_ssh_config_managed_detached_test`。最终配置求值器 **3,929 项检查通过，effects=0**，覆盖空／单跳／多跳／八跳、顺序、IPv6、URI、用户名和端口、`none` 消歧、User／Include 展开以及关闭、取消、超时、撤销、错误 owner、错误模式、解析器占用与输出清零。
@@ -1518,7 +1518,7 @@ ADB 为 shell UID 2000。
 `ServerAliveCountMax`，并在已认证的同一 native 会话中发送有答复的加密 SSH global
 request。默认间隔为 0、次数为 3；连续未答复达到次数后，到下一空闲间隔关闭，
 次数 0 在首个间隔即关闭。旧计划 v1–v3 解码仍默认 0／3，v4 保留原 KBI／MFA 标志。
-详细边界见[设计](ssh-server-alive.md)及[后端规范](../.trellis/spec/backend/ssh-server-alive.md)。
+详细边界见[设计](ssh-server-alive.md)及[后端规范](../.trellis/spec/backend/ssh-session-policy.md)。
 
 - `./hako flutter analyze` 无问题，`flutter test --no-pub` 全量 480 项通过；
   release Android JVM 全量 893 项／59 套，失败、错误、跳过均为 0，`lintRelease`
@@ -4265,7 +4265,7 @@ reverse均删除。临时容器及镜像匿名卷、内部network、回环relay�
 <a id="20261025-password-connect"></a>
 ## 2026-10-25 前台密码SSH连接（本地门禁完成，设备待验收）
 
-[合同](ssh-password-connect.md)/[规范](../.trellis/spec/backend/ssh-password-connect.md)。
+[合同](ssh-password-connect.md)/[规范](../.trellis/spec/backend/ssh-authentication.md)。
 证据目录：`/tmp/ctos-ssh-password-connect-20261025.fez9zf8o`。正式表单、真实AppSecretsOwner/
 VaultStore/整库子集validator、MANAGED实际主机键/审批/CAS、临时selected密码、公开API
 TCP/FD接管和现有PTY终端接线已实现；可选私钥/证书、跳板/转发、rekey、后台服务及
@@ -4406,7 +4406,7 @@ time/principal/revocation、graph-aware reviewer、真实Request动态资源及�
 <a id="20261024-certificate-facts"></a>
 ## 2026-10-24 全部证书事实与嵌入签名政策
 
-[合同](ssh-certificate-facts.md)/[规范](../.trellis/spec/backend/ssh-certificate-facts.md)已实现
+[合同](ssh-certificate-facts.md)/[规范](../.trellis/spec/backend/ssh-authentication.md)已实现
 实际清单全部CERTIFICATE的数值/公开事实及明确software/CA signature政策。新CSCF168只给
 独立whole cert/plain subject/canonical embedded CA三摘要、USER/HOST、u64原bit pattern、
 principals数量、critical/extensions原wire section长度及真实record物理行。不复制其他正文/
@@ -4477,7 +4477,7 @@ SHA及ZIP本轮重核通过；无生产依赖变化。
 <a id="20261023-private-material"></a>
 ## 2026-10-23 全部私钥材料与v1凭据归属审计
 
-[合同](ssh-private-material-ownership.md)/[规范](../.trellis/spec/backend/ssh-private-material.md)
+[合同](ssh-private-material-ownership.md)/[规范](../.trellis/spec/backend/ssh-authentication.md)
 已实现每个实际PRIVATE_KEY的固定domain自签/验签，以及所有非TOTP凭据的v1元数据归属扫描。
 不需要外部public/cert peer；对parsed private自己的plain public subject做真实验证，错误
 Ed25519 seed不能由公开字段相同绕过。CSKP60独立新magic/type2，旧CSMI/CSKA不升级。
@@ -4548,7 +4548,7 @@ v1 plaintext/所有mutation、provider注册/恢复/connector及生产证书拒�
 <a id="20261023-key-association"></a>
 ## 2026-10-23 显式私钥与公钥/证书 subject 配对证明
 
-[合同](ssh-key-association.md)与[规范](../.trellis/spec/backend/ssh-key-association.md)已实现
+[合同](ssh-key-association.md)与[规范](../.trellis/spec/backend/ssh-authentication.md)已实现
 精确所选三ID tuple、实际supplied loan的独占所选副本、固定domain的真实签名/验证及
 CSKAv1。公有字段相同但秘密种子不同的Ed25519材料实际返回MISMATCH/SIGNER。
 证书demote后以plain subject计算摘要/验签；过期host证书的subject可MATCH，不表示信任。

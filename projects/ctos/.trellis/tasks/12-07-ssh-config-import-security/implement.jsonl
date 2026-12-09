@@ -5,5 +5,5 @@
 {"file": ".trellis/spec/backend/ssh-config-import.md", "reason": "执行型配置及信任绕过检查。"}
 {"file": ".trellis/spec/backend/ssh-config-import.md", "reason": "配置文件引用与资源限制。"}
 {"file": ".trellis/spec/backend/ssh-config-import.md", "reason": "配置身份与选择。"}
-{"file": ".trellis/spec/backend/ssh-host-trust-management.md", "reason": "主机信任导入和确认边界。"}
+{"file": ".trellis/spec/backend/ssh-trust.md", "reason": "主机信任导入和确认边界。"}
 {"file": "design/ssh-manifest.md", "reason": "SSH 受管文件图和生产格式。"}
