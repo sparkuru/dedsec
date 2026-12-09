@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-09 SSH ProxyJump：中间跳板 NEW 审阅、保存与重连
+
+- 所有 child hop（`hop > 0`）均可写入审阅后的 NEW，并在确认后停止整链、返回 `SSH_JUMP_TRUST_SAVED`；重连不再审阅。根跳 `hop 0` 保持写入后继续。
+- 真实 sshd `multi-jump-middle-trust` 通过（审阅→保存→停止→重连→目标 PTY）；JVM 74 套／1229 项通过。[验证](verification.md#20261209-ssh-jump-middle-trust)。
+- 中间 hop 的 CHANGED 独立夹具、设备与跨跳原子排序仍开放。
+
 ## 2026-12-09 SSH ProxyJump：逐跳私钥口令保存
 
 - 跳板私钥认证行新增显式“保存此跳私钥口令”；Dart wire 只在加密且未用已保存口令时带 `save`。

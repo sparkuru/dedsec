@@ -1,5 +1,11 @@
 # ctOS Mainline
 
+## 2026-12-09 SSH ProxyJump：中间跳板 NEW 审阅、保存与重连
+
+所有 child hop（`hop > 0`）现在可写入审阅后的 NEW，确认后整链停止并返回 `SSH_JUMP_TRUST_SAVED`；重连不再审阅，根跳保持写入后继续。真实 sshd `multi-jump-middle-trust`（三跳、other 未知）通过审阅→保存→停止→重连→目标 PTY；JVM 全量 74 套／1229 项通过。[验证](../design/verification.md#20261209-ssh-jump-middle-trust)。
+
+仍开放：中间 hop CHANGED 独立夹具、逐跳 KBI 保存与 PARTIAL／取消、跨跳写入与祖先撤销的原子排序、设备与真实账号。
+
 ## 2026-12-09 SSH ProxyJump：逐跳私钥口令保存
 
 跳板私钥行可显式保存口令；桥接拒绝 `save` 与已保存口令／空口令并存，连接器在打开视图前按精确密钥身份写入统一库并重新解析路线，转发会话按保存后可复用处理。真实 sshd `jump-save-passphrase` 夹具通过“保存→以已保存口令重连→目标 PTY”；JVM 全量 74 套／1229 项、`flutter analyze` 与 `ssh_key_config_test` 61 项通过。[验证](../design/verification.md#20261209-ssh-jump-passphrase-save)。

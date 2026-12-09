@@ -1240,3 +1240,38 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 中间跳板 NEW/CHANGED 信任重连、KBI 保存与 PARTIAL／取消、设备与真实账号仍需验证。
+
+
+## Session 86: SSH 中间跳板 NEW 审阅保存与重连
+<!-- trellis-session: v=2 fp=cb8c277335de5dd0 -->
+
+**Date**: 2026-12-09
+**Task**: SSH 中间跳板 NEW 审阅保存与重连
+**Branch**: `antitrust`
+
+### Summary
+
+允许任意 child hop 写入审阅后的 NEW 并在确认后停止重连，新增三跳真实夹具。
+
+### Main Changes
+
+- SshPasswordConnector 对所有 child hop 调用 allowChildTrust 并设置 stopAfter；任一 child 确认写入后抛 SSH_JUMP_TRUST_SAVED。
+- jumpChildTrustConfirmed 按全部 child hop 判定；根跳 hop 0 保持写入后继续。
+- 新增 multi-jump-middle-trust 产品模式与夹具断言；同步验证、ProxyJump/终端文档与主线。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 真实 sshd /tmp/ctos-product-jump-middletrust-20261209103528：multi-jump-middle-trust cleanup=pass，FIXTURE checks=pass，PRODUCT_HOST_INPUTS unchanged=pass。
+- [OK] JVM 全量 74 套／1229 项，0 失败/错误/跳过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 中间跳板 CHANGED 独立夹具、逐跳 KBI 保存与 PARTIAL／取消、设备与真实账号。

@@ -868,9 +868,9 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                     return createJumpConnection(route);
                 }
                 catch (VaultException failure) {
-                    if (jumpTargetTrustConfirmed())
+                    if (jumpChildTrustConfirmed())
                         throw new VaultException("SSH_JUMP_TRUST_SAVED",
-                                "The target host key was saved; reconnect to continue");
+                                "A jump host key was saved; reconnect to continue");
                     throw jumpTrustDiagnostic(failure, () -> cancelled.get() || this.hostCancelled.getAsBoolean(),
                             trustCommit::publicationUncertain,
                             () -> checkJumpDiagnosticLive(jumpTransportActive, clock, transportDeadline, this::check),
@@ -1277,10 +1277,14 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         return failure;
     }
 
-    private boolean jumpTargetTrustConfirmed() {
-        if (jumpHops == null || jumpHops.isEmpty()) return false;
-        JumpHop target = jumpHops.get(jumpHops.size() - 1);
-        return target.commit != null && (target.commit.newConfirmed() || target.commit.changedConfirmed());
+    private boolean jumpChildTrustConfirmed() {
+        if (jumpHops == null) return false;
+        for (int index = 1; index < jumpHops.size(); index++) {
+            JumpHop hop = jumpHops.get(index);
+            if (hop.commit != null && (hop.commit.newConfirmed() || hop.commit.changedConfirmed()))
+                return true;
+        }
+        return false;
     }
 
     private boolean reportableJumpTrustRefusal() {
@@ -1342,7 +1346,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                             parent.issued, hop.issued, sharedView, view);
                     hop.commit = parent.commit.forNextHop(hop.issued, view, admission);
                 }
-                prepareJumpCallback(hop, parent != null, index + 1 == hops.size());
+                prepareJumpCallback(hop, parent != null);
                 check();
                 if (parent == null) {
                     SshSocketOwnership socket = tcp.connect(hop.profile, transportDeadline, this::check);
@@ -1374,9 +1378,9 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 hop.callback.confirmNewNativeCompletion();
                 if (trustCommit.publicationUncertain())
                     throw new VaultException("VAULT_COMMIT_UNCERTAIN", "The host trust result was not confirmed");
-                if (index + 1 == hops.size() && (hop.commit.newConfirmed() || hop.commit.changedConfirmed()))
+                if (index > 0 && (hop.commit.newConfirmed() || hop.commit.changedConfirmed()))
                     throw new VaultException("SSH_JUMP_TRUST_SAVED",
-                            "The target host key was saved; reconnect to continue");
+                            "The host key was saved; reconnect to continue");
                 checkTransport();
                 jumpTransportActive = false;
                 check(); hop.session.beginUserauthService();
@@ -1514,8 +1518,8 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
         if (clock.now() >= deadline) throw new VaultException("SSH_TIMED_OUT", "The SSH connection timed out");
     }
 
-    private void prepareJumpCallback(JumpHop hop, boolean child, boolean target) throws VaultException {
-        // The target child may persist a reviewed NEW key and then stop; the
+    private void prepareJumpCallback(JumpHop hop, boolean child) throws VaultException {
+        // A child hop may persist a reviewed NEW/CHANGED key and then stop; the
         // connection is not continued after a trust write on the stale view.
         hop.mailbox = new SshHostKeyReviewMailbox(hop.issued.role, clock, () -> {
             check();
@@ -1610,7 +1614,10 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 (b, r, proof, kind) -> { throw denied(); });
         hop.callback = SshNativeCallbackAdapter.bind(hop.issued, registry, authority, clock, provider, hop.handoff,
                 hop.commit.cancellation);
-        if (child && target) {
+        if (child) {
+            // Any child hop may persist a reviewed NEW/CHANGED key, but the
+            // stale view cannot continue: the caller stops and asks for a fresh
+            // connection, exactly like the target hop.
             hop.callback.allowChildTrust();
             hop.commit.stopAfterNew();
             hop.commit.stopAfterChanged();

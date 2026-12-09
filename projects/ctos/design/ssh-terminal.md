@@ -1,5 +1,9 @@
 # SSH 终端规划入口
 
+## 2026-12-09 ProxyJump 中间跳板 NEW 审阅、保存与重连
+
+三跳路线中的中间 child hop（如 `other`）现在也可在审阅实际 endpoint 后写入 NEW 主机密钥；确认写入后整条连接停止并返回 `SSH_JUMP_TRUST_SAVED`，重连不再审阅。根跳保持既有的写入后继续。真实 sshd `multi-jump-middle-trust` 已验证“审阅→保存→停止→重连→目标 PTY”；JVM 74 套／1229 项通过。中间 hop 的 CHANGED 独立夹具、设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-trust)
+
 ## 2026-12-09 ProxyJump 逐跳私钥口令保存
 
 跳板私钥行可显式保存口令：Dart 只在加密且未使用已保存口令时发送 `save`；桥接拒绝 `save` 与非布尔值、`useSavedPassphrase` 或空口令并存；连接器在打开受管视图前按该跳精确密钥身份写入口令并重新解析路线，转发会话把待保存口令的跳板私钥视为保存后可复用。复用／忘记沿用既有密钥口令入口。JVM 74 套／1229 项、`flutter analyze`、`ssh_key_config_test` 61 项及真实 sshd `jump-save-passphrase`（保存→已保存口令重连→目标 PTY）通过；设备、KBI 保存、KBI PARTIAL／取消与中间跳板信任重连仍未验证。[验证](verification.md#20261209-ssh-jump-passphrase-save)

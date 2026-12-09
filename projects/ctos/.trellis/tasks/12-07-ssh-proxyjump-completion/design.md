@@ -12,3 +12,8 @@
 - 跳板私钥行新增显式保存口令；桥接严格校验 `save` 与 `useSavedPassphrase`／空口令互斥。
 - 连接器在打开视图前按该跳精确受管密钥身份写入口令，刷新 epoch/revision 与配置绑定后重新解析路线；转发会话把待保存口令的跳板私钥视为保存后可复用。
 - 复用／忘记沿用既有密钥口令入口。真实 sshd `jump-save-passphrase` 夹具已验证“保存→以已保存口令重连→目标 PTY”；设备、KBI 保存与 KBI PARTIAL／取消仍开放。证据见 [验证](../../../design/verification.md#20261209-ssh-jump-passphrase-save)。
+
+## 2026-12-09 进展：中间跳板 NEW
+
+- 所有 `hop > 0` child hop 均可写入审阅后的 NEW（并设置 stopAfter）；任一 child 写入确认后整链停止并返回 `SSH_JUMP_TRUST_SAVED`，重连不再审阅。根跳 `hop 0` 保持写入后继续。
+- 真实 sshd `multi-jump-middle-trust` 通过：审阅 hop 1、保存、停止、重连、目标 PTY。CHANGED 独立夹具、设备与跨跳原子排序仍开放。[验证](../../../design/verification.md#20261209-ssh-jump-middle-trust)。

@@ -1,6 +1,10 @@
 # SSH 受管 ProxyJump
 
-状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop NEW/CHANGED 现支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连以及 target-hop NEW/CHANGED 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI PARTIAL／取消未覆盖；target-hop 写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
+状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop 与中间 child hop 的 NEW 现支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环（中间 hop 的 CHANGED 尚无独立夹具）。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连、target-hop NEW/CHANGED 保存后重连以及中间 hop NEW 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI PARTIAL／取消未覆盖；跨跳写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
+
+## 2026-12-09 中间跳板 NEW 审阅、保存与重连
+
+中间 child hop（如三跳中的 `other`）现在也可在用户审阅实际 endpoint 后写入 NEW 主机密钥；写入确认后整条连接停止并返回 `SSH_JUMP_TRUST_SAVED`，用户重新连接时不再审阅。实现上对所有 `hop > 0` 的 child 调用 `allowChildTrust` 并设置 `stopAfterNew/Changed`，由 `jumpChildTrustConfirmed` 统一判定；根跳 `hop 0` 保持既有的写入后继续行为。真实 sshd `multi-jump-middle-trust` 已验证“审阅→保存→停止→重连→目标 PTY”。中间 hop 的 CHANGED 尚无独立夹具，设备与原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-trust)。
 
 ## 2026-12-09 逐跳私钥口令保存
 

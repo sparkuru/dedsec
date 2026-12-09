@@ -1,5 +1,7 @@
 # ctOS 产品与实施规划
 
+2026-12-09：SSH ProxyJump 中间跳板 NEW：所有 `hop > 0` child 均可审阅并保存 NEW，确认后停止整链并要求重连；根跳保持写入后继续。真实 sshd `multi-jump-middle-trust` 三跳夹具通过（审阅→保存→停止→重连→目标 PTY），JVM 74 套／1229 项通过。中间 hop CHANGED 夹具、设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-trust)
+
 2026-12-09：SSH ProxyJump 逐跳私钥口令保存：跳板私钥行可显式保存口令，桥接严格校验 `save` 与已保存口令／空口令互斥，连接器在打开视图前按精确密钥身份写入并重新解析路线；转发会话按保存后可复用处理。真实 sshd `jump-save-passphrase` 夹具验证保存→重连→目标 PTY；JVM 74 套／1229 项、`flutter analyze` 与 `ssh_key_config_test` 61 项通过。未覆盖设备、中间跳板信任重连、KBI 保存与 PARTIAL／取消。[验证](verification.md#20261209-ssh-jump-passphrase-save)
 
 2026-12-09：SSH 转发子任务推进：DynamicForward 同监听器支持 SOCKS4/4a/5，SOCKS4 含 IPv4/4a、USERID 丢弃、BIND 拒绝与握手超时；Local/Dynamic Stop 改为关闭全部活动 socket/channel。定向 JVM 16 项与真实 sshd 产品夹具（先 SOCKS5 后 SOCKS4 读取目标 banner，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`）通过。仍开放重复声明／IPv4/IPv6、非 loopback 真实外部可达性、Android 生命周期与真实账号。[验证](verification.md#20261209-ssh-socks4-stop)

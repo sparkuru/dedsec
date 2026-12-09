@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 85
+- **Total Sessions**: 86
 - **Last Active**: 2026-12-09
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1242 | Active |
+| `journal-2.md` | ~1277 | Active |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 86 | 2026-12-09 | SSH 中间跳板 NEW 审阅保存与重连 | - | `antitrust` |
 | 85 | 2026-12-09 | SSH 跳板口令真实夹具与 LocalForward 线程亲和修复 | - | `antitrust` |
 | 84 | 2026-12-09 | SSH ProxyJump：逐跳私钥口令保存 | - | `antitrust` |
 | 83 | 2026-12-09 | SSH 转发：SOCKS4/4a 与多连接 Stop | - | `antitrust` |

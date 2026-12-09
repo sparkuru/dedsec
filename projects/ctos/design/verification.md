@@ -1,5 +1,13 @@
 # Verification
 
+<a id="20261209-ssh-jump-middle-trust"></a>
+## 2026-12-09 SSH ProxyJump：中间跳板 NEW 审阅、保存与重连
+
+- 实现：`SshPasswordConnector.prepareJumpCallback` 现在对所有 child hop（`hop > 0`，不限于目标）允许审阅后的 NEW/CHANGED 写入并设置 `stopAfterNew/Changed`；`createJumpConnection` 在任一 child hop 确认写入后抛出 `SSH_JUMP_TRUST_SAVED`，`jumpChildTrustConfirmed()` 按全部 child hop 判定，要求用户重新连接而不是在旧视图上继续。根跳（`hop 0`）保持既有的“写入后继续”行为，`jump-first-trust` 覆盖不变。
+- 真实 sshd：新增 `multi-jump-middle-trust` 三跳模式（jump 已知、other 未知、target 已知）。第一条连接审阅 hop 1（`other`）的实际 endpoint、写入 known_hosts 后停止；重连不再次审阅并执行目标 PTY。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-middletrust-20261209103528 --expect-jump-open` 退出 0：`PRODUCT_DOCKER mode=multi-jump-middle-trust outcome=multi-jump-middle-trust-saved-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni`，`FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+- JVM 全量 `:app:testReleaseUnitTest` **74 套／1229 项**，0 失败/错误/跳过。
+- 未覆盖：中间跳板 CHANGED 目前没有独立夹具（只验证 NEW）；设备、真实账号、跳板 KBI 保存与 PARTIAL／取消仍未验证。跨跳祖先撤销与写入的原子排序仍由 [信任／Stop 子任务](../.trellis/tasks/12-07-ssh-trust-stop-ownership/prd.md) 负责。
+
 <a id="20261209-ssh-jump-passphrase-save"></a>
 ## 2026-12-09 SSH ProxyJump：逐跳私钥口令保存
 
