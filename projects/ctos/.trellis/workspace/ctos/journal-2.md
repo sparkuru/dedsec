@@ -1585,3 +1585,37 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - Android 生命周期/真实屏锁与服务器、已建立两跳后的完整逆序清理、mutation/其他逐资源回执仍开放；任务保持 in_progress。
+
+
+## Session 96: SSH 信任写入 CHANGED 路径提交入口 Stop 覆盖
+<!-- trellis-session: v=2 fp=50d1d25c5f68a996 -->
+
+**Date**: 2026-12-09
+**Task**: SSH 信任写入 CHANGED 路径提交入口 Stop 覆盖
+**Branch**: `antitrust`
+
+### Summary
+
+补真实 CHANGED 流程的提交入口 Stop 测试，夹具观察者转发 admitTrustWrite，全量 74 套／1232 项通过。
+
+### Main Changes
+
+- SshChangedHostFlowTest 增加 beforeCommit 屏障与 stopBeforeTheDurableSwitchRejectsTheChangedWriteWithoutCommit；匿名 TrustCommitObserver 转发 admitTrustWrite 以匹配生产接线。文档更新 JVM 数量、CHANGED 覆盖范围与 fixture 未经过 SshSessionOwner 的边界。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `cbb0db8` | test(ctos): cover the CHANGED trust write at the durable switch |
+
+### Testing
+
+- [OK] 定向 SshChangedHostFlowTest + SshTrustReceiptsTest 通过；移除准入后新测试失败；全量 :app:testReleaseUnitTest 74 套／1232 项通过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 已建立两跳后的 SshSessionOwner 服务停止/owner 释放、Android 与真实服务器、mutation 等逐资源回执仍开放。
