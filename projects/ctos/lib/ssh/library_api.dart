@@ -279,9 +279,9 @@ class SshJumpCredential {
     required String this.keyId,
     this.passphrase = '',
     this.useSavedPassphrase = false,
+    this.save = false,
   }) : auth = SshJumpAuth.privateKey,
-       password = '',
-       save = false;
+       password = '';
   const SshJumpCredential.keyboardInteractive()
     : auth = SshJumpAuth.keyboardInteractive,
       password = '',
@@ -311,6 +311,7 @@ class SshJumpCredential {
       'keyId': _identifier(keyId!),
       'passphrase': useSavedPassphrase ? '' : passphrase,
       'useSavedPassphrase': useSavedPassphrase,
+      if (save) 'save': true,
     },
     SshJumpAuth.keyboardInteractive => {'method': 'keyboard'},
   };

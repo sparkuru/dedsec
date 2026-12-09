@@ -752,6 +752,47 @@ void main() {
     await ui.remove();
   });
 
+  test('jump private-key wire carries an explicit save flag only when requested', () {
+    expect(
+      const SshJumpCredential.privateKey(
+        keyId: 'key_1',
+        passphrase: 'phrase',
+      ).toWire(),
+      {
+        'method': 'key',
+        'keyId': 'key_1',
+        'passphrase': 'phrase',
+        'useSavedPassphrase': false,
+      },
+    );
+    expect(
+      const SshJumpCredential.privateKey(
+        keyId: 'key_1',
+        passphrase: 'phrase',
+        save: true,
+      ).toWire(),
+      {
+        'method': 'key',
+        'keyId': 'key_1',
+        'passphrase': 'phrase',
+        'useSavedPassphrase': false,
+        'save': true,
+      },
+    );
+    expect(
+      const SshJumpCredential.privateKey(
+        keyId: 'key_1',
+        useSavedPassphrase: true,
+      ).toWire(),
+      {
+        'method': 'key',
+        'keyId': 'key_1',
+        'passphrase': '',
+        'useSavedPassphrase': true,
+      },
+    );
+  });
+
   testWidgets(
     'multi-hop config exposes ordered hop credentials and sends a strict plan',
     (tester) async {

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-09 SSH ProxyJump：逐跳私钥口令保存
+
+- 跳板私钥认证行新增显式“保存此跳私钥口令”；Dart wire 只在加密且未用已保存口令时带 `save`。
+- 桥接严格校验 `save` 与非布尔值、`useSavedPassphrase`、空口令互斥；连接器在打开视图前按该跳精确密钥身份写入口令并重新解析路线；转发会话把待保存口令的跳板私钥视为保存后可复用。
+- JVM 74 套／1229 项、`flutter analyze` 通过；`ssh_key_config_test` 61 项通过。真实 sshd `jump-save-passphrase` 夹具通过：保存→以已保存口令重连→目标 PTY。[验证](verification.md#20261209-ssh-jump-passphrase-save)。
+- 同轮转发夹具复验发现并修复 Stop 跨线程取消 native channel 的线程亲和性问题；最终 `local-forward`／`dynamic-forward`／`remote-forward`／`config-forward` 均 `cleanup=pass`。
+- 未覆盖：设备、跳板 KBI 保存、KBI PARTIAL／取消与中间跳板信任重连。
+
+## 2026-12-09 SSH：DynamicForward SOCKS4/4a 与多连接 Stop
+
+- `SshDynamicForwardService` 在同一 loopback 监听器按首字节分派 SOCKS4/4a/5；SOCKS4 支持 IPv4 CONNECT 与 4a 域名、丢弃 USERID、拒绝 BIND（`0x5B`），并设置 30 秒握手超时。
+- `SshLocalForwardService`／`SshDynamicForwardService` 改为 Stop 时关闭全部活动 socket 与 channel；未完成握手可立即解阻，修正此前单 `activeSocket`／`activeChannel` 的静态并发疑虑。
+- 定向 JVM 16 项通过；真实 sshd 产品夹具 `dynamic-forward` 先 SOCKS5 再 SOCKS4 读取目标 banner，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[验证](verification.md#20261209-ssh-socks4-stop)。
+- 未覆盖：重复声明／IPv4/IPv6、非 loopback 真实外部可达性、Android Service／锁屏／Doze、真实账号。
+
 ## 2026-12-07 SSH：1008 剩余工作拆分
 
 - 按用户要求新增转发、ProxyJump、信任／Stop、配置导入安全及综合验收五个规划子任务，并复用已有公共秘密库／认证子任务；保留已归档的前台密码客户端历史里程碑。[任务地图](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)。

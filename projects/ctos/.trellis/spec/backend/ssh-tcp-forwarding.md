@@ -3,7 +3,7 @@
 ## 1. Scope / Trigger
 
 The connector opens exactly one channel mode per authenticated `SshNativeSession`:
-`direct-tcpip` for LocalForward and SOCKS5 DynamicForward, or a remote
+`direct-tcpip` for LocalForward and SOCKS4/4a/5 DynamicForward, or a remote
 `tcpip-forward` listener plus inbound `forwarded-tcpip` channels for
 RemoteForward. `SshLocalForwardService` and `SshDynamicForwardService` bind only
 to loopback; RemoteForward requests a listener on the remote side and pumps the
@@ -46,8 +46,19 @@ int[] SshNativeSession.remoteForwardStatus();
   `allowExternal` flag, which the connection bridge sets only after the exact
   declaration digest was shown and confirmed for this request. There is no
   remembered or cross-request exposure approval.
-- STOP closes the listener, active socket and channel, shuts down workers and
-  waits for termination; it never retries an already closed resource.
+- STOP closes the listener, closes every active accepted socket, and shuts down
+  workers; each worker then cancels its own channel on the thread that created
+  the native session before termination waits. Cancelling a native channel from
+  the STOP caller is not equivalent: the session rejects cross-thread I/O and can
+  leave the transferred socket open. A single service can own several
+  simultaneous connections, so tracking must not collapse them into one "last
+  active" handle.
+- `DynamicForward` uses one loopback listener that auto-detects SOCKS4, SOCKS4a
+  or SOCKS5 from the first client byte, matching OpenSSH. SOCKS4 supports IPv4
+  CONNECT and 4a domain names, discards the user identifier, rejects `BIND` with
+  failure reply `0x5B`, and never opens a channel for a rejected request. The
+  handshake has a bounded read timeout so a stalled client cannot pin a worker
+  through STOP.
 - Static `LocalForward [bind:]port host:port` parsing is bounded to 32 entries,
   ports `1..65535`, and rejects quotes, `%`, `$`, NUL, extra tokens and
   ambiguous IPv6 forms.
@@ -83,9 +94,11 @@ classification and confirmation are separate from this metadata.
 ## 6. Verification
 
 - JVM: `SshLocalForwardTest`, `SshLocalForwardServiceTest`,
-  `SshDynamicForwardServiceTest`.
-- Real Docker sshd: `local-forward`, `dynamic-forward`, `remote-forward` modes
-  read the target SSH banner and report `cleanup=pass`.
+  `SshDynamicForwardServiceTest` (SOCKS4 IPv4, SOCKS4a domain, BIND rejection,
+  multiple simultaneous connections and STOP unblocking an incomplete handshake).
+- Real Docker sshd: `local-forward`, `dynamic-forward` (SOCKS5 then SOCKS4 in the
+  same listener), `remote-forward` modes read the target SSH banner and report
+  `cleanup=pass`.
 - Real Docker sshd `config-forward`: one configured target declares a
   `LocalForward` and a `DynamicForward`; the terminal session stays live, both
   local entries reach the target SSH banner, and `cleanup=pass`.

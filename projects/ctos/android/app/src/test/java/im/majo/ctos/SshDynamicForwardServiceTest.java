@@ -11,6 +11,8 @@ import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.Test;
 
 public final class SshDynamicForwardServiceTest {
@@ -36,6 +38,19 @@ public final class SshDynamicForwardServiceTest {
         }
     }
 
+    private static final class RecordingFactory implements SshLocalForwardService.Channels {
+        final List<EchoChannel> channels = new ArrayList<>();
+        final List<String> hosts = new ArrayList<>();
+        final List<Integer> ports = new ArrayList<>();
+        @Override public SshLocalForwardService.Channel open(String host, int port) {
+            EchoChannel channel = new EchoChannel();
+            channels.add(channel);
+            hosts.add(host);
+            ports.add(port);
+            return channel;
+        }
+    }
+
     @Test public void socksConnectPumpsThroughSuppliedChannelAndStops() throws Exception {
         Factory factory = new Factory();
         SshDynamicForwardService service = new SshDynamicForwardService("127.0.0.1", 0, factory);
@@ -56,20 +71,89 @@ public final class SshDynamicForwardServiceTest {
                 request[5 + host.length] = 1; request[6 + host.length] = (byte)187;
                 output.write(request); output.flush();
                 for (int index = 0; index < 10; index++) input.readUnsignedByte();
-                byte[] payload = "socks-check".getBytes(StandardCharsets.US_ASCII);
-                output.write(payload); output.flush();
-                byte[] received = new byte[payload.length];
-                int offset = 0;
-                while (offset < received.length) {
-                    int count = input.read(received, offset, received.length - offset);
-                    if (count < 0) break;
-                    offset += count;
-                }
-                assertArrayEquals(payload, java.util.Arrays.copyOf(received, offset));
+                assertEcho(input, output, "socks-check");
             }
             assertEquals(1, factory.opens);
         } finally { service.close(); }
         assertTrue(factory.channel.cancelled);
+    }
+
+    @Test public void socks4aIpv4ConnectPumpsThroughSuppliedChannel() throws Exception {
+        RecordingFactory factory = new RecordingFactory();
+        SshDynamicForwardService service = new SshDynamicForwardService("127.0.0.1", 0, factory);
+        try {
+            service.start();
+            try (Socket socket = new Socket(InetAddress.getByName("127.0.0.1"), service.localPort())) {
+                socket.setSoTimeout(5000);
+                OutputStream output = socket.getOutputStream();
+                DataInputStream input = new DataInputStream(socket.getInputStream());
+                output.write(new byte[] {4, 1, 1, (byte)187, 127, 0, 0, 1, 'u', 0}); output.flush();
+                assertSocks4Accepted(input);
+                assertEcho(input, output, "socks4-check");
+            }
+            assertEquals(List.of("127.0.0.1"), factory.hosts);
+            assertEquals(List.of(443), factory.ports);
+        } finally { service.close(); }
+        for (EchoChannel channel : factory.channels) assertTrue(channel.cancelled);
+    }
+
+    @Test public void socks4aDomainConnectPumpsThroughSuppliedChannel() throws Exception {
+        RecordingFactory factory = new RecordingFactory();
+        SshDynamicForwardService service = new SshDynamicForwardService("127.0.0.1", 0, factory);
+        try {
+            service.start();
+            try (Socket socket = new Socket(InetAddress.getByName("127.0.0.1"), service.localPort())) {
+                socket.setSoTimeout(5000);
+                OutputStream output = socket.getOutputStream();
+                DataInputStream input = new DataInputStream(socket.getInputStream());
+                byte[] request = concat(
+                        new byte[] {4, 1, 1, (byte)187, 0, 0, 0, 1, 'u', 0},
+                        "target.invalid".getBytes(StandardCharsets.US_ASCII), new byte[] {0});
+                output.write(request); output.flush();
+                assertSocks4Accepted(input);
+                assertEcho(input, output, "socks4a-check");
+            }
+            assertEquals(List.of("target.invalid"), factory.hosts);
+            assertEquals(List.of(443), factory.ports);
+        } finally { service.close(); }
+        for (EchoChannel channel : factory.channels) assertTrue(channel.cancelled);
+    }
+
+    @Test public void socks4BindIsRejectedWithFailureReply() throws Exception {
+        RecordingFactory factory = new RecordingFactory();
+        SshDynamicForwardService service = new SshDynamicForwardService("127.0.0.1", 0, factory);
+        try {
+            service.start();
+            try (Socket socket = new Socket(InetAddress.getByName("127.0.0.1"), service.localPort())) {
+                socket.setSoTimeout(5000);
+                OutputStream output = socket.getOutputStream();
+                DataInputStream input = new DataInputStream(socket.getInputStream());
+                output.write(new byte[] {4, 2, 1, (byte)187, 127, 0, 0, 1, 0}); output.flush();
+                assertEquals(0, input.readUnsignedByte());
+                assertEquals(0x5b, input.readUnsignedByte());
+            }
+            assertTrue(factory.channels.isEmpty());
+        } finally { service.close(); }
+    }
+
+    @Test public void closeUnblocksAnIncompleteHandshake() throws Exception {
+        RecordingFactory factory = new RecordingFactory();
+        SshDynamicForwardService service = new SshDynamicForwardService("127.0.0.1", 0, factory);
+        service.start();
+        Socket socket = new Socket(InetAddress.getByName("127.0.0.1"), service.localPort());
+        try {
+            socket.getOutputStream().write(5); // an unfinished SOCKS5 greeting
+            socket.getOutputStream().flush();
+            Thread.sleep(50);
+            long started = System.nanoTime();
+            service.close();
+            long elapsedMillis = (System.nanoTime() - started) / 1_000_000;
+            assertTrue("close must not wait for the handshake timeout", elapsedMillis < 2500);
+        } finally {
+            service.close();
+            socket.close();
+        }
+        assertTrue(factory.channels.isEmpty());
     }
 
     @Test public void nonLoopbackDynamicBindIsRejected() {
@@ -79,5 +163,37 @@ public final class SshDynamicForwardServiceTest {
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("loopback"));
         }
+    }
+
+    private static void assertSocks4Accepted(DataInputStream input) throws Exception {
+        assertEquals(0, input.readUnsignedByte());
+        assertEquals(0x5a, input.readUnsignedByte());
+        for (int index = 0; index < 6; index++) input.readUnsignedByte();
+    }
+
+    private static void assertEcho(DataInputStream input, OutputStream output, String text)
+            throws Exception {
+        byte[] payload = text.getBytes(StandardCharsets.US_ASCII);
+        output.write(payload); output.flush();
+        byte[] received = new byte[payload.length];
+        int offset = 0;
+        while (offset < received.length) {
+            int count = input.read(received, offset, received.length - offset);
+            if (count < 0) break;
+            offset += count;
+        }
+        assertArrayEquals(payload, java.util.Arrays.copyOf(received, offset));
+    }
+
+    private static byte[] concat(byte[]... parts) {
+        int length = 0;
+        for (byte[] part : parts) length += part.length;
+        byte[] result = new byte[length];
+        int offset = 0;
+        for (byte[] part : parts) {
+            System.arraycopy(part, 0, result, offset, part.length);
+            offset += part.length;
+        }
+        return result;
     }
 }

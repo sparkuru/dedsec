@@ -52,7 +52,8 @@ final class SshForwardSessions implements SshForwardManager.Sessions {
                     sanitized.add(SshPasswordConnector.JumpCredential.savedPassword());
                 }
                 case PRIVATE_KEY -> sanitized.add(SshPasswordConnector.JumpCredential.privateKey(
-                        credential.privateKeyId, new byte[0], credential.useSavedPassphrase));
+                        credential.privateKeyId, new byte[0],
+                        credential.useSavedPassphrase || credential.save));
                 default -> reusable = false;
             }
         }

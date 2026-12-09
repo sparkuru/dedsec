@@ -1084,13 +1084,18 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
             return new JumpCredential(Kind.SAVED_PASSWORD, null, null, null, false, false);
         }
         static JumpCredential privateKey(String keyId, byte[] passphrase) {
-            return privateKey(keyId, passphrase, false);
+            return privateKey(keyId, passphrase, false, false);
         }
         static JumpCredential privateKey(String keyId, byte[] passphrase, boolean useSavedPassphrase) {
-            if (keyId == null || useSavedPassphrase && passphrase != null && passphrase.length != 0)
+            return privateKey(keyId, passphrase, useSavedPassphrase, false);
+        }
+        static JumpCredential privateKey(String keyId, byte[] passphrase, boolean useSavedPassphrase,
+                boolean save) {
+            if (keyId == null || useSavedPassphrase && passphrase != null && passphrase.length != 0
+                    || save && useSavedPassphrase)
                 throw new IllegalArgumentException("A jump key plan is invalid");
             return new JumpCredential(Kind.PRIVATE_KEY, null, keyId,
-                    passphrase == null ? new byte[0] : passphrase.clone(), useSavedPassphrase, false);
+                    passphrase == null ? new byte[0] : passphrase.clone(), useSavedPassphrase, save);
         }
         static JumpCredential keyboardInteractive() {
             return new JumpCredential(Kind.KEYBOARD_INTERACTIVE, null, null, null, false, false);
@@ -1456,24 +1461,45 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
     private void saveJumpPasswords(java.util.List<JumpHop> hops) throws VaultException {
         for (JumpHop hop : hops) {
             JumpCredential credential = hop.credential;
-            if (credential == null || credential.kind != JumpCredential.Kind.TEMPORARY_PASSWORD
-                    || !credential.save) continue;
-            byte[] secret = credential.password;
-            SshSavedPassword.validateSecret(secret);
-            checkSaveOnly();
-            AppSecrets.SshEntryMutationContext context = vault.newPasswordMutationContext(
-                    vault.session.epoch(), deadline, this::checkSaveOnly, hop.profile, false);
-            VaultOperation operation = null;
-            try {
-                operation = vault.beginPasswordMutation(context, connectionId, true);
-                vault.savePassword(operation, secret, this::checkSaveOnly);
-                durableWrite = true;
-                expectedEpoch = vault.session.epoch();
-                initialRevision = vault.contentRevision;
+            if (credential == null || !credential.save) continue;
+            if (credential.kind == JumpCredential.Kind.TEMPORARY_PASSWORD) {
+                byte[] secret = credential.password;
+                SshSavedPassword.validateSecret(secret);
                 checkSaveOnly();
-            } finally {
-                vault.cancelOperation(operation);
-                context.cancel();
+                AppSecrets.SshEntryMutationContext context = vault.newPasswordMutationContext(
+                        vault.session.epoch(), deadline, this::checkSaveOnly, hop.profile, false);
+                VaultOperation operation = null;
+                try {
+                    operation = vault.beginPasswordMutation(context, connectionId, true);
+                    vault.savePassword(operation, secret, this::checkSaveOnly);
+                    durableWrite = true;
+                    expectedEpoch = vault.session.epoch();
+                    initialRevision = vault.contentRevision;
+                    checkSaveOnly();
+                } finally {
+                    vault.cancelOperation(operation);
+                    context.cancel();
+                }
+            } else if (credential.kind == JumpCredential.Kind.PRIVATE_KEY) {
+                byte[] secret = credential.passphrase;
+                if (hop.key == null || !hop.key.encrypted || secret == null || secret.length == 0)
+                    throw new VaultException("SSH_KEY_PASSPHRASE_REQUIRED",
+                            "A saved jump passphrase needs an encrypted managed key");
+                checkSaveOnly();
+                AppSecrets.SshEntryMutationContext context = vault.newKeyPassphraseMutationContext(
+                        vault.session.epoch(), deadline, this::checkSaveOnly, hop.key, false);
+                VaultOperation operation = null;
+                try {
+                    operation = vault.beginKeyPassphraseMutation(context, connectionId, true);
+                    vault.saveKeyPassphrase(operation, secret, this::checkSaveOnly);
+                    durableWrite = true;
+                    expectedEpoch = vault.session.epoch();
+                    initialRevision = vault.contentRevision;
+                    checkSaveOnly();
+                } finally {
+                    vault.cancelOperation(operation);
+                    context.cancel();
+                }
             }
         }
         AppSecrets.BundleContext context = vault.newBundleContext(deadline, this::checkSaveOnly);

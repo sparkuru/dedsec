@@ -542,17 +542,24 @@ final class SshPasswordConnectBridge implements AutoCloseable {
                     break;
                 }
                 case "key": {
-                    exactFields(row, "method", "keyId", "passphrase", "useSavedPassphrase");
-                    Object id = row.get("keyId"), phrase = row.get("passphrase"), saved = row.get("useSavedPassphrase");
-                    if (!(id instanceof String) || !(phrase instanceof String) || !(saved instanceof Boolean))
+                    Set<?> fields = row.keySet();
+                    if (!fields.equals(Set.of("method", "keyId", "passphrase", "useSavedPassphrase"))
+                            && !fields.equals(Set.of("method", "keyId", "passphrase", "useSavedPassphrase", "save")))
+                        throw parameters();
+                    Object id = row.get("keyId"), phrase = row.get("passphrase"),
+                            saved = row.get("useSavedPassphrase"), keep = row.get("save");
+                    if (!(id instanceof String) || !(phrase instanceof String) || !(saved instanceof Boolean)
+                            || keep != null && !(keep instanceof Boolean))
                         throw parameters();
                     try { VaultManifest.identifier((String)id); }
                     catch (VaultException invalid) { throw parameters(); }
                     byte[] bytes = SshKeyPassphrase.bytes((String)phrase, true);
                     try {
-                        if ((Boolean)saved && bytes.length != 0) throw parameters();
+                        boolean useSaved = (Boolean)saved, saveKey = keep != null && (Boolean)keep;
+                        if (useSaved && bytes.length != 0) throw parameters();
+                        if (saveKey && (useSaved || bytes.length == 0)) throw parameters();
                         plan.add(SshPasswordConnector.JumpCredential.privateKey(
-                                (String)id, bytes, (Boolean)saved));
+                                (String)id, bytes, useSaved, saveKey));
                     } finally { VaultCodec.wipe(bytes); }
                     break;
                 }

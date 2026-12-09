@@ -117,17 +117,20 @@ public final class SshAuthenticationArgumentsTest {
                 Map.of("method", "password", "password", "synthetic", "save", true),
                 Map.of("method", "key", "keyId", "key_1", "passphrase", "", "useSavedPassphrase", false),
                 Map.of("method", "key", "keyId", "key_1", "passphrase", "", "useSavedPassphrase", true),
+                Map.of("method", "key", "keyId", "key_1", "passphrase", "phrase", "useSavedPassphrase", false, "save", true),
                 Map.of("method", "keyboard")));
         List<SshPasswordConnector.JumpCredential> plan = SshPasswordConnectBridge.jumpPlan(
                 new MethodCall("ssh.configPasswordConnect", call));
-        assertEquals(5, plan.size());
+        assertEquals(6, plan.size());
         assertEquals(SshPasswordConnector.JumpCredential.Kind.SAVED_PASSWORD, plan.get(0).kind);
         assertEquals(SshPasswordConnector.JumpCredential.Kind.TEMPORARY_PASSWORD, plan.get(1).kind);
         assertTrue(plan.get(1).save);
         assertEquals(SshPasswordConnector.JumpCredential.Kind.PRIVATE_KEY, plan.get(2).kind);
         assertFalse(plan.get(2).useSavedPassphrase);
         assertTrue(plan.get(3).useSavedPassphrase);
-        assertEquals(SshPasswordConnector.JumpCredential.Kind.KEYBOARD_INTERACTIVE, plan.get(4).kind);
+        assertEquals(SshPasswordConnector.JumpCredential.Kind.PRIVATE_KEY, plan.get(4).kind);
+        assertTrue(plan.get(4).save);
+        assertEquals(SshPasswordConnector.JumpCredential.Kind.KEYBOARD_INTERACTIVE, plan.get(5).kind);
         assertNull(SshPasswordConnectBridge.jumpPlan(new MethodCall("ssh.configPasswordConnect", arguments("ssh.configPasswordConnect"))));
     }
 
@@ -143,6 +146,9 @@ public final class SshAuthenticationArgumentsTest {
                 Map.of("method", "password", "password", "synthetic", "extra", true),
                 Map.of("method", "key", "keyId", "key_1", "passphrase", "", "useSavedPassphrase", true, "extra", 1),
                 Map.of("method", "key", "keyId", "key_1", "passphrase", "x", "useSavedPassphrase", true),
+                Map.of("method", "key", "keyId", "key_1", "passphrase", "x", "useSavedPassphrase", false, "save", "yes"),
+                Map.of("method", "key", "keyId", "key_1", "passphrase", "x", "useSavedPassphrase", true, "save", true),
+                Map.of("method", "key", "keyId", "key_1", "passphrase", "", "useSavedPassphrase", false, "save", true),
                 Map.of("method", "key", "keyId", "../key", "passphrase", "", "useSavedPassphrase", false),
                 Map.of("method", "keyboard", "password", "secret"),
                 "saved");

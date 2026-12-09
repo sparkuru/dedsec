@@ -1,5 +1,13 @@
 # SSH 终端规划入口
 
+## 2026-12-09 ProxyJump 逐跳私钥口令保存
+
+跳板私钥行可显式保存口令：Dart 只在加密且未使用已保存口令时发送 `save`；桥接拒绝 `save` 与非布尔值、`useSavedPassphrase` 或空口令并存；连接器在打开受管视图前按该跳精确密钥身份写入口令并重新解析路线，转发会话把待保存口令的跳板私钥视为保存后可复用。复用／忘记沿用既有密钥口令入口。JVM 74 套／1229 项、`flutter analyze`、`ssh_key_config_test` 61 项及真实 sshd `jump-save-passphrase`（保存→已保存口令重连→目标 PTY）通过；设备、KBI 保存、KBI PARTIAL／取消与中间跳板信任重连仍未验证。[验证](verification.md#20261209-ssh-jump-passphrase-save)
+
+## 2026-12-09 DynamicForward SOCKS4/4a 与多连接 Stop
+
+同一个 loopback `DynamicForward` 监听器现在按首字节分派 SOCKS4/4a/5；SOCKS4 支持 IPv4 CONNECT 与 4a 域名、丢弃 USERID、拒绝 BIND（`0x5B`），并设置 30 秒握手超时。`SshLocalForwardService` 与 `SshDynamicForwardService` 改为 Stop 时关闭全部活动 socket 与 channel，未完成握手可立即解阻，修正了此前只跟踪单个活动连接的静态并发疑虑。定向 JVM 16 项与真实 sshd 产品夹具（`dynamic-forward` 先 SOCKS5 再 SOCKS4 读取目标 banner；`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`）通过；非 loopback 真实外部可达性、重复声明／IPv4/IPv6、Android 生命周期与真实账号仍未覆盖。[验证](verification.md#20261209-ssh-socks4-stop)
+
 ## 2026-12-07 1008 剩余工作拆分
 
 父任务将剩余工作分为转发、ProxyJump、信任／Stop、配置导入安全、公共秘密库／认证与终端设备综合验收六项；公共认证复用原进行中子任务，其余五项为新规划子任务。综合验收汇总其他五项的可审核证据，父任务保留原 AC1–AC10 与最终签收。[任务地图及依赖](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)。

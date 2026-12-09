@@ -1,6 +1,12 @@
 # SSH 受管 ProxyJump
 
-状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop NEW/CHANGED 现支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连以及 target-hop NEW/CHANGED 保存后重连。关键产品边界仍为：私钥口令／KBI 等逐跳凭据不保存；KBI PARTIAL／取消未覆盖；target-hop 写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
+状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop NEW/CHANGED 现支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连以及 target-hop NEW/CHANGED 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI PARTIAL／取消未覆盖；target-hop 写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
+
+## 2026-12-09 逐跳私钥口令保存
+
+跳板“私钥”认证行现可显式勾选“保存此跳私钥口令”：Dart 端 `SshJumpCredential.privateKey(save: true)` 只在加密且未选择已保存口令时发送 `save`；桥接层严格校验 `save` 不得与 `useSavedPassphrase` 或空口令并存；连接器在打开受管视图前按该跳解析出的精确受管密钥身份写入统一秘密库，并刷新 epoch/revision 与配置绑定后重新解析路线。已保存口令仍通过既有“使用已保存私钥口令”复用，忘记沿用按密钥身份的单条/全部口令管理。含转发声明时，`SshForwardSessions` 把待保存口令的跳板私钥视为保存后可复用，避免第一次保存即被转发凭据检查拒绝。
+
+本轮覆盖：桥接 `jumpPlan` 正反例、Dart wire 断言、JVM 全量 74 套／1229 项、`flutter analyze`，以及真实 sshd `jump-save-passphrase` 夹具的“保存→以已保存口令重连→目标 PTY”。未覆盖：设备、真实账号；跳板 KBI 保存与 KBI PARTIAL／取消、中间跳板信任重连与原子排序仍开放。[验证](verification.md#20261209-ssh-jump-passphrase-save)。
 
 ## 2026-12-04 产品多跳与逐跳凭据 UI
 

@@ -1,5 +1,19 @@
 # ctOS Mainline
 
+## 2026-12-09 SSH ProxyJump：逐跳私钥口令保存
+
+跳板私钥行可显式保存口令；桥接拒绝 `save` 与已保存口令／空口令并存，连接器在打开视图前按精确密钥身份写入统一库并重新解析路线，转发会话按保存后可复用处理。真实 sshd `jump-save-passphrase` 夹具通过“保存→以已保存口令重连→目标 PTY”；JVM 全量 74 套／1229 项、`flutter analyze` 与 `ssh_key_config_test` 61 项通过。[验证](../design/verification.md#20261209-ssh-jump-passphrase-save)。
+
+ProxyJump 子任务仍为 in_progress：中间跳板 NEW/CHANGED 信任重连、逐跳 KBI 保存与 PARTIAL／取消、真实 sshd 加密跳板密钥夹具、设备与真实账号未覆盖。
+
+## 2026-12-09 SSH 转发：SOCKS4/4a 与多连接 Stop
+
+`SshDynamicForwardService` 现在同一 loopback 监听器分派 SOCKS4/4a/5，SOCKS4 支持 IPv4 CONNECT、4a 域名、USERID 丢弃与 BIND 拒绝；Local/Dynamic 的 Stop 改为关闭全部活动 socket/channel，未完成握手可立即解阻。定向 JVM 10 项、独立 JDK harness 与真实 sshd 产品夹具（先 SOCKS5 后 SOCKS4 读取目标 banner，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`）通过。[验证](../design/verification.md#20261209-ssh-socks4-stop)。
+
+转发子任务仍为 in_progress：重复声明／IPv4/IPv6、非 loopback 真实外部可达性、Android Service／锁屏／Doze 与真实账号未覆盖；其余 1207 子任务继续按各自合同推进。
+
+后续复核发现并修复 Stop 跨线程取消 LocalForward native channel 的线程亲和性问题；最终夹具 `local-forward`／`dynamic-forward`／`remote-forward`／`config-forward` 均 `cleanup=pass`。
+
 ## 2026-11-27 SSH：终端 session 撤销重试
 
 已在原 owner 上有界接续精确 session 的 checked 未开始撤销；未知结果及逐跳混合未知仍保留 owner，内部 `stop()` 不重置同一次外部 Stop 的预算。201 项相关 JVM、lint 和 14 个 host JNI 合成场景通过；生产 JNI 当前不产生测试钩子的 `-1`。[验证与限制](../design/verification.md#20261127-ssh-terminal-session-cancel-retry)。

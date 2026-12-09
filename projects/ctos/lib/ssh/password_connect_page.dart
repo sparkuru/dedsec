@@ -903,6 +903,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
         form.identity = selected;
         form.passphrase.clear();
         form.useSavedPassphrase = selected.hasSavedPassphrase;
+        form.savePassphrase = false;
         form.method = SshJumpAuth.privateKey;
         _error = null;
       });
@@ -2733,6 +2734,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                         form.passphrase.clear();
                         form.useSavedPassphrase = false;
                         form.savePassword = false;
+                        form.savePassphrase = false;
                         _error = null;
                       });
                     }
@@ -2821,6 +2823,23 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                               form.useSavedPassphrase = value == true;
                             });
                           }
+                        : null,
+                  ),
+                if (!form.useSavedPassphrase)
+                  CheckboxListTile(
+                    key: ValueKey('$key-save-passphrase'),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('保存此跳私钥口令'),
+                    subtitle: const Text('加密保存到秘密库；连接失败也会保留。'),
+                    value: form.savePassphrase,
+                    onChanged: enabled
+                        ? (value) => setState(() {
+                            form.savePassphrase = value == true;
+                          })
                         : null,
                   ),
               ],
@@ -3364,6 +3383,7 @@ class _SshJumpForm {
   SshIdentity? identity;
   bool useSavedPassphrase = false;
   bool savePassword = false;
+  bool savePassphrase = false;
   bool _disposed = false;
 
   SshJumpCredential credential() {
@@ -3388,6 +3408,7 @@ class _SshJumpForm {
           keyId: identity!.id,
           passphrase: passphrase.text,
           useSavedPassphrase: useSavedPassphrase,
+          save: savePassphrase && identity!.encrypted && !useSavedPassphrase,
         );
       case SshJumpAuth.keyboardInteractive:
         return const SshJumpCredential.keyboardInteractive();

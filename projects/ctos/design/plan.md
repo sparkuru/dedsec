@@ -1,5 +1,9 @@
 # ctOS 产品与实施规划
 
+2026-12-09：SSH ProxyJump 逐跳私钥口令保存：跳板私钥行可显式保存口令，桥接严格校验 `save` 与已保存口令／空口令互斥，连接器在打开视图前按精确密钥身份写入并重新解析路线；转发会话按保存后可复用处理。真实 sshd `jump-save-passphrase` 夹具验证保存→重连→目标 PTY；JVM 74 套／1229 项、`flutter analyze` 与 `ssh_key_config_test` 61 项通过。未覆盖设备、中间跳板信任重连、KBI 保存与 PARTIAL／取消。[验证](verification.md#20261209-ssh-jump-passphrase-save)
+
+2026-12-09：SSH 转发子任务推进：DynamicForward 同监听器支持 SOCKS4/4a/5，SOCKS4 含 IPv4/4a、USERID 丢弃、BIND 拒绝与握手超时；Local/Dynamic Stop 改为关闭全部活动 socket/channel。定向 JVM 16 项与真实 sshd 产品夹具（先 SOCKS5 后 SOCKS4 读取目标 banner，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`）通过。仍开放重复声明／IPv4/IPv6、非 loopback 真实外部可达性、Android 生命周期与真实账号。[验证](verification.md#20261209-ssh-socks4-stop)
+
 2026-12-07：SSH 1008 剩余范围拆成六项可追踪子任务：转发、ProxyJump、信任／Stop、配置导入安全、公共秘密库／认证、终端设备与综合验收。公共底座沿用原 `in_progress` 子任务，新增五项均为 `planning`；综合验收依赖其余五项可审核证据，父 AC1–AC10 及最终签收仍由父任务负责。[任务地图](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)。
 
 2026-12-07：SSH 首次信任 + 保存密码：修正 bridge 把“已确认密码保存 + 普通取消/超时”误映射为 `VAULT_COMMIT_UNCERTAIN` 的问题；无 trust 写入的普通取消/超时保留原代码且不锁库，屏锁/服务启动、`VAULT_*` 与 trust receipt 仍保守不确定。真实 sshd 新增 `direct-first-trust-save` 回归（NEW trust + 保存密码 + 转发声明 + 目标 PTY）；JVM 74 套／1225 项通过。APK `0d7a39d4…` 已安装并设备复测通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)

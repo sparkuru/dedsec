@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 82
-- **Last Active**: 2026-12-07
+- **Total Sessions**: 85
+- **Last Active**: 2026-12-09
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1132 | Active |
+| `journal-2.md` | ~1242 | Active |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,9 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 85 | 2026-12-09 | SSH 跳板口令真实夹具与 LocalForward 线程亲和修复 | - | `antitrust` |
+| 84 | 2026-12-09 | SSH ProxyJump：逐跳私钥口令保存 | - | `antitrust` |
+| 83 | 2026-12-09 | SSH 转发：SOCKS4/4a 与多连接 Stop | - | `antitrust` |
 | 82 | 2026-12-07 | 拆分 SSH 1008 剩余任务 | - | `antitrust` |
 | 80 | 2026-12-06 | SSH ProxyJump 多跳、凭据保存与 target-hop 信任闭环 | `c9905c6`, `a53239d`, `324bd2c` | `antitrust` |
 | 79 | 2026-10-30 | 目录导入新版保留数据安装，待人工体验 | - | `antitrust` |

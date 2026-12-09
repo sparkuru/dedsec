@@ -1132,3 +1132,111 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 新增五项保持 planning，公共认证保持 in_progress；Codex 发起的产品测试按既有交接安排执行并独立审核。
+
+
+## Session 83: SSH 转发：SOCKS4/4a 与多连接 Stop
+<!-- trellis-session: v=2 fp=58c1807c15374898 -->
+
+**Date**: 2026-12-09
+**Task**: SSH 转发：SOCKS4/4a 与多连接 Stop
+**Branch**: `antitrust`
+
+### Summary
+
+为 DynamicForward 增加 SOCKS4/4a，修正 Local/Dynamic Stop 的多连接关闭，并用定向 JVM 与真实 sshd 产品夹具验证。
+
+### Main Changes
+
+- SshDynamicForwardService 同监听器按首字节分派 SOCKS4/4a/5；SOCKS4 IPv4/4a、USERID 丢弃、BIND 0x5B 拒绝、30s 握手超时。
+- SshLocalForwardService 与 SshDynamicForwardService 改为跟踪全部活动 socket/channel，Stop 关闭全部并解阻未完成握手。
+- 扩展 SshProductDockerTest dynamic-forward 用例：先 SOCKS5 再 SOCKS4 读取真实目标 banner。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] JVM 定向：SshDynamicForwardServiceTest/SshLocalForwardServiceTest/SshForwardManagerTest/SshLocalForwardTest 共 16 项通过。
+- [OK] 真实 sshd 产品夹具 /tmp/ctos-product-jump-socks4-20261209092900：FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass、四类 forward cleanup=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 转发子任务仍开放重复声明/IPv4/IPv6、非 loopback 真实外部可达性与设备生命周期。
+- 按用户指示继续 1207 其余子任务；ProxyJump 逐跳信任写入/私钥口令保存与信任 STOP 排序仍需分别实现与验证。
+
+
+## Session 84: SSH ProxyJump：逐跳私钥口令保存
+<!-- trellis-session: v=2 fp=455ce3a5d30ed5e2 -->
+
+**Date**: 2026-12-09
+**Task**: SSH ProxyJump：逐跳私钥口令保存
+**Branch**: `antitrust`
+
+### Summary
+
+为跳板私钥增加显式保存口令能力，贯穿 Dart wire、桥接校验、连接器写库与转发复用。
+
+### Main Changes
+
+- SshJumpCredential.privateKey 增加 save；Dart 仅在加密且未用已保存口令时发送。
+- jumpPlan 严格校验 save 与 useSavedPassphrase／空口令互斥；JumpCredential.privateKey 保留 save。
+- saveJumpPasswords 在打开视图前按该跳精确密钥身份写入口令并刷新 epoch/revision/绑定；SshForwardSessions 按保存后可复用处理跳板私钥。
+- UI 增加“保存此跳私钥口令”并随方法/密钥切换复位。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] JVM 全量 :app:testReleaseUnitTest 74 套／1229 项，0 失败/错误/跳过。
+- [OK] Flutter ssh_key_config_test 61 项通过；flutter analyze 无问题。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 补真实 sshd 加密跳板密钥夹具，覆盖保存→重连→复用。
+- 继续中间跳板 NEW/CHANGED 信任重连、KBI 保存与 PARTIAL／取消，以及信任／Stop、配置导入安全与综合验收。
+
+
+## Session 85: SSH 跳板口令真实夹具与 LocalForward 线程亲和修复
+<!-- trellis-session: v=2 fp=0729dadd44e53662 -->
+
+**Date**: 2026-12-09
+**Task**: SSH 跳板口令真实夹具与 LocalForward 线程亲和修复
+**Branch**: `antitrust`
+
+### Summary
+
+补真实 sshd jump-save-passphrase 夹具验证保存→重连→复用，并修复 Stop 跨线程取消 native channel。
+
+### Main Changes
+
+- 夹具生成口令加密的跳板客户端密钥并加入 authorized_keys；新增 jump-save-passphrase 产品模式与断言。
+- 修复 SshLocalForwardService：Stop 先关闭已接受 socket，由各 worker 在创建线程取消 channel，避免违反 native 会话线程亲和性。
+- 同步验证记录、ProxyJump/转发文档、任务 implement/design、changelog/plan/mainline。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 真实 sshd 夹具 /tmp/ctos-product-jump-jumppass5-20261209101801：jump-save-passphrase、local/dynamic/remote/config-forward 全部 cleanup=pass；FIXTURE checks=pass；PRODUCT_HOST_INPUTS unchanged=pass。
+- [OK] JVM 全量 74 套／1229 项，0 失败/错误/跳过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 中间跳板 NEW/CHANGED 信任重连、KBI 保存与 PARTIAL／取消、设备与真实账号仍需验证。

@@ -36,6 +36,7 @@ public final class SshProductDockerTest {
     private static final int CONFIG_FORWARD_PORT = 15080, CONFIG_DYNAMIC_PORT = 15081;
     private static final String JUMP_USER = "ctosjump", OTHER_USER = "ctosother", TARGET_USER = "ctostarget";
     private static final long[] CONFIRM_DELAYS_MS = {3500, 1200};
+    private static final String JUMP_KEY_PASSPHRASE = "fixture-jump-passphrase";
     private static final char[] VAULT_PASSWORD = "disposable local fixture vault".toCharArray();
 
     private static final class Store implements AppSecrets.Store {
@@ -294,14 +295,16 @@ public final class SshProductDockerTest {
                         || "direct-first-trust-save".equals(mode) ? ""
                         : "[" + ADDRESS + "]:" + TARGET_PORT + " " + targetKey + "\n"))
                 .getBytes(StandardCharsets.US_ASCII);
-        Path clientKey = Path.of(jumpKeyPath).resolveSibling("jump_client");
-        Path clientPublic = Path.of(jumpKeyPath).resolveSibling("jump_client.pub");
+        boolean encryptedJumpClient = "jump-save-passphrase".equals(mode);
+        String jumpClientName = encryptedJumpClient ? "jump_client_enc" : "jump_client";
+        Path clientKey = Path.of(jumpKeyPath).resolveSibling(jumpClientName);
+        Path clientPublic = Path.of(jumpKeyPath).resolveSibling(jumpClientName + ".pub");
         byte[] privateBody = Files.readAllBytes(clientKey);
         String[] publicFields = Files.readString(clientPublic, StandardCharsets.US_ASCII).trim().split("\\s+");
         String publicLine = publicFields[0] + " " + publicFields[1] + "\n";
         byte[] publicBlob = Base64.getDecoder().decode(publicFields[1]);
         String identity = "ctos-key-" + SshConnectionMaterial.hex(VaultCodec.digest(publicBlob));
-        String keyPath = ".ssh/jump_client";
+        String keyPath = ".ssh/" + jumpClientName;
         String binding = SshConnectionMaterial.bindingId(keyPath, identity);
         privateKeyBinding = binding;
         Path targetClientKey = Path.of(jumpKeyPath).resolveSibling("target_client");
@@ -369,6 +372,7 @@ public final class SshProductDockerTest {
             plain = manifest.encode();
             return new Store(VaultEnvelope.encrypt(UUID.randomUUID(), 7, salt, key, plain).encode(),
                     "jump-first-trust".equals(mode) || "jump-save-password".equals(mode)
+                            || "jump-save-passphrase".equals(mode)
                             || "jump-target-first-trust".equals(mode) || "jump-changed".equals(mode)
                             || "direct-first-trust-save".equals(mode));
         } finally {
@@ -553,12 +557,13 @@ public final class SshProductDockerTest {
         boolean kbi = "jump-kbi".equals(mode);
         boolean firstTrust = "jump-first-trust".equals(mode);
         boolean saveJumpPassword = "jump-save-password".equals(mode);
+        boolean saveJumpPassphrase = "jump-save-passphrase".equals(mode);
         boolean targetFirstTrust = "jump-target-first-trust".equals(mode);
         boolean directFirstTrustSave = "direct-first-trust-save".equals(mode);
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
                         || cancel || multi || localForward || dynamicForward || remoteForward || configForward
                         || transientPassword || privateKey || kbi || firstTrust || saveJumpPassword
-                        || targetFirstTrust || directFirstTrustSave,
+                        || saveJumpPassphrase || targetFirstTrust || directFirstTrustSave,
                 "unsupported fixture mode");
         Store store = encryptedStore(mode, jumpSecret, targetSecret, jumpKey, trustedTargetKey);
         AppSecrets vault = new AppSecrets(store, SystemClock::elapsedRealtime);
@@ -575,7 +580,7 @@ public final class SshProductDockerTest {
             long deadline = SystemClock.elapsedRealtime() + 55_000;
             String binding = selectionBinding(vault, deadline, directNone);
             if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
-                    || firstTrust || saveJumpPassword || targetFirstTrust)
+                    || firstTrust || saveJumpPassword || saveJumpPassphrase || targetFirstTrust)
                 verifyJumpTargetConfig(vault, deadline);
             events = new Events(mode);
             events.keyboardSecret = jumpSecret;
@@ -585,7 +590,7 @@ public final class SshProductDockerTest {
             descriptors = nativeDescriptors();
             if (gate || multi || jump || changed || unknown || unknownRoot || cancel
                     || transientPassword || privateKey || kbi || firstTrust || saveJumpPassword
-                    || targetFirstTrust) {
+                    || saveJumpPassphrase || targetFirstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
                 events.connector = connector;
                 connector.useServerDrivenAuthentication();
@@ -600,6 +605,10 @@ public final class SshProductDockerTest {
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
                 if (saveJumpPassword) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret, true),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
+                if (saveJumpPassphrase) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.privateKey(privateKeyBinding,
+                                JUMP_KEY_PASSPHRASE.getBytes(StandardCharsets.US_ASCII), false, true),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
                 if (multi) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
@@ -663,6 +672,33 @@ public final class SshProductDockerTest {
                             + (chain == null ? "no chain" : "created"));
                     reconnectEvents.awaitWorkers();
                     reconnectEvents.requirePrompts(2, false);
+                    chain = SshNativeSession.terminalChain(reconnect);
+                    runCommand(reconnect, chain, deadline, true);
+                } else if (saveJumpPassphrase) {
+                    require(rejected == null && target != null,
+                            "saved jump-passphrase connection was not established: "
+                                    + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
+                    require(events.passwordPrompts == 0, "transient saved jump passphrase requested a prompt");
+                    require(store.commits >= 1, "jump private-key passphrase was not saved");
+                    runCommand(target, chain, deadline, true);
+                    connector.close();
+                    vault.session.foreground(true);
+                    vault.unlock(VAULT_PASSWORD, () -> { });
+                    unlocked = true;
+                    String reconnectBinding = configBinding(vault, deadline, "target");
+                    Events reconnectEvents = new Events("jump");
+                    connector = new SshPasswordConnector(vault, null, "target", reconnectBinding, "",
+                            deadline, () -> { }, reconnectEvents);
+                    reconnectEvents.connector = connector;
+                    connector.useServerDrivenAuthentication();
+                    connector.setJumpCredentials(Arrays.asList(
+                            SshPasswordConnector.JumpCredential.privateKey(privateKeyBinding, null, true, false),
+                            SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
+                    SshNativeSession reconnect = connector.create(() -> false);
+                    require(reconnect != null, "saved jump-passphrase reconnect did not establish: "
+                            + (chain == null ? "no chain" : "created"));
+                    reconnectEvents.awaitWorkers();
+                    reconnectEvents.requirePrompts(0, false);
                     chain = SshNativeSession.terminalChain(reconnect);
                     runCommand(reconnect, chain, deadline, true);
                 } else if (targetFirstTrust) {
@@ -816,7 +852,23 @@ public final class SshProductDockerTest {
                         int count = input.read(banner);
                         if (count <= 4 || !new String(banner, 0, count, StandardCharsets.US_ASCII).startsWith("SSH-")) {
                             if (service.lastFailure() != null) service.lastFailure().printStackTrace();
-                            throw new AssertionError("dynamic-forward banner was not observed: " + service.lastFailure());
+                            throw new AssertionError("dynamic-forward SOCKS5 banner was not observed: " + service.lastFailure());
+                        }
+                    }
+                    try (Socket socket = new Socket(ADDRESS, service.localPort())) {
+                        socket.setSoTimeout(8000);
+                        OutputStream output = socket.getOutputStream();
+                        DataInputStream input = new DataInputStream(socket.getInputStream());
+                        output.write(new byte[] {4, 1, (byte)(TARGET_PORT >> 8), (byte)TARGET_PORT,
+                                127, 0, 0, 1, 'c', 't', 'o', 's', 0}); output.flush();
+                        require(input.readUnsignedByte() == 0 && input.readUnsignedByte() == 0x5a,
+                                "SOCKS4 CONNECT was not accepted");
+                        for (int index = 0; index < 6; index++) input.readUnsignedByte();
+                        byte[] banner = new byte[256];
+                        int count = input.read(banner);
+                        if (count <= 4 || !new String(banner, 0, count, StandardCharsets.US_ASCII).startsWith("SSH-")) {
+                            if (service.lastFailure() != null) service.lastFailure().printStackTrace();
+                            throw new AssertionError("dynamic-forward SOCKS4 banner was not observed: " + service.lastFailure());
                         }
                     }
                 } finally { service.close(); }
@@ -914,6 +966,7 @@ public final class SshProductDockerTest {
                         "unexpected direct socket or prompt count");
             }
             if (!"jump-first-trust".equals(mode) && !"jump-save-password".equals(mode)
+                    && !"jump-save-passphrase".equals(mode)
                     && !"jump-target-first-trust".equals(mode) && !"jump-changed".equals(mode)
                     && !"direct-first-trust-save".equals(mode))
                 require(store.commits == 0, "unexpected vault write");
@@ -950,6 +1003,7 @@ public final class SshProductDockerTest {
                         : firstTrust ? "jump-first-trust-reconnect-target-pty"
                         : targetFirstTrust ? "jump-target-first-trust-saved-reconnect-target-pty"
                         : saveJumpPassword ? "jump-save-password-reconnect-target-pty"
+                        : saveJumpPassphrase ? "jump-save-passphrase-reconnect-target-pty"
                         : localForward ? "local-forward-direct-tcpip-banner"
                         : dynamicForward ? "dynamic-forward-socks-banner"
                         : configForward ? "config-forward-local-dynamic-banner"

@@ -1,5 +1,29 @@
 # Verification
 
+<a id="20261209-ssh-jump-passphrase-save"></a>
+## 2026-12-09 SSH ProxyJump：逐跳私钥口令保存
+
+- 实现：跳板“私钥”行新增显式“保存此跳私钥口令”。Dart `SshJumpCredential.privateKey(save: true)` 仅在密钥加密且未选择已保存口令时发送 `save`；`SshPasswordConnectBridge.jumpPlan` 只接受精确字段集合，拒绝 `save` 与非布尔值、`useSavedPassphrase` 或空口令并存；`JumpCredential.privateKey` 保留 `save` 并拒绝 `save && useSavedPassphrase`。
+- 连接顺序：`SshPasswordConnector.saveJumpPasswords` 在打开受管视图前，按该跳解析出的 `SshConnectionMaterial.Key` 创建口令 mutation、写入统一秘密库，更新 `expectedEpoch`／`initialRevision` 后重新 `prepareJumpRoute()`；这与既有跳板临时密码保存同阶段。`SshForwardSessions` 将待保存口令的跳板私钥按“保存后可复用”处理，避免第一次保存就被转发凭据检查拒绝。
+- 复用／忘记：保存后仍由“使用已保存私钥口令”显式复用；忘记沿用既有按密钥身份的单条/全部口令管理，不新增 SSH-only 存储。
+- 测试：
+  - JVM `SshAuthenticationArgumentsTest` 扩展有效 `key + save` 行与三类非法行（非布尔 `save`、`save`+`useSavedPassphrase`、空口令 `save`）；全量 `:app:testReleaseUnitTest` **74 套／1229 项**，0 失败/错误/跳过。
+  - Flutter `test/ssh_key_config_test.dart` 新增跳板私钥 wire 断言（普通、`save`、已保存口令三种）；该文件 61 项通过，`flutter analyze` 无问题。
+- 真实 sshd：夹具新增 `jump-save-passphrase` 模式，生成口令加密的跳板客户端密钥并把其公钥加入跳板账号；产品路径先在打开视图前保存该跳口令（`store.commits >= 1`），随后以“使用已保存私钥口令”重建连接并执行目标 PTY。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-jumppass5-20261209101801 --expect-jump-open` 退出 0：`PRODUCT_DOCKER mode=jump-save-passphrase outcome=jump-save-passphrase-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni`，`FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+  - 同轮也复验 `local-forward`／`dynamic-forward`／`remote-forward`／`config-forward` 均 `cleanup=pass`。调试中发现并修复一个真实回归：Stop 在调用线程取消 LocalForward 的 native channel 会违反会话线程亲和性并偶发留下 transferred socket；现改为关闭已接受 socket 后由各 worker 在创建线程上取消。
+  - native `libctos_ssh_files.so` SHA-256 `8329b35d03a71cb6ec74a8c496be2db6075eaa86fd97cd111139e7db905ccc5e`，`libctos_host_compat.so` `8f6e51ef5d4a5d7642391b5be4c5547557cb9ca7ceb08e7bf6a9be6e36435ffb`。
+- 未覆盖：设备、真实账号；跳板 KBI 保存与 KBI PARTIAL／取消、中间跳板 NEW/CHANGED 信任重连仍未验证。不得据此称逐跳凭据保存已完整验收。
+
+<a id="20261209-ssh-socks4-stop"></a>
+## 2026-12-09 SSH：DynamicForward SOCKS4/4a 与多连接 Stop
+
+- 实现：`SshDynamicForwardService` 现按客户端首字节在同一 loopback 监听器分派 SOCKS4/4a 与 SOCKS5。SOCKS4 支持 IPv4 CONNECT 与 4a 域名、丢弃 USERID、拒绝 BIND 并回 `0x5B`，被拒请求不打开通道；SOCKS5 行为保持不变。握手读取设有 30 秒超时。
+- Stop/并发：`SshDynamicForwardService` 与 `SshLocalForwardService` 改为跟踪全部活动 socket；`close()` 关闭监听器与全部已接受 socket，再由每个 worker 在自己创建 native 会话的线程上取消 channel，最后 shutdown workers。此前只保留单个 `activeSocket`／`activeChannel` 的静态疑虑已在两个服务修正；动态未完成握手会在 Stop 时被关闭解阻，而不必等待握手超时。夹具复跑发现直接在 Stop 调用线程取消 LocalForward channel 会因 native 会话的线程亲和性偶发留下 transferred socket；改为 worker 线程自取消后修复。
+- JVM：`SshDynamicForwardServiceTest` 新增 SOCKS4 IPv4、SOCKS4a 域名、BIND 拒绝与握手中 Stop 解阻断言；与 `SshLocalForwardServiceTest` 合计 **10 项通过**（JDK 17 + JUnit 4.13.2，release 类路径）。另用同源码 + fake channel 的独立 JDK harness 覆盖 SOCKS4/4a/5 与 Stop 解阻，输出 `HARNESS_PASS`。
+- 真实 sshd：扩展 `SshProductDockerTest` 的 `dynamic-forward` 用例，在同一监听器先走 SOCKS5、再走 SOCKS4 到目标 22 端口并读取 `SSH-` banner。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-socks4-20261209092900 --expect-jump-open` 退出 0：`local-forward`、`dynamic-forward`、`remote-forward`、`config-forward` 均 `cleanup=pass`，`FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。native `libctos_ssh_files.so` SHA-256 `8329b35d03a71cb6ec74a8c496be2db6075eaa86fd97cd111139e7db905ccc5e`，`libctos_host_compat.so` `8f6e51ef5d4a5d7642391b5be4c5547557cb9ca7ceb08e7bf6a9be6e36435ffb`。
+- 未覆盖：非 loopback／通配监听的真实外部可达性、Android Service／屏锁／Doze／通知 Stop 的设备证据，以及真实账号与远端服务器。这些仍由[综合验收](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/prd.md)和当次授权处理；本记录不将其记为通过。SOCKS4 未新增独立外部客户端夹具，真实传输证据来自产品监听器自身连接真实 sshd。
+- 后续复核：为跳板口令夹具复跑时发现，Stop 直接在调用线程取消 LocalForward 的 native channel 会违反会话线程亲和性并偶发留下 transferred socket；已改为关闭已接受 socket 后由各 worker 在创建线程上取消，最终夹具 `/tmp/ctos-product-jump-jumppass5-20261209101801` 中 `local-forward`／`dynamic-forward`／`remote-forward`／`config-forward` 再次 `cleanup=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+
 <a id="20261207-ssh-first-trust-save-retry"></a>
 ## 2026-12-07 SSH：首次信任 + 保存密码的可重试取消
 

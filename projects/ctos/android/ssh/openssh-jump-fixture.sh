@@ -20,6 +20,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-multi-jump.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
+			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
 			"$FIXTURE_DIR/product-jump-transient-password.log" "$FIXTURE_DIR/product-jump-private-key.log" \
 			"$FIXTURE_DIR/product-jump-kbi.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
@@ -194,6 +195,8 @@ main() {
 		chmod 700 "/home/$fixture_account/.ssh"
 		chmod 600 "/home/$fixture_account/.ssh/authorized_keys"
 	done
+	ssh-keygen -q -t ed25519 -N 'fixture-jump-passphrase' -f "$FIXTURE_DIR/jump_client_enc"
+	cat "$FIXTURE_DIR/jump_client_enc.pub" >>"/home/ctosjump/.ssh/authorized_keys"
 	awk '{print $1, $2}' "$FIXTURE_DIR/jump_host.pub" >"$FIXTURE_DIR/jump.public"
 	awk '{print $1, $2}' "$FIXTURE_DIR/target_host.pub" >"$FIXTURE_DIR/target.public"
 	if cmp -s "$FIXTURE_DIR/jump.public" "$FIXTURE_DIR/target.public"; then die 'host keys must differ'; fi
@@ -497,6 +500,19 @@ main() {
 				die 'saved jump-password jump authentication was not accepted'
 			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
 				die 'saved jump-password target authentication was not accepted'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-save-passphrase; then
+				cat "$FIXTURE_DIR/product-jump-save-passphrase.log" >&2 || true
+				die 'jump-save-passphrase Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-save-passphrase outcome=jump-save-passphrase-reconnect-target-pty cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-save-passphrase.log" || die 'saved jump-passphrase reconnect result missing'
+			cat "$FIXTURE_DIR/product-jump-save-passphrase.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted publickey for ctosjump' ||
+				die 'saved jump-passphrase jump authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'saved jump-passphrase target authentication was not accepted'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			if ! run_product_jump_case jump-transient-password; then

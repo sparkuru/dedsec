@@ -9,17 +9,18 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * One loopback-only LocalForward listener. A channel is opened for each local
- * connection through the supplied factory; STOP closes the listener, active
- * socket and channel and never retries closed resources.
+ * connection through the supplied factory; STOP closes the listener and every
+ * active socket/channel and never retries closed resources.
  */
 final class SshLocalForwardService implements AutoCloseable {
     interface Channel extends AutoCloseable {
@@ -38,8 +39,7 @@ final class SshLocalForwardService implements AutoCloseable {
     private final SshLocalForward forward;
     private final Channels channels;
     private final AtomicBoolean stopped = new AtomicBoolean();
-    private final AtomicReference<Channel> activeChannel = new AtomicReference<>();
-    private final AtomicReference<Socket> activeSocket = new AtomicReference<>();
+    private final Set<Socket> activeSockets = ConcurrentHashMap.newKeySet();
     private final CountDownLatch stoppedLatch = new CountDownLatch(1);
     private final ExecutorService workers = Executors.newCachedThreadPool(task -> {
         Thread thread = new Thread(task, "ctos-local-forward");
@@ -88,7 +88,14 @@ final class SshLocalForwardService implements AutoCloseable {
                 socket = listener.accept();
                 if (stopped.get()) { closeQuietly(socket); break; }
                 Socket accepted = socket;
-                workers.execute(() -> serve(accepted));
+                activeSockets.add(accepted);
+                try {
+                    workers.execute(() -> serve(accepted));
+                } catch (RuntimeException rejected) {
+                    activeSockets.remove(accepted);
+                    closeQuietly(accepted);
+                    if (!stopped.get()) lastFailure = rejected;
+                }
             } catch (IOException failure) {
                 if (!stopped.get()) { lastFailure = failure; closeQuietly(socket); }
                 break;
@@ -99,12 +106,10 @@ final class SshLocalForwardService implements AutoCloseable {
     private void serve(Socket socket) {
         Channel channel = null;
         try {
-            if (stopped.get()) return;
+            if (stopped.get()) { activeSockets.remove(socket); closeQuietly(socket); return; }
             socket.setTcpNoDelay(true);
             channel = channels.open(forward.host, forward.hostPort);
             if (stopped.get()) { channel.cancel(); return; }
-            activeSocket.set(socket);
-            activeChannel.set(channel);
             Channel current = channel;
             // The native session requires every step/read/write on the thread
             // that created it. Keep the whole pump on this worker thread.
@@ -139,9 +144,11 @@ final class SshLocalForwardService implements AutoCloseable {
             lastFailure = failure;
             closeQuietly(socket);
         } finally {
+            // Cancel on the worker that created the native channel: the native
+            // session rejects cross-thread I/O and may leave the transferred
+            // socket open if close runs here.
             if (channel != null) channel.cancel();
-            activeChannel.compareAndSet(channel, null);
-            activeSocket.compareAndSet(socket, null);
+            activeSockets.remove(socket);
         }
     }
 
@@ -160,8 +167,10 @@ final class SshLocalForwardService implements AutoCloseable {
         if (!stopped.compareAndSet(false, true)) return;
         ServerSocket current = listener;
         if (current != null) closeQuietly(current);
-        Socket socket = activeSocket.getAndSet(null);
-        if (socket != null) closeQuietly(socket);
+        // Closing the accepted sockets unblocks each worker, which cancels its
+        // own native channel on the creating thread before terminate waits.
+        for (Socket socket : activeSockets) closeQuietly(socket);
+        activeSockets.clear();
         workers.shutdownNow();
         try { workers.awaitTermination(2000, TimeUnit.MILLISECONDS); }
         catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
