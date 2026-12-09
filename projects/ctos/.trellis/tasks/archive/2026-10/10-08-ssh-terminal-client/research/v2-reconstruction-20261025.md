@@ -123,7 +123,7 @@ High-value new tests are: independent known v1 bytes remain identical; v2 round 
 
 - `.trellis/spec/backend/persistence.md`: durable-state scope and bounded host storage.
 - `.trellis/spec/backend/app-secrets.md`: actual exclusive loans, original context budgets, exact source/candidate validation, guarded effects, restore/provider closure.
-- `.trellis/spec/backend/ssh-key-association.md`, `ssh-private-material.md`, `ssh-certificate-facts.md`: existing proofs are narrower than persisted relationship/account authority.
+- `.trellis/spec/backend/ssh-authentication.md`, `ssh-private-material.md`, `ssh-certificate-facts.md`: existing proofs are narrower than persisted relationship/account authority.
 - `design/ssh-validation-lifecycle.md`, `design/ssh-private-material-ownership.md`, `design/ssh-certificate-facts.md`: remaining semantic/restore obligations and partial-only output.
 - External references: none fetched. No external version or runtime behavior is asserted.
 

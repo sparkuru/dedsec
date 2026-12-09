@@ -91,7 +91,7 @@ Routine defaults do not require user choice: keep v1 round trips, no automatic m
 ### Related specs / references
 
 - `.trellis/spec/backend/app-secrets.md`: actual supplied loans, validator/reviewer registration/lifetime and production restore closure.
-- `.trellis/spec/backend/ssh-key-association.md`: strict material policy, fixed local proof, explicit selected-pair limited guarantees.
+- `.trellis/spec/backend/ssh-authentication.md`: strict material policy, fixed local proof, explicit selected-pair limited guarantees.
 - `design/ssh-key-association.md`, `design/ssh-config-resources.md`, `design/ssh-validation-lifecycle.md`: current partial proofs and remaining whole-manifest obligations.
 - External references: none fetched. All claims above derive from current project source and the existing pinned-source research. No current network version/recommendation claims are made.
 
