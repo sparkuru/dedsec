@@ -521,6 +521,80 @@ public final class SshTrustReceiptsTest {
         actualVaultTrustWrites(false);
     }
 
+    @Test public void stopBeforeTheDurableSwitchDeniesTheTrustWriteWithoutCommit()
+            throws Exception {
+        Fixture fixture = new Fixture();
+        HookedStore store = new HookedStore();
+        char[] password = "stop at durable switch fixture".toCharArray();
+        byte[] original = bytes("original trusted keys\n"), approved = bytes("approved key\n");
+        try {
+            store.data = encryptedVault(password, original);
+            AppSecrets vault = new AppSecrets(store, fixture.clock);
+            vault.attachSshValidator(manifest -> { });
+            vault.session.foreground(true);
+            vault.unlock(password, () -> { });
+            vault.session.attachRevocation(vault.session.epoch(), fixture.view);
+            SshNativeRoleBootstrap.Issued root = fixture.issue(1, 2, 0, "connection", "chain:one", 10, fixture.view);
+            SshPasswordConnector.TrustCommitState state = new SshPasswordConnector.TrustCommitState();
+            state.bindIssued(root);
+            try (TrustHop hop = new TrustHop(vault, fixture.clock, root.role, state)) {
+                // The store reaches its final guard after staging and before the durable switch.
+                store.beforeCommit = state.cancellation::cancel;
+                try { hop.writeNew(original, approved); fail("a published Stop denies the staged write"); }
+                catch (VaultException expected) { assertEquals("SSH_CANCELLED", expected.code); }
+                assertEquals(0, store.commits);
+                assertFalse(state.written());
+                assertFalse(state.publicationUncertain());
+            }
+        } finally {
+            fixture.close();
+            Arrays.fill(password, '\0');
+            VaultCodec.wipe(original);
+            VaultCodec.wipe(approved);
+        }
+    }
+
+    @Test public void ancestorStopDeniesTheNextHopTrustWrite() throws Exception {
+        Fixture fixture = new Fixture();
+        MemoryStore store = new MemoryStore();
+        char[] password = "ancestor stop fixture".toCharArray();
+        byte[] original = bytes("original trusted keys\n"), firstContent = bytes("first approved key\n"),
+                secondContent = bytes("first and second approved keys\n");
+        try {
+            store.data = encryptedVault(password, original);
+            AppSecrets vault = new AppSecrets(store, fixture.clock);
+            vault.attachSshValidator(manifest -> { });
+            vault.session.foreground(true);
+            vault.unlock(password, () -> { });
+            vault.session.attachRevocation(vault.session.epoch(), fixture.view);
+            SshNativeRoleBootstrap.Issued jump = fixture.issue(1, 2, 0, "connection", "chain:one", 10, fixture.view);
+            SshNativeRoleBootstrap.Issued target = fixture.issue(2, 1, 1, "connection", "chain:one", 11, fixture.view);
+            SshPasswordConnector.TrustCommitState root = new SshPasswordConnector.TrustCommitState();
+            root.bindIssued(jump);
+            try (TrustHop first = new TrustHop(vault, fixture.clock, jump.role, root)) {
+                first.writeNew(original, firstContent);
+                first.provider.newProofPublished();
+                assertFalse(root.publicationUncertain());
+            }
+            SshPasswordConnector.TrustCommitState child = root.forNextHopForFixture(target, fixture.view,
+                    fixture.admission(jump, target));
+            try (TrustHop second = new TrustHop(vault, fixture.clock, target.role, child)) {
+                int commits = store.commits;
+                root.cancellation.cancel();
+                try { second.writeNew(firstContent, secondContent); fail("an ancestor Stop denies the pending hop write"); }
+                catch (VaultException expected) { assertEquals("SSH_CANCELLED", expected.code); }
+                assertEquals(commits, store.commits);
+                assertFalse(child.publicationUncertain());
+            }
+        } finally {
+            fixture.close();
+            Arrays.fill(password, '\0');
+            VaultCodec.wipe(original);
+            VaultCodec.wipe(firstContent);
+            VaultCodec.wipe(secondContent);
+        }
+    }
+
     private static void actualVaultTrustWrites(boolean cancelSecondBeforeConfirmation) throws Exception {
         Fixture fixture = new Fixture();
         MemoryStore store = new MemoryStore();
@@ -880,7 +954,7 @@ public final class SshTrustReceiptsTest {
         @Override public void close() { handoff.close(); provider.close(); }
     }
 
-    private static final class MemoryStore implements AppSecrets.Store {
+    private static class MemoryStore implements AppSecrets.Store {
         byte[] data;
         int commits;
         @Override public byte[] read() { return data.clone(); }
@@ -888,6 +962,20 @@ public final class SshTrustReceiptsTest {
         @Override public void commit(byte[] next, byte[] quick, AppSecrets.EffectGuard guard)
                 throws IOException, VaultException {
             guard.beforeCommit(); data = next.clone(); commits++;
+        }
+    }
+
+    /** Runs a barrier after staging and before the guard that precedes the durable switch. */
+    private static final class HookedStore extends MemoryStore {
+        Runnable beforeCommit;
+        @Override public void commit(byte[] next, byte[] quick, AppSecrets.EffectGuard guard)
+                throws IOException, VaultException {
+            Runnable barrier = beforeCommit;
+            if (barrier != null) {
+                beforeCommit = null;
+                barrier.run();
+            }
+            super.commit(next, quick, guard);
         }
     }
 

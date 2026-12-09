@@ -51,6 +51,8 @@ final class SshManagedKnownHostsProvider implements
         default void proofPublished() throws VaultException { }
         default void newPersisted() { }
         default void newProofPublished() throws VaultException { }
+        /** Local STOP admission immediately before a not-yet-durable write is committed. */
+        default void admitTrustWrite() throws VaultException { }
     }
     /** Constructed only after this provider's exact CHANGED CAS has returned successfully. */
     static final class ChangedCommitReceipt {
@@ -613,6 +615,20 @@ final class SshManagedKnownHostsProvider implements
 
     synchronized boolean writeInProgress() { return writing; }
 
+    /**
+     * STOP admission for the exact connection owner. The store calls
+     * {@link AppSecrets.EffectGuard#beforeCommit()} after the candidate is
+     * staged but before the durable switch, so a published Stop denies a write
+     * that never became durable; an already committed write stays uncertain
+     * through the separate receipt confirmation.
+     */
+    private AppSecrets.EffectGuard trustWriteGuard() {
+        return new AppSecrets.EffectGuard() {
+            @Override public void check() throws VaultException { commitObserver.admitTrustWrite(); }
+            @Override public void beforeCommit() throws VaultException { commitObserver.admitTrustWrite(); }
+        };
+    }
+
     /** Metadata equality is insufficient; the native source and provider must share this receipt. */
     synchronized boolean ownsChildSnapshot(ChildTrustSnapshot source) {
         return !closed && source != null && !source.closing
@@ -1048,7 +1064,7 @@ final class SshManagedKnownHostsProvider implements
                     throw new VaultException("VAULT_CANCELLED", "The managed trust request was closed");
                 activeRequest = request;
             }
-            adapter.updateTrust(request, snapshot.role, evidence, proof, snapshot, proposal, () -> { });
+            adapter.updateTrust(request, snapshot.role, evidence, proof, snapshot, proposal, trustWriteGuard());
             persisted = true;
             confirmedCommit = true;
             newCommitConfirmed = true;
@@ -1128,7 +1144,8 @@ final class SshManagedKnownHostsProvider implements
                     throw new VaultException("VAULT_CANCELLED", "The managed trust request was closed");
                 activeRequest = request;
             }
-            adapter.updateChangedTrust(request, snapshot.role, evidence, authorization, snapshot, proposal, () -> { });
+            adapter.updateChangedTrust(request, snapshot.role, evidence, authorization, snapshot, proposal,
+                    trustWriteGuard());
             persisted = true;
             changedCommitConfirmed = true;
             confirmedCommit = true;

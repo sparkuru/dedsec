@@ -175,6 +175,21 @@ public final class SshProductDockerTest {
                 worker.start();
                 return;
             }
+            if ("multi-jump-middle-cancel".equals(mode)) {
+                int order = hostReviews++;
+                require(order == 0 && ticket.hop == 1 && !ticket.changed
+                                && ADDRESS.equals(ticket.host) && ticket.port == OTHER_PORT,
+                        "wrong middle-hop cancellation endpoint: order=" + order + " hop=" + ticket.hop
+                                + " host=" + ticket.host + " port=" + ticket.port);
+                Thread worker = new Thread(() -> {
+                    try { connector.cancel(); }
+                    catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
+                }, "fixture-middle-host-cancel-" + order);
+                worker.setDaemon(true);
+                workers.add(worker);
+                worker.start();
+                return;
+            }
             if ("multi-jump-middle-trust".equals(mode) || "multi-jump-middle-changed".equals(mode)) {
                 boolean changed = "multi-jump-middle-changed".equals(mode);
                 int order = hostReviews++;
@@ -377,9 +392,11 @@ public final class SshProductDockerTest {
                         ? " StrictHostKeyChecking ask\n" : " StrictHostKeyChecking yes\n")
                 + ("multi-jump".equals(mode) || "multi-jump-middle-trust".equals(mode)
                         || "multi-jump-middle-changed".equals(mode)
+                        || "multi-jump-middle-cancel".equals(mode)
                         ? "Host other\n HostName " + ADDRESS
                         + "\n Port 22223\n User ctosother\n UserKnownHostsFile ~/.ssh/known_hosts\n"
                         + ("multi-jump-middle-trust".equals(mode) || "multi-jump-middle-changed".equals(mode)
+                                || "multi-jump-middle-cancel".equals(mode)
                                 ? " StrictHostKeyChecking ask\n" : "")
                         : "")
                 + "Host target\n HostName " + ADDRESS + "\n Port " + TARGET_PORT + "\n User " + TARGET_USER
@@ -405,6 +422,7 @@ public final class SshProductDockerTest {
                         : "direct-none".equals(mode) ? " ProxyJump none\n"
                         : "multi-jump".equals(mode) || "multi-jump-middle-trust".equals(mode)
                                 || "multi-jump-middle-changed".equals(mode)
+                                || "multi-jump-middle-cancel".equals(mode)
                                 ? " ProxyJump jump,other\n"
                         : mode.startsWith("jump") ? " ProxyJump jump\n ConnectTimeout 2\n" : "");
         byte[] configBytes = config.getBytes(StandardCharsets.US_ASCII);
@@ -678,6 +696,7 @@ public final class SshProductDockerTest {
         boolean multi = "multi-jump".equals(mode);
         boolean middleTrust = "multi-jump-middle-trust".equals(mode);
         boolean middleChanged = "multi-jump-middle-changed".equals(mode);
+        boolean middleCancel = "multi-jump-middle-cancel".equals(mode);
         boolean localForward = "local-forward".equals(mode);
         boolean dynamicForward = "dynamic-forward".equals(mode);
         boolean remoteForward = "remote-forward".equals(mode);
@@ -695,7 +714,7 @@ public final class SshProductDockerTest {
         boolean targetFirstTrust = "jump-target-first-trust".equals(mode);
         boolean directFirstTrustSave = "direct-first-trust-save".equals(mode);
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
-                        || cancel || multi || middleTrust || middleChanged || localForward || dynamicForward
+                        || cancel || multi || middleTrust || middleChanged || middleCancel || localForward || dynamicForward
                         || remoteForward
                         || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || firstTrust
                         || saveJumpPassword
@@ -715,7 +734,7 @@ public final class SshProductDockerTest {
             unlocked = true;
             long deadline = SystemClock.elapsedRealtime() + 55_000;
             String binding = selectionBinding(vault, deadline, directNone);
-            if (multi || middleTrust || middleChanged) verifyMultiJumpConfig(vault, deadline);
+            if (multi || middleTrust || middleChanged || middleCancel) verifyMultiJumpConfig(vault, deadline);
             else if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
                     || kbiCancel || firstTrust || saveJumpPassword || saveJumpPassphrase || targetFirstTrust)
                 verifyJumpTargetConfig(vault, deadline);
@@ -725,7 +744,7 @@ public final class SshProductDockerTest {
             HostLinux.resetSocketEvidence();
             nativeDescriptors();
             descriptors = nativeDescriptors();
-            if (gate || multi || middleTrust || middleChanged || jump || changed || unknown || unknownRoot || cancel
+            if (gate || multi || middleTrust || middleChanged || middleCancel || jump || changed || unknown || unknownRoot || cancel
                     || transientPassword || privateKey || kbi || kbiCancel || firstTrust || saveJumpPassword
                     || saveJumpPassphrase || targetFirstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
@@ -751,7 +770,7 @@ public final class SshProductDockerTest {
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
-                if (middleTrust || middleChanged) connector.setJumpCredentials(Arrays.asList(
+                if (middleTrust || middleChanged || middleCancel) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
@@ -957,6 +976,15 @@ public final class SshProductDockerTest {
                             "target prompt cancellation did not report SSH_CANCELLED");
                     events.requirePrompts(2, true);
                     require(HostLinux.socketCount() == 1, "cancelled target did not use the jump connection");
+                } else if (middleCancel) {
+                    require(rejected != null && "SSH_CANCELLED".equals(rejected.code),
+                            "middle-hop cancellation did not report SSH_CANCELLED: "
+                                    + (rejected == null ? "null" : rejected.code));
+                    events.awaitWorkers();
+                    require(events.hostReviews == 1,
+                            "middle-hop cancellation did not reach the exact host review");
+                    require(store.commits == 0, "a cancelled middle-hop review still wrote trust");
+                    require(target == null, "a cancelled middle-hop review still returned a session");
                 } else if (kbiCancel) {
                     require(rejected != null && "SSH_CANCELLED".equals(rejected.code),
                             "jump KBI cancellation did not report SSH_CANCELLED: "
@@ -1275,6 +1303,7 @@ public final class SshProductDockerTest {
                 + (gate ? "jump-gate-rejected-before-socket" : multi ? "multi-jump-target-pty-command"
                         : middleTrust ? "multi-jump-middle-trust-saved-reconnect-target-pty"
                         : middleChanged ? "multi-jump-middle-changed-saved-reconnect-target-pty"
+                        : middleCancel ? "multi-jump-middle-cancel-cleared"
                         : changed ? "changed-target-first-trust-saved-reconnect" : unknown ? "unknown-before-target-auth"
                         : unknownRoot ? "unknown-jump-before-auth"
                         : cancel ? "target-prompt-cancelled"

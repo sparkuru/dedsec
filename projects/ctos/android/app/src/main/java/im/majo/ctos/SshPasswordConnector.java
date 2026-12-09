@@ -683,6 +683,17 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
             phase = CONFIRMED;
         }
 
+        /**
+         * The exact chain owner gates a write that has not reached its durable
+         * switch. A Stop that wins leaves the receipt unwritten instead of
+         * producing a possibly committed write; a write already admitted keeps
+         * the existing unconfirmed-result handling.
+         */
+        @Override public void admitTrustWrite() throws VaultException {
+            if (!cancellation.admitTerminalIo())
+                throw new VaultException("SSH_CANCELLED", "SSH connection ended");
+        }
+
         boolean written() {
             synchronized (ledger) {
                 for (TrustCommitState value : ledger.receipts) if (value.phase != UNWRITTEN) return true;

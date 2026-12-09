@@ -23,6 +23,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-multi-jump.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-trust.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-changed.log" \
+			"$FIXTURE_DIR/product-multi-jump-middle-cancel.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
@@ -543,6 +544,24 @@ main() {
 				die 'middle-hop changed target password was not accepted'
 			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
 				die 'middle-hop changed target PTY shell was not observed'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case multi-jump-middle-cancel; then
+				cat "$FIXTURE_DIR/product-multi-jump-middle-cancel.log" >&2 || true
+				die 'multi-jump-middle-cancel Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-middle-cancel outcome=multi-jump-middle-cancel-cleared cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump-middle-cancel.log" || die 'middle-hop cancellation result missing'
+			cat "$FIXTURE_DIR/product-multi-jump-middle-cancel.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'middle-hop cancellation jump password was not accepted'
+			if tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'Accepted password for ctosother'; then
+				die 'cancelled middle hop still authenticated'
+			fi
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget'; then
+				die 'cancelled middle hop still reached the target'
+			fi
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			if ! run_product_jump_case jump-first-trust; then
