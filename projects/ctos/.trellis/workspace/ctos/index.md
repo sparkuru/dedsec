@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 87
+- **Total Sessions**: 88
 - **Last Active**: 2026-12-09
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1311 | Active |
+| `journal-2.md` | ~1345 | Active |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 88 | 2026-12-09 | SSH 当前 APK 设备安装与解锁阻塞 | - | `antitrust` |
 | 87 | 2026-12-09 | SSH 逐跳 KBI 取消与保存边界 | - | `antitrust` |
 | 86 | 2026-12-09 | SSH 中间跳板 NEW 审阅保存与重连 | - | `antitrust` |
 | 85 | 2026-12-09 | SSH 跳板口令真实夹具与 LocalForward 线程亲和修复 | - | `antitrust` |

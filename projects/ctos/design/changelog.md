@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-09 SSH：当前 APK 保留数据安装（设备 SSH 验收待解锁）
+
+- 当前源码 APK `2a088718…`（v2 `8d36c8be…`）已保留数据安装到 AIO-3568J/API30：UID10131、dataDir、firstInstallTime 保持，MainActivity resumed，无 FATAL；旧包 `0d7a39d4…` 已备份。
+- 进入 SSH 页面后需要解锁 ctOS 秘密库，本轮无设备快捷解锁凭据，未尝试绕过；因此没有执行设备 SSH 登录、转发或 ProxyJump 场景。合成 sshd 已清理。[验证](verification.md#20261209-ssh-device-install)。
+
 ## 2026-12-09 SSH ProxyJump：逐跳 KBI 取消与保存边界
 
 - 跳板 KBI 回答按父任务只用于当次挑战，不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。

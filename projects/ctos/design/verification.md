@@ -1,5 +1,13 @@
 # Verification
 
+<a id="20261209-ssh-device-install"></a>
+## 2026-12-09 SSH：当前源码 APK 保留数据安装与验收阻塞
+
+- 用当前源码（包含 SOCKS4、逐跳私钥口令保存、中间 hop NEW、KBI 取消）构建 release APK：SHA-256 `2a0887188baa77b096491be944c172af825c801a605d237778d5d6cefaebebdd`，v2 签名证书 `8d36c8be418174cb4cda0b897ff3e32b2da6f84032819726e8e5671872df52ef`（与既有安装一致）。
+- 目标 `192.168.9.14:5555`（T-CHIP AIO-3568J / Android 11 / API 30 / arm64-v8a）：旧包 `0d7a39d4…` 已备份；`adb install -r` 成功。UID `10131`、dataDir `/data/user/0/im.majo.ctos`、firstInstallTime `2026-09-24 17:16:04` 保持不变，lastUpdateTime `2026-12-09 10:51:47`，MainActivity resumed，logcat 未发现 im.majo.ctos FATAL。
+- 阻塞：进入“终端 → SSH 连接”后，应用要求解锁 ctOS 秘密库；设备快捷解锁弹出系统生物识别/锁屏验证，本轮没有该设备凭据，也未尝试猜测或绕过，因此没有执行任何 SSH 登录、转发或 ProxyJump 设备场景。为测试准备的合成 sshd（`192.168.9.5:22225`，仅容器内测试账号）已确认对开发板可达，随后已删除并停止。
+- 结论：本次只证明当前 APK 可保留数据安装并启动；设备 SSH 产品验收仍待用户在本机解锁秘密库（或明确提供当次可用的解锁方式）后继续。不得把安装/启动记作终端、转发、ProxyJump 或完整父 AC 通过。证据：`/tmp/ctos-device-20261209/`。
+
 <a id="20261209-ssh-jump-kbi-cancel"></a>
 ## 2026-12-09 SSH ProxyJump：逐跳 KBI 取消与保存边界
 

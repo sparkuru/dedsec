@@ -1309,3 +1309,37 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 中间 hop CHANGED 独立夹具、KBI 多轮/PARTIAL 夹具、跨跳原子排序、设备与真实账号。
+
+
+## Session 88: SSH 当前 APK 设备安装与解锁阻塞
+<!-- trellis-session: v=2 fp=c4d12b51b13a3d01 -->
+
+**Date**: 2026-12-09
+**Task**: SSH 当前 APK 设备安装与解锁阻塞
+**Branch**: `antitrust`
+
+### Summary
+
+构建当前源码 APK 并保留数据安装到开发板，SSH 验收被公共库解锁阻塞。
+
+### Main Changes
+
+- 当前源码 release APK 2a088718… 构建成功，v2 签名 8d36c8be… 与既有安装一致。
+- adb install -r 到 192.168.9.14:5555，UID/dataDir/firstInstallTime 保持；MainActivity resumed、无 FATAL。
+- SSH 页面要求解锁公共秘密库，系统快捷解锁需要设备凭据；未绕过、未执行 SSH 场景；合成 sshd 已清理。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 设备安装/启动验证通过；SSH 登录、转发、ProxyJump 设备场景未执行。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 请用户解锁秘密库或提供当次可用解锁方式后继续设备 SSH 验收。

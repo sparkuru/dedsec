@@ -1,5 +1,7 @@
 # ctOS 产品与实施规划
 
+2026-12-09：SSH 当前 APK 保留数据安装：`2a088718…` 安装到 AIO-3568J/API30，UID/dataDir/首次安装保持、启动无 FATAL。进入 SSH 页面需要解锁公共秘密库，本轮无设备快捷解锁凭据且未绕过，设备 SSH 登录/转发/ProxyJump 场景未执行；合成 sshd 已清理。安装与启动不记作终端或父 AC 通过。[验证](verification.md#20261209-ssh-device-install)
+
 2026-12-09：SSH ProxyJump 逐跳 KBI 取消：KBI 回答按父任务不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。真实 sshd `jump-kbi-cancel` 通过（跳板收到键盘挑战、取消后返回 `SSH_CANCELLED`、目标未被连接），`jump-kbi` 正常路径保持通过。标准 PAM 夹具只产生单轮挑战，多轮与 PARTIAL 仍无独立夹具。[验证](verification.md#20261209-ssh-jump-kbi-cancel)
 
 2026-12-09：SSH ProxyJump 中间跳板 NEW：所有 `hop > 0` child 均可审阅并保存 NEW，确认后停止整链并要求重连；根跳保持写入后继续。真实 sshd `multi-jump-middle-trust` 三跳夹具通过（审阅→保存→停止→重连→目标 PTY），JVM 74 套／1229 项通过。中间 hop CHANGED 夹具、设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-trust)
