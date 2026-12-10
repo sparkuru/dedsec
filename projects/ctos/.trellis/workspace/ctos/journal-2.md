@@ -1619,3 +1619,40 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 已建立两跳后的 SshSessionOwner 服务停止/owner 释放、Android 与真实服务器、mutation 等逐资源回执仍开放。
+
+
+## Session 97: SSH ProxyJump：KBI 多轮与 PARTIAL 真实夹具
+<!-- trellis-session: v=2 fp=b6cf6aff5ec98d86 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：KBI 多轮与 PARTIAL 真实夹具
+**Branch**: `antitrust`
+
+### Summary
+
+真实 sshd 夹具补齐跳板 KBI 多轮改密与 KBI 后 PARTIAL 失败关闭；只改测试夹具。
+
+### Main Changes
+
+- openssh-jump-fixture.sh 新增 ctosmulti（过期密码）与 ctospartial（Match 限制 KBI→publickey），并加入两个产品用例及服务端断言。
+- SshProductDockerTest.java 新增 jump-kbi-multi（按提示文本回答旧／新口令，断言多轮与改密提示）与 jump-kbi-partial（断言 SSH_JUMP_KEYBOARD_INTERACTIVE、无目标会话、无提交）。
+- 同步 verification、changelog、README、ssh-proxyjump、父 PRD、主线和 12-07 ProxyJump 任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e3ee311` | test(ctos): cover multi-round and PARTIAL jump KBI on real sshd |
+| `d259385` | docs(ctos): record multi-round and PARTIAL jump KBI evidence |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-kbi-20261210a --expect-jump-open 退出 0；jump-kbi-multi 与 jump-kbi-partial 均 cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、KBI 提示的真实 UI 呈现、KBI 超时与 16 轮上限仍开放；下一步可处理信任／Stop 的已建立两跳后逆序清理。
