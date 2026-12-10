@@ -25,6 +25,20 @@ public final class VaultExportWriterTest {
         try { VaultEnvelope.parse(received.toByteArray()); fail(); }
         catch (VaultException failure) { assertEquals("VAULT_FORMAT", failure.code); }
     }
+    @Test public void finalizingRejectionBeforeTagLeavesNoAuthenticatedBackup() throws Exception {
+        byte[] encrypted = envelope();
+        ByteArrayOutputStream received = new ByteArrayOutputStream();
+        try {
+            VaultExportWriter.write(received, encrypted, () -> { }, () -> {
+                throw new VaultException("VAULT_CANCELLED", "fixture finalizing rejection");
+            });
+            fail();
+        } catch (VaultException failure) { assertEquals("VAULT_CANCELLED", failure.code); }
+        assertEquals(encrypted.length - 16, received.size());
+        try { VaultEnvelope.parse(received.toByteArray()); fail(); }
+        catch (VaultException failure) { assertEquals("VAULT_FORMAT", failure.code); }
+    }
+
     @Test public void providerTagWriteFailureIsExplicitlyUncertain() throws Exception {
         byte[] encrypted = envelope();
         final int[] written = {0};
