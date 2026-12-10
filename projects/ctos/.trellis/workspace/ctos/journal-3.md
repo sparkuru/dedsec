@@ -1616,3 +1616,37 @@
 ### Next Steps
 
 - 设备与 SAF 导入后的有效配置仍待授权；其余离线回执空间已饱和。
+
+
+## Session 152: JVM 全量确认：76 套／1250 项
+<!-- trellis-session: v=2 fp=2c2b256f2a8e1fb3 -->
+
+**Date**: 2026-12-11
+**Task**: JVM 全量确认：76 套／1250 项
+**Branch**: `antitrust`
+
+### Summary
+
+当前快照全量 JVM 通过，新增转发凭据测试后为 76 套／1250 项。
+
+### Main Changes
+
+- verification 的累计 JVM 节记录 2026-12-11 结果。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `48ba6f4` | docs(ctos): confirm the cumulative jvm snapshot for 76 suites |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain' 退出 0；reports=76 tests=1250 failures=0 errors=0 skipped=0。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备矩阵、SPAv1 确认与 child continue/discovered 决定仍待输入。

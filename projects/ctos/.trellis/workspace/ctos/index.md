@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 151
-- **Last Active**: 2026-12-10
+- **Total Sessions**: 152
+- **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~1618 | Active |
+| `journal-3.md` | ~1652 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 152 | 2026-12-11 | JVM 全量确认：76 套／1250 项 | `48ba6f4` | `antitrust` |
 | 151 | 2026-12-10 | SSH 配置：Include 参考对照 | `e1e6fd8`, `84e78f0` | `antitrust` |
 | 150 | 2026-12-10 | Android lint 基线复核 | `b9ede7a` | `antitrust` |
 | 149 | 2026-12-10 | SPA 触发：SPAv1 验证计划 | `fffc5d2` | `antitrust` |
