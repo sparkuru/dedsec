@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 SSH：socket ownership 关闭回执
+
+- 新增 `SshSocketOwnershipTest` 4 项：adopted native owner 关闭失败保留 owner 可重试；raw 描述符关闭失败消费不重试；描述符 adopted／closed 后不可读；owner 线程外拒绝。
+- 变异核对：关闭前丢弃 owner 时重试测试失败，随后恢复；无产品改动。[验证](verification.md#20261210-ssh-socket-ownership-receipts)。
+
 ## 2026-12-10 SSH：OpenSSH 参考客户端的有效配置对照
 
 - 新增 `SshProductReferenceTest`：在固定 SSH 镜像内把产品 profile route 与 `ssh -G` 逐字段比较并打印 `REF … same|DIFF`，有差异即失败。
