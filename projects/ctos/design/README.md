@@ -22,7 +22,7 @@
 
 2026-12-10：SSH ProxyJump child hop 私钥口令提示接通：deferred 材料 + `KEY_PASSPHRASE` 邮箱，真实 sshd 由提示回答后到达目标 PTY，JVM 74 套／1,232 项通过；提示中的保存仍被拒绝。[验证](verification.md#20261210-ssh-jump-key-prompt)
 
-2026-12-10：SSH ProxyJump 目标 hop 私钥接通：guarded wire-effect 准入扩展到私钥发包与字节交付，真实 sshd 到达目标 PTY，native 10,192,698 checks 与 JVM 74 套／1,232 项通过。后续补了口令加密的目标密钥、中间 hop 加密私钥（显式／已保存口令）与中间 hop 私钥用例；交互式口令提示在跳板循环不可达，设备仍开放。[验证](verification.md#20261210-ssh-target-hop-key)
+2026-12-10：SSH ProxyJump 目标 hop 私钥接通：guarded wire-effect 准入扩展到私钥发包与字节交付，真实 sshd 到达目标 PTY，native 10,192,698 checks 与 JVM 74 套／1,232 项通过。后续补了口令加密的目标密钥、中间 hop 加密私钥（显式／已保存／交互式提示）与中间 hop 私钥用例；交互式口令提示在跳板循环不可达，设备仍开放。[验证](verification.md#20261210-ssh-target-hop-key)
 
 2026-12-10：SSH ProxyJump 目标 hop KBI 接通：guarded wire-effect 准入扩展到 KBI 请求／应答（native、JNI、Java），真实 sshd 到达目标 PTY，native 10,198,805 checks 与 JVM 74 套／1,232 项通过。后续补齐目标 hop 多轮改密、PARTIAL 与取消三个真实夹具，整轮通过；child hop 私钥与设备仍开放。[验证](verification.md#20261210-ssh-target-hop-kbi)
 
