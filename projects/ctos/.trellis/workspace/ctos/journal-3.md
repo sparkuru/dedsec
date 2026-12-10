@@ -1231,3 +1231,39 @@
 ### Next Steps
 
 - 仍待用户确认 SPAv1 的 6 个字段级问题后才能进入实施规划。
+
+
+## Session 141: SSH ProxyJump：中间 hop 已保存口令
+<!-- trellis-session: v=2 fp=1df612fc32528733 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：中间 hop 已保存口令
+**Branch**: `antitrust`
+
+### Summary
+
+中间 hop 使用已保存口令的加密私钥并通过官方完整夹具。
+
+### Main Changes
+
+- 测试库为 other 密钥加入 SSH_KEY_PASSPHRASE 条目与 passphraseEntryId；新增 multi-jump-middle-saved-passphrase，计划用 useSavedPassphrase。
+- 夹具用例断言 other 公钥认证与 direct-tcpip、target 密码与 shell；同步 verification、changelog、README、mainline、父 PRD 与子任务文档。只改测试夹具。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4ec2237` | test(ctos): use a saved key phrase through a middle hop |
+| `6cbff30` | docs(ctos): record the saved middle-hop key phrase |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-middlesaved-20261210z --expect-jump-open 退出 0；multi-jump-middle-saved-passphrase cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、交互式口令提示、continue/discovered 路径、真实 UI 仍开放。
