@@ -15,7 +15,8 @@ cleanup() {
 	status=$?
 	if [ "$status" -ne 0 ]; then
 		for log in "$FIXTURE_DIR/jump.log" "$FIXTURE_DIR/other.log" "$FIXTURE_DIR/target.log" "$FIXTURE_DIR/negative.log" \
-			"$FIXTURE_DIR/product-profiles.log" "$FIXTURE_DIR/product-gate.log" "$FIXTURE_DIR/product-direct.log" \
+			"$FIXTURE_DIR/product-profiles.log" "$FIXTURE_DIR/product-reference.log" \
+			"$FIXTURE_DIR/product-gate.log" "$FIXTURE_DIR/product-direct.log" \
 			"$FIXTURE_DIR/product-direct-none.log" "$FIXTURE_DIR/product-direct-first-trust-save.log" \
 			"$FIXTURE_DIR/product-config-forward-duplicate.log" \
 			"$FIXTURE_DIR/product-config-forward-failures.log" \
@@ -382,6 +383,58 @@ CONFIG
 		if grep -Eqi 'WARNING in native method|WARNING.*JNI|FATAL ERROR in native method|JNI DETECTED ERROR' \
 			"$FIXTURE_DIR/product-profiles.log"; then die 'product profile JNI checks reported a warning or error'; fi
 		cat "$FIXTURE_DIR/product-profiles.log"
+		cat >"$FIXTURE_DIR/reference.config" <<'REFERENCE'
+Host direct
+ HostName direct.example
+ Port 2101
+ User directuser
+ ConnectTimeout 7
+
+Host jump
+ HostName jump.example
+ Port 2103
+ User jumpuser
+ IdentityFile ~/.ssh/custom_a
+ IdentityFile ~/.ssh/custom_b
+
+Host second
+ HostName second.example
+ Port 2104
+ User seconduser
+
+Host single
+ HostName single.example
+ Port 2105
+ User singleuser
+ ProxyJump jump
+ ConnectTimeout 5
+ LocalForward 127.0.0.1:15080 127.0.0.1:22
+ DynamicForward 127.0.0.1:1080
+ RemoteForward 127.0.0.1:15086 127.0.0.1:22
+ ExitOnForwardFailure yes
+
+Host multi
+ HostName multi.example
+ Port 2106
+ User multiuser
+ ProxyJump jump,second
+
+Host wildcard
+ HostName wild.example
+
+Host *
+ User fallbackuser
+ ConnectTimeout 9
+REFERENCE
+		timeout 180 /test/jdk/bin/java -Xcheck:jni -Djava.library.path=/test/native \
+			-cp /test/classes:/test/factory:/test/release:/test/bcprov.jar:/test/android.jar:/test/flutter.jar \
+			im.majo.ctos.SshProductReferenceTest "$FIXTURE_DIR/reference.config" \
+			direct jump second single multi wildcard >"$FIXTURE_DIR/product-reference.log" 2>&1
+		grep -Eq '^REFERENCE_COMPARE comparisons=[1-9][0-9]* differences=0$' \
+			"$FIXTURE_DIR/product-reference.log" || die 'OpenSSH reference comparison results missing'
+		if grep -Eqi 'WARNING in native method|WARNING.*JNI|FATAL ERROR in native method|JNI DETECTED ERROR' \
+			"$FIXTURE_DIR/product-reference.log"; then die 'reference comparison JNI checks reported a warning or error'; fi
+		tail -n 1 "$FIXTURE_DIR/product-reference.log"
 		if [ "$mode" = --product-java ]; then
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
