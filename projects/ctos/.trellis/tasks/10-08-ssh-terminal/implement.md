@@ -35,7 +35,7 @@
 
 ## 2026-12-02 测试单状态清理
 
-- [x] `independent-revocation`、`partial-create-chain-cleanup`、`trust-write-stop-receipt`、`config-import-security`、`android-service-lifecycle` 更新 pinned 输入并转 `queued`。[状态](verification.md#20261202-ssh-test-queue)。
+- [x] `independent-revocation`、`partial-create-chain-cleanup`、`trust-write-stop-receipt`、`config-import-security`、`android-service-lifecycle` 更新 pinned 输入并转 `queued`。[状态](../../../design/verification.md#20261202-ssh-test-queue)。
 - [x] 上述四项随后随产品实现完成转 queued 并全部 approved；当时保持 blocked 是为了避免伪造可执行基线。[最终状态](../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
 
 ## 2026-12-02 接续：root/child 准入后屏障（已实现，host JNI 133／134）

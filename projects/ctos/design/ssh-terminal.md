@@ -54,7 +54,7 @@
 
 ## 2026-12-06 转发计划层与产品接线边界
 
-配置求值现已允许最终目标的 `LocalForward`／`DynamicForward`／固定目标 `RemoteForward`，并以 v6 计划导出监听与目标端点、`ExitOnForwardFailure`、`GatewayPorts` 与 `ClearAllForwardings`；ProxyJump 中间 hop 的转发仍拒绝。主机列表随行返回转发条目与暴露摘要。监听器、服务生命周期、暴露确认对话框和凭据复用规则仍是下一增量，见[研究](.trellis/tasks/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)与[验证](verification.md#20261206-ssh-forward-plan)。
+配置求值现已允许最终目标的 `LocalForward`／`DynamicForward`／固定目标 `RemoteForward`，并以 v6 计划导出监听与目标端点、`ExitOnForwardFailure`、`GatewayPorts` 与 `ClearAllForwardings`；ProxyJump 中间 hop 的转发仍拒绝。主机列表随行返回转发条目与暴露摘要。监听器、服务生命周期、暴露确认对话框和凭据复用规则仍是下一增量，见[研究](../.trellis/tasks/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)与[验证](verification.md#20261206-ssh-forward-plan)。
 
 ## 2026-12-02 收尾状态
 
