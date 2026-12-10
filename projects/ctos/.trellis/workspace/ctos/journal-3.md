@@ -1301,3 +1301,39 @@
 ### Next Steps
 
 - 仍待用户确认 SPAv1 的字段级问题后才能进入实施规划。
+
+
+## Session 143: SSH ProxyJump：中间 hop 交互式口令提示
+<!-- trellis-session: v=2 fp=327e3276ef00666a -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：中间 hop 交互式口令提示
+**Branch**: `antitrust`
+
+### Summary
+
+中间 hop 的加密私钥通过 KEY_PASSPHRASE 邮箱提示完成认证；官方完整夹具通过。
+
+### Main Changes
+
+- SshProductDockerTest：multi-jump-middle-key-prompt，事件层区分中间 hop 端点并断言提示恰好一次；otherClientName 复用加密密钥。
+- 夹具加入用例并断言 other 公钥认证与 direct-tcpip、target 密码与 shell；同步 verification、changelog、README、mainline、父 PRD 与子任务文档。只改测试夹具。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `831ef10` | test(ctos): answer a middle-hop key phrase through the prompt |
+| `a29828d` | docs(ctos): record the prompted middle-hop key phrase |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-middlekeyprompt-20261210aa --expect-jump-open 退出 0；multi-jump-middle-key-prompt cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、提示中的保存、continue/discovered 路径、真实 UI 仍开放。
