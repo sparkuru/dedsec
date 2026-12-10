@@ -802,3 +802,39 @@
 ### Next Steps
 
 - 设备与真实账号、child continue/discovered、真实 UI 仍开放。
+
+
+## Session 129: SSH ProxyJump：中间 hop KBI 错误与期限
+<!-- trellis-session: v=2 fp=9a18b6f509232afa -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：中间 hop KBI 错误与期限
+**Branch**: `antitrust`
+
+### Summary
+
+补中间 hop KBI 的错误回答与 20 秒期限；官方完整夹具六种中间 KBI 结果全部通过。
+
+### Main Changes
+
+- SshProductDockerTest：multi-jump-middle-kbi-wrong／-timeout，复用 ctosotherkbi 与期限逻辑。
+- 夹具断言 other 未被 Accepted、target 零连接；同步 verification、changelog、README、父 PRD、主线与子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d79100b` | test(ctos): cover middle-hop KBI errors and deadline |
+| `24f6d6c` | docs(ctos): record the middle-hop KBI failure modes |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-middlekbi4-20261210v --expect-jump-open 退出 0；六种中间 hop KBI 模式均 cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、child continue/discovered、真实 UI 仍开放。
