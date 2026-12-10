@@ -1,5 +1,11 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH ProxyJump：KBI 多轮与 PARTIAL
+
+真实 sshd 夹具补齐跳板 KBI 多轮与 PARTIAL：过期密码合成账号触发 pam_unix 真实多轮改密（旧／当前／新／重复新），产品逐轮回答并到达目标 PTY；`Match User` 限制 `AuthenticationMethods keyboard-interactive:pam,publickey` 后 KBI 只获 partial，产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭，目标零连接、0 次库提交。只改测试夹具，产品代码与 native 库未改；整轮夹具退出 0。[验证](../design/verification.md#20261210-ssh-jump-kbi-multi-partial)
+
+仍在 ProxyJump 子任务开放：设备与真实账号、KBI 提示的真实 UI 呈现、KBI 超时与轮次上限；跨跳原子排序与完整逆序清理另见信任／Stop 子任务。
+
 ## 2026-12-09 SSH 设备配置导入与自建跳板（部分）
 
 用户授权替换受管 config。设备 DocumentsUI 不响应注入点击，改用应用编辑配置追加 `jump`/`target`/`fwd` 并保存成功，主机选择器可见；自建 Docker OpenSSH 重建后 `jump` 手动连接在设备打开终端。DynamicForward SOCKS4 与 ProxyJump 目标连接未完成（文件选择器、认证提示过期、容器到期）。合成容器/临时密码已删除，设备已锁屏；config 保留测试 Host，原 config 备份在证据目录。[验证](../design/verification.md#20261209-ssh-device-config-import)。

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 SSH ProxyJump：跳板 KBI 多轮与 PARTIAL
+
+- 真实 sshd 夹具新增 `ctosmulti`（过期密码，pam_unix 真实多轮改密）与 `ctospartial`（`Match User` 限制 KBI→publickey）。
+- `jump-kbi-multi` 按提示文本分别回答旧／新口令，至少两轮带提示并最终到达目标 PTY；服务端记录 `Accepted keyboard-interactive/pam for ctosmulti`。
+- `jump-kbi-partial` 在 KBI 后收到真实 partial，产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭：无目标会话、0 次库提交，目标服务器零连接。[验证](verification.md#20261210-ssh-jump-kbi-multi-partial)。
+- 只改测试夹具；产品代码与 native 库未改。设备、真实账号与 KBI 超时仍开放。
+
 ## 2026-12-09 SSH 信任／Stop：写入准入与中间 hop 取消
 
 - 信任写入现在在存储暂存完成、原子切换之前用逐回执共享 STOP 准入：`TrustCommitObserver.admitTrustWrite()` 被组合进 provider 交给 `AppSecrets.updateTrust` 的 `EffectGuard`，`beforeCommit()` 拒绝已发布 Stop 的未持久化写入。STOP 先赢返回 `SSH_CANCELLED`，回执保持 UNWRITTEN、不锁库、不产生不确定结果；写入先赢仍由 `confirmTrust` 收敛。该判定是非阻塞快照，不排空原生失效。[验证](verification.md#20261209-ssh-trust-write-stop-admission)。

@@ -2,6 +2,8 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-10：SSH ProxyJump 补齐跳板 KBI 多轮与 PARTIAL 的真实 sshd 夹具：过期密码触发 pam_unix 真实多轮改密并到达目标 PTY；受限 `AuthenticationMethods` 产生真实 partial 后产品失败关闭，目标零连接、无库提交。只改测试夹具，产品与 native 未改；设备与真实账号仍开放。[验证](verification.md#20261210-ssh-jump-kbi-multi-partial)
+
 2026-12-09：SSH 信任写入增加共享 STOP 准入：写入在存储暂存完成、原子切换前判定，Stop 先赢即拒绝（`SSH_CANCELLED`，无提交、无不确定），写入先赢仍按回执确认收敛。JVM 新增提交屏障与祖先 Stop 两项（74 套／1232 项），真实 sshd 新增三跳中间 hop 审阅处 Stop（28 模式）；Android 生命周期与真实屏锁／服务器仍开放。[验证](verification.md#20261209-ssh-trust-write-stop-admission)
 
 2026-12-09：SSH 配置驱动 RemoteForward 固定端口完成真实 sshd 传输：曝光摘要确认后目标 sshd 建立 `127.0.0.1:15086` 监听，客户端读取目标 banner，Stop 后拒连。修复 native 误读固定端口成功回复（RFC 4254 仅端口 0 返回端口）的缺陷；manager 保留远端失败原因。GatewayPorts、非 loopback 远端与设备仍开放。[验证](verification.md#20261209-ssh-config-remote-forward)

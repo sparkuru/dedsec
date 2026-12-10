@@ -17,9 +17,23 @@
 | AC8 配置执行边界 | [配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 原生正反例；设备层未重复 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
 | AC10 公共库／认证 | [Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
-| KBI／MFA | [跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 取消已验；跳板 PARTIAL／多轮无夹具 |
+| KBI／MFA | [跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板多轮改密、PARTIAL 失败关闭与取消已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261210-ssh-jump-kbi-multi-partial"></a>
+## 2026-12-10 SSH ProxyJump：跳板 KBI 多轮与 KBI 后 PARTIAL
+
+- 缺口：此前的真实 PAM 夹具只产生单轮跳板 KBI；`completeJumpKeyboardAuthentication` 按 `CHALLENGE` 继续的多轮循环，以及 KBI 返回 `PARTIAL` 时的失败关闭，只有代码和 JVM 合成覆盖。
+- 夹具：`openssh-jump-fixture.sh` 新增容器内合成账号 `ctosmulti`（`chage -d 0` 过期密码，由 pam_unix 触发真实改密对话）与 `ctospartial`（`Match User` 限制 `AuthenticationMethods keyboard-interactive:pam,publickey`）。不涉及真实账号。
+- 多轮：`jump-kbi-multi` 按提示文本分别回答旧口令（Password／Current）与新口令（New／Retype），断言至少两个带提示的轮次且至少一次改密提示，最终到达目标 PTY。服务端日志出现 `Accepted keyboard-interactive/pam for ctosmulti`，目标服务器接受目标密码。
+- PARTIAL：`jump-kbi-partial` 回答 KBI 后服务器只给予 partial（剩余 publickey），产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭；断言无目标会话、0 次库提交。夹具断言跳板日志无 `Accepted … for ctospartial`，目标服务器没有任何连接／认证记录。
+- 命令与结果：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-kbi-20261210a --expect-jump-open` 退出 0；同轮全部 `PRODUCT_DOCKER` 模式通过：
+  - `PRODUCT_DOCKER mode=jump-kbi-multi outcome=jump-kbi-multi-round-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni`
+  - `PRODUCT_DOCKER mode=jump-kbi-partial outcome=jump-kbi-partial-failed-closed cleanup=pass commits=0 peer=real-sshd platform=host-jni`
+  - `FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+- 受测身份：`openssh-jump-fixture.sh` `11df346c…`、`SshProductDockerTest.java` `9c29ef4f…`（前后清单一致）；native `libctos_ssh_files.so` `99c440e4…`、`libctos_host_compat.so` `8f6e51ef…` 未改；release class `SshPasswordConnector.class` `cf229981…`、fixture class `SshProductDockerTest.class` `6aecbc3c…`。本轮只改测试夹具，产品代码与 native 库未改。
+- 未覆盖：设备与真实账号；KBI 提示在真实 UI 的呈现（本夹具直接驱动连接器）；跳板 KBI 保存（按父任务禁止）；KBI 超时与 16 轮上限的真实触发。
 
 <a id="20261209-ssh-trust-write-stop-admission"></a>
 ## 2026-12-09 SSH 信任／Stop：写入准入排序与多跳中间 hop 取消

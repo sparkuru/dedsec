@@ -7,6 +7,13 @@
 - 临时材料按已有生命周期擦除；长期保存必须显式选中并依目标或密钥身份绑定，KBI 挑战不默认可保存。
 - 覆盖三跳以上、组合失败和逆序释放时区分已确认、明确未开始、未知状态；旧证据只证明其原有快照和场景。
 
+## 2026-12-10 进展：KBI 多轮与 PARTIAL
+
+- `jump-kbi-multi`：合成账号 `ctosmulti` 使用过期密码，pam_unix 产生真实多轮改密对话；产品逐轮回答并最终到达目标 PTY。测试按提示文本区分旧口令与“New/Retype”新口令，断言至少两个带提示的轮次和至少一次改密提示。
+- `jump-kbi-partial`：`Match User ctospartial` 限制 `AuthenticationMethods keyboard-interactive:pam,publickey`；KBI 成功后服务器只给 partial，产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭，无目标会话、0 次库提交；目标 sshd 无任何连接记录。
+- 只改 `SshProductDockerTest.java` 与 `openssh-jump-fixture.sh`，产品代码和 native 库未改；整轮真实 sshd 夹具退出 0。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-multi-partial)
+- 仍开放：设备、真实账号、KBI 提示的真实 UI 呈现、超时与 16 轮上限触发。
+
 ## 2026-12-09 进展：逐跳私钥口令保存
 
 - 跳板私钥行新增显式保存口令；桥接严格校验 `save` 与 `useSavedPassphrase`／空口令互斥。
