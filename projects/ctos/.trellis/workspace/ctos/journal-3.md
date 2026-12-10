@@ -480,3 +480,40 @@
 ### Next Steps
 
 - 是否改为逐 host 诊断待决定；设备矩阵仍是两张 blocked 测试单。
+
+
+## Session 120: 公共库：未开始标记的精确 owner 回执
+<!-- trellis-session: v=2 fp=46447f447f8c5567 -->
+
+**Date**: 2026-12-10
+**Task**: 公共库：未开始标记的精确 owner 回执
+**Branch**: `antitrust`
+
+### Summary
+
+为 VaultSession 的未开始标记 owner 校验补 JVM 测试并做变异核对。
+
+### Main Changes
+
+- VaultSessionTest 新增 notStartedMarkerOnlyRetriesForItsExactOwner：精确 owner 可重试，外来 owner 拒绝新用且不重复 revoke。
+- 同步 verification、changelog、README、父 PRD 与主线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `dc5f395` | test(ctos): retry a not-started revocation only for its owner |
+| `cd57a48` | docs(ctos): record the not-started owner receipt |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.VaultSessionTest --offline --console=plain' 退出 0；XML tests=21 failures=0 errors=0 skipped=0。
+- [OK] OK 变异（移除 owner 相等判断）后 21 项中 1 项失败；恢复源码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实 native revocation 故障与设备生命周期仍开放；设备矩阵仍为两张 blocked 测试单。

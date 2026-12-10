@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 119
+- **Total Sessions**: 120
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~482 | Active |
+| `journal-3.md` | ~519 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 120 | 2026-12-10 | 公共库：未开始标记的精确 owner 回执 | `dc5f395`, `cd57a48` | `antitrust` |
 | 119 | 2026-12-10 | SSH profiles：固化超限整体拒绝 | `bfe2bc9`, `3ecafb8` | `antitrust` |
 | 118 | 2026-12-10 | 综合验收：混合库恢复测试单 | `868b62d` | `antitrust` |
 | 117 | 2026-12-10 | 综合验收：配置导入设备矩阵测试单 | `f14f2b1` | `antitrust` |
