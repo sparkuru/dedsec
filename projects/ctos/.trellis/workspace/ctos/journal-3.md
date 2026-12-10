@@ -838,3 +838,39 @@
 ### Next Steps
 
 - 设备与真实账号、child continue/discovered、真实 UI 仍开放。
+
+
+## Session 130: SSH ProxyJump：中间 hop 私钥
+<!-- trellis-session: v=2 fp=4fb30e7f4dd72ef4 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：中间 hop 私钥
+**Branch**: `antitrust`
+
+### Summary
+
+三跳中间 hop 使用已保存私钥并通过到目标 PTY；官方完整夹具通过。
+
+### Main Changes
+
+- SshProductDockerTest：为 other hop 装配 other_client 密钥账户，新增 multi-jump-middle-key；路由与已知主机组扩展。
+- 夹具新增用例并断言 other 公钥认证与 direct-tcpip、target 密码与 shell；同步 verification、changelog、README、父 PRD、主线与子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6e23ab5` | test(ctos): authenticate a middle hop with a private key |
+| `8058c2f` | docs(ctos): record the middle-hop private-key evidence |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-middlekey-20261210w --expect-jump-open 退出 0；multi-jump-middle-key cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、交互式口令提示、continue/discovered 路径、真实 UI 仍开放。
