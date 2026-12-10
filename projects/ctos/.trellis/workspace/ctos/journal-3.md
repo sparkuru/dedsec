@@ -659,3 +659,38 @@
 ### Next Steps
 
 - 下一个有界离线回执尚未发现；设备矩阵仍为两张 blocked 测试单，child continue/discovered 需设计决定。
+
+
+## Session 125: SPA 触发：SPAv1 候选协议设计
+<!-- trellis-session: v=2 fp=5df01432d93ac9a8 -->
+
+**Date**: 2026-12-10
+**Task**: SPA 触发：SPAv1 候选协议设计
+**Branch**: `antitrust`
+
+### Summary
+
+在规划任务中起草具体的 SPAv1 报文、认证／防重放、回执、授权并存与生命周期提案，待用户确认。
+
+### Main Changes
+
+- design.md 新增 SPAv1 候选设计：UDP 单包、HMAC-SHA256、时间戳/nonce 去重、RESULT/DENY/PENDING、共同口令/独立凭据/现场授权、功能注册表与 WIRELESS_ADB_ENABLE 候选、前台服务与结果缓存。
+- prd.md 讨论记录加入提案指针；未修改任何产品代码。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8263226` | docs(ctos): draft the SPAv1 protocol proposal |
+
+### Testing
+
+- [OK] N/A 文档提案；无代码或运行时变更。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需用户逐项确认 6 个待决问题后才能进入实施规划；SSH 设备矩阵仍待授权。

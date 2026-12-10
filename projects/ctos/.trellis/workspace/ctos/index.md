@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 124
+- **Total Sessions**: 125
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~661 | Active |
+| `journal-3.md` | ~696 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 125 | 2026-12-10 | SPA 触发：SPAv1 候选协议设计 | `8263226` | `antitrust` |
 | 124 | 2026-12-10 | JVM 全量累计确认 | `b667c59` | `antitrust` |
 | 123 | 2026-12-10 | SSH：共享视图重归属未开始标记 | `8ba8dfb`, `bcbda90` | `antitrust` |
 | 122 | 2026-12-10 | SSH profiles：超限断言的整轮集成验证 | `8079df2` | `antitrust` |
