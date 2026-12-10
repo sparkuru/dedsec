@@ -766,3 +766,39 @@
 ### Next Steps
 
 - 设备与真实账号、child continue/discovered、真实 UI 仍开放。
+
+
+## Session 128: SSH ProxyJump：中间 hop KBI 取消
+<!-- trellis-session: v=2 fp=39b42003a0611cad -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：中间 hop KBI 取消
+**Branch**: `antitrust`
+
+### Summary
+
+补中间 hop KBI 提示处取消的真实夹具；反向清理、other 未认证、target 零连接。
+
+### Main Changes
+
+- SshProductDockerTest 新增 multi-jump-middle-kbi-cancel：hop 1 KBI 提示处 cancel。
+- 夹具断言 other keyboard 请求但无 Accepted、target 零连接；同步 verification、changelog、README、父 PRD、主线与子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `54e5dd4` | test(ctos): cancel a middle-hop KBI prompt |
+| `3a79bf7` | docs(ctos): record the middle-hop KBI cancellation |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-middlekbi3-20261210u --expect-jump-open 退出 0；四种中间 hop KBI 模式均 cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、child continue/discovered、真实 UI 仍开放。
