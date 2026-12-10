@@ -1126,3 +1126,37 @@
 ### Next Steps
 
 - 真实 connector／native 故障与设备生命周期仍开放；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 138: 综合验收：AC 矩阵刷新
+<!-- trellis-session: v=2 fp=377bb2678851a252 -->
+
+**Date**: 2026-12-10
+**Task**: 综合验收：AC 矩阵刷新
+**Branch**: `antitrust`
+
+### Summary
+
+把当日新增的参考对照、guarded child KBI／私钥／提示、逆序清理与回执补入 AC 矩阵。
+
+### Main Changes
+
+- ac-matrix-20261210.md 的 AC3／AC4／AC5／AC10 行与汇总更新；无代码改动。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8286d83` | docs(ctos): refresh the acceptance matrix with today's evidence |
+
+### Testing
+
+- [OK] N/A 任务管理文档；所引证据均为已记录的通过结果。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备矩阵仍为两张 blocked 测试单；SPAv1 与 child continue/discovered 待决定。
