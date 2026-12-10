@@ -1089,3 +1089,40 @@
 ### Next Steps
 
 - 用户确认 A/B/C；设备矩阵与 SPAv1 确认仍待输入。
+
+
+## Session 137: SSH：跳板信任诊断优先级回执
+<!-- trellis-session: v=2 fp=be5fbcd80ab47a15 -->
+
+**Date**: 2026-12-10
+**Task**: SSH：跳板信任诊断优先级回执
+**Branch**: `antitrust`
+
+### Summary
+
+为 jumpTrustDiagnostic 的优先级与两次精确读取语义补 4 项 JVM 测试并做变异核对。
+
+### Main Changes
+
+- SshJumpFailurePriorityTest 新增精确拒绝两次读取、CHANGED 转信任失败、普通错误直通、生命周期取消优先。
+- 同步 verification、changelog、README、父 PRD 与主线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `aeb3396` | test(ctos): pin the jump trust diagnostic priority |
+| `bac5370` | docs(ctos): record the jump trust diagnostic receipts |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshJumpFailurePriorityTest --offline --console=plain' 退出 0；XML tests=7 failures=0 errors=0 skipped=0。
+- [OK] OK 变异（两次读取改为一次）后 7 项中 1 项失败；恢复源码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实 connector／native 故障与设备生命周期仍开放；设备矩阵仍为两张 blocked 测试单。
