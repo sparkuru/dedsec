@@ -410,6 +410,8 @@ CONFIG
 			"$FIXTURE_DIR/product-profiles.log"; then die 'product profile JNI checks reported a warning or error'; fi
 		cat "$FIXTURE_DIR/product-profiles.log"
 		cat >"$FIXTURE_DIR/reference.config" <<'REFERENCE'
+Include reference.inc
+
 Host direct
  HostName direct.example
  Port 2101
@@ -461,10 +463,21 @@ Host *
  User fallbackuser
  ConnectTimeout 9
 REFERENCE
+		cat >"$FIXTURE_DIR/reference.inc" <<'REFERENCE_INC'
+Host included
+ HostName included.example
+ Port 2108
+ User includeduser
+ ConnectTimeout 11
+REFERENCE_INC
+		# The reference client resolves a relative Include against ~/.ssh, while the
+		# product resolves it inside the managed config graph; give both the same file.
+		mkdir -p "${HOME:-/root}/.ssh"
+		cp "$FIXTURE_DIR/reference.inc" "${HOME:-/root}/.ssh/reference.inc"
 		timeout 180 /test/jdk/bin/java -Xcheck:jni -Djava.library.path=/test/native \
 			-cp /test/classes:/test/factory:/test/release:/test/bcprov.jar:/test/android.jar:/test/flutter.jar \
 			im.majo.ctos.SshProductReferenceTest "$FIXTURE_DIR/reference.config" \
-			direct jump second single multi wildcard force-tty >"$FIXTURE_DIR/product-reference.log" 2>&1
+			direct jump second single multi wildcard force-tty included >"$FIXTURE_DIR/product-reference.log" 2>&1
 		grep -Eq '^REFERENCE_COMPARE comparisons=[1-9][0-9]* differences=0$' \
 			"$FIXTURE_DIR/product-reference.log" || die 'OpenSSH reference comparison results missing'
 		if grep -Eqi 'WARNING in native method|WARNING.*JNI|FATAL ERROR in native method|JNI DETECTED ERROR' \

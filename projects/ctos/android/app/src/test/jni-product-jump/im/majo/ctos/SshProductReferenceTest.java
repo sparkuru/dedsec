@@ -68,10 +68,29 @@ public final class SshProductReferenceTest {
         String config = args[0];
         byte[] bytes = Files.readAllBytes(Path.of(config));
         int differences = 0, comparisons = 0;
-        try (VaultManifest manifest = new VaultManifest(List.of(), List.of(new VaultManifest.FileObject(
-                VaultManifest.FileType.CONFIG, SshConnectionMaterial.id("config", SshConnectionMaterial.ROOT),
-                SshConnectionMaterial.ROOT, SshConnectionMaterial.id("config-owner", SshConnectionMaterial.ROOT),
-                bytes, List.of()))); SshConnectionMaterial.Snapshot source = new SshConnectionMaterial.Snapshot(
+        List<VaultManifest.FileObject> configs = new ArrayList<>();
+        configs.add(new VaultManifest.FileObject(VaultManifest.FileType.CONFIG,
+                SshConnectionMaterial.id("config", SshConnectionMaterial.ROOT), SshConnectionMaterial.ROOT,
+                SshConnectionMaterial.id("config-owner", SshConnectionMaterial.ROOT), bytes, List.of()));
+        List<byte[]> included = new ArrayList<>();
+        try {
+            for (String line : new String(bytes, StandardCharsets.UTF_8).split("\n")) {
+                String trimmed = line.trim();
+                if (trimmed.length() <= 8 || !trimmed.substring(0, 8).equalsIgnoreCase("Include ")) continue;
+                String name = trimmed.substring(8).trim();
+                byte[] content = Files.readAllBytes(Path.of(config).resolveSibling(name));
+                included.add(content);
+                String path = ".ssh/" + name;
+                configs.add(new VaultManifest.FileObject(VaultManifest.FileType.CONFIG,
+                        SshConnectionMaterial.id("config", path), path,
+                        SshConnectionMaterial.id("config-owner", path), content, List.of()));
+            }
+        } catch (Exception failure) {
+            for (byte[] content : included) VaultCodec.wipe(content);
+            throw failure;
+        }
+        try (VaultManifest manifest = new VaultManifest(List.of(), configs);
+                SshConnectionMaterial.Snapshot source = new SshConnectionMaterial.Snapshot(
                 manifest, 3, 7, "fixture")) {
             for (int argument = 1; argument < args.length; argument++) {
                 String alias = args[argument];
@@ -128,7 +147,10 @@ public final class SshProductReferenceTest {
                             + " " + (same ? "same" : "DIFF"));
                 }
             }
-        } finally { VaultCodec.wipe(bytes); }
+        } finally {
+            VaultCodec.wipe(bytes);
+            for (byte[] content : included) VaultCodec.wipe(content);
+        }
         System.out.println("REFERENCE_COMPARE comparisons=" + comparisons + " differences=" + differences);
         if (differences != 0) throw new AssertionError("reference differences: " + differences);
     }
