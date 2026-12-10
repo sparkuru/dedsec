@@ -25,6 +25,20 @@ public final class VaultExportWriterTest {
         try { VaultEnvelope.parse(received.toByteArray()); fail(); }
         catch (VaultException failure) { assertEquals("VAULT_FORMAT", failure.code); }
     }
+    @Test public void providerTagWriteFailureIsExplicitlyUncertain() throws Exception {
+        byte[] encrypted = envelope();
+        final int[] written = {0};
+        OutputStream provider = new OutputStream() {
+            @Override public void write(int value) throws IOException {
+                // A partially written GCM tag may still authenticate a stored prefix.
+                if (++written[0] > encrypted.length - 8) throw new IOException("Fixture tag write failed");
+            }
+        };
+        try { VaultExportWriter.write(provider, encrypted, () -> { }, () -> { }); fail(); }
+        catch (VaultException failure) { assertEquals("VAULT_EXPORT_UNCERTAIN", failure.code); }
+        assertEquals("the failure happened inside the tag", encrypted.length - 8, written[0] - 1);
+    }
+
     @Test public void providerFlushFailureAfterTagIsExplicitlyUncertainAndMayLeaveValidBackup() throws Exception {
         byte[] encrypted = envelope();
         ByteArrayOutputStream received = new ByteArrayOutputStream();
