@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 SSH ProxyJump：中间 hop KBI
+
+- 三跳路线中 `other` 使用 KBI（专用合成账号），成功后继续建立目标连接并执行目标 PTY。
+- 真实夹具断言 jump 密码、other KBI 与 `direct-tcpip`、target 密码与 shell，整轮退出 0；只改测试夹具。[验证](verification.md#20261210-ssh-target-hop-kbi)。
+
 ## 2026-12-10 SSH：共享视图重归属“未开始”标记
 
 - `SshNativeSessionTest` 新增：底层 lease 的未开始标记被共享视图重新绑定 owner 后才允许重试；直接抛原标记时测试失败。

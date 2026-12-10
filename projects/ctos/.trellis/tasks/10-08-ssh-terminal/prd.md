@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 ProxyJump 子任务进度：中间 hop KBI 通过。三跳中 `other` 用 KBI（专用合成账号）成功后继续建立目标连接并执行目标 PTY；真实夹具断言 jump 密码、other KBI 与 `direct-tcpip`、target 密码与 shell，整轮退出 0。只改测试夹具。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)。
+
 2026-12-10 共享视图回执：`SshNativeSessionTest` 新增“未开始标记重归属”：底层 lease 的标记被共享视图重新绑定 owner 后才允许重试；直接抛原标记时测试失败。定向 `SshNativeSessionTest` 150 项通过。[验证](../../../design/verification.md#20261210-shared-view-not-started-owner)。
 
 2026-12-10 公共库回执：`VaultOperationTest` 新增“撤销未知后的粘性回执”：首次撤销抛错后 `cancel()` 为 false 并保留回执，后续 `cancel()`／`retire()` 仍为 false 且不重复撤销；移除粘性判断时测试失败。[验证](../../../design/verification.md#20261210-vault-operation-sticky-unknown)。

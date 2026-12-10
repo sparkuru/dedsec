@@ -147,6 +147,10 @@
   - `PRODUCT_DOCKER mode=jump-password-target-kbi-partial outcome=jump-password-target-kbi-partial-failed-closed`：目标 KBI 只获 partial，产品失败关闭，无目标会话、无提交、无 shell；
   - `PRODUCT_DOCKER mode=jump-password-target-kbi-cancel outcome=jump-password-target-kbi-cancelled`：目标提示处取消，`SSH_CANCELLED`，无目标 shell。
   - 受测身份：`openssh-jump-fixture.sh` `0a3fbb1c…`、`SshProductDockerTest.java` `1fab40f6…`（前后清单一致）；native 与 release class 同前（`228f7a34…`、`8f6e51ef…`、`22b97bb4…`）；fixture class `SshProductDockerTest.class` `b446d3ec…`。本轮只改测试夹具。
+- 后续扩展：**中间 hop KBI**。三跳路线中 `other` 使用 KBI（专用 `ctosotherkbi` 账号），成功后继续建立目标连接并执行目标 PTY。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-middlekbi-20261210s --expect-jump-open` 退出 0：
+  - `PRODUCT_DOCKER mode=multi-jump-middle-kbi outcome=multi-jump-middle-kbi-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni`；
+  - 夹具断言 jump 密码认证、other `Accepted keyboard-interactive/pam for ctosotherkbi` 且打开 `direct-tcpip`、target 密码认证并启动 shell；`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+  - 受测身份：`SshProductDockerTest.java` `afd3ef35…`、`openssh-jump-fixture.sh` `1ed6d708…`；native `4c2d64d9…` 与 release class `SshNativeSession.class` `b2da3541…` 未变；fixture class `SshProductDockerTest.class` `48193e3f…`。只改测试夹具。
 - 未覆盖：设备与真实账号；child hop 的 `continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard`（当前跳板循环每 hop 只携带一个凭据且不允许续接，产品路径不可达）；真实 UI 呈现。
 - child hop 私钥探测：临时模式（跳板临时密码、目标已保存私钥）在精简真实夹具中仍于 `beginUserauthService` 失败为 `SSH_SESSION_SERVICE`。源码显示除 `enter_jump_effect` 外，私钥正文复制 frame 仍要求 PASSWORD 选择，且私钥发包路径没有 guarded 效果获取；扩展方案与所需测试见[研究](../.trellis/tasks/12-07-ssh-proxyjump-completion/research/child-nonpassword-effect-20261210.md#7-私钥-child-hop-探测2026-12-10)。探测改动当时已回退；后续已实现并验证，见[目标 hop 私钥](#20261210-ssh-target-hop-key)。
 

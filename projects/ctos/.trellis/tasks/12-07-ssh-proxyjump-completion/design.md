@@ -26,6 +26,11 @@
 - 已补：口令加密的目标密钥（计划中显式口令）通过真实夹具；跳板循环没有口令提示邮箱，交互式提示与 `continuePrivateKeyAuth` 在产品跳板路径不可达。
 - 仍开放：交互式口令提示（需功能设计）、设备与真实账号。
 
+## 2026-12-10 进展：中间 hop KBI
+
+- 三跳路线中 `other` 使用 KBI（专用 `ctosotherkbi` 账号），成功后继续建立目标连接并执行目标 PTY。
+- 真实夹具断言 jump 密码、other KBI 与 `direct-tcpip`、target 密码与 shell；整轮通过。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)
+
 ## 2026-12-10 进展：跳板 KBI 错误回答与期限
 
 - 错误回答：PAM 继续发轮次，测试逐轮回答错误口令，产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝，目标零连接。

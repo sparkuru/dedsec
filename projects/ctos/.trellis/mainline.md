@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH ProxyJump：中间 hop KBI
+
+三跳路线中 `other` 使用 KBI（专用合成账号），成功后继续建立目标连接并执行目标 PTY。真实夹具断言 jump 密码、other `Accepted keyboard-interactive/pam` 与 `direct-tcpip`、target 密码与 shell，整轮退出 0；只改测试夹具。[验证](../design/verification.md#20261210-ssh-target-hop-kbi)
+
 ## 2026-12-10 SSH：共享视图重归属“未开始”标记
 
 `SshNativeSessionTest` 新增：底层 lease 的 `SshCleanupNotStartedRuntime` 必须被共享视图重新绑定 owner 后才允许重试；close 报告未开始，第二次 cancel 成功后关闭底层视图一次。直接抛原标记时测试失败；定向 150 项通过。[验证](../design/verification.md#20261210-shared-view-not-started-owner)
