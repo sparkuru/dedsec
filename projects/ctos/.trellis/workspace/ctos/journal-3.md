@@ -730,3 +730,39 @@
 ### Next Steps
 
 - 设备与真实账号、child continue/discovered 路径、真实 UI 仍开放。
+
+
+## Session 127: SSH ProxyJump：中间 hop KBI 多轮与 PARTIAL
+<!-- trellis-session: v=2 fp=f312d64c7e36c44a -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：中间 hop KBI 多轮与 PARTIAL
+**Branch**: `antitrust`
+
+### Summary
+
+扩展中间 hop KBI 的真实场景：多轮改密成功后继续到目标 PTY，PARTIAL 失败关闭且目标零连接。
+
+### Main Changes
+
+- SshProductDockerTest：multi-jump-middle-kbi-multi／-partial，端点与凭据按模式区分，多轮断言复用。
+- 夹具新增 ctosothermultikbi（过期密码）与 ctosotherpartial（Match AuthenticationMethods）及用例断言；同步 verification、changelog、README、父 PRD、主线与子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `cf958b9` | test(ctos): cover middle-hop KBI rounds and partial |
+| `979660a` | docs(ctos): record the middle-hop KBI result matrix |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-middlekbi2-20261210t --expect-jump-open 退出 0；三个中间 hop KBI 模式均 cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、child continue/discovered、真实 UI 仍开放。

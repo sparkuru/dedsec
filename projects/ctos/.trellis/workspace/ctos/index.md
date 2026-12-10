@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 126
+- **Total Sessions**: 127
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~732 | Active |
+| `journal-3.md` | ~768 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 127 | 2026-12-10 | SSH ProxyJump：中间 hop KBI 多轮与 PARTIAL | `cf958b9`, `979660a` | `antitrust` |
 | 126 | 2026-12-10 | SSH ProxyJump：中间 hop KBI | `7893a2d`, `24779d8` | `antitrust` |
 | 125 | 2026-12-10 | SPA 触发：SPAv1 候选协议设计 | `8263226` | `antitrust` |
 | 124 | 2026-12-10 | JVM 全量累计确认 | `b667c59` | `antitrust` |
