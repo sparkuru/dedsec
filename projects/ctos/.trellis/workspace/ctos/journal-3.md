@@ -1512,3 +1512,37 @@
 ### Next Steps
 
 - 需用户确认 mixed 恢复是否为产品目标，以及是否接受默认关闭的 B 方案。
+
+
+## Session 149: SPA 触发：SPAv1 验证计划
+<!-- trellis-session: v=2 fp=1a0d8fe74b94b54c -->
+
+**Date**: 2026-12-10
+**Task**: SPA 触发：SPAv1 验证计划
+**Branch**: `antitrust`
+
+### Summary
+
+把 SPAv1 提案映射到 L1–L5 测试层与 SP-01～SP-17 候选用例，明确证据与退出条件。
+
+### Main Changes
+
+- design.md 新增验证计划节；prd.md 讨论记录登记。未实现任何层。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fffc5d2` | docs(ctos): plan the SPAv1 verification layers |
+
+### Testing
+
+- [OK] N/A 规划文档；无代码或运行时变更。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 字段级确认后按 L1 开始实现；L4 需要设备与 Wi-Fi 授权。
