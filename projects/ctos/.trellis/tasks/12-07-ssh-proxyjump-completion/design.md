@@ -10,7 +10,7 @@
 ## 2026-12-10 研究：child hop 非密码凭据的效果准入
 
 - [研究记录](research/child-nonpassword-effect-20261210.md)：固定 `enter_jump_effect` 的现有条件、wire effect 生命周期、风险不变量与三种候选方案。
-- 结论：方案 A（同 wire effect 下允许 KBI）是目标，但实验证明仅放宽 native 选择检查会把失败前移到 Java effect guard；还需要 guarded KBI 入口与 native 正反例。短期可先做 B（精确拒绝）。本轮不改产品或 native 代码。
+- 结论：方案 A（同 wire effect 下允许 KBI）是目标，但实验证明仅放宽 native 选择检查会把失败前移到 Java effect guard；还需要 guarded KBI 入口与 native 正反例。后续已按 A 完成 guarded begin／respond 并验证通过；child hop 的多轮／PARTIAL／取消与私钥仍开放。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)
 
 ## 2026-12-10 进展：跳板 KBI 错误回答与期限
 

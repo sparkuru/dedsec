@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 SSH ProxyJump：目标 hop KBI 接通
+
+- child hop 显式 KBI 通过与密码相同的 guarded wire-effect 准入：`enter_jump_effect` 允许 KBI；KBI 请求／应答在效果持有期间发包；新增 guarded begin／respond 的 native、JNI 与 Java 入口；键盘阶段存活检查改用 child 元数据 guard。
+- 真实 sshd `jump-password-target-kbi`（跳板临时密码、目标 KBI）到达目标 PTY；native 客户端 10,198,805 checks、JVM 74 套／1,232 项通过。[验证](verification.md#20261210-ssh-target-hop-kbi)。
+- 仍开放：child hop 的多轮／PARTIAL／取消、私钥、真实 UI、设备与真实账号。
+
 ## 2026-12-10 SSH 综合验收：AC1–AC10 映射初版
 
 - 综合验收子任务启动；按 H-JVM／H-JNI／DEV／SRV／HUM 分层建立 AC1–AC10 的场景、证据、结果与缺口矩阵。

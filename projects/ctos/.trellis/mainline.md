@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH ProxyJump：目标 hop KBI 接通
+
+child hop 的显式 KBI 现在通过与密码相同的 guarded wire-effect 准入：`enter_jump_effect` 允许 KBI，KBI 请求／应答在 `jump_effect_generation` 下获取全局效果，新增 guarded begin／respond 的 native、JNI 与 Java 入口，键盘阶段存活检查改用 child 元数据 guard。真实 sshd `jump-password-target-kbi`（跳板临时密码、目标 KBI）到达目标 PTY；native 客户端 10,198,805 checks、JVM 74 套／1,232 项通过。仍开放 child hop 的多轮／PARTIAL／取消、私钥、真实 UI 与设备／真实账号。[验证](../design/verification.md#20261210-ssh-target-hop-kbi)
+
 ## 2026-12-10 SSH 综合验收：AC1–AC10 映射初版
 
 综合验收子任务启动并建立 AC1–AC10 可追溯矩阵（H-JVM／H-JNI／DEV／SRV／HUM 分层）。当前无 AC 可标记父任务通过；主要阻塞为设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop 非密码效果模型。[矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)

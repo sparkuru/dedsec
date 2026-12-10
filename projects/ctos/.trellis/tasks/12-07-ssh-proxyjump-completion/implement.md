@@ -11,6 +11,7 @@
 - [x] KBI 错误回答与期限：逐轮错误后 `SSH_JUMP_KEYBOARD_INTERACTIVE`；20 秒期限且不回答得到 `SSH_ROLE_EXPIRED`；两者目标零连接。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-errors)
 - [ ] 与信任／Stop 子任务确定跨跳写入、祖先撤销、结果不确定及资源 owner 的交接。
 - [x] 为逐跳私钥口令保存补加密跳板密钥夹具（`jump-save-passphrase`），验证保存→已保存口令重连→目标 PTY；其余多跳认证组合、拒绝／取消、循环超限和逆序清理仍待补证。
-- [ ] 目标（child）hop 的非密码显式凭据：真实夹具失败于 native `enter_jump_effect` 的 PASSWORD 限制（`SSH_SESSION_SERVICE`）；需先扩展效果模型再重测。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi-guard)／[方案研究](research/child-nonpassword-effect-20261210.md)
+- [x] 目标（child）hop 的 KBI 显式凭据：扩展效果准入并新增 guarded KBI begin／respond；真实 sshd 目标 KBI、native 10,198,805 checks 与 JVM 74 套／1,232 项通过。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)／[方案研究](research/child-nonpassword-effect-20261210.md)
+  - 仍开放：child hop 的多轮改密／PARTIAL／取消；`continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard` 的 child 路径；私钥凭据。
 - [ ] 多跳配置循环／超限：产品 profiles 已对精确元组循环逐 host 拒绝（`SSH_CONFIG_UNSUPPORTED`，`sockets=0`），8 跳接受，9 跳当前整表 `SSH_CONFIG_LIMIT`；超限的逐 host 诊断是否需改仍待决定。[验证](../../../design/verification.md#20261210-ssh-profile-route-cycle)
 - [ ] 将 Android 与获授权真实服务器场景交综合验收。

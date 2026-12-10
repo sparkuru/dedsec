@@ -2,6 +2,8 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-10：SSH ProxyJump 目标 hop KBI 接通：guarded wire-effect 准入扩展到 KBI 请求／应答（native、JNI、Java），真实 sshd 到达目标 PTY，native 10,198,805 checks 与 JVM 74 套／1,232 项通过。child hop 多轮／PARTIAL／取消、私钥与设备仍开放。[验证](verification.md#20261210-ssh-target-hop-kbi)
+
 2026-12-10：SSH 综合验收子任务启动，建立父 AC1–AC10 可追溯矩阵初版；当前无 AC 可标记通过，设备／服务器、SAF、Doze／Service owner、混合恢复与 child hop KBI 效果模型为主要阻塞。[矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)
 
 2026-12-10：SSH ProxyJump 补齐跳板 KBI 的错误回答与期限：错误口令逐轮回答后拒绝，20 秒期限不回答得到角色过期；两者目标零连接，真实 sshd 整轮夹具通过。[验证](verification.md#20261210-ssh-jump-kbi-errors)

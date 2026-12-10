@@ -56,7 +56,13 @@
 - 同时，native 的 `begin_keyboard_interactive_auth()` 没有 generation 参数，也没有 `enter_jump_effect` 路径；即缺少与 `beginPasswordAuthGuarded` 对等的 guarded KBI 入口。
 - 因此方案 A 至少需要：guarded native KBI begin（可能还有 respond）、Java 代次捕获与 fence 接线、native 正反例和真实夹具。实验已完整回退，仓库无残留改动。
 
-## 6. 建议顺序
+## 6. 结果（2026-12-10 后续实现）
+
+- 按方案 A 完成：`enter_jump_effect` 允许 KBI；KBI 请求／应答使用 guarded 效果获取；新增 guarded begin／respond 的 native、JNI 与 Java 分派；`requireKeyboardStageLive` 使用 child 元数据 guard。
+- 真实 sshd 目标 hop KBI、native 客户端 10,198,805 checks 与 JVM 74 套／1,232 项通过。证据见[验证](../../../../design/verification.md#20261210-ssh-target-hop-kbi)。
+- 仍开放：child hop 的多轮改密／PARTIAL／取消，以及 `continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard` 的 child 路径。
+
+## 7. 建议顺序
 
 1. 先做 B 的产品级精确诊断（若用户接受短期边界），避免把“未实现”暴露为通用会话错误。
 2. 为 A 补 native 测试与非密码 child hop 的正反例；通过后再改准入条件并跑完整夹具。

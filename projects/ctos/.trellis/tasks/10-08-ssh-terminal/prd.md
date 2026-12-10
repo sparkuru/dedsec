@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 ProxyJump 子任务进度：child hop KBI 已接通。`enter_jump_effect` 允许 KBI 选择，KBI 请求／应答使用与密码相同的 guarded 效果获取，并新增 guarded begin／respond 的 JNI／Java 分派；真实 sshd 目标 KBI 到达目标 PTY，native 10,198,805 checks、JVM 74 套／1,232 项通过。仍开放 child hop 的多轮／PARTIAL／取消、私钥与设备／真实账号。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)。
+
 2026-12-10 综合验收子任务进度：建立父 AC1–AC10 的可追溯映射初版（场景 → 证据 → 结果／限制 → 下一步，按 H-JVM／H-JNI／DEV／SRV／HUM 分层）。当前没有 AC 可标记为父任务通过：多数为部分通过，主要阻塞为设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop 非密码效果模型。[矩阵](../../../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)；子任务保持 `in_progress`，不自动签收。
 
 2026-12-10 ProxyJump 子任务进度：跳板 KBI 补齐错误回答与期限。错误口令逐轮回答后产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝；20 秒期限且不回答时以 `SSH_ROLE_EXPIRED` 结束；两者目标服务器零连接，真实 sshd 整轮夹具通过。设备与真实账号仍开放。父任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-errors)。

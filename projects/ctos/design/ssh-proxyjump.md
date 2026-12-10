@@ -1,6 +1,10 @@
 # SSH 受管 ProxyJump
 
-状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop 与中间 child hop 的 NEW/CHANGED 均支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连、target-hop NEW/CHANGED 保存后重连以及中间 hop NEW/CHANGED 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI 取消、多轮改密、KBI 后 PARTIAL 失败关闭、错误回答与期限均已由真实夹具覆盖；两跳已建立后的目标取消与逆序清理已由真实夹具覆盖，服务 owner 释放仍未；跨跳写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
+状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop 与中间 child hop 的 NEW/CHANGED 均支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连、target-hop NEW/CHANGED 保存后重连以及中间 hop NEW/CHANGED 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI 取消、多轮改密、KBI 后 PARTIAL 失败关闭、错误回答与期限均已由真实夹具覆盖；目标 hop 的 guarded KBI 已接通并验证；两跳已建立后的目标取消与逆序清理已由真实夹具覆盖，服务 owner 释放仍未；跨跳写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
+
+## 2026-12-10 目标 hop KBI：guarded 效果准入
+
+目标（child）hop 的显式 KBI 原先在受保护 service 请求处被拒。现在 `enter_jump_effect` 允许 KBI 选择，KBI 请求与应答采用与密码相同的 guarded 效果获取／释放，并新增 guarded begin／respond 的 JNI 与 Java 分派；`requireKeyboardStageLive` 改用 child 元数据 guard。真实 sshd `jump-password-target-kbi`（跳板临时密码、目标 KBI）到达目标 PTY；native 客户端 10,198,805 checks 与 JVM 74 套／1,232 项通过。[验证](verification.md#20261210-ssh-target-hop-kbi)。
 
 ## 2026-12-10 跳板 KBI 错误回答与期限
 
