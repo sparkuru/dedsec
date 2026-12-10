@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 SSH：共享视图重归属“未开始”标记
+
+- `SshNativeSessionTest` 新增：底层 lease 的未开始标记被共享视图重新绑定 owner 后才允许重试；直接抛原标记时测试失败。
+- 定向 `SshNativeSessionTest` 150 项通过。[验证](verification.md#20261210-shared-view-not-started-owner)。
+
 ## 2026-12-10 公共库：Operation 粘性未知回执
 
 - `VaultOperationTest` 新增：撤销抛错后 `cancel()` 为 false 并保留回执；后续 `cancel()`／`retire()` 不重复撤销。

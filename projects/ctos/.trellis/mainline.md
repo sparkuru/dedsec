@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH：共享视图重归属“未开始”标记
+
+`SshNativeSessionTest` 新增：底层 lease 的 `SshCleanupNotStartedRuntime` 必须被共享视图重新绑定 owner 后才允许重试；close 报告未开始，第二次 cancel 成功后关闭底层视图一次。直接抛原标记时测试失败；定向 150 项通过。[验证](../design/verification.md#20261210-shared-view-not-started-owner)
+
 ## 2026-12-10 公共库：Operation 粘性未知回执
 
 `VaultOperationTest` 新增：撤销抛错后 `cancel()` 为 false 并保留 `cleanupUnconfirmed`／`cleanupFailure`；后续 `cancel()` 与 `retire()` 仍为 false，撤销只调用一次。移除粘性判断时测试失败；4 项通过。[验证](../design/verification.md#20261210-vault-operation-sticky-unknown)

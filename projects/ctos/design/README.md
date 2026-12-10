@@ -2,6 +2,8 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-10：SSH 共享视图对底层“未开始”标记的 owner 重归属补 JVM 测试：直接抛原标记时失败，重归属后可重试；150 项通过。[验证](verification.md#20261210-shared-view-not-started-owner)
+
 2026-12-10：公共库 Operation 撤销未知后的粘性回执补 JVM 测试：后续 cancel／retire 不重复撤销；变异核对证明区分力。[验证](verification.md#20261210-vault-operation-sticky-unknown)
 
 2026-12-10：公共库“未开始”标记 owner 校验补 JVM 测试：精确 owner 可重试，外来 owner 拒绝新用且不重复 revoke；变异核对证明区分力。[验证](verification.md#20261210-vault-not-started-owner)

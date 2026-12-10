@@ -10,7 +10,7 @@
 | AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
 | AC3 config、Local／Dynamic／Remote 转发 | [OpenSSH 参考对照](#20261210-ssh-config-reference-compare)、[配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收与单通道失败诊断；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
 | AC3／AC5 ProxyJump | [目标 hop 口令提示](#20261210-ssh-jump-key-prompt)、[目标 hop 私钥](#20261210-ssh-target-hop-key)、[目标 hop KBI](#20261210-ssh-target-hop-kbi)、[早前失败](#20261210-ssh-target-hop-kbi-guard)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；child hop 的非密码显式凭据当前被原生准入拒绝；设备 config 导入部分，设备跳板未完成 |
-| AC4 状态、取消、重试 | [两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
+| AC4 状态、取消、重试 | [共享视图标记归属](#20261210-shared-view-not-started-owner)、[两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
 | AC5 主机信任 | [信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备 CHANGED |
 | AC6 生命周期 | [设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；Doze 未验 |
 | AC7 配置导入 | [当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；编辑器追加成功；SAF 选择器自动化受阻 |
@@ -20,6 +20,15 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261210-shared-view-not-started-owner"></a>
+## 2026-12-10 SSH：共享视图重归属“未开始”标记
+
+- 合同：底层 lease 报告的 `SshCleanupNotStartedRuntime` 只证明该 lease 未开始；共享视图必须把重试权重新绑定到自己，不能把 lease 的 owner 交给上层。
+- 测试：`SshNativeSessionTest.sharedViewReownsANotStartedRevokeMarkerAndRetries`：首次 cancel 收到标记且 owner 为共享视图；close 报告未开始；第二次 cancel 成功撤销，close 关闭底层视图一次。
+- 命令与结果：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshNativeSessionTest --offline --console=plain'` 退出 0；XML `tests=150 failures=0 errors=0 skipped=0`。
+- 区分力核对：把重新归属改回直接抛原标记后重跑，该测试失败（150 项中 1 项）；随后恢复源码。
+- 未覆盖：真实 native 视图撤销故障、设备生命周期。
 
 <a id="20261210-vault-operation-sticky-unknown"></a>
 ## 2026-12-10 公共库：Operation 撤销未知后的粘性回执
