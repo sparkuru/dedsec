@@ -588,3 +588,40 @@
 ### Next Steps
 
 - 设备矩阵仍为两张 blocked 测试单；更多离线回执可继续挖掘。
+
+
+## Session 123: SSH：共享视图重归属未开始标记
+<!-- trellis-session: v=2 fp=8d4663232ca5e313 -->
+
+**Date**: 2026-12-10
+**Task**: SSH：共享视图重归属未开始标记
+**Branch**: `antitrust`
+
+### Summary
+
+为 SshSharedPublicView 的未开始标记 owner 重归属补 JVM 测试并做变异核对。
+
+### Main Changes
+
+- SshNativeSessionTest 新增 sharedViewReownsANotStartedRevokeMarkerAndRetries：标记 owner 必须是共享视图，重试后才关闭底层视图。
+- 同步 verification、changelog、README、父 PRD 与主线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8ba8dfb` | test(ctos): reown a not-started revoke marker in the shared view |
+| `bcbda90` | docs(ctos): record the shared-view marker ownership |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshNativeSessionTest --offline --console=plain' 退出 0；XML tests=150 failures=0 errors=0 skipped=0。
+- [OK] OK 变异（直接抛原标记）后 150 项中 1 项失败；恢复源码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实 native 视图撤销故障与设备生命周期仍开放；设备矩阵仍为两张 blocked 测试单。
