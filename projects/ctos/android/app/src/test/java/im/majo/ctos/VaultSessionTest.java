@@ -294,6 +294,42 @@ public final class VaultSessionTest {
         }
     }
 
+    @Test public void notStartedMarkerOnlyRetriesForItsExactOwner() throws Exception {
+        for (boolean exactOwner : new boolean[]{true, false}) {
+            Invalidation invalidation = new Invalidation();
+            VaultSession session = session(invalidation);
+            int[] revokes = {0}, denials = {0};
+            Object foreign = new Object();
+            VaultSession.Revocation owned = new VaultSession.Revocation() {
+                @Override public boolean active() { return true; }
+                @Override public void revoke() {
+                    revokes[0]++;
+                    if (revokes[0] == 1) throw new SshCleanupNotStartedRuntime(
+                            exactOwner ? this : foreign, "SSH_FILE_VIEW", "Synthetic not-started marker");
+                }
+                @Override public void denyNewUseAfterFailure() { denials[0]++; }
+                @Override public boolean revocationConfirmed() { return revokes[0] >= 2; }
+            };
+            long epoch = session.epoch(); session.attachRevocation(epoch, owned);
+            try { session.lock(); fail("An explicit not-started result is not a confirmed lock"); }
+            catch (SshCleanupNotStartedRuntime expected) { }
+            assertEquals(1, revokes[0]);
+            assertEquals(exactOwner ? 0 : 1, denials[0]);
+            if (exactOwner) {
+                session.lock();
+                assertEquals(2, revokes[0]);
+                assertNull(field(session, "revocation"));
+                assertFalse(session.unlocked());
+            } else {
+                try { session.lock(); fail("A foreign not-started marker must not authorize a retry"); }
+                catch (IllegalStateException expected) {
+                    assertEquals("Vault revocation is unconfirmed", expected.getMessage());
+                }
+                assertEquals(1, revokes[0]);
+            }
+        }
+    }
+
     @Test public void inactiveOwnerWithoutConfirmationCannotBeReplacedOrRetried() throws Exception {
         Invalidation invalidation = new Invalidation();
         VaultSession session = session(invalidation);
