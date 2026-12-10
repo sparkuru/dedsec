@@ -21,6 +21,13 @@
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
 
+<a id="20261210-jvm-full-cumulative"></a>
+## 2026-12-10 JVM 全量累计确认
+
+- 命令：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain'`，退出 0。
+- 结果：**75 套／1,241 项**，0 失败／错误／跳过（此前为 74 套／1,232 项；新增 `SshSocketOwnershipTest` 一套与各回执测试）。
+- 边界：宿主 JVM 层，不含 Android 运行、设备、真实 JNI 故障注入或外部服务；后续源码变化会使该计数失效。
+
 <a id="20261210-shared-view-not-started-owner"></a>
 ## 2026-12-10 SSH：共享视图重归属“未开始”标记
 
