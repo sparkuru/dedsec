@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 101
+- **Total Sessions**: 102
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1804 | Active |
+| `journal-2.md` | ~1841 | Active |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 102 | 2026-12-10 | SSH ProxyJump：跳板 KBI 错误回答与期限 | `2d92a5a`, `a7737f2` | `antitrust` |
 | 101 | 2026-12-10 | SSH profiles：循环路由与跳数边界 | `1167c8e` | `antitrust` |
 | 100 | 2026-12-10 | SSH ProxyJump：目标 hop KBI 组合失败与原生准入限制 | `580cf9d` | `antitrust` |
 | 99 | 2026-12-10 | SSH 配置导入／安全：证据映射与当前快照基线 | `057a6c5` | `antitrust` |

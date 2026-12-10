@@ -1802,3 +1802,40 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 超限是否改为逐 host 诊断待决定；目标 hop 非密码凭据的 native 效果准入仍待设计；设备与真实账号开放。
+
+
+## Session 102: SSH ProxyJump：跳板 KBI 错误回答与期限
+<!-- trellis-session: v=2 fp=82d014a0a9ee18fd -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：跳板 KBI 错误回答与期限
+**Branch**: `antitrust`
+
+### Summary
+
+补齐跳板 KBI 的错误回答与 20 秒期限真实夹具；只改测试夹具。
+
+### Main Changes
+
+- SshProductDockerTest.java 新增 jump-kbi-wrong（逐轮错误回答，期望 SSH_JUMP_KEYBOARD_INTERACTIVE）与 jump-kbi-timeout（不回答，20 秒期限，期望 SSH_ROLE_EXPIRED）。
+- openssh-jump-fixture.sh 加入两模式并断言目标服务器零连接、跳板无 Accepted。
+- 同步 verification、changelog、README、ssh-proxyjump、父 PRD、主线和 ProxyJump 子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2d92a5a` | test(ctos): cover rejected and timed-out jump KBI on real sshd |
+| `a7737f2` | docs(ctos): record jump KBI rejection and deadline evidence |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-kbierr-20261210f --expect-jump-open 退出 0；两模式 cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、真实 UI 超时提示、16 轮上限与多 hop 同时 KBI 组合仍开放。
