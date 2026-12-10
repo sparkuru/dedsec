@@ -625,3 +625,37 @@
 ### Next Steps
 
 - 真实 native 视图撤销故障与设备生命周期仍开放；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 124: JVM 全量累计确认
+<!-- trellis-session: v=2 fp=dcd731e3f3fdb50d -->
+
+**Date**: 2026-12-10
+**Task**: JVM 全量累计确认
+**Branch**: `antitrust`
+
+### Summary
+
+当前快照全量 JVM 75 套／1241 项通过；并复核其余回执族无新缺口。
+
+### Main Changes
+
+- verification 新增 20261210-jvm-full-cumulative。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b667c59` | docs(ctos): confirm the cumulative jvm snapshot |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain' 退出 0；reports=75 tests=1241 failures=0 errors=0 skipped=0。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 下一个有界离线回执尚未发现；设备矩阵仍为两张 blocked 测试单，child continue/discovered 需设计决定。
