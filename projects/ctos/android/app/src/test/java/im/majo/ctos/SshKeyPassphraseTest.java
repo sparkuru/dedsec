@@ -325,6 +325,27 @@ public final class SshKeyPassphraseTest {
         }
     }
 
+    @Test public void closingADeferredKeyRetiresItsPhraseAndRejectsLaterSupply() throws Exception {
+        try (Fixture f = new Fixture(); VaultManifest source = f.read()) {
+            SshConnectionMaterial.Key key = f.key(source, 0); byte[] blob = key.publicBlob();
+            try (SshRoleContext role = role(f, key);
+                    SshTransientKey deferred = SshTransientKey.deferred(f.vault, f.profile, key, encryptedBody(),
+                            31000, () -> { }, f.clock, new SshSessionOwner.Cancellation())) {
+                SshAuthenticationSelection selected = SshAuthenticationSelection.privateKey(role, f.profile.username,
+                        key.path, key.identity, blob, deferred.entryId, f.clock).withAutomaticDiscovery(7, f.clock);
+                deferred.bind(role, selected);
+                assertTrue(deferred.needsPhrase());
+                deferred.close();
+                assertFalse(deferred.needsPhrase());
+                SshHostKeyAuthority authority = new SshHostKeyAuthority();
+                SshHostKeyAuthority.Proof host = known(authority, role);
+                SshKexProof kex = SshKexProof.fromNative(role, host, 1, nonce());
+                code("SSH_CREDENTIAL_PROVIDER", () -> deferred.supplyPhrase(role, host, kex, () -> { }, PHRASE));
+                assertEquals(0, f.store.writes);
+            } finally { VaultCodec.wipe(blob); }
+        }
+    }
+
     @Test public void malformedPhraseTextAndUtf8ByteLimitsRejectBeforeAnyOperation() throws Exception {
         for (String value : List.of("", "bad\0phrase", "\ud800", "\udc00", "🙂".repeat(2049)))
             code("PARAMETERS", () -> SshKeyPassphrase.bytes(value, false));
