@@ -33,6 +33,7 @@ public final class SshProductDockerTest {
     private static final String ADDRESS = "127.0.0.1";
     private static volatile String privateKeyBinding;
     private static volatile String targetKeyBinding;
+    private static volatile String otherKeyBinding;
     private static volatile String jumpKeyPath;
     private static final int JUMP_PORT = 22221, OTHER_PORT = 22223, TARGET_PORT = 22222;
     private static final int CONFIG_FORWARD_PORT = 15080, CONFIG_DYNAMIC_PORT = 15081;
@@ -493,6 +494,7 @@ public final class SshProductDockerTest {
                         || "multi-jump-middle-changed".equals(mode)
                         || "multi-jump-middle-cancel".equals(mode)
                         || "multi-jump-target-cancel".equals(mode) || middleKbiMode(mode)
+                        || "multi-jump-middle-key".equals(mode)
                         ? "Host other\n HostName " + ADDRESS
                         + "\n Port 22223\n User " + otherUser(mode) + "\n UserKnownHostsFile ~/.ssh/known_hosts\n"
                         + ("multi-jump-middle-trust".equals(mode) || "multi-jump-middle-changed".equals(mode)
@@ -524,6 +526,7 @@ public final class SshProductDockerTest {
                                 || "multi-jump-middle-changed".equals(mode)
                                 || "multi-jump-middle-cancel".equals(mode)
                                 || "multi-jump-target-cancel".equals(mode) || middleKbiMode(mode)
+                                || "multi-jump-middle-key".equals(mode)
                                 ? " ProxyJump jump,other\n"
                         : mode.startsWith("jump") ? " ProxyJump jump\n ConnectTimeout 2\n" : "");
         byte[] configBytes = config.getBytes(StandardCharsets.US_ASCII);
@@ -532,7 +535,7 @@ public final class SshProductDockerTest {
         byte[] hosts = (("jump-unknown-root".equals(mode) || "jump-first-trust".equals(mode) ? ""
                 : "[" + ADDRESS + "]:" + JUMP_PORT + " " + jumpKey + "\n")
                 + ("multi-jump".equals(mode) || "multi-jump-target-cancel".equals(mode)
-                        || middleKbiMode(mode)
+                        || middleKbiMode(mode) || "multi-jump-middle-key".equals(mode)
                         ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + otherKey + "\n"
                         : "multi-jump-middle-changed".equals(mode)
                                 ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + rogueKey + "\n"
@@ -566,6 +569,17 @@ public final class SshProductDockerTest {
         String targetKeyPath = ".ssh/" + targetClientName;
         String targetBinding = SshConnectionMaterial.bindingId(targetKeyPath, targetIdentityValue);
         targetKeyBinding = targetBinding;
+        Path otherClientKey = Path.of(jumpKeyPath).resolveSibling("other_client");
+        Path otherClientPublic = Path.of(jumpKeyPath).resolveSibling("other_client.pub");
+        byte[] otherPrivateBody = Files.readAllBytes(otherClientKey);
+        String[] otherPublicFields = Files.readString(otherClientPublic, StandardCharsets.US_ASCII)
+                .trim().split("\\s+");
+        String otherPublicLine = otherPublicFields[0] + " " + otherPublicFields[1] + "\n";
+        byte[] otherPublicBlob = Base64.getDecoder().decode(otherPublicFields[1]);
+        String otherIdentityValue = "ctos-key-" + SshConnectionMaterial.hex(VaultCodec.digest(otherPublicBlob));
+        String otherKeyPath = ".ssh/other_client";
+        String otherBinding = SshConnectionMaterial.bindingId(otherKeyPath, otherIdentityValue);
+        otherKeyBinding = otherBinding;
         byte[] salt = new byte[16], key = null, plain = null;
         Arrays.fill(salt, (byte)7);
         java.util.List<VaultManifest.FileObject> files = new java.util.ArrayList<>();
@@ -602,6 +616,20 @@ public final class SshProductDockerTest {
                 targetKeyBindingValue);
         VaultSshMetadata.Account targetKeyAccount = new SshConnectionMaterial.KeyAccount(
                 new SshPasswordProfile(ADDRESS, TARGET_PORT, TARGET_USER), targetMaterialKey).declaration();
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.PRIVATE_KEY,
+                SshConnectionMaterial.id("private", otherKeyPath), otherKeyPath, otherIdentityValue,
+                otherPrivateBody, List.of()));
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.PUBLIC_KEY,
+                SshConnectionMaterial.id("public", otherKeyPath), otherKeyPath + ".pub", otherIdentityValue,
+                otherPublicLine.getBytes(StandardCharsets.US_ASCII), List.of()));
+        VaultSshMetadata.KeyBinding otherKeyBindingValue = new VaultSshMetadata.KeyBinding(otherBinding,
+                SshConnectionMaterial.id("private", otherKeyPath),
+                SshConnectionMaterial.id("public", otherKeyPath), List.of(), null);
+        SshConnectionMaterial.Key otherMaterialKey = new SshConnectionMaterial.Key(
+                new VaultManifest(List.of(), files, List.of(otherKeyBindingValue), List.of()),
+                otherKeyBindingValue);
+        VaultSshMetadata.Account otherKeyAccount = new SshConnectionMaterial.KeyAccount(
+                new SshPasswordProfile(ADDRESS, OTHER_PORT, OTHER_USER), otherMaterialKey).declaration();
         java.util.List<VaultManifest.Entry> entries = new java.util.ArrayList<>();
         java.util.List<VaultSshMetadata.Account> accounts = new java.util.ArrayList<>();
         if (!"jump-save-password".equals(mode))
@@ -614,8 +642,9 @@ public final class SshProductDockerTest {
         if (!"direct-first-trust-save".equals(mode)) accounts.add(targetPassword.account());
         accounts.add(keyAccount);
         accounts.add(targetKeyAccount);
+        accounts.add(otherKeyAccount);
         try (VaultManifest manifest = new VaultManifest(entries, files,
-                List.of(keyBinding, targetKeyBindingValue), accounts)) {
+                List.of(keyBinding, targetKeyBindingValue, otherKeyBindingValue), accounts)) {
             key = VaultEnvelope.derive(VAULT_PASSWORD, salt);
             plain = manifest.encode();
             return new Store(VaultEnvelope.encrypt(UUID.randomUUID(), 7, salt, key, plain).encode(),
@@ -828,6 +857,7 @@ public final class SshProductDockerTest {
         boolean targetKbi = targetKbiMode(mode);
         boolean targetKeyAuth = "jump-password-target-key".equals(mode);
         boolean middleKbi = middleKbiMode(mode);
+        boolean middleKey = "multi-jump-middle-key".equals(mode);
         boolean middleKbiMulti = "multi-jump-middle-kbi-multi".equals(mode);
         boolean middleKbiPartial = "multi-jump-middle-kbi-partial".equals(mode);
         boolean middleKbiCancel = "multi-jump-middle-kbi-cancel".equals(mode);
@@ -844,7 +874,7 @@ public final class SshProductDockerTest {
         boolean targetFirstTrust = "jump-target-first-trust".equals(mode);
         boolean directFirstTrustSave = "direct-first-trust-save".equals(mode);
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
-                        || cancel || multi || middleTrust || middleChanged || middleCancel || targetCancel || middleKbi || localForward || dynamicForward
+                        || cancel || multi || middleTrust || middleChanged || middleCancel || targetCancel || middleKbi || middleKey || localForward || dynamicForward
                         || remoteForward
                         || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || targetKbi || targetKeyAuth || targetEncryptedKeyAuth || targetKeyPrompt || firstTrust
                         || saveJumpPassword
@@ -865,7 +895,7 @@ public final class SshProductDockerTest {
             long deadline = SystemClock.elapsedRealtime()
                     + (kbiTimeout || middleKbiTimeout ? 20_000 : 55_000);
             String binding = selectionBinding(vault, deadline, directNone);
-            if (multi || middleTrust || middleChanged || middleCancel || targetCancel || middleKbi)
+            if (multi || middleTrust || middleChanged || middleCancel || targetCancel || middleKbi || middleKey)
                 verifyMultiJumpConfig(vault, deadline, otherUser(mode));
             else if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
                     || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || targetKbi || targetKeyAuth || targetEncryptedKeyAuth || targetKeyPrompt || firstTrust || saveJumpPassword || saveJumpPassphrase
@@ -877,7 +907,7 @@ public final class SshProductDockerTest {
             HostLinux.resetSocketEvidence();
             nativeDescriptors();
             descriptors = nativeDescriptors();
-            if (gate || multi || middleTrust || middleChanged || middleCancel || targetCancel || middleKbi || jump || changed || unknown || unknownRoot || cancel
+            if (gate || multi || middleTrust || middleChanged || middleCancel || targetCancel || middleKbi || middleKey || jump || changed || unknown || unknownRoot || cancel
                     || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || targetKbi || targetKeyAuth || targetEncryptedKeyAuth || targetKeyPrompt || firstTrust
                     || saveJumpPassword || saveJumpPassphrase || targetFirstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
@@ -927,6 +957,10 @@ public final class SshProductDockerTest {
                 if (middleKbi) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.keyboardInteractive(),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
+                if (middleKey) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
+                        SshPasswordConnector.JumpCredential.privateKey(otherKeyBinding, null),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
                 SshNativeSession target = null;
                 VaultException rejected = null;
@@ -1215,7 +1249,7 @@ public final class SshProductDockerTest {
                     require(rejected == null && target != null, "single-jump connection was not established: "
                             + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
                     if (transientPassword || privateKey || targetKeyAuth || targetEncryptedKeyAuth
-                            || targetKeyPrompt) {
+                            || targetKeyPrompt || middleKey) {
                         require(events.passwordPrompts == 0,
                                 "per-hop explicit credentials still requested a prompt");
                         if (targetKeyPrompt) require(events.keyPhrasePrompts == 1,
@@ -1546,6 +1580,7 @@ public final class SshProductDockerTest {
                         : middleKbiCancel ? "multi-jump-middle-kbi-cancelled"
                         : middleKbiWrong ? "multi-jump-middle-kbi-wrong-rejected"
                         : middleKbiTimeout ? "multi-jump-middle-kbi-deadline-expired"
+                        : middleKey ? "multi-jump-middle-key-target-pty-command"
                         : middleKbi ? "multi-jump-middle-kbi-target-pty-command"
                         : targetEncryptedKeyAuth ? "jump-password-target-encrypted-key-target-pty-command"
                         : targetKeyPrompt ? "jump-password-target-key-prompt-target-pty-command"

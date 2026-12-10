@@ -32,6 +32,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-multi-jump-middle-kbi-cancel.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-kbi-wrong.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-kbi-timeout.log" \
+			"$FIXTURE_DIR/product-multi-jump-middle-key.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
@@ -820,6 +821,26 @@ REFERENCE
 				grep -Eq 'Connection from|userauth-request|Accepted '; then
 				die 'timed-out middle-hop KBI reached the target server'
 			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case multi-jump-middle-key; then
+				cat "$FIXTURE_DIR/product-multi-jump-middle-key.log" >&2 || true
+				die 'multi-jump-middle-key Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-middle-key outcome=multi-jump-middle-key-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump-middle-key.log" || die 'middle-hop private-key result missing'
+			cat "$FIXTURE_DIR/product-multi-jump-middle-key.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'middle-hop private-key jump password was not accepted'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'Accepted publickey for ctosother' ||
+				die 'middle-hop private-key other authentication was not accepted'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'ctype direct-tcpip' ||
+				die 'middle-hop private-key other did not open direct-tcpip'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'middle-hop private-key target password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'middle-hop private-key target PTY shell was not observed'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			if ! run_product_jump_case jump-first-trust; then
