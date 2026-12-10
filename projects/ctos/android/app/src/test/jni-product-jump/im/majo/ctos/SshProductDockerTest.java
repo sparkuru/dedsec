@@ -76,7 +76,8 @@ public final class SshProductDockerTest {
     private static boolean middleRouteMode(String mode) {
         return middleKbiMode(mode) || "multi-jump-middle-key".equals(mode)
                 || "multi-jump-middle-encrypted-key".equals(mode)
-                || "multi-jump-middle-saved-passphrase".equals(mode);
+                || "multi-jump-middle-saved-passphrase".equals(mode)
+                || "multi-jump-middle-key-prompt".equals(mode);
     }
 
     private static boolean middleKbiMode(String mode) {
@@ -323,15 +324,19 @@ public final class SshProductDockerTest {
         @Override public void dismiss(SshKeyboardMailbox.Ticket ticket) { }
         @Override public void present(SshPasswordMailbox.Ticket ticket) {
             if (ticket.purpose == SshPasswordMailbox.Purpose.KEY_PASSPHRASE) {
-                require("jump-password-target-key-prompt".equals(mode), "unexpected key passphrase prompt");
+                boolean middle = "multi-jump-middle-key-prompt".equals(mode);
+                require(middle || "jump-password-target-key-prompt".equals(mode),
+                        "unexpected key passphrase prompt");
                 int sequence = keyPhrasePrompts++;
                 require(sequence == 0 && ticket.hop == 1 && ADDRESS.equals(ticket.host)
-                                && ticket.port == TARGET_PORT && TARGET_USER.equals(ticket.username),
+                                && ticket.port == (middle ? OTHER_PORT : TARGET_PORT)
+                                && (middle ? OTHER_USER : TARGET_USER).equals(ticket.username),
                         "wrong key passphrase prompt: hop=" + ticket.hop + " host=" + ticket.host
                                 + " port=" + ticket.port + " user=" + ticket.username);
                 Thread worker = new Thread(() -> {
                     try {
-                        byte[] phrase = TARGET_KEY_PASSPHRASE.getBytes(StandardCharsets.UTF_8);
+                        byte[] phrase = (middle ? OTHER_KEY_PASSPHRASE : TARGET_KEY_PASSPHRASE)
+                                .getBytes(StandardCharsets.UTF_8);
                         require(connector.respondPassword(ticket.id, ticket.binding, phrase,
                                 SshPasswordMailbox.Choice.ONCE), "key passphrase response was rejected");
                     } catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
@@ -577,7 +582,8 @@ public final class SshProductDockerTest {
         String targetBinding = SshConnectionMaterial.bindingId(targetKeyPath, targetIdentityValue);
         targetKeyBinding = targetBinding;
         String otherClientName = "multi-jump-middle-encrypted-key".equals(mode)
-                || "multi-jump-middle-saved-passphrase".equals(mode) ? "other_client_enc" : "other_client";
+                || "multi-jump-middle-saved-passphrase".equals(mode)
+                || "multi-jump-middle-key-prompt".equals(mode) ? "other_client_enc" : "other_client";
         Path otherClientKey = Path.of(jumpKeyPath).resolveSibling(otherClientName);
         Path otherClientPublic = Path.of(jumpKeyPath).resolveSibling(otherClientName + ".pub");
         byte[] otherPrivateBody = Files.readAllBytes(otherClientKey);
@@ -876,7 +882,8 @@ public final class SshProductDockerTest {
         boolean targetKeyAuth = "jump-password-target-key".equals(mode);
         boolean middleKbi = middleKbiMode(mode);
         boolean middleKey = "multi-jump-middle-key".equals(mode)
-                || "multi-jump-middle-encrypted-key".equals(mode);
+                || "multi-jump-middle-encrypted-key".equals(mode)
+                || "multi-jump-middle-key-prompt".equals(mode);
         boolean middleEncryptedKey = "multi-jump-middle-encrypted-key".equals(mode);
         boolean middleSavedPassphrase = "multi-jump-middle-saved-passphrase".equals(mode);
         boolean middleKbiMulti = "multi-jump-middle-kbi-multi".equals(mode);
@@ -1285,6 +1292,9 @@ public final class SshProductDockerTest {
                                 "per-hop explicit credentials still requested a prompt");
                         if (targetKeyPrompt) require(events.keyPhrasePrompts == 1,
                                 "the deferred target key phrase was not requested exactly once");
+                        if ("multi-jump-middle-key-prompt".equals(mode))
+                            require(events.keyPhrasePrompts == 1,
+                                    "the deferred middle key phrase was not requested exactly once");
                     } else if (kbi || kbiMulti || targetKbi || middleKbi) {
                         require(events.keyboardPrompts >= 1 && events.keyboardPrompts <= 8
                                         && events.passwordPrompts == 0,
@@ -1612,6 +1622,7 @@ public final class SshProductDockerTest {
                         : middleKbiWrong ? "multi-jump-middle-kbi-wrong-rejected"
                         : middleKbiTimeout ? "multi-jump-middle-kbi-deadline-expired"
                         : middleEncryptedKey ? "multi-jump-middle-encrypted-key-target-pty-command"
+                        : "multi-jump-middle-key-prompt".equals(mode) ? "multi-jump-middle-key-prompt-target-pty-command"
                         : "multi-jump-middle-saved-passphrase".equals(mode) ? "multi-jump-middle-saved-passphrase-target-pty-command"
                         : middleKey ? "multi-jump-middle-key-target-pty-command"
                         : middleKbi ? "multi-jump-middle-kbi-target-pty-command"

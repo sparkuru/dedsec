@@ -35,6 +35,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-multi-jump-middle-key.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-encrypted-key.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-saved-passphrase.log" \
+			"$FIXTURE_DIR/product-multi-jump-middle-key-prompt.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
@@ -890,6 +891,24 @@ REFERENCE
 				die 'middle-hop saved-passphrase target password was not accepted'
 			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
 				die 'middle-hop saved-passphrase target PTY shell was not observed'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case multi-jump-middle-key-prompt; then
+				cat "$FIXTURE_DIR/product-multi-jump-middle-key-prompt.log" >&2 || true
+				die 'multi-jump-middle-key-prompt Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-middle-key-prompt outcome=multi-jump-middle-key-prompt-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump-middle-key-prompt.log" || die 'middle-hop prompted key phrase result missing'
+			cat "$FIXTURE_DIR/product-multi-jump-middle-key-prompt.log"
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'Accepted publickey for ctosother' ||
+				die 'middle-hop prompted key phrase other authentication was not accepted'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'ctype direct-tcpip' ||
+				die 'middle-hop prompted key phrase other did not open direct-tcpip'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'middle-hop prompted key phrase target password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'middle-hop prompted key phrase target PTY shell was not observed'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			if ! run_product_jump_case jump-first-trust; then
