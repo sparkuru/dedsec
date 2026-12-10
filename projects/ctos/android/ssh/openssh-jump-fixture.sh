@@ -29,6 +29,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-multi-jump-middle-kbi.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-kbi-multi.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-kbi-partial.log" \
+			"$FIXTURE_DIR/product-multi-jump-middle-kbi-cancel.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
@@ -759,6 +760,27 @@ REFERENCE
 			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
 				grep -Eq 'Connection from|userauth-request|Accepted '; then
 				die 'middle-hop KBI PARTIAL reached the target server'
+			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case multi-jump-middle-kbi-cancel; then
+				cat "$FIXTURE_DIR/product-multi-jump-middle-kbi-cancel.log" >&2 || true
+				die 'multi-jump-middle-kbi-cancel Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-middle-kbi-cancel outcome=multi-jump-middle-kbi-cancelled cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump-middle-kbi-cancel.log" || die 'middle-hop KBI cancellation result missing'
+			cat "$FIXTURE_DIR/product-multi-jump-middle-kbi-cancel.log"
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" |
+				grep -q 'userauth-request for user ctosotherkbi service ssh-connection method keyboard-interactive' ||
+				die 'middle-hop KBI cancellation did not reach a keyboard request'
+			if tail -n "+$other_start" "$FIXTURE_DIR/other.log" |
+				grep -q 'Accepted keyboard-interactive/pam for ctosotherkbi'; then
+				die 'cancelled middle-hop KBI was accepted'
+			fi
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -Eq 'Connection from|userauth-request|Accepted '; then
+				die 'cancelled middle-hop KBI reached the target server'
 			fi
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))

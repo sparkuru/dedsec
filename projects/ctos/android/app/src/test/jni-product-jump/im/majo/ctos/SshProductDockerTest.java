@@ -65,14 +65,16 @@ public final class SshProductDockerTest {
     }
 
     private static String otherUser(String mode) {
-        return "multi-jump-middle-kbi".equals(mode) ? OTHER_KBI_USER
+        return middleKbiMode(mode) && !"multi-jump-middle-kbi-multi".equals(mode)
+                && !"multi-jump-middle-kbi-partial".equals(mode) ? OTHER_KBI_USER
                 : "multi-jump-middle-kbi-multi".equals(mode) ? OTHER_KBI_MULTI_USER
                 : "multi-jump-middle-kbi-partial".equals(mode) ? OTHER_KBI_PARTIAL_USER : OTHER_USER;
     }
 
     private static boolean middleKbiMode(String mode) {
         return "multi-jump-middle-kbi".equals(mode) || "multi-jump-middle-kbi-multi".equals(mode)
-                || "multi-jump-middle-kbi-partial".equals(mode);
+                || "multi-jump-middle-kbi-partial".equals(mode)
+                || "multi-jump-middle-kbi-cancel".equals(mode);
     }
 
     private static String targetUser(String mode) {
@@ -270,7 +272,8 @@ public final class SshProductDockerTest {
                             + " host=" + ticket.host + " port=" + ticket.port + " user=" + ticket.username);
             keyboardSeen[hop] = true;
             if (!ticket.challenge.prompts.isEmpty()) keyboardRoundsWithPrompts++;
-            if ("jump-kbi-cancel".equals(mode) || "jump-password-target-kbi-cancel".equals(mode)) {
+            if ("jump-kbi-cancel".equals(mode) || "jump-password-target-kbi-cancel".equals(mode)
+                    || "multi-jump-middle-kbi-cancel".equals(mode)) {
                 Thread worker = new Thread(() -> {
                     try { connector.cancel(); }
                     catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
@@ -824,6 +827,7 @@ public final class SshProductDockerTest {
         boolean middleKbi = middleKbiMode(mode);
         boolean middleKbiMulti = "multi-jump-middle-kbi-multi".equals(mode);
         boolean middleKbiPartial = "multi-jump-middle-kbi-partial".equals(mode);
+        boolean middleKbiCancel = "multi-jump-middle-kbi-cancel".equals(mode);
         boolean targetEncryptedKeyAuth = "jump-password-target-encrypted-key".equals(mode);
         boolean targetKeyPrompt = "jump-password-target-key-prompt".equals(mode);
         boolean targetKbiMulti = "jump-password-target-kbi-multi".equals(mode);
@@ -1183,6 +1187,14 @@ public final class SshProductDockerTest {
                     require(events.keyboardPrompts >= 1 && events.passwordPrompts == 0,
                             "target-hop KBI cancellation did not reach a bounded keyboard round");
                     require(target == null, "target-hop KBI cancellation returned a session");
+                } else if (middleKbiCancel) {
+                    require(rejected != null && "SSH_CANCELLED".equals(rejected.code),
+                            "middle-hop KBI cancellation did not report SSH_CANCELLED: "
+                                    + (rejected == null ? "null" : rejected.code));
+                    events.awaitWorkers();
+                    require(events.keyboardPrompts >= 1 && events.passwordPrompts == 0,
+                            "middle-hop KBI cancellation did not reach a bounded keyboard round");
+                    require(target == null, "middle-hop KBI cancellation returned a session");
                 } else if (middleKbiPartial) {
                     require(rejected != null && "SSH_JUMP_KEYBOARD_INTERACTIVE".equals(rejected.code),
                             "middle-hop KBI PARTIAL did not fail closed: "
@@ -1525,6 +1537,7 @@ public final class SshProductDockerTest {
                         : targetKeyAuth ? "jump-password-target-key-target-pty-command"
                         : middleKbiMulti ? "multi-jump-middle-kbi-multi-round-target-pty-command"
                         : middleKbiPartial ? "multi-jump-middle-kbi-partial-failed-closed"
+                        : middleKbiCancel ? "multi-jump-middle-kbi-cancelled"
                         : middleKbi ? "multi-jump-middle-kbi-target-pty-command"
                         : targetEncryptedKeyAuth ? "jump-password-target-encrypted-key-target-pty-command"
                         : targetKeyPrompt ? "jump-password-target-key-prompt-target-pty-command"
