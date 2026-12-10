@@ -874,3 +874,38 @@
 ### Next Steps
 
 - 设备与真实账号、交互式口令提示、continue/discovered 路径、真实 UI 仍开放。
+
+
+## Session 131: SSH 规范：child KBI／私钥 guarded 合同
+<!-- trellis-session: v=2 fp=420cce16d96668da -->
+
+**Date**: 2026-12-10
+**Task**: SSH 规范：child KBI／私钥 guarded 合同
+**Branch**: `antitrust`
+
+### Summary
+
+把已实现的 child KBI／私钥 guarded 准入与口令提示边界写入规范。
+
+### Main Changes
+
+- ssh-stop-ownership：child KBI／私钥使用同一 wire-effect 准入，逐发送获取／释放；deferred 口令提示的绑定、不可保存与元数据 guard；continue/discovered 在跳板 hop 不可用。
+- ssh-proxyjump：加密密钥无计划口令时的单次提示与不可保存边界。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ba8fb34` | docs(ctos): state the guarded child KBI and key contracts |
+
+### Testing
+
+- [OK] N/A 合同文档更新，对应实现已由既有真实夹具／native／JVM 证据覆盖。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- child continue/discovered 仍需设计决定；设备矩阵仍为两张 blocked 测试单。
