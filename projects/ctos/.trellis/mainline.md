@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH 转发：后台会话只复用已保存凭据
+
+`SshForwardSessionsTest` 2 项：混合计划中的临时密码／私钥被转为仅标记，未保存的临时密码或 KBI 使整个计划不可用，且不保留明文。变异后测试失败，定向 2 项通过。[验证](../design/verification.md#20261210-forward-session-credential-reuse)
+
 ## 2026-12-10 SSH：deferred 私钥口令关闭回执
 
 `SshKeyPassphraseTest` 新增关闭后拒绝安装口令的断言；移除 `closed = true` 时新测试与既有取消测试均失败，定向 13 项通过。[验证](../design/verification.md#20261210-transient-key-close-receipt)

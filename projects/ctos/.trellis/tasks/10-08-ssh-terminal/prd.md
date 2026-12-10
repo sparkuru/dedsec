@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 转发回执：`SshForwardSessionsTest` 2 项固定后台转发只复用已保存凭据：临时密码／私钥标记被转为仅标记，未保存的临时密码或 KBI 使整个计划不可用，且不保留明文。变异后测试失败，定向 2 项通过。[验证](../../../design/verification.md#20261210-forward-session-credential-reuse)。
+
 2026-12-10 私钥口令回执：`SshKeyPassphraseTest` 新增“deferred 口令关闭后不得再安装”：关闭使 `needsPhrase()` 为假，后续有效 host／KEX 的 `supplyPhrase` 返回 `SSH_CREDENTIAL_PROVIDER`，且无库写入。移除关闭标志时新测试与既有取消测试均失败；定向 13 项通过。[验证](../../../design/verification.md#20261210-transient-key-close-receipt)。
 
 2026-12-10 信任／Stop 回执：`SshJumpFailurePriorityTest` 新增 4 项固定 `jumpTrustDiagnostic` 优先级：精确拒绝两次读取后才请求审阅、CHANGED 非精确转信任失败、普通错误不触发 live／exact、生命周期取消优先。把两次读取改为一次时测试失败；定向 7 项通过。[验证](../../../design/verification.md#20261210-jump-trust-diagnostic-receipts)。

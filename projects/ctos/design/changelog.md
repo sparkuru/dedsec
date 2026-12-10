@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 SSH 转发：后台会话只复用已保存凭据
+
+- `SshForwardSessionsTest` 2 项：临时密码／私钥标记被转为仅标记；未保存的临时密码或 KBI 使计划不可用；不保留明文。
+- 变异核对：未保存临时密码被当作已保存时测试失败；定向 2 项通过。[验证](verification.md#20261210-forward-session-credential-reuse)。
+
 ## 2026-12-10 SSH：deferred 私钥口令关闭回执
 
 - `SshKeyPassphraseTest` 新增：关闭 deferred key 后 `needsPhrase()` 为假，后续 `supplyPhrase` 返回 `SSH_CREDENTIAL_PROVIDER`，无库写入。
