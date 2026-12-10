@@ -443,3 +443,40 @@
 ### Next Steps
 
 - 设备授权到位后补齐 APK 身份与一次性混合库并转 queued；公共库合同级剩余项仍按 app-authentication 任务推进。
+
+
+## Session 119: SSH profiles：固化超限整体拒绝
+<!-- trellis-session: v=2 fp=51183a704cb68ff0 -->
+
+**Date**: 2026-12-10
+**Task**: SSH profiles：固化超限整体拒绝
+**Branch**: `antitrust`
+
+### Summary
+
+把 9 跳声明的整表 SSH_CONFIG_LIMIT 行为固化为断言，并用 8 跳变异核对。
+
+### Main Changes
+
+- SshProductProfilesRouteTest 断言超限配置的每一行都为 SSH_CONFIG_LIMIT、保留 binding 且无 socket；输出行更新。
+- openssh-jump-fixture.sh 同步 PRODUCT_PROFILES 断言；verification、changelog、README、主线和 ProxyJump implement 更新。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `bfe2bc9` | test(ctos): pin the whole-file rejection of an over-limit jump |
+| `3ecafb8` | docs(ctos): record the pinned over-limit rejection |
+
+### Testing
+
+- [OK] OK 独立运行 SshProductProfilesRouteTest 退出 0，输出 PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected cycle=rejected over-limit=closed sockets=0。
+- [OK] OK 变异为 8 跳后断言失败（over-limit must fail closed for every row）；恢复源码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 是否改为逐 host 诊断待决定；设备矩阵仍是两张 blocked 测试单。

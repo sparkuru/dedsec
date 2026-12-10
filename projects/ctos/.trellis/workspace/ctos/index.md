@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 118
+- **Total Sessions**: 119
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~445 | Active |
+| `journal-3.md` | ~482 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 119 | 2026-12-10 | SSH profiles：固化超限整体拒绝 | `bfe2bc9`, `3ecafb8` | `antitrust` |
 | 118 | 2026-12-10 | 综合验收：混合库恢复测试单 | `868b62d` | `antitrust` |
 | 117 | 2026-12-10 | 综合验收：配置导入设备矩阵测试单 | `f14f2b1` | `antitrust` |
 | 116 | 2026-12-10 | SSH：连接器 close 回执保留重试 | `f38add9`, `3c6e164` | `antitrust` |
