@@ -164,6 +164,7 @@
   - 8 跳：作为有效路线接受（8 个有序 jump）。
   - 9 跳：整张 profiles 表全部 `SSH_CONFIG_LIMIT`（fail closed，不截断、无部分可用行），每行保留 binding，`sockets=0`；该行为现已被断言固定。
 - 区分力核对：临时把 9 跳改为 8 跳后重跑，断言 `an over-limit jump declaration must fail closed for every row` 失败；随后恢复源码。
+- 官方夹具集成：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-overlimit-20261210r --expect-jump-open` 退出 0，日志含上述 `PRODUCT_PROFILES … over-limit=closed sockets=0`，`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`；受测身份 `SshProductProfilesRouteTest.java` `c3b9d361…`、`openssh-jump-fixture.sh` `36038c7a…`（前后清单一致）。
 - 受测身份：`SshProductProfilesRouteTest.java` `a532aa81…`；native `libctos_ssh_files.so` `99c440e4…`、`libctos_host_compat.so` `8f6e51ef…`；release class `SshPasswordConnector.class` `cf229981…`。本轮只改测试源码。
 - 未覆盖：Android／设备、真实 SAF、10 跳以上嵌套声明、循环与超限同时出现。
 
