@@ -1267,3 +1267,37 @@
 ### Next Steps
 
 - 设备与真实账号、交互式口令提示、continue/discovered 路径、真实 UI 仍开放。
+
+
+## Session 142: SPA 触发：SPAv1 状态机与错误码
+<!-- trellis-session: v=2 fp=5ed16d9a46fbab6f -->
+
+**Date**: 2026-12-10
+**Task**: SPA 触发：SPAv1 状态机与错误码
+**Branch**: `antitrust`
+
+### Summary
+
+补充接收器状态机、转移表与错误码可见性，不改变待确认字段。
+
+### Main Changes
+
+- design.md 新增 SPAv1 接收器状态机与错误码节；prd.md 讨论记录登记。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `33391c6` | docs(ctos): add the SPAv1 receiver state machine |
+
+### Testing
+
+- [OK] N/A 设计文档；无代码或运行时变更。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 仍待用户确认 SPAv1 的字段级问题后才能进入实施规划。
