@@ -33,7 +33,11 @@
 
 先保持 A；只有出现真实服务器需求时再做 B，B 稳定后再评估 C。无论选哪个，都不应把 PARTIAL 当作成功，也不应让续接越过 hop 的 wire effect 或 STOP 准入。
 
-## 5. 参考
+## 5. 决定（2026-12-11）
+
+保持 **A：跳板 hop 不支持认证方法续接**。理由：每 hop 只携带一个凭据；现有 PARTIAL 失败关闭已有真实夹具；B／C 需要多凭据计划、UI、guarded continue 与逐 hop MFA 状态机。该决定由本次自主推进按“自行决策”作出，用户可随时改为 B 或 C；出现真实服务器 MFA 需求时再评估 B。
+
+## 6. 参考
 
 - [目标 hop KBI 验证](../../../../design/verification.md#20261210-ssh-target-hop-kbi)
 - [KBI 多轮／PARTIAL](../../../../design/verification.md#20261210-ssh-jump-kbi-multi-partial)

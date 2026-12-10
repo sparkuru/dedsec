@@ -21,7 +21,7 @@
 
 ## 2026-12-10 设计决定：child continue／discovered
 
-- [决定文档](research/child-continue-discovered-decision-20261210.md)：现状不可达、支持所需五层改动、A/B/C 三选项；建议保持 A，出现真实需求再做 B。待用户确认。
+- [决定文档](research/child-continue-discovered-decision-20261210.md)：现状不可达、支持所需五层改动、A/B/C 三选项。2026-12-11 决定保持 A（不支持续接）；用户可改为 B／C，出现真实 MFA 需求时再评估 B。
 
 ## 2026-12-10 进展：目标 hop 私钥
 
