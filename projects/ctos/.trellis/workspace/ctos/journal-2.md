@@ -1730,3 +1730,39 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 设备 SAF 导入、外部源变化与设备级执行边界负例需设备授权；Codex 发起的产品测试按交接协议独立执行。
+
+
+## Session 100: SSH ProxyJump：目标 hop KBI 组合失败与原生准入限制
+<!-- trellis-session: v=2 fp=164881026238ee4e -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：目标 hop KBI 组合失败与原生准入限制
+**Branch**: `antitrust`
+
+### Summary
+
+尝试目标 hop KBI 组合暴露 child hop 非密码凭据的原生效果准入限制；未改产品或 native 代码，失败如实记录。
+
+### Main Changes
+
+- 真实夹具新增目标 hop KBI 组合（合成账号 + Match 启用 KBI）；整轮在该用例失败，之前模式均通过。
+- 源码定位 enter_jump_effect 只接受 PASSWORD 选择且 stage 1；Java 映射为 SSH_SESSION_SERVICE。测试改动已还原，仓库保持可运行。
+- 同步 verification、changelog、README、父 PRD、主线与 ProxyJump 子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `580cf9d` | docs(ctos): record the child-hop non-password effect admission limit |
+
+### Testing
+
+- [OK] FAIL host-product-jump-test.sh --output /tmp/ctos-product-jump-targetkbi-20261210e --expect-jump-open 退出 1；SSH_SESSION_SERVICE at beginUserauthService；目标 sshd 完成 KEX 后被客户端关闭，无 userauth 请求。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需先设计并实现 child hop 非密码选择的 native 效果准入，再重测 KBI／私钥组合；设备与真实账号仍开放。
