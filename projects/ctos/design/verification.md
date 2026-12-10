@@ -40,7 +40,8 @@
   - `PRODUCT_DOCKER mode=jump-password-target-kbi-partial outcome=jump-password-target-kbi-partial-failed-closed`：目标 KBI 只获 partial，产品失败关闭，无目标会话、无提交、无 shell；
   - `PRODUCT_DOCKER mode=jump-password-target-kbi-cancel outcome=jump-password-target-kbi-cancelled`：目标提示处取消，`SSH_CANCELLED`，无目标 shell。
   - 受测身份：`openssh-jump-fixture.sh` `0a3fbb1c…`、`SshProductDockerTest.java` `1fab40f6…`（前后清单一致）；native 与 release class 同前（`228f7a34…`、`8f6e51ef…`、`22b97bb4…`）；fixture class `SshProductDockerTest.class` `b446d3ec…`。本轮只改测试夹具。
-- 未覆盖：设备与真实账号；child hop 的 `continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard`（当前跳板循环每 hop 只携带一个凭据且不允许续接，产品路径不可达）；child hop 的私钥凭据；真实 UI 呈现。
+- 未覆盖：设备与真实账号；child hop 的 `continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard`（当前跳板循环每 hop 只携带一个凭据且不允许续接，产品路径不可达）；真实 UI 呈现。
+- child hop 私钥探测：临时模式（跳板临时密码、目标已保存私钥）在精简真实夹具中仍于 `beginUserauthService` 失败为 `SSH_SESSION_SERVICE`。源码显示除 `enter_jump_effect` 外，私钥正文复制 frame 仍要求 PASSWORD 选择，且私钥发包路径没有 guarded 效果获取；扩展方案与所需测试见[研究](../.trellis/tasks/12-07-ssh-proxyjump-completion/research/child-nonpassword-effect-20261210.md#7-私钥-child-hop-探测2026-12-10)。探测改动已回退，未保留产品改动。
 
 <a id="20261210-flutter-baseline"></a>
 ## 2026-12-10 Flutter 与 Android lint 当前快照基线

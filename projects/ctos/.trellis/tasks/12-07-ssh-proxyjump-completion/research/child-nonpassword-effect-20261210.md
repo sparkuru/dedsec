@@ -62,7 +62,21 @@
 - 真实 sshd 目标 hop KBI、native 客户端 10,198,805 checks 与 JVM 74 套／1,232 项通过。证据见[验证](../../../../design/verification.md#20261210-ssh-target-hop-kbi)。
 - 仍开放：child hop 的多轮改密／PARTIAL／取消，以及 `continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard` 的 child 路径。
 
-## 7. 建议顺序
+## 7. 私钥 child hop 探测（2026-12-10）
+
+- 临时产品模式：跳板临时密码、目标 hop 使用已保存私钥，经精简真实夹具（同一产品类／native 库、三台真实 sshd）运行。
+- 结果：仍在 `beginUserauthService` 失败，Java 映射为 `SSH_SESSION_SERVICE`：
+  ```
+  im.majo.ctos.VaultException: The SSH session is no longer usable
+      at im.majo.ctos.SshNativeSession.beginUserauthService(SshNativeSession.java:1851)
+      at im.majo.ctos.SshPasswordConnector.createJumpConnection(SshPasswordConnector.java:1397)
+  ```
+- 源码上即使允许 `enter_jump_effect` 接受 PRIVATE_KEY，还有两处限制：
+  1. `effect_callback_frame()` 要求 `authentication_selection_kind == PASSWORD`，而私钥正文复制走该 frame；
+  2. `begin_private_key_auth()` 的发包路径只有 `stop_effect_admit()`，没有 guarded `effect_acquire_for_client()`。
+- 因此 child hop 私钥至少需要：放宽两处选择检查、guarded 私钥发包、guarded native begin／JNI／Java 分派，以及私钥材料交付的专项测试。探测改动已回退，未保留产品改动。
+
+## 8. 建议顺序
 
 1. 先做 B 的产品级精确诊断（若用户接受短期边界），避免把“未实现”暴露为通用会话错误。
 2. 为 A 补 native 测试与非密码 child hop 的正反例；通过后再改准入条件并跑完整夹具。
