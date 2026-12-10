@@ -40,3 +40,42 @@
 ### Next Steps
 
 - 设备、服务器与混合库场景等待用户当次授权；未授权部分保持未验。
+
+
+## Session 108: SSH ProxyJump：目标 hop KBI guarded 准入
+<!-- trellis-session: v=2 fp=a70931ca670c5c55 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：目标 hop KBI guarded 准入
+**Branch**: `antitrust`
+
+### Summary
+
+实现 child hop KBI 的 guarded wire-effect 准入，真实夹具与 native／JVM 回归通过。
+
+### Main Changes
+
+- native：enter_jump_effect 允许 KBI；KBI 请求／应答在效果持有期间发包；新增 guarded begin／respond。
+- JNI／Java：guarded binding 与分派；begin／respond 捕获跳板代次；键盘阶段存活检查改用 child 元数据 guard。
+- 夹具：目标 sshd 合成账号启用 KBI，新增 jump-password-target-kbi；同步 verification、spec、changelog、README、父 PRD、主线和子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a13884e` | feat(ctos): admit jump KBI under the child wire effect |
+| `51f3e86` | docs(ctos): record guarded child KBI evidence |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-targetkbi-official-20261210i --expect-jump-open 退出 0；jump-password-target-kbi cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+- [OK] OK native client：10,198,805 checks，admission／descriptor／view／close／open_failure_ownership=pass。
+- [OK] OK :app:testReleaseUnitTest 74 套／1232 项，0 失败／错误／跳过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- child hop 的多轮／PARTIAL／取消、私钥、真实 UI、设备与真实账号仍开放。
