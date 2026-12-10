@@ -336,3 +336,40 @@
 ### Next Steps
 
 - 真实 JNI／native close 故障注入、trust／role 与 mutation／operation 回执、设备生命周期仍开放。
+
+
+## Session 116: SSH：连接器 close 回执保留重试
+<!-- trellis-session: v=2 fp=4e4345d510cfdc8a -->
+
+**Date**: 2026-12-10
+**Task**: SSH：连接器 close 回执保留重试
+**Branch**: `antitrust`
+
+### Summary
+
+为 SshTcpConnector.close 的 pending／detached owner 保留语义补两项 JVM 测试并做变异核对。
+
+### Main Changes
+
+- SshTcpConnectorTest 新增 pending socket 与 adopted ownership 的未确认保留／重试／幂等关闭断言。
+- 同步 verification、changelog、README、父 PRD、主线和信任／Stop 子任务 implement。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f38add9` | test(ctos): retain unconfirmed tcp owners for retry |
+| `3c6e164` | docs(ctos): record the connector close receipt evidence |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshTcpConnectorTest --tests im.majo.ctos.SshSocketOwnershipTest --offline --console=plain' 退出 0；SshTcpConnectorTest 11 项、SshSocketOwnershipTest 4 项，0 失败。
+- [OK] OK 变异版本（连接器关闭前清空 owner）11 项中 2 项失败；恢复后工作区干净。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实 JNI／native close 故障注入、trust／role 与 mutation／operation 回执、设备生命周期仍开放。

@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 115
+- **Total Sessions**: 116
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~338 | Active |
+| `journal-3.md` | ~375 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 116 | 2026-12-10 | SSH：连接器 close 回执保留重试 | `f38add9`, `3c6e164` | `antitrust` |
 | 115 | 2026-12-10 | SSH：socket ownership 关闭回执 JVM 切面 | `b65522a`, `e8fcfcf` | `antitrust` |
 | 114 | 2026-12-10 | SSH 配置：OpenSSH 参考客户端对照 | `16f64f6`, `afe7e49` | `antitrust` |
 | 113 | 2026-12-10 | SSH ProxyJump：child hop 私钥口令提示 | `406c1dc`, `4b540e1` | `antitrust` |
