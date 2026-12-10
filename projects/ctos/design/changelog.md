@@ -3,7 +3,8 @@
 ## 2026-12-10 公共库：导出标签写入失败的不确定回执
 
 - `VaultExportWriterTest` 新增：标签中途写入失败报告 `VAULT_EXPORT_UNCERTAIN`，不降级为 `VAULT_IO`。
-- 变异核对：把 `tagStarted` 移到写入之后时测试失败；定向 4 项通过。[验证](verification.md#20261210-export-writer-tag-uncertain)。
+- 另断言 `finalizing` guard 在标签前拒绝：原错误直接返回、只写出 body、不存在认证备份；移动该检查时测试失败。
+- 变异核对：把 `tagStarted` 移到写入之后时测试失败；定向 5 项通过。[验证](verification.md#20261210-export-writer-tag-uncertain)。
 
 ## 2026-12-10 SSH ProxyJump：中间 hop KBI
 

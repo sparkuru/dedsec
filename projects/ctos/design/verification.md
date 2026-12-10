@@ -28,7 +28,9 @@
 - 测试：`VaultExportWriterTest.providerTagWriteFailureIsExplicitlyUncertain`：provider 在标签中途抛错，断言 `VAULT_EXPORT_UNCERTAIN` 且实际只写出 body＋半个标签。
 - 命令与结果：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.VaultExportWriterTest --offline --console=plain'` 退出 0；XML `tests=4 failures=0 errors=0 skipped=0`。
 - 区分力核对：临时把 `tagStarted = true` 移到标签写入之后，该测试失败（4 项中 1 项）；随后恢复源码。
-- 未覆盖：真实 SAF provider／设备，以及 `finalizing` guard 在标签前拒绝的独立断言。
+- `finalizing` guard 在标签前拒绝：`VaultExportWriterTest.finalizingRejectionBeforeTagLeavesNoAuthenticatedBackup` 断言原 `VAULT_CANCELLED` 直接返回、只写出 body、解析为 `VAULT_FORMAT`（不存在可用的认证备份）。同一命令退出 0；XML `tests=5 failures=0 errors=0 skipped=0`。
+- 区分力核对（finalizing）：临时把 `finalizing.check()` 移到标签写入之后，该测试失败（5 项中 1 项）；随后恢复源码。
+- 未覆盖：真实 SAF provider／设备。
 
 <a id="20261210-jvm-full-cumulative"></a>
 ## 2026-12-10 JVM 全量累计确认
