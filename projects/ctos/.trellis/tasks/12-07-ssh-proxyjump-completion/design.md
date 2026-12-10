@@ -16,7 +16,8 @@
 
 - child hop 私钥接通：`enter_jump_effect` 与私钥字节交付 frame 接受 PRIVATE_KEY；私钥最终发包在 guarded 时获取效果；新增 guarded native begin／JNI／Java 分派；adapter 对受保护 child 的选定私钥调用使用 `requireProtectedEffect()`。
 - 真实 sshd（跳板临时密码、目标已保存私钥）到达目标 PTY；native 10,192,698 checks、JVM 74 套／1,232 项通过。[验证](../../../design/verification.md#20261210-ssh-target-hop-key)
-- 仍开放：带口令／加密私钥、`continuePrivateKeyAuth` child 路径、设备与真实账号。
+- 已补：口令加密的目标密钥（计划中显式口令）通过真实夹具；跳板循环没有口令提示邮箱，交互式提示与 `continuePrivateKeyAuth` 在产品跳板路径不可达。
+- 仍开放：交互式口令提示（需功能设计）、设备与真实账号。
 
 ## 2026-12-10 进展：跳板 KBI 错误回答与期限
 

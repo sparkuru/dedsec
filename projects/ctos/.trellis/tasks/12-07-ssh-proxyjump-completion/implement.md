@@ -14,6 +14,7 @@
 - [x] 目标（child）hop 的 KBI 显式凭据：扩展效果准入并新增 guarded KBI begin／respond；真实 sshd 目标 KBI、native 10,198,805 checks 与 JVM 74 套／1,232 项通过。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)／[方案研究](research/child-nonpassword-effect-20261210.md)
   - 已补：目标 hop 多轮改密、PARTIAL、取消三个真实夹具，整轮通过。
   - 已补：child hop 私钥（guarded 发包、guarded begin、字节交付 frame 与 adapter 选定调用），真实夹具＋native 10,192,698 checks＋JVM 74 套／1,232 项通过。[验证](../../../design/verification.md#20261210-ssh-target-hop-key)
-  - 仍开放：带口令／加密私钥在 child hop、`continuePrivateKeyAuth` 的 child 路径；`continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard` 在当前跳板循环中不可达，未扩展。
+  - 已补：加密私钥（计划中显式口令）在 child hop 通过真实夹具。[验证](../../../design/verification.md#20261210-ssh-target-hop-key)
+  - 仍开放：交互式私钥口令提示（跳板循环无提示邮箱，`privateKeyPromptStage`／`continuePrivateKeyAuth` 不可达）、`continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard`（同样不可达）。
 - [ ] 多跳配置循环／超限：产品 profiles 已对精确元组循环逐 host 拒绝（`SSH_CONFIG_UNSUPPORTED`，`sockets=0`），8 跳接受，9 跳当前整表 `SSH_CONFIG_LIMIT`；超限的逐 host 诊断是否需改仍待决定。[验证](../../../design/verification.md#20261210-ssh-profile-route-cycle)
 - [ ] 将 Android 与获授权真实服务器场景交综合验收。

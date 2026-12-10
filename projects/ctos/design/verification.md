@@ -37,7 +37,12 @@
 - native 客户端回归：`android-password-client-build.sh --output /app/build/ssh-targetkey-client-final-20261210 --client` 构建 `gate=pass mode=client runtime=not-run`；宿主 `prlimit --core=0:0 -- qemu-aarch64` 运行 `checks=10192698 admission=pass descriptor=pass view=pass close=pass open_failure_ownership=pass runtime=synthetic`，退出 0；测试二进制 SHA-256 `44436a00…`。
 - JVM：`:app:testReleaseUnitTest` **74 套／1,232 项**，0 失败／错误／跳过。
 - 受测身份：`ssh_native_client.c` `de2a469e…`、`ssh_native_client.h` `47afd0af…`、`ssh_session_jni.c` `41893a41…`、`SshNativeCallbackAdapter.java` `f39a38ea…`、`SshNativeSession.java` `19be3b05…`、`openssh-jump-fixture.sh` `4eef0486…`、`SshProductDockerTest.java` `debbaade…`（前后清单一致）；native `libctos_ssh_files.so` `4c2d64d9…`（本轮变更）、`libctos_host_compat.so` `8f6e51ef…` 未改；release class `SshNativeSession.class` `740fff5e…`、`SshNativeCallbackAdapter.class` `e1ea387f…`；fixture class `SshProductDockerTest.class` `65a56c00…`。
-- 未覆盖：设备与真实账号；带口令／加密私钥在 child hop；`continuePrivateKeyAuth` 的 child 路径；真实 UI 呈现。
+- 后续扩展：加密私钥（计划中显式口令）。夹具新增口令加密的目标客户端密钥并授权其公钥；`jump-password-target-encrypted-key` 在计划中提供口令，产品用 guarded begin 解析并完成目标认证。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-targetenckey-official-20261210n --expect-jump-open` 退出 0：
+  - `PRODUCT_DOCKER mode=jump-password-target-encrypted-key outcome=jump-password-target-encrypted-key-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni`；
+  - `FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+  - 受测身份：`openssh-jump-fixture.sh` `244a0550…`、`SshProductDockerTest.java` `a0185f23…`（前后清单一致）；native `4c2d64d9…` 与 release class `SshNativeSession.class` `740fff5e…` 未变；fixture class `SshProductDockerTest.class` `7b212a1d…`。本轮只改测试夹具。
+- 边界（提示式口令）：跳板循环没有口令提示邮箱，`privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达；child hop 只支持计划中显式提供或已保存的私钥口令。若要支持交互式输入，需要把 `KEY_PASSPHRASE` 邮箱接入跳板循环，属功能变更，本轮未做。
+- 未覆盖：设备与真实账号；交互式私钥口令提示；`continuePrivateKeyAuth` 的 child 路径；真实 UI 呈现。
 
 <a id="20261210-ssh-target-hop-kbi"></a>
 ## 2026-12-10 SSH ProxyJump：目标 hop KBI（guarded 效果准入实现）

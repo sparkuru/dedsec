@@ -4,7 +4,7 @@
 
 ## 2026-12-10 目标 hop 私钥：guarded 效果准入
 
-目标（child）hop 的显式私钥原先也在受保护 service 请求处被拒。现在 `enter_jump_effect` 与私钥字节交付 frame 接受 `PRIVATE_KEY`，私钥最终发包在 guarded 时获取效果，新增 guarded native begin／JNI／Java 分派，adapter 对受保护 child 的原生选定私钥调用使用 `requireProtectedEffect()`。真实 sshd `jump-password-target-key`（跳板临时密码、目标已保存私钥）到达目标 PTY；native 客户端 10,192,698 checks、JVM 74 套／1,232 项通过。[验证](verification.md#20261210-ssh-target-hop-key)。
+目标（child）hop 的显式私钥原先也在受保护 service 请求处被拒。现在 `enter_jump_effect` 与私钥字节交付 frame 接受 `PRIVATE_KEY`，私钥最终发包在 guarded 时获取效果，新增 guarded native begin／JNI／Java 分派，adapter 对受保护 child 的原生选定私钥调用使用 `requireProtectedEffect()`。真实 sshd `jump-password-target-key`（跳板临时密码、目标已保存私钥）到达目标 PTY；native 客户端 10,192,698 checks、JVM 74 套／1,232 项通过。后续补了口令加密的目标密钥（计划中显式口令）用例；跳板循环没有口令提示邮箱，交互式 `privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达。[验证](verification.md#20261210-ssh-target-hop-key)。
 
 ## 2026-12-10 目标 hop KBI：guarded 效果准入
 
