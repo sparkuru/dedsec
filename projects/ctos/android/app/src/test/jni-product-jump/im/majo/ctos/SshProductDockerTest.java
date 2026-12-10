@@ -42,9 +42,21 @@ public final class SshProductDockerTest {
     private static final int CONFIG_FORWARD_UNREACHABLE_PORT = 15085;
     private static final int CONFIG_REMOTE_FORWARD_PORT = 15086;
     private static final String JUMP_USER = "ctosjump", OTHER_USER = "ctosother", TARGET_USER = "ctostarget";
+    private static final String MULTI_KBI_USER = "ctosmulti", PARTIAL_KBI_USER = "ctospartial";
+    private static final String MULTI_KBI_NEW_PASSWORD = "ctos-fixture-multi-new-secret";
     private static final long[] CONFIRM_DELAYS_MS = {3500, 1200};
     private static final String JUMP_KEY_PASSPHRASE = "fixture-jump-passphrase";
     private static final char[] VAULT_PASSWORD = "disposable local fixture vault".toCharArray();
+
+    private static boolean kbiMode(String mode) {
+        return "jump-kbi".equals(mode) || "jump-kbi-cancel".equals(mode)
+                || "jump-kbi-multi".equals(mode) || "jump-kbi-partial".equals(mode);
+    }
+
+    private static String jumpUser(String mode) {
+        return "jump-kbi-multi".equals(mode) ? MULTI_KBI_USER
+                : "jump-kbi-partial".equals(mode) ? PARTIAL_KBI_USER : JUMP_USER;
+    }
 
     private static final class Store implements AppSecrets.Store {
         byte[] encrypted, quick = new byte[0];
@@ -86,7 +98,7 @@ public final class SshProductDockerTest {
         volatile boolean targetCancelled;
         volatile byte[] keyboardSecret, targetKeyboardSecret;
         final boolean[] keyboardSeen = new boolean[2];
-        int passwordPrompts, keyboardPrompts, hostReviews;
+        int passwordPrompts, keyboardPrompts, keyboardRoundsWithPrompts, keyboardNewPasswordPrompts, hostReviews;
 
         Events(String mode) { this.mode = mode; }
 
@@ -212,15 +224,16 @@ public final class SshProductDockerTest {
         }
         @Override public void dismiss(SshHostKeyReviewMailbox.Ticket ticket) { }
         @Override public void present(SshKeyboardMailbox.Ticket ticket) {
-            if (!"jump-kbi".equals(mode) && !"jump-kbi-cancel".equals(mode))
-                throw new AssertionError("unexpected keyboard prompt");
+            if (!kbiMode(mode)) throw new AssertionError("unexpected keyboard prompt");
             int sequence = keyboardPrompts++;
             int hop = ticket.hop;
+            String expectedUser = jumpUser(mode);
             require(sequence < 8 && hop == 0 && ADDRESS.equals(ticket.host)
-                    && ticket.port == JUMP_PORT && JUMP_USER.equals(ticket.username),
+                    && ticket.port == JUMP_PORT && expectedUser.equals(ticket.username),
                     "wrong keyboard prompt: sequence=" + sequence + " hop=" + ticket.hop
                             + " host=" + ticket.host + " port=" + ticket.port + " user=" + ticket.username);
             keyboardSeen[hop] = true;
+            if (!ticket.challenge.prompts.isEmpty()) keyboardRoundsWithPrompts++;
             if ("jump-kbi-cancel".equals(mode)) {
                 Thread worker = new Thread(() -> {
                     try { connector.cancel(); }
@@ -231,13 +244,18 @@ public final class SshProductDockerTest {
                 worker.start();
                 return;
             }
-            final int promptHop = hop;
+            final boolean multiRound = "jump-kbi-multi".equals(mode);
             Thread worker = new Thread(() -> {
                 try {
-                    byte[] secret = promptHop == 0 ? keyboardSecret : targetKeyboardSecret;
+                    byte[] secret = hop == 0 ? keyboardSecret : targetKeyboardSecret;
                     java.util.List<String> answers = new java.util.ArrayList<>();
-                    for (int index = 0; index < ticket.challenge.prompts.size(); index++)
-                        answers.add(new String(secret, StandardCharsets.UTF_8));
+                    for (SshKeyboardChallenge.Prompt prompt : ticket.challenge.prompts) {
+                        String lower = prompt.text.toLowerCase(java.util.Locale.ROOT);
+                        if (multiRound && (lower.contains("new password") || lower.contains("retype"))) {
+                            answers.add(MULTI_KBI_NEW_PASSWORD);
+                            keyboardNewPasswordPrompts++;
+                        } else answers.add(new String(secret, StandardCharsets.UTF_8));
+                    }
                     require(connector.respondKeyboard(ticket.id, ticket.binding, answers),
                             "keyboard response was rejected");
                 } catch (Throwable failure) { workerFailure.compareAndSet(null, failure); }
@@ -383,9 +401,9 @@ public final class SshProductDockerTest {
 
     private static Store encryptedStore(String mode, byte[] jumpSecret, byte[] targetSecret,
             String jumpKey, String targetKey) throws Exception {
-        SshSavedPassword jumpPassword = new SshSavedPassword(new SshPasswordProfile(ADDRESS, JUMP_PORT, JUMP_USER));
+        SshSavedPassword jumpPassword = new SshSavedPassword(new SshPasswordProfile(ADDRESS, JUMP_PORT, jumpUser(mode)));
         SshSavedPassword targetPassword = new SshSavedPassword(new SshPasswordProfile(ADDRESS, TARGET_PORT, TARGET_USER));
-        String config = "Host jump\n HostName " + ADDRESS + "\n Port " + JUMP_PORT + "\n User " + JUMP_USER
+        String config = "Host jump\n HostName " + ADDRESS + "\n Port " + JUMP_PORT + "\n User " + jumpUser(mode)
                 + "\n PreferredAuthentications publickey,password,keyboard-interactive\n"
                 + "\n UserKnownHostsFile ~/.ssh/known_hosts\n"
                 + ("jump-unknown-root".equals(mode) || "jump-first-trust".equals(mode)
@@ -568,14 +586,15 @@ public final class SshProductDockerTest {
         } finally { vault.cancelBundleContext(context); }
     }
 
-    private static void verifyJumpTargetConfig(AppSecrets vault, long deadline) throws Exception {
+    private static void verifyJumpTargetConfig(AppSecrets vault, long deadline, String expectedJumpUser)
+            throws Exception {
         AppSecrets.BundleContext context = vault.newBundleContext(deadline, () -> { });
         try (SshConnectionMaterial.Snapshot snapshot = vault.sshLibrarySnapshot(context)) {
             SshConfigEvaluator.ProfileRoute route = SshConnectionMaterial.profileRoute(snapshot.manifest,
                     SshConnectionMaterial.ROOT, "target", "", deadline, () -> { });
             require(route.entries.size() == 2, "expected one jump and a target");
             SshConfigEvaluator.ProfilePlan jump = route.entries.get(0), target = route.entries.get(1);
-            require(ADDRESS.equals(jump.hostname) && jump.port == JUMP_PORT && JUMP_USER.equals(jump.user)
+            require(ADDRESS.equals(jump.hostname) && jump.port == JUMP_PORT && expectedJumpUser.equals(jump.user)
                     && ADDRESS.equals(target.hostname) && target.port == TARGET_PORT && TARGET_USER.equals(target.user)
                     && target.connectTimeoutMillis == 2000, "wrong per-hop endpoint or target ConnectTimeout");
         } finally { vault.cancelBundleContext(context); }
@@ -708,6 +727,8 @@ public final class SshProductDockerTest {
         boolean privateKey = "jump-private-key".equals(mode);
         boolean kbi = "jump-kbi".equals(mode);
         boolean kbiCancel = "jump-kbi-cancel".equals(mode);
+        boolean kbiMulti = "jump-kbi-multi".equals(mode);
+        boolean kbiPartial = "jump-kbi-partial".equals(mode);
         boolean firstTrust = "jump-first-trust".equals(mode);
         boolean saveJumpPassword = "jump-save-password".equals(mode);
         boolean saveJumpPassphrase = "jump-save-passphrase".equals(mode);
@@ -716,7 +737,7 @@ public final class SshProductDockerTest {
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
                         || cancel || multi || middleTrust || middleChanged || middleCancel || localForward || dynamicForward
                         || remoteForward
-                        || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || firstTrust
+                        || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || firstTrust
                         || saveJumpPassword
                         || saveJumpPassphrase || targetFirstTrust || directFirstTrustSave,
                 "unsupported fixture mode");
@@ -736,8 +757,9 @@ public final class SshProductDockerTest {
             String binding = selectionBinding(vault, deadline, directNone);
             if (multi || middleTrust || middleChanged || middleCancel) verifyMultiJumpConfig(vault, deadline);
             else if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
-                    || kbiCancel || firstTrust || saveJumpPassword || saveJumpPassphrase || targetFirstTrust)
-                verifyJumpTargetConfig(vault, deadline);
+                    || kbiCancel || kbiMulti || kbiPartial || firstTrust || saveJumpPassword || saveJumpPassphrase
+                    || targetFirstTrust)
+                verifyJumpTargetConfig(vault, deadline, jumpUser(mode));
             events = new Events(mode);
             events.keyboardSecret = jumpSecret;
             events.targetKeyboardSecret = targetSecret;
@@ -745,8 +767,8 @@ public final class SshProductDockerTest {
             nativeDescriptors();
             descriptors = nativeDescriptors();
             if (gate || multi || middleTrust || middleChanged || middleCancel || jump || changed || unknown || unknownRoot || cancel
-                    || transientPassword || privateKey || kbi || kbiCancel || firstTrust || saveJumpPassword
-                    || saveJumpPassphrase || targetFirstTrust) {
+                    || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || firstTrust
+                    || saveJumpPassword || saveJumpPassphrase || targetFirstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
                 events.connector = connector;
                 connector.useServerDrivenAuthentication();
@@ -756,7 +778,7 @@ public final class SshProductDockerTest {
                 if (privateKey) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.privateKey(privateKeyBinding, null),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
-                if (kbi || kbiCancel) connector.setJumpCredentials(Arrays.asList(
+                if (kbi || kbiCancel || kbiMulti || kbiPartial) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.keyboardInteractive(),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
                 if (saveJumpPassword) connector.setJumpCredentials(Arrays.asList(
@@ -992,15 +1014,28 @@ public final class SshProductDockerTest {
                     events.awaitWorkers();
                     require(events.keyboardPrompts >= 1 && events.passwordPrompts == 0,
                             "jump KBI cancellation did not reach a bounded keyboard round");
+                } else if (kbiPartial) {
+                    require(rejected != null && "SSH_JUMP_KEYBOARD_INTERACTIVE".equals(rejected.code),
+                            "jump KBI PARTIAL did not fail closed: "
+                                    + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
+                    events.awaitWorkers();
+                    require(events.keyboardPrompts >= 1 && events.keyboardRoundsWithPrompts >= 1
+                                    && events.passwordPrompts == 0,
+                            "jump KBI PARTIAL did not reach a bounded keyboard round");
+                    require(target == null && store.commits == 0,
+                            "jump KBI PARTIAL returned a session or wrote trust");
                 } else {
                     require(rejected == null && target != null, "single-jump connection was not established: "
                             + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
                     if (transientPassword || privateKey) require(events.passwordPrompts == 0,
                             "per-hop explicit credentials still requested a prompt");
-                    else if (kbi) {
+                    else if (kbi || kbiMulti) {
                         require(events.keyboardPrompts >= 1 && events.keyboardPrompts <= 8
                                         && events.passwordPrompts == 0,
                                 "per-hop KBI did not request a bounded keyboard round");
+                        if (kbiMulti) require(events.keyboardRoundsWithPrompts >= 2
+                                        && events.keyboardNewPasswordPrompts >= 1,
+                                "jump KBI did not complete a genuine multi-round password change");
                         events.awaitWorkers();
                     } else events.requirePrompts(2, false);
                     runCommand(target, chain, deadline, true);
@@ -1310,6 +1345,8 @@ public final class SshProductDockerTest {
                         : transientPassword ? "jump-transient-password-target-pty-command"
                         : privateKey ? "jump-private-key-target-pty-command"
                         : kbi ? "jump-kbi-target-pty-command"
+                        : kbiMulti ? "jump-kbi-multi-round-target-pty-command"
+                        : kbiPartial ? "jump-kbi-partial-failed-closed"
                         : kbiCancel ? "jump-kbi-cancelled"
                         : firstTrust ? "jump-first-trust-reconnect-target-pty"
                         : targetFirstTrust ? "jump-target-first-trust-saved-reconnect-target-pty"

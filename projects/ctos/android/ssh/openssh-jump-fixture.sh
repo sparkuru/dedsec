@@ -30,6 +30,8 @@ cleanup() {
 			"$FIXTURE_DIR/product-jump-transient-password.log" "$FIXTURE_DIR/product-jump-private-key.log" \
 			"$FIXTURE_DIR/product-jump-kbi.log" \
 			"$FIXTURE_DIR/product-jump-kbi-cancel.log" \
+			"$FIXTURE_DIR/product-jump-kbi-multi.log" \
+			"$FIXTURE_DIR/product-jump-kbi-partial.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
 			"$FIXTURE_DIR/product-jump-cancel.log"; do
 			if [ -f "$log" ]; then
@@ -170,7 +172,7 @@ main() {
 		command -v "$tool" >/dev/null 2>&1 || die "required command not found: $tool"
 	done
 	[ -x /usr/sbin/sshd ] || die 'missing sshd'
-	for fixture_account in ctosjump ctosother ctostarget; do
+	for fixture_account in ctosjump ctosother ctostarget ctosmulti ctospartial; do
 		if getent passwd "$fixture_account" >/dev/null; then die 'fixture account already exists'; fi
 	done
 	trap cleanup EXIT
@@ -189,6 +191,14 @@ main() {
 	fi
 	cp "$FIXTURE_DIR/ctosjump.password" "$FIXTURE_DIR/ctosother.password"
 	printf '%s:%s\n' ctosother "$(cat "$FIXTURE_DIR/ctosother.password")" | chpasswd
+	# Keyboard-interactive probes: ctosmulti starts with an expired password so
+	# pam_unix drives a real multi-round change conversation; ctospartial is
+	# restricted to KBI followed by publickey so KBI ends in an actual PARTIAL.
+	for fixture_account in ctosmulti ctospartial; do
+		useradd --create-home --shell /bin/sh "$fixture_account"
+		printf '%s:%s\n' "$fixture_account" "$(cat "$FIXTURE_DIR/ctosjump.password")" | chpasswd
+	done
+	chage -d 0 ctosmulti
 	cat "$FIXTURE_DIR/ctosjump.password" "$FIXTURE_DIR/ctostarget.password" >"$FIXTURE_DIR/passwords"
 	[ "$(wc -c <"$FIXTURE_DIR/passwords")" -eq 96 ] || die 'invalid combined password input'
 	for name in jump other target rogue; do
@@ -213,7 +223,12 @@ main() {
 	awk '{print "target.fixture", $1, $2}' "$FIXTURE_DIR/target_host.pub" >>"$FIXTURE_DIR/known_hosts"
 	awk '{print "jump.fixture", $1, $2}' "$FIXTURE_DIR/jump_host.pub" >"$FIXTURE_DIR/wrong_hosts"
 	awk '{print "target.fixture", $1, $2}' "$FIXTURE_DIR/rogue_host.pub" >>"$FIXTURE_DIR/wrong_hosts"
-	write_server_config jump 22221 all ctosjump yes
+	write_server_config jump 22221 all "ctosjump ctosmulti ctospartial" yes
+	cat >>"$FIXTURE_DIR/jump.config" <<'CONFIG'
+
+Match User ctospartial
+    AuthenticationMethods keyboard-interactive:pam,publickey
+CONFIG
 	write_server_config other 22223 all ctosother no
 	write_server_config target 22222 all ctostarget no
 	write_client_config "$FIXTURE_DIR/client.config" "$FIXTURE_DIR/known_hosts"
@@ -665,6 +680,39 @@ main() {
 			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
 				grep -Eq 'Connection from|userauth-request|Accepted '; then
 				die 'cancelled jump KBI reached the target server'
+			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-kbi-multi; then
+				cat "$FIXTURE_DIR/product-jump-kbi-multi.log" >&2 || true
+				die 'jump-kbi-multi Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-kbi-multi outcome=jump-kbi-multi-round-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-kbi-multi.log" || die 'multi-round KBI result missing'
+			cat "$FIXTURE_DIR/product-jump-kbi-multi.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted keyboard-interactive/pam for ctosmulti' ||
+				die 'multi-round KBI jump authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'multi-round KBI target password was not accepted'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-kbi-partial; then
+				cat "$FIXTURE_DIR/product-jump-kbi-partial.log" >&2 || true
+				die 'jump-kbi-partial Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-kbi-partial outcome=jump-kbi-partial-failed-closed cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-kbi-partial.log" || die 'KBI PARTIAL result missing'
+			cat "$FIXTURE_DIR/product-jump-kbi-partial.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" |
+				grep -q 'userauth-request for user ctospartial service ssh-connection method keyboard-interactive' ||
+				die 'KBI PARTIAL did not reach a keyboard request'
+			if tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" |
+				grep -q 'Accepted keyboard-interactive/pam for ctospartial'; then
+				die 'KBI PARTIAL was accepted as a full authentication'
+			fi
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -Eq 'Connection from|userauth-request|Accepted '; then
+				die 'KBI PARTIAL reached the target server'
 			fi
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
