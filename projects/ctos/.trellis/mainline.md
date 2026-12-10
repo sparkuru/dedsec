@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH 综合验收：AC1–AC10 映射初版
+
+综合验收子任务启动并建立 AC1–AC10 可追溯矩阵（H-JVM／H-JNI／DEV／SRV／HUM 分层）。当前无 AC 可标记父任务通过；主要阻塞为设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop 非密码效果模型。[矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)
+
 ## 2026-12-10 SSH ProxyJump：跳板 KBI 错误回答与期限
 
 真实 PAM 对错误回答继续发轮次，产品整轮错误后以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝；连接期限缩短为 20 秒且不回答键盘轮次时以 `SSH_ROLE_EXPIRED` 结束。两者目标服务器零连接、跳板日志无 `Accepted`，整轮真实 sshd 夹具通过。[验证](../design/verification.md#20261210-ssh-jump-kbi-errors)

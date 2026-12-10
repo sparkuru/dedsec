@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 综合验收子任务进度：建立父 AC1–AC10 的可追溯映射初版（场景 → 证据 → 结果／限制 → 下一步，按 H-JVM／H-JNI／DEV／SRV／HUM 分层）。当前没有 AC 可标记为父任务通过：多数为部分通过，主要阻塞为设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop 非密码效果模型。[矩阵](../../../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)；子任务保持 `in_progress`，不自动签收。
+
 2026-12-10 ProxyJump 子任务进度：跳板 KBI 补齐错误回答与期限。错误口令逐轮回答后产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝；20 秒期限且不回答时以 `SSH_ROLE_EXPIRED` 结束；两者目标服务器零连接，真实 sshd 整轮夹具通过。设备与真实账号仍开放。父任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-errors)。
 
 2026-12-10 ProxyJump 路由边界：产品 profiles 对精确元组循环逐 host 拒绝（`SSH_CONFIG_UNSUPPORTED`，binding 保留，`sockets=0`）；8 跳接受，9 跳当前整表 `SSH_CONFIG_LIMIT`（fail closed、不截断，未固化为断言）。只改测试源码；超限是否改为逐 host 诊断待决定。[验证](../../../design/verification.md#20261210-ssh-profile-route-cycle)。

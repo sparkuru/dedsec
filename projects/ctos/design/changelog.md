@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 SSH 综合验收：AC1–AC10 映射初版
+
+- 综合验收子任务启动；按 H-JVM／H-JNI／DEV／SRV／HUM 分层建立 AC1–AC10 的场景、证据、结果与缺口矩阵。
+- 当前无 AC 可标记父任务通过；主要阻塞为设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop 非密码效果模型。[矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)。
+
 ## 2026-12-10 SSH ProxyJump：跳板 KBI 错误回答与期限
 
 - `jump-kbi-wrong`：真实 PAM 逐轮重问，产品在错误回答后以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝。
