@@ -21,6 +21,13 @@
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
 
+<a id="20261210-flutter-baseline"></a>
+## 2026-12-10 Flutter 当前快照基线
+
+- 命令：`./hako bash -lc 'flutter analyze --no-pub && flutter test --no-pub --reporter expanded'`，退出 0。
+- 结果：`flutter analyze` 无问题；`flutter test` **517 项全部通过**（`00:52 +517: All tests passed!`）。
+- 边界：这是 Flutter widget／单元层结果，不是 Android 设备、真实 IME／SAF／锁屏或人工体验验收；终端按键、PTY 尺寸、搜索／复制等设备场景仍需综合验收。
+
 <a id="20261210-ssh-jump-kbi-errors"></a>
 ## 2026-12-10 SSH ProxyJump：跳板 KBI 错误回答与期限
 
