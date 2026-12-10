@@ -373,3 +373,38 @@
 ### Next Steps
 
 - 真实 JNI／native close 故障注入、trust／role 与 mutation／operation 回执、设备生命周期仍开放。
+
+
+## Session 117: 综合验收：配置导入设备矩阵测试单
+<!-- trellis-session: v=2 fp=eb1cd48a55ae90b1 -->
+
+**Date**: 2026-12-10
+**Task**: 综合验收：配置导入设备矩阵测试单
+**Branch**: `antitrust`
+
+### Summary
+
+把设备缺口转成符合测试管理格式的 blocked 测试单，接续旧配置导入安全单。
+
+### Main Changes
+
+- 新单 20261210T114339Z-opencode-ssh-config-device-drift-boundary：外部源变化、SAF 取消／冲突、执行边界、无标记／网络、受管密文回收。
+- 资源锁 ssh-dev-board-aio3568j；前置条件为当次设备授权与解锁方式；同步综合验收 implement、设备计划和 changelog。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f14f2b1` | docs(ctos): queue the config-import device drift matrix test |
+
+### Testing
+
+- [OK] N/A 文档／任务单变更；jq 校验 JSON 通过，队列视图显示 blocked。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备授权到位后补齐基线、APK 身份并转 queued；其他设备／服务器场景仍待授权。
