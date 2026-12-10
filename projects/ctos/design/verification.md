@@ -236,6 +236,7 @@
 - Flutter 结果：`flutter analyze` 无问题；`flutter test` **517 项全部通过**（`00:52 +517: All tests passed!`）。
 - Android lint：`./hako bash -lc 'cd android && ./gradlew :app:lintRelease --offline --console=plain'` 退出 0（`BUILD SUCCESSFUL`），报告 **0 errors、3 warnings**（既有项）。
 - 边界：这是 Flutter widget／单元层与静态检查结果，不是 Android 设备、真实 IME／SAF／锁屏或人工体验验收；终端按键、PTY 尺寸、搜索／复制等设备场景仍需综合验收。
+- 同日后续 Java 改动之后再次运行 `:app:lintRelease`：退出 0，报告仍为 **0 errors、3 warnings**（既有项）。
 
 <a id="20261210-ssh-jump-kbi-errors"></a>
 ## 2026-12-10 SSH ProxyJump：跳板 KBI 错误回答与期限
