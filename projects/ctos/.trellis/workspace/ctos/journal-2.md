@@ -1656,3 +1656,41 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 设备与真实账号、KBI 提示的真实 UI 呈现、KBI 超时与 16 轮上限仍开放；下一步可处理信任／Stop 的已建立两跳后逆序清理。
+
+
+## Session 98: SSH ProxyJump／Stop：两跳已建立后的目标取消与逆序清理
+<!-- trellis-session: v=2 fp=3f774a648acee465 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump／Stop：两跳已建立后的目标取消与逆序清理
+**Branch**: `antitrust`
+
+### Summary
+
+真实 sshd 三跳模式在两跳认证后、目标密码提示处取消，验证逆序清理与无目标会话；只改测试夹具。
+
+### Main Changes
+
+- SshProductDockerTest.java 新增 multi-jump-target-cancel：目标 hop 使用已保存密码并在提示处 delayed cancel，断言 SSH_CANCELLED、单次提示未确认、无会话、无提交、描述符释放。
+- openssh-jump-fixture.sh 加入该模式并断言三个 sshd 连接均关闭、目标未认证／未开 shell。
+- 同步 verification、changelog、README、ssh-proxyjump、父 PRD、主线和 12-07 信任／Stop 任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `89aa1f2` | test(ctos): cancel at the target prompt after two established hops |
+| `3df14d9` | docs(ctos): record two-hop target cancellation and reverse cleanup |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-targetcancel-20261210d --expect-jump-open 退出 0；31 条 PRODUCT_DOCKER 模式通过，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+- [OK] 首两轮失败均为夹具自身缺陷（模式名过滤、2/3 跳 endpoint 映射），修正后通过；产品与 native 未改。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- SshSessionOwner 服务停止／owner 释放、Android 生命周期、循环路由清理与 mutation 回执仍开放。
