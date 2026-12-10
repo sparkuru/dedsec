@@ -150,3 +150,42 @@
 ### Next Steps
 
 - 若继续：放宽两处选择检查、增加 guarded 私钥发包与 native／JNI／Java 分派，并补私钥材料交付测试。
+
+
+## Session 111: SSH ProxyJump：目标 hop 私钥 guarded 准入
+<!-- trellis-session: v=2 fp=dade1caebb015803 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：目标 hop 私钥 guarded 准入
+**Branch**: `antitrust`
+
+### Summary
+
+实现 child hop 私钥的 guarded wire-effect 准入并通过真实夹具、native 与 JVM 回归。
+
+### Main Changes
+
+- native：准入与私钥字节交付 frame 接受 PRIVATE_KEY；最终发包在效果持有期间完成；新增 guarded begin。
+- JNI／Java：guarded binding 与分派；adapter 对受保护 child 的选定私钥调用使用 requireProtectedEffect。
+- 夹具：目标 sshd 已保存私钥用例 jump-password-target-key；同步 verification、spec、changelog、README、父 PRD、主线与子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c959519` | feat(ctos): admit jump private keys under the child wire effect |
+| `fc67149` | docs(ctos): record guarded child private-key evidence |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-targetkey-official-20261210m --expect-jump-open 退出 0；cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+- [OK] OK native client：10,192,698 checks，admission／descriptor／view／close／open_failure_ownership=pass。
+- [OK] OK :app:testReleaseUnitTest 74 套／1232 项，0 失败／错误／跳过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 带口令／加密私钥在 child hop、continuePrivateKeyAuth child 路径、真实 UI、设备与真实账号仍开放。

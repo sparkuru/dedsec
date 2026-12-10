@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 110
+- **Total Sessions**: 111
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~152 | Active |
+| `journal-3.md` | ~191 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 111 | 2026-12-10 | SSH ProxyJump：目标 hop 私钥 guarded 准入 | `c959519`, `fc67149` | `antitrust` |
 | 110 | 2026-12-10 | SSH ProxyJump：child 私钥效果准入探测 | `367b7f7` | `antitrust` |
 | 109 | 2026-12-10 | SSH ProxyJump：目标 hop KBI 多轮／PARTIAL／取消 | `a06a2bc`, `150588f` | `antitrust` |
 | 108 | 2026-12-10 | SSH ProxyJump：目标 hop KBI guarded 准入 | `a13884e`, `51f3e86` | `antitrust` |
