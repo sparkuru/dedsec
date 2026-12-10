@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 公共库：未开始标记的精确 owner
+
+- `VaultSessionTest` 新增：`SshCleanupNotStartedRuntime` 只有 owner 等于当前撤销资源时才允许重试；外来 owner 标记拒绝新用并在下一次 lock 报未确认，不重复 revoke。
+- 变异核对：移除 owner 相等判断后新测试失败；恢复后 21 项通过。[验证](verification.md#20261210-vault-not-started-owner)。
+
 ## 2026-12-10 SSH 综合验收：设备矩阵测试单
 
 - 按测试管理格式创建 blocked 任务单 `20261210T114339Z-opencode-ssh-config-device-drift-boundary`，接续旧配置导入安全单记录的外部源漂移／设备矩阵缺口。

@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 公共库回执：`VaultSessionTest` 新增“未开始标记只在精确 owner 上可重试”：精确 owner 首次失败保留、第二次成功释放；外来 owner 标记会拒绝新用并在下一次 lock 直接报告未确认，不重复 revoke。移除 owner 判断时新测试失败，恢复后 `VaultSessionTest` 21 项通过。[验证](../../../design/verification.md#20261210-vault-not-started-owner)。
+
 2026-12-10 信任／Stop 子任务进度：新增 `SshSocketOwnershipTest` 4 项与 `SshTcpConnectorTest` 2 项，固定 adopted native owner 及连接器 pending／detached owner 在关闭未确认时保留重试、raw 描述符关闭失败消费不重试、描述符读取边界与 owner 线程；变异核对时对应测试均失败。JVM 切面通过，真实 JNI 故障注入与其他逐资源回执仍开放。[验证](../../../design/verification.md#20261210-ssh-socket-ownership-receipts)。
 
 2026-12-10 配置导入／安全子任务进度：新增与 OpenSSH 参考客户端的有效配置对照（同一容器内产品 profile route vs `ssh -G`），覆盖 user／hostname／port／ConnectTimeout／IdentityFile／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts，42 项比较 0 差异；参考为夹具镜像 9.2p1，产品解析器为固定 10.6p1。只改测试夹具；设备与 SAF 导入后配置仍待授权。[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)。

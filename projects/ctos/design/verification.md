@@ -16,10 +16,21 @@
 | AC7 配置导入 | [当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；编辑器追加成功；SAF 选择器自动化受阻 |
 | AC8 配置执行边界 | [当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；设备层未重复 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
-| AC10 公共库／认证 | [Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
+| AC10 公共库／认证 | [未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261210-vault-not-started-owner"></a>
+## 2026-12-10 公共库：未开始标记只在精确 owner 上可重试
+
+- 合同：`SshCleanupNotStartedRuntime` 表示该步明确未开始；只有标记的 owner 等于当前绑定的撤销资源时，`VaultSession` 才把关闭视为可重试。其他 owner 的标记仍按未知失败处理：拒绝新用、保留 owner、不重复 native 清理。
+- 测试：`VaultSessionTest.notStartedMarkerOnlyRetriesForItsExactOwner` 覆盖两个分支：
+  - 精确 owner：首次 lock 抛出标记且 owner 保留；第二次 lock 调用 revoke 成功并释放；
+  - 外来 owner：首次 lock 后调用 `denyNewUseAfterFailure`；第二次 lock 直接报告 `Vault revocation is unconfirmed`，不再调用 revoke。
+- 命令与结果：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.VaultSessionTest --offline --console=plain'` 退出 0；XML `tests=21 failures=0 errors=0 skipped=0`。
+- 区分力核对：临时移除 owner 相等判断后重跑，`notStartedMarkerOnlyRetriesForItsExactOwner` 失败（21 项中 1 项）；随后恢复源码。
+- 未覆盖：真实 native revocation 故障与设备生命周期。
 
 <a id="20261210-ssh-socket-ownership-receipts"></a>
 ## 2026-12-10 SSH：socket ownership 的关闭回执边界

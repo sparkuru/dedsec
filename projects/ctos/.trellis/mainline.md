@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 公共库：未开始标记的精确 owner
+
+`VaultSessionTest` 新增“未开始标记只在精确 owner 上可重试”：精确 owner 首次失败保留、第二次成功释放；外来 owner 标记拒绝新用，下一次 lock 直接报告未确认且不重复 revoke。移除 owner 判断时新测试失败；`VaultSessionTest` 21 项通过。[验证](../design/verification.md#20261210-vault-not-started-owner)
+
 ## 2026-12-10 SSH：socket ownership 关闭回执
 
 `SshSocketOwnershipTest` 4 项与 `SshTcpConnectorTest` 2 项固定逐资源回执边界：adopted native owner 及连接器 pending／detached owner 关闭未确认时保留重试；未 adopted 的原始描述符关闭失败已消费、不得重试；描述符在 adopted／closed 后不可读；owner 线程之外拒绝。变异核对时对应测试均失败，证明区分力。真实 JNI 故障注入与其余逐资源回执仍开放。[验证](../design/verification.md#20261210-ssh-socket-ownership-receipts)
