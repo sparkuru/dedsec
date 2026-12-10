@@ -172,6 +172,73 @@
 
 - 请求 ≤1,024 字节、回执 ≤512 字节；重放缓存与结果缓存有界；按源限速只用于抗滥用，不当作身份；功能执行有界超时。
 
+## SPAv1 接收器状态机与错误码（2026-12-10）
+
+状态：操作性模型，不改变上文待确认的报文、字段或授权行为。
+
+### 状态
+
+| 状态 | 含义 | 可见性 |
+| --- | --- | --- |
+| `STOPPED` | 无监听 socket；默认状态 | 通知显示“已停止” |
+| `LISTENING` | socket 已绑定，等待报文 | 通知显示“监听中” |
+| `EVALUATING` | 正在解析一个有界报文 | 不额外展示 |
+| `AUTHENTICATING` | 正在查找凭据并校验 HMAC | 不额外展示 |
+| `AWAITING_USER` | 无秘密请求等待现场授权（最多一个） | 通知／应用提示 |
+| `EXECUTING` | 受限功能运行中（有界超时） | 显示功能与请求标识 |
+| `REPLYING` | 尽力发送一个回执 | 不额外展示 |
+| `STOPPING` | 用户停止：关闭 socket、撤销待确认、取消执行 | 通知显示“正在停止” |
+| `FAULTED` | 监听器不可恢复错误 | 显示原因，等待用户重启 |
+
+### 转移
+
+| 当前 | 事件 | 下一 | 效果 |
+| --- | --- | --- | --- |
+| `LISTENING` | 报文到达 | `EVALUATING` | 记录长度上限；STOP 检查在解析前后 |
+| `EVALUATING` | 格式无效 | `LISTENING` | 静默丢弃 |
+| `EVALUATING` | 时间窗／重放拒绝 | `LISTENING` | 静默丢弃 |
+| `EVALUATING` | 有效请求 | `AUTHENTICATING` | 不执行任何功能 |
+| `AUTHENTICATING` | 凭据未知／HMAC 错误 | `LISTENING` | 静默丢弃 |
+| `AUTHENTICATING` | 有效凭据 | `EXECUTING` | 校验作用域／次数／有效期 |
+| `AUTHENTICATING` | 无秘密 | `AWAITING_USER` | 展示请求；不发送中间回执 |
+| `AWAITING_USER` | 用户允许 | `EXECUTING` | 绑定本次请求 |
+| `AWAITING_USER` | 用户拒绝 | `REPLYING` | 已认证时发送认证 `DENY` |
+| `AWAITING_USER` | 有界过期／锁屏／Stop | `LISTENING` | 静默；不伪造超时回执 |
+| `AWAITING_USER` | 新的无秘密请求 | `AWAITING_USER` | 不同 `request_id` 忽略；相同合并 |
+| `EXECUTING` | 功能成功 | `REPLYING` | 认证 `RESULT` 含功能数据 |
+| `EXECUTING` | 功能失败／超时 | `REPLYING` | 认证 `RESULT` 含类型化错误，不编造数据 |
+| `REPLYING` | 发送完成或失败 | `LISTENING` | UDP 无重传；发送失败只记录本地 |
+| 任意 | 用户 Stop | `STOPPING` → `STOPPED` | 关闭 socket、撤销 pending、取消执行；不等待网络 |
+| 任意 | socket 不可恢复错误 | `FAULTED` | 停止监听；用户重启才恢复 |
+
+- 每个 effect（限速、凭据校验、功能执行、发包）前都必须重新检查 STOP；单次检查不复用于下一步。
+- 同一 `request_id` 的结果缓存是有界的；重复请求只返回缓存，不重新执行。
+- `AWAITING_USER` 与 `EXECUTING` 合计最多一个活动请求；其余请求不排队。
+
+### 错误码
+
+内部错误码用于通知、日志和回执状态；不承诺全部对发送端可见。
+
+| 码 | 场景 | 发送端可见 |
+| --- | --- | --- |
+| `SPA_OK` | 功能成功 | 认证 `RESULT(status=ok)` |
+| `SPA_EXEC_FAILED` | 功能返回失败 | 认证 `RESULT(status=failed)` |
+| `SPA_EXEC_TIMEOUT` | 功能超时 | 认证 `RESULT(status=timeout)` |
+| `SPA_UNKNOWN_FUNCTION` | 功能码未注册 | 认证 `RESULT(status=unsupported)` |
+| `SPA_BAD_PARAMETERS` | 已认证但参数无效 | 认证 `RESULT(status=invalid)` |
+| `SPA_DENIED_USER` | 用户拒绝 | 已认证时认证 `DENY` |
+| `SPA_DENIED_SECRET` | 秘密错误 | 未认证 `DENY`（仅提示） |
+| `SPA_IGNORED_FORMAT` | 格式错误 | 不响应 |
+| `SPA_IGNORED_REPLAY` | 时间窗／重放 | 不响应 |
+| `SPA_IGNORED_CREDENTIAL` | 未知凭据／MAC 错误 | 不响应 |
+| `SPA_IGNORED_BUSY` | 已有活动请求 | 不响应 |
+| `SPA_IGNORED_EXPIRED` | 现场授权过期 | 不响应 |
+| `SPA_STOPPED` | 本地停止 | 不响应 |
+| `SPA_INTERNAL` | 监听器失败 | 不响应；本地显示 `FAULTED` |
+
+- 只有通过 HMAC 的请求能收到认证回执；`SPA_DENIED_SECRET` 是唯一有意发送的未认证回执，且不得携带设备状态。
+- 所有“不响应”路径都不发送 `PENDING`、错误提示或端口信息。
+
 ## 参考
 
 - [无线 ADB 程序化开启与端口获取：桌面调研](research/wireless-adb-20261207.md)：截至 2026-12-07 的资料调研，未在目标设备实测。
