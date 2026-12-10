@@ -627,7 +627,8 @@ static int effect_callback_frame(void *environment, const void *receiver,
     if (frame == NULL || frame->previous != NULL || frame->kind != NATIVE_CALLBACK_CREDENTIAL
         || (client = frame->client) == NULL || client->upstream_relay == NULL
         || client->callback_environment != environment || client->automatic_selection
-        || client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_PASSWORD
+        || (client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_PASSWORD
+            && client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_PRIVATE_KEY)
         || client->authentication_stage != 1U || !frame->effect_proved
         || ctos_ssh_callback_current_receiver(client->callback, environment, receiver, validator) != 0) {
         errno = EACCES;
@@ -1871,7 +1872,8 @@ static int enter_jump_effect(struct ctos_ssh_native_client *client, uint32_t gen
     if (client->closed || client->failed || client->upstream_relay == NULL
         || client->jump_effect_generation != 0 || client->automatic_selection
         || (client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_PASSWORD
-            && client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_KEYBOARD_INTERACTIVE)
+            && client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_KEYBOARD_INTERACTIVE
+            && client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_PRIVATE_KEY)
         || client->authentication_stage != 1U || !client->completed
         || client->wire_effect_phase != WIRE_EFFECT_AUTHENTICATING
         || client->wire_effect_generation != generation || wire_effect_pair(client, &parent) != 0
@@ -2791,8 +2793,10 @@ int ctos_ssh_native_client_begin_private_key_auth(struct ctos_ssh_native_client 
         goto out;
     }
     if (auth_is_live(client, 0) != 0 || auth_output_is_clear(client) != 0
-        || auth_effect_upstream_open(client) != 0 || stop_effect_admit(client) != 0) goto out;
-    if (sshpkt_start(client->ssh, SSH2_MSG_USERAUTH_REQUEST) != 0
+        || auth_effect_upstream_open(client) != 0) goto out;
+    int guarded = client->upstream_relay != NULL && client->jump_effect_generation != 0;
+    if ((guarded ? effect_acquire_for_client(client) : stop_effect_admit(client)) != 0) goto out;
+    int packet_error = sshpkt_start(client->ssh, SSH2_MSG_USERAUTH_REQUEST) != 0
         || sshpkt_put_string(client->ssh, client->authentication_selection_wire
             + client->authentication_username_offset, client->authentication_username_length) != 0
         || sshpkt_put_cstring(client->ssh, "ssh-connection") != 0
@@ -2801,7 +2805,9 @@ int ctos_ssh_native_client_begin_private_key_auth(struct ctos_ssh_native_client 
         || sshpkt_put_cstring(client->ssh, algorithm) != 0
         || sshpkt_put_string(client->ssh, public_blob, public_length) != 0
         || sshpkt_put_string(client->ssh, signature, signature_length) != 0
-        || sshpkt_send(client->ssh) != 0) {
+        || sshpkt_send(client->ssh) != 0;
+    if (guarded) ctos_ssh_effect_release();
+    if (packet_error) {
         (void)sshpkt_start(client->ssh, SSH2_MSG_IGNORE);
         terminal_error(client, EIO);
         goto out;
@@ -2825,6 +2831,14 @@ out:
     wipe_bytes(public_blob, public_length);
     free(public_blob);
     errno = error;
+    return result;
+}
+
+int ctos_ssh_native_client_begin_private_key_auth_guarded(struct ctos_ssh_native_client *client,
+    uint32_t generation) {
+    if (enter_jump_effect(client, generation) != 0) return -1;
+    int result = ctos_ssh_native_client_begin_private_key_auth(client);
+    client->jump_effect_generation = 0;
     return result;
 }
 

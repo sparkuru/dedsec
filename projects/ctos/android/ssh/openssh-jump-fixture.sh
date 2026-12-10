@@ -39,6 +39,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-jump-password-target-kbi-multi.log" \
 			"$FIXTURE_DIR/product-jump-password-target-kbi-partial.log" \
 			"$FIXTURE_DIR/product-jump-password-target-kbi-cancel.log" \
+			"$FIXTURE_DIR/product-jump-password-target-key.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
 			"$FIXTURE_DIR/product-jump-cancel.log"; do
 			if [ -f "$log" ]; then
@@ -862,6 +863,21 @@ CONFIG
 			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session'; then
 				die 'cancelled target-hop KBI started a session'
 			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-password-target-key; then
+				cat "$FIXTURE_DIR/product-jump-password-target-key.log" >&2 || true
+				die 'jump-password-target-key Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-password-target-key outcome=jump-password-target-key-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-password-target-key.log" || die 'target-hop private-key result missing'
+			cat "$FIXTURE_DIR/product-jump-password-target-key.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'target-hop private-key jump password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted publickey for ctostarget' ||
+				die 'target-hop private-key target authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'target-hop private-key target PTY shell was not observed'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			run_product_jump_case jump

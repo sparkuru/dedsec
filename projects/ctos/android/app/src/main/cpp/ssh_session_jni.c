@@ -1190,6 +1190,19 @@ JNIEXPORT void JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_beginPriva
     if (result != 0) fail(env);
 }
 
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_beginPrivateKeyAuthGuarded(
+    JNIEnv *env, jclass type, jlong handle, jlong generation) {
+    struct session_slot *slot;
+    int result;
+
+    (void)type;
+    slot = lock_session(env, handle);
+    if (slot == NULL) return;
+    result = ctos_ssh_native_client_begin_private_key_auth_guarded(slot->client, (uint32_t)generation);
+    pthread_mutex_unlock(&sessions_lock);
+    if (result != 0) fail(env);
+}
+
 JNIEXPORT jint JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_privateKeyAuthResult(
     JNIEnv *env, jclass type, jlong handle) {
     struct session_slot *slot;

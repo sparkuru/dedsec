@@ -1908,7 +1908,8 @@ final class SshNativeCallbackAdapter implements AutoCloseable {
                 if (childTrustSource != null) protectedOwner = childEffectOwner;
             }
             if (hasChildTrustSource()) {
-                if (protectedOwner == null || !nativeSelectedCall || kind != CREDENTIAL_PASSWORD)
+                if (protectedOwner == null || !nativeSelectedCall
+                        || (kind != CREDENTIAL_PASSWORD && kind != CREDENTIAL_PRIVATE_KEY))
                     requireChildEffectGuard();
                 protectedOwner.requireProtectedEffect();
                 if (!nativeCallbackAncestorProofsLive(nativeCallbackToken()))

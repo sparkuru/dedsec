@@ -252,6 +252,7 @@ int ctos_ssh_native_client_password_auth_result(
 /* One direct signed publickey request; expected identity comes only from owned
  * CSAS and private material only from the selected one-shot credential callback. */
 int ctos_ssh_native_client_begin_private_key_auth(struct ctos_ssh_native_client *);
+int ctos_ssh_native_client_begin_private_key_auth_guarded(struct ctos_ssh_native_client *, uint32_t);
 int ctos_ssh_native_client_continue_private_key_auth(struct ctos_ssh_native_client *,
     const unsigned char expected_plan_receipt[32], unsigned char stage_receipt[92]);
 int ctos_ssh_native_client_private_key_auth_result(

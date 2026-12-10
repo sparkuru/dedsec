@@ -293,6 +293,9 @@ final class SshNativeSession implements AutoCloseable {
         default void beginPrivateKeyAuth(long handle) throws IOException {
             throw new IOException("SSH private-key authentication is unavailable");
         }
+        default void beginPrivateKeyAuthGuarded(long handle, long generation) throws IOException {
+            throw new IOException("SSH private-key authentication is unavailable");
+        }
         default byte[] continuePrivateKeyAuth(long handle, byte[] planReceipt) throws IOException {
             throw new IOException("SSH private-key continuation is unavailable");
         }
@@ -525,6 +528,9 @@ final class SshNativeSession implements AutoCloseable {
         @Override public void beginPrivateKeyAuth(long handle) throws IOException {
             Native.beginPrivateKeyAuth(handle);
         }
+        @Override public void beginPrivateKeyAuthGuarded(long handle, long generation) throws IOException {
+            Native.beginPrivateKeyAuthGuarded(handle, generation);
+        }
         @Override public byte[] continuePrivateKeyAuth(long handle, byte[] planReceipt) throws IOException {
             return Native.continuePrivateKeyAuth(handle, planReceipt);
         }
@@ -656,6 +662,7 @@ final class SshNativeSession implements AutoCloseable {
         static native void pollSelectedPasswordPrompt(long handle, byte[] planReceipt) throws IOException;
         static native int passwordAuthResult(long handle) throws IOException;
         static native void beginPrivateKeyAuth(long handle) throws IOException;
+        static native void beginPrivateKeyAuthGuarded(long handle, long generation) throws IOException;
         static native byte[] continuePrivateKeyAuth(long handle, byte[] planReceipt) throws IOException;
         static native int privateKeyAuthResult(long handle) throws IOException;
         static native void beginKeyboardInteractiveAuth(long handle) throws IOException;
@@ -2239,7 +2246,7 @@ final class SshNativeSession implements AutoCloseable {
         requireOwnerThread();
         enterNative();
         try {
-            requireFreshEffectGuard();
+            long generation = captureFreshSelectedEffect();
             requireProtocolState();
             if (phase != Phase.SERVICE_READY || privateKeyPromptStage != null
                     || !discoveryAllows(AuthDiscoveryStatus.PUBLIC_KEY)) throw phaseFailure();
@@ -2248,7 +2255,8 @@ final class SshNativeSession implements AutoCloseable {
             if (!callback.authenticationSelectionAllows(AuthDiscoveryStatus.PUBLIC_KEY,
                     discoveryResult == AuthDiscoveryResult.METHODS || discoveryResult == AuthDiscoveryResult.PARTIAL)) throw phaseFailure();
             try {
-                nativeBinding.beginPrivateKeyAuth(nativeHandle);
+                if (generation == 0) nativeBinding.beginPrivateKeyAuth(nativeHandle);
+                else nativeBinding.beginPrivateKeyAuthGuarded(nativeHandle, generation);
                 requireProtocolLive();
                 phase = Phase.PRIVATE_KEY_PENDING;
                 privateKeyAuthentication = true;
