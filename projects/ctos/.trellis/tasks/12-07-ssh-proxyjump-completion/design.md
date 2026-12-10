@@ -19,6 +19,10 @@
 - 真实夹具（目标加密私钥由提示回答）通过；JVM 74 套／1,232 项；native 未改。[验证](../../../design/verification.md#20261210-ssh-jump-key-prompt)
 - 边界：提示中的保存被拒绝；`continuePrivateKeyAuth`（方法续接）不在单凭据跳板路径。
 
+## 2026-12-10 设计决定：child continue／discovered
+
+- [决定文档](research/child-continue-discovered-decision-20261210.md)：现状不可达、支持所需五层改动、A/B/C 三选项；建议保持 A，出现真实需求再做 B。待用户确认。
+
 ## 2026-12-10 进展：目标 hop 私钥
 
 - child hop 私钥接通：`enter_jump_effect` 与私钥字节交付 frame 接受 PRIVATE_KEY；私钥最终发包在 guarded 时获取效果；新增 guarded native begin／JNI／Java 分派；adapter 对受保护 child 的选定私钥调用使用 `requireProtectedEffect()`。
