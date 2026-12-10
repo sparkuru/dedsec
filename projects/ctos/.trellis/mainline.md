@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH 配置导入／安全：当前快照基线
+
+12-07 配置导入安全子任务经用户授权启动；写成 AC3／AC7／AC8 证据映射并重跑当前快照。七套 native 配置矩阵（evaluator 4,506、handle 5,299、catalog 71,923、detached 1,261、managed-detached 16,027、audit 13,290、resource 4,872；均 effects=0）与完整 JVM（74 套／1,232 项）通过，未发现需新实现的行为缺口。设备 SAF 导入、外部源变化和设备级执行边界负例仍待设备授权。[验证](../design/verification.md#20261210-ssh-config-import-baseline)
+
 ## 2026-12-10 SSH ProxyJump／Stop：两跳已建立后的逆序清理
 
 真实 sshd `multi-jump-target-cancel`：jump、other 两跳真实认证后，在目标已保存密码提示处取消；Java 断言 `SSH_CANCELLED`、无目标会话、无提交、描述符释放，服务端断言三个 sshd 均关闭连接且目标未认证／未开会话。前两轮失败均定位为夹具自身缺陷（模式名过滤、2/3 跳 endpoint 映射），修正后整轮 31 条产品模式通过。仍经连接器取消与关闭，`SshSessionOwner` 服务停止／owner 释放与 Android 生命周期未覆盖。[验证](../design/verification.md#20261210-ssh-multi-jump-target-cancel)

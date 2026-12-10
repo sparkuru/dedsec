@@ -2,6 +2,8 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-10：SSH 配置导入／安全子任务启动：完成 AC3／AC7／AC8 证据映射，当前快照七套 native 配置矩阵与完整 JVM（74 套／1,232 项）重跑通过，无新实现缺口。设备 SAF、外部源变化与设备级执行边界负例仍待设备授权。[验证](verification.md#20261210-ssh-config-import-baseline)
+
 2026-12-10：SSH ProxyJump／Stop 补“两跳已建立后取消”的真实 sshd 夹具：目标提示处取消后三个 sshd 连接全部关闭、目标未认证，Java 侧无会话／无提交且描述符释放。仍经连接器取消与关闭，未覆盖服务 owner 释放。[验证](verification.md#20261210-ssh-multi-jump-target-cancel)
 
 2026-12-10：SSH ProxyJump 补齐跳板 KBI 多轮与 PARTIAL 的真实 sshd 夹具：过期密码触发 pam_unix 真实多轮改密并到达目标 PTY；受限 `AuthenticationMethods` 产生真实 partial 后产品失败关闭，目标零连接、无库提交。只改测试夹具，产品与 native 未改；设备与真实账号仍开放。[验证](verification.md#20261210-ssh-jump-kbi-multi-partial)

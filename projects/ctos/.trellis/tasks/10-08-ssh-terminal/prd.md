@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 配置导入／安全子任务进度：用户授权规划与启动后，完成 AC3／AC7／AC8 [证据映射](../../../.trellis/tasks/12-07-ssh-config-import-security/research/ac-mapping-20261210.md)并重跑当前快照基线：七套 native 配置矩阵（evaluator 4,506、handle 5,299、catalog 71,923、detached 1,261、managed-detached 16,027、audit 13,290、resource 4,872，均 effects=0）与完整 JVM（74 套／1,232 项）通过，未发现需新实现的行为缺口。设备 SAF 导入、外部源变化与设备级执行边界负例仍待设备授权；子任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-config-import-baseline)。
+
 2026-12-10 信任／Stop 子任务进度：真实 sshd 新增 `multi-jump-target-cancel` 三跳模式，jump／other 两跳真实认证后在目标密码提示处取消；Java 断言 `SSH_CANCELLED`、无目标会话、无提交、描述符释放，服务端断言三个连接全部关闭且目标未认证／未开会话。仍开放 `SshSessionOwner` 服务停止与 owner 释放、Android 生命周期、循环路由清理与其他逐资源回执。父任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-multi-jump-target-cancel)。
 
 2026-12-10 ProxyJump 子任务进度：真实 sshd 夹具补齐跳板 KBI 多轮与 PARTIAL。过期密码合成账号驱动 pam_unix 真实改密对话，产品逐轮回答后到达目标 PTY；受限 `AuthenticationMethods` 产生真实 partial 后产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭，目标零连接、无库提交。只改测试夹具，产品与 native 未改；设备与真实账号仍开放。父任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-multi-partial)。

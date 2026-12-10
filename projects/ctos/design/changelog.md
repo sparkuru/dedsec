@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 SSH 配置导入／安全：当前快照基线
+
+- 配置导入安全子任务启动；AC3／AC7／AC8 证据映射完成，区分可复用夹具、历史实测与设备缺口。
+- 七套 native 配置矩阵（evaluator 4,506、handle 5,299、catalog 71,923、detached 1,261、managed-detached 16,027、audit 13,290、resource 4,872；均 `effects=0`）与完整 JVM（74 套／1,232 项）重跑通过，未发现需要新实现的行为缺口。
+- 设备 SAF 导入、外部源变化与设备级执行边界负例仍待设备授权。[验证](verification.md#20261210-ssh-config-import-baseline)。
+
 ## 2026-12-10 SSH ProxyJump／Stop：两跳已建立后的逆序清理
 
 - 真实 sshd `multi-jump-target-cancel`：jump、other 两跳真实认证后，在目标已保存密码提示处取消；Java 断言 `SSH_CANCELLED`、无目标会话、无提交、描述符释放，服务端断言三个 sshd 均关闭连接且目标未认证／未开会话。

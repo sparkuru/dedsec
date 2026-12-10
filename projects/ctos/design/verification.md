@@ -13,13 +13,26 @@
 | AC4 状态、取消、重试 | [两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
 | AC5 主机信任 | [信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备 CHANGED |
 | AC6 生命周期 | [设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；Doze 未验 |
-| AC7 配置导入 | [设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 编辑器追加成功；SAF 选择器自动化受阻 |
-| AC8 配置执行边界 | [配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 原生正反例；设备层未重复 |
+| AC7 配置导入 | [当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；编辑器追加成功；SAF 选择器自动化受阻 |
+| AC8 配置执行边界 | [当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；设备层未重复 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
 | AC10 公共库／认证 | [Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
 | KBI／MFA | [跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板多轮改密、PARTIAL 失败关闭与取消已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261210-ssh-config-import-baseline"></a>
+## 2026-12-10 SSH 配置导入／安全：当前快照基线重跑
+
+- 范围：12-07 配置导入安全子任务启动后的第一步（[证据映射](../.trellis/tasks/12-07-ssh-config-import-security/research/ac-mapping-20261210.md)）。重跑现有 native 配置矩阵与完整 JVM，核对当前源码快照；不新增实现，也不代表设备／SAF 验收。
+- 命令与结果：`./hako bash -lc 'cd android && ./gradlew :app:testSshConfigEvaluatorStaticHost :app:testSshConfigHandleStaticHost :app:testSshConfigCatalogStaticHost :app:testSshConfigDetachedStaticHost :app:testSshConfigManagedDetachedStaticHost :app:testSshConfigAuditStaticHost :app:testSshConfigResourceStaticHost :app:testReleaseUnitTest --offline --console=plain'` 退出 0（`BUILD SUCCESSFUL`）。
+- 宿主以 `prlimit --core=0:0 -- qemu-aarch64 build/app/verification/<suite>/<binary>` 运行七套静态二进制，全部 `EXIT=0`：
+  - evaluator **4,506** checks，`effects=0`，含 64 KiB detached 多跳子进程；
+  - handle **5,299**、catalog **71,923**、detached **1,261**，均 `effects=0`；
+  - managed-detached **16,027**、audit **13,290**、resource **4,872**，均 `effects=0 capabilities=0`（三者含 detached 基线）。
+- JVM：`:app:testReleaseUnitTest` **74 套／1,232 项**，0 失败／错误／跳过。
+- 静态二进制 SHA-256：evaluator `b89fce78…`、handle `d024f1b9…`、catalog `bf541254…`、detached `c6fa61c0…`、managed-detached `690b6cf9…`、audit `71c355ad…`、resource `d453ac8f…`。
+- 未覆盖：Android／JNI 运行、真实 SAF 导入与外部源变化、执行边界的设备负例、无夹具标记／无额外网络请求的设备侧证明；各项计数含测试循环，不相加冒充独立用例数。
 
 <a id="20261210-ssh-multi-jump-target-cancel"></a>
 ## 2026-12-10 SSH ProxyJump／Stop：两跳已建立后的目标提示取消与逆序清理
