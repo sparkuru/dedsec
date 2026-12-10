@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 98
+- **Total Sessions**: 99
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1696 | Active |
+| `journal-2.md` | ~1732 | Active |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 99 | 2026-12-10 | SSH 配置导入／安全：证据映射与当前快照基线 | `057a6c5` | `antitrust` |
 | 98 | 2026-12-10 | SSH ProxyJump／Stop：两跳已建立后的目标取消与逆序清理 | `89aa1f2`, `3df14d9` | `antitrust` |
 | 97 | 2026-12-10 | SSH ProxyJump：KBI 多轮与 PARTIAL 真实夹具 | `e3ee311`, `d259385` | `antitrust` |
 | 96 | 2026-12-09 | SSH 信任写入 CHANGED 路径提交入口 Stop 覆盖 | `cbb0db8` | `antitrust` |

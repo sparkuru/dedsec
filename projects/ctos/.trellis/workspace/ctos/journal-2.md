@@ -1694,3 +1694,39 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - SshSessionOwner 服务停止／owner 释放、Android 生命周期、循环路由清理与 mutation 回执仍开放。
+
+
+## Session 99: SSH 配置导入／安全：证据映射与当前快照基线
+<!-- trellis-session: v=2 fp=bd4d7d8f0b9d29d4 -->
+
+**Date**: 2026-12-10
+**Task**: SSH 配置导入／安全：证据映射与当前快照基线
+**Branch**: `antitrust`
+
+### Summary
+
+启动 12-07 配置导入安全子任务，完成 AC3／AC7／AC8 映射并重跑 native＋JVM 基线。
+
+### Main Changes
+
+- 新增 research/ac-mapping-20261210.md：按可复用夹具、历史实测与缺口分类，列出设备 SAF／外部源变化等主要缺口。
+- 七套 native 配置矩阵与完整 JVM 在当前快照重跑通过，未发现需要新实现的行为缺口；同步 verification、changelog、README、父 PRD、主线与子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `057a6c5` | docs(ctos): map config-import acceptance and rerun the current baseline |
+
+### Testing
+
+- [OK] OK hako Gradle 构建退出 0；qemu-aarch64 七套静态矩阵全部 EXIT=0（evaluator 4506／handle 5299／catalog 71923／detached 1261／managed-detached 16027／audit 13290／resource 4872，均 effects=0）。
+- [OK] OK :app:testReleaseUnitTest 74 套／1232 项，0 失败／错误／跳过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备 SAF 导入、外部源变化与设备级执行边界负例需设备授权；Codex 发起的产品测试按交接协议独立执行。
