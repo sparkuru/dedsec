@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 信任／Stop 回执：`SshJumpFailurePriorityTest` 新增 4 项固定 `jumpTrustDiagnostic` 优先级：精确拒绝两次读取后才请求审阅、CHANGED 非精确转信任失败、普通错误不触发 live／exact、生命周期取消优先。把两次读取改为一次时测试失败；定向 7 项通过。[验证](../../../design/verification.md#20261210-jump-trust-diagnostic-receipts)。
+
 2026-12-10 公共库回执：`VaultExportWriterTest` 新增“标签写入本身失败 → `VAULT_EXPORT_UNCERTAIN`”：标签开始写出后 provider 失败可能留下仍可认证的前缀；把 `tagStarted` 移到写入之后时测试失败；另断言 `finalizing` guard 在标签前拒绝时不产生认证备份（移动该检查后测试失败）。定向 5 项通过。[验证](../../../design/verification.md#20261210-export-writer-tag-uncertain)。
 
 2026-12-10 ProxyJump 子任务进度：中间 hop KBI 通过。三跳中 `other` 用 KBI（专用合成账号）成功后继续建立目标连接并执行目标 PTY；真实夹具断言 jump 密码、other KBI 与 `direct-tcpip`、target 密码与 shell，整轮退出 0。后续又补了中间 hop 的多轮改密成功路径、PARTIAL 失败关闭（partial 时 target 零连接）、提示处取消、错误回答与 20 秒期限。只改测试夹具；设备与真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)。

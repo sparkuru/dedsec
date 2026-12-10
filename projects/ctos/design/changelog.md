@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 SSH：跳板信任诊断优先级回执
+
+- `SshJumpFailurePriorityTest` 新增 4 项固定 `jumpTrustDiagnostic` 的优先级与两次精确读取语义。
+- 变异核对：两次读取改为一次时测试失败；定向 7 项通过。[验证](verification.md#20261210-jump-trust-diagnostic-receipts)。
+
 ## 2026-12-10 公共库：导出标签写入失败的不确定回执
 
 - `VaultExportWriterTest` 新增：标签中途写入失败报告 `VAULT_EXPORT_UNCERTAIN`，不降级为 `VAULT_IO`。

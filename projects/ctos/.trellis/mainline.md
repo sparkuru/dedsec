@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH：跳板信任诊断优先级回执
+
+`SshJumpFailurePriorityTest` 新增 4 项：精确拒绝需两次读取才请求审阅；CHANGED 非精确转 `SSH_JUMP_HOST_TRUST_FAILED`；普通错误不触发 live／exact；生命周期取消优先。把两次读取改为一次时测试失败；定向 7 项通过。[验证](../design/verification.md#20261210-jump-trust-diagnostic-receipts)
+
 ## 2026-12-10 公共库：导出标签写入失败的不确定回执
 
 `VaultExportWriterTest` 新增标签中途写入失败用例：断言 `VAULT_EXPORT_UNCERTAIN` 且只写出 body＋半个标签；把 `tagStarted` 移到写入之后时测试失败；`finalizing` guard 在标签前拒绝时无认证备份，移动该检查亦使测试失败。定向 5 项通过。[验证](../design/verification.md#20261210-export-writer-tag-uncertain)
