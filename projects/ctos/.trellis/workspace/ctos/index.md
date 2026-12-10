@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 138
+- **Total Sessions**: 139
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~1162 | Active |
+| `journal-3.md` | ~1199 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 139 | 2026-12-10 | SSH：deferred 私钥口令关闭回执 | `af7c0dc`, `4901492` | `antitrust` |
 | 138 | 2026-12-10 | 综合验收：AC 矩阵刷新 | `8286d83` | `antitrust` |
 | 137 | 2026-12-10 | SSH：跳板信任诊断优先级回执 | `aeb3396`, `bac5370` | `antitrust` |
 | 136 | 2026-12-10 | SSH ProxyJump：child continue/discovered 设计决定 | `1a78078` | `antitrust` |

@@ -1160,3 +1160,40 @@
 ### Next Steps
 
 - 设备矩阵仍为两张 blocked 测试单；SPAv1 与 child continue/discovered 待决定。
+
+
+## Session 139: SSH：deferred 私钥口令关闭回执
+<!-- trellis-session: v=2 fp=414432971181d732 -->
+
+**Date**: 2026-12-10
+**Task**: SSH：deferred 私钥口令关闭回执
+**Branch**: `antitrust`
+
+### Summary
+
+为 deferred SshTransientKey 关闭后拒绝安装口令补 JVM 测试并做变异核对。
+
+### Main Changes
+
+- SshKeyPassphraseTest 新增 closingADeferredKeyRetiresItsPhraseAndRejectsLaterSupply。
+- 同步 verification、changelog、README、父 PRD 与主线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `af7c0dc` | test(ctos): retire a deferred key phrase on close |
+| `4901492` | docs(ctos): record the deferred key close receipt |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshKeyPassphraseTest --offline --console=plain' 退出 0；XML tests=13 failures=0 errors=0 skipped=0。
+- [OK] OK 变异（移除 closed = true）后 13 项中 2 项失败；恢复源码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实 native 库与设备仍开放；设备矩阵仍为两张 blocked 测试单。
