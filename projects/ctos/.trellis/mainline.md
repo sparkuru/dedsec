@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH ProxyJump：跳板 KBI 错误回答与期限
+
+真实 PAM 对错误回答继续发轮次，产品整轮错误后以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝；连接期限缩短为 20 秒且不回答键盘轮次时以 `SSH_ROLE_EXPIRED` 结束。两者目标服务器零连接、跳板日志无 `Accepted`，整轮真实 sshd 夹具通过。[验证](../design/verification.md#20261210-ssh-jump-kbi-errors)
+
 ## 2026-12-10 SSH profiles：循环路由与跳数边界
 
 `SshProductProfilesRouteTest` 增加精确元组互指循环：产品 profiles 逐 host 报 `SSH_CONFIG_UNSUPPORTED`，binding 保留且 `sockets=0`。8 跳接受；9 跳观察为整表 `SSH_CONFIG_LIMIT`（fail closed、不截断），未固化为断言，超限诊断粒度待决定。只改测试源码，独立运行通过。[验证](../design/verification.md#20261210-ssh-profile-route-cycle)

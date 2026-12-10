@@ -17,9 +17,22 @@
 | AC8 配置执行边界 | [当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；设备层未重复 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
 | AC10 公共库／认证 | [Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
-| KBI／MFA | [跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板多轮改密、PARTIAL 失败关闭与取消已验；设备未验 |
+| KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261210-ssh-jump-kbi-errors"></a>
+## 2026-12-10 SSH ProxyJump：跳板 KBI 错误回答与期限
+
+- 目的：补齐逐跳 KBI 矩阵中的“错误”和“超时”。
+- `jump-kbi-wrong`：真实 PAM 对错误回答继续发轮次，测试对每一轮都回答错误口令；产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝，目标服务器零连接，跳板日志无 `Accepted`。
+- `jump-kbi-timeout`：该模式把连接期限缩短为 20 秒；测试故意不回答键盘轮次，期限到后产品以 `SSH_ROLE_EXPIRED` 结束（角色期限过期，不是伪造的取消），目标服务器零连接，跳板日志无 `Accepted`。
+- 命令与结果：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-kbierr-20261210f --expect-jump-open` 退出 0：
+  - `PRODUCT_DOCKER mode=jump-kbi-wrong outcome=jump-kbi-wrong-rejected cleanup=pass commits=0 peer=real-sshd platform=host-jni`
+  - `PRODUCT_DOCKER mode=jump-kbi-timeout outcome=jump-kbi-deadline-expired cleanup=pass commits=0 peer=real-sshd platform=host-jni`
+  - `FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+- 受测身份：`openssh-jump-fixture.sh` `5bd66786…`、`SshProductDockerTest.java` `076c713c…`（前后清单一致）；native `libctos_ssh_files.so` `99c440e4…`、`libctos_host_compat.so` `8f6e51ef…` 未改；release class `SshPasswordConnector.class` `cf229981…`、fixture class `SshProductDockerTest.class` `afabc981…`。本轮只改测试夹具，产品代码与 native 库未改。
+- 未覆盖：设备与真实账号、真实 UI 的超时提示、KBI 16 轮上限与多个 hop 同时处于 KBI 的组合。
 
 <a id="20261210-ssh-profile-route-cycle"></a>
 ## 2026-12-10 SSH 产品 profiles：循环路由与跳数边界

@@ -7,6 +7,12 @@
 - 临时材料按已有生命周期擦除；长期保存必须显式选中并依目标或密钥身份绑定，KBI 挑战不默认可保存。
 - 覆盖三跳以上、组合失败和逆序释放时区分已确认、明确未开始、未知状态；旧证据只证明其原有快照和场景。
 
+## 2026-12-10 进展：跳板 KBI 错误回答与期限
+
+- 错误回答：PAM 继续发轮次，测试逐轮回答错误口令，产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝，目标零连接。
+- 期限：该模式把连接期限缩短为 20 秒且不回答键盘轮次，最终为 `SSH_ROLE_EXPIRED`；目标零连接。
+- 真实 sshd 整轮夹具通过；仍只覆盖合成账号，设备与真实账号开放。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-errors)
+
 ## 2026-12-10 进展：产品 profiles 的循环路由与跳数边界
 
 - `SshProductProfilesRouteTest` 增加 `cycle-a ↔ cycle-b`：产品 profiles 逐 host 报 `SSH_CONFIG_UNSUPPORTED`，binding 保留，`sockets=0`。

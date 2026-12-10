@@ -8,6 +8,7 @@
 - [x] 逐跳 KBI 取消：真实 sshd `jump-kbi-cancel` 返回 `SSH_CANCELLED` 且目标未被连接；KBI 回答按设计不保存。
 - [x] 中间跳板 CHANGED 独立夹具：真实 sshd `multi-jump-middle-changed` 审阅／保存／停止／重连／目标 PTY 通过；产品代码未改，首次失败是夹具 `allowCommit` 漏配。
 - [x] KBI 多轮／PARTIAL 真实夹具：`jump-kbi-multi` 经 pam_unix 真实改密多轮到达目标 PTY；`jump-kbi-partial` 真实 partial 后 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭，目标零连接、无提交。逐跳 KBI 保存按父任务禁止，不实现。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-multi-partial)
+- [x] KBI 错误回答与期限：逐轮错误后 `SSH_JUMP_KEYBOARD_INTERACTIVE`；20 秒期限且不回答得到 `SSH_ROLE_EXPIRED`；两者目标零连接。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-errors)
 - [ ] 与信任／Stop 子任务确定跨跳写入、祖先撤销、结果不确定及资源 owner 的交接。
 - [x] 为逐跳私钥口令保存补加密跳板密钥夹具（`jump-save-passphrase`），验证保存→已保存口令重连→目标 PTY；其余多跳认证组合、拒绝／取消、循环超限和逆序清理仍待补证。
 - [ ] 目标（child）hop 的非密码显式凭据：真实夹具失败于 native `enter_jump_effect` 的 PASSWORD 限制（`SSH_SESSION_SERVICE`）；需先扩展效果模型再重测。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi-guard)

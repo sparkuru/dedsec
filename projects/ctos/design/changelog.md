@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 SSH ProxyJump：跳板 KBI 错误回答与期限
+
+- `jump-kbi-wrong`：真实 PAM 逐轮重问，产品在错误回答后以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝。
+- `jump-kbi-timeout`：20 秒期限且不回答键盘轮次，产品以 `SSH_ROLE_EXPIRED` 结束。
+- 两者目标服务器零连接、跳板日志无 `Accepted`；整轮真实 sshd 夹具通过。[验证](verification.md#20261210-ssh-jump-kbi-errors)。
+
 ## 2026-12-10 SSH profiles：循环路由与跳数边界
 
 - `SshProductProfilesRouteTest` 增加 `cycle-a ↔ cycle-b` 互指：逐 host 拒绝为 `SSH_CONFIG_UNSUPPORTED`，binding 保留，`sockets=0`。
