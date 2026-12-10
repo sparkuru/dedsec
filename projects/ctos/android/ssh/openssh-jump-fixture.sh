@@ -33,6 +33,8 @@ cleanup() {
 			"$FIXTURE_DIR/product-jump-kbi-cancel.log" \
 			"$FIXTURE_DIR/product-jump-kbi-multi.log" \
 			"$FIXTURE_DIR/product-jump-kbi-partial.log" \
+			"$FIXTURE_DIR/product-jump-kbi-wrong.log" \
+			"$FIXTURE_DIR/product-jump-kbi-timeout.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
 			"$FIXTURE_DIR/product-jump-cancel.log"; do
 			if [ -f "$log" ]; then
@@ -740,6 +742,40 @@ CONFIG
 			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
 				grep -Eq 'Connection from|userauth-request|Accepted '; then
 				die 'KBI PARTIAL reached the target server'
+			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-kbi-wrong; then
+				cat "$FIXTURE_DIR/product-jump-kbi-wrong.log" >&2 || true
+				die 'jump-kbi-wrong Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-kbi-wrong outcome=jump-kbi-wrong-rejected cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-kbi-wrong.log" || die 'wrong KBI answer result missing'
+			cat "$FIXTURE_DIR/product-jump-kbi-wrong.log"
+			if tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" |
+				grep -q 'Accepted keyboard-interactive/pam for ctosjump'; then
+				die 'wrong KBI answer was accepted'
+			fi
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -Eq 'Connection from|userauth-request|Accepted '; then
+				die 'wrong KBI answer reached the target server'
+			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-kbi-timeout; then
+				cat "$FIXTURE_DIR/product-jump-kbi-timeout.log" >&2 || true
+				die 'jump-kbi-timeout Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-kbi-timeout outcome=jump-kbi-deadline-expired cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-kbi-timeout.log" || die 'KBI timeout result missing'
+			cat "$FIXTURE_DIR/product-jump-kbi-timeout.log"
+			if tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" |
+				grep -q 'Accepted keyboard-interactive/pam for ctosjump'; then
+				die 'timed-out KBI was accepted'
+			fi
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -Eq 'Connection from|userauth-request|Accepted '; then
+				die 'timed-out KBI reached the target server'
 			fi
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))

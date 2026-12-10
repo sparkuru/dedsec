@@ -50,7 +50,8 @@ public final class SshProductDockerTest {
 
     private static boolean kbiMode(String mode) {
         return "jump-kbi".equals(mode) || "jump-kbi-cancel".equals(mode)
-                || "jump-kbi-multi".equals(mode) || "jump-kbi-partial".equals(mode);
+                || "jump-kbi-multi".equals(mode) || "jump-kbi-partial".equals(mode)
+                || "jump-kbi-wrong".equals(mode) || "jump-kbi-timeout".equals(mode);
     }
 
     private static String jumpUser(String mode) {
@@ -244,7 +245,10 @@ public final class SshProductDockerTest {
                 worker.start();
                 return;
             }
+            // Leave the round unanswered; the owner deadline must end the attempt.
+            if ("jump-kbi-timeout".equals(mode)) return;
             final boolean multiRound = "jump-kbi-multi".equals(mode);
+            final boolean wrongAnswer = "jump-kbi-wrong".equals(mode);
             Thread worker = new Thread(() -> {
                 try {
                     byte[] secret = hop == 0 ? keyboardSecret : targetKeyboardSecret;
@@ -254,7 +258,8 @@ public final class SshProductDockerTest {
                         if (multiRound && (lower.contains("new password") || lower.contains("retype"))) {
                             answers.add(MULTI_KBI_NEW_PASSWORD);
                             keyboardNewPasswordPrompts++;
-                        } else answers.add(new String(secret, StandardCharsets.UTF_8));
+                        } else if (wrongAnswer) answers.add("fixture-wrong-kbi-answer");
+                        else answers.add(new String(secret, StandardCharsets.UTF_8));
                     }
                     require(connector.respondKeyboard(ticket.id, ticket.binding, answers),
                             "keyboard response was rejected");
@@ -746,6 +751,8 @@ public final class SshProductDockerTest {
         boolean kbiCancel = "jump-kbi-cancel".equals(mode);
         boolean kbiMulti = "jump-kbi-multi".equals(mode);
         boolean kbiPartial = "jump-kbi-partial".equals(mode);
+        boolean kbiWrong = "jump-kbi-wrong".equals(mode);
+        boolean kbiTimeout = "jump-kbi-timeout".equals(mode);
         boolean firstTrust = "jump-first-trust".equals(mode);
         boolean saveJumpPassword = "jump-save-password".equals(mode);
         boolean saveJumpPassphrase = "jump-save-passphrase".equals(mode);
@@ -754,7 +761,7 @@ public final class SshProductDockerTest {
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
                         || cancel || multi || middleTrust || middleChanged || middleCancel || targetCancel || localForward || dynamicForward
                         || remoteForward
-                        || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || firstTrust
+                        || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || firstTrust
                         || saveJumpPassword
                         || saveJumpPassphrase || targetFirstTrust || directFirstTrustSave,
                 "unsupported fixture mode");
@@ -770,12 +777,12 @@ public final class SshProductDockerTest {
             vault.session.foreground(true);
             vault.unlock(VAULT_PASSWORD, () -> { });
             unlocked = true;
-            long deadline = SystemClock.elapsedRealtime() + 55_000;
+            long deadline = SystemClock.elapsedRealtime() + (kbiTimeout ? 20_000 : 55_000);
             String binding = selectionBinding(vault, deadline, directNone);
             if (multi || middleTrust || middleChanged || middleCancel || targetCancel)
                 verifyMultiJumpConfig(vault, deadline);
             else if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
-                    || kbiCancel || kbiMulti || kbiPartial || firstTrust || saveJumpPassword || saveJumpPassphrase
+                    || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || firstTrust || saveJumpPassword || saveJumpPassphrase
                     || targetFirstTrust)
                 verifyJumpTargetConfig(vault, deadline, jumpUser(mode));
             events = new Events(mode);
@@ -785,7 +792,7 @@ public final class SshProductDockerTest {
             nativeDescriptors();
             descriptors = nativeDescriptors();
             if (gate || multi || middleTrust || middleChanged || middleCancel || targetCancel || jump || changed || unknown || unknownRoot || cancel
-                    || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || firstTrust
+                    || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || firstTrust
                     || saveJumpPassword || saveJumpPassphrase || targetFirstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
                 events.connector = connector;
@@ -796,7 +803,7 @@ public final class SshProductDockerTest {
                 if (privateKey) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.privateKey(privateKeyBinding, null),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
-                if (kbi || kbiCancel || kbiMulti || kbiPartial) connector.setJumpCredentials(Arrays.asList(
+                if (kbi || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.keyboardInteractive(),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
                 if (saveJumpPassword) connector.setJumpCredentials(Arrays.asList(
@@ -1044,6 +1051,18 @@ public final class SshProductDockerTest {
                     events.awaitWorkers();
                     require(events.keyboardPrompts >= 1 && events.passwordPrompts == 0,
                             "jump KBI cancellation did not reach a bounded keyboard round");
+                } else if (kbiWrong || kbiTimeout) {
+                    String expected = kbiWrong ? "SSH_JUMP_KEYBOARD_INTERACTIVE" : "SSH_ROLE_EXPIRED";
+                    require(rejected != null && expected.equals(rejected.code),
+                            "jump KBI " + (kbiWrong ? "rejection" : "timeout") + " reported "
+                                    + (rejected == null ? "null" : rejected.code));
+                    events.awaitWorkers();
+                    require(events.keyboardPrompts >= 1 && events.passwordPrompts == 0,
+                            "jump KBI " + (kbiWrong ? "rejection" : "timeout")
+                                    + " did not reach a bounded keyboard round");
+                    require(target == null && store.commits == 0,
+                            "jump KBI " + (kbiWrong ? "rejection" : "timeout")
+                                    + " returned a session or wrote trust");
                 } else if (kbiPartial) {
                     require(rejected != null && "SSH_JUMP_KEYBOARD_INTERACTIVE".equals(rejected.code),
                             "jump KBI PARTIAL did not fail closed: "
@@ -1378,6 +1397,8 @@ public final class SshProductDockerTest {
                         : kbi ? "jump-kbi-target-pty-command"
                         : kbiMulti ? "jump-kbi-multi-round-target-pty-command"
                         : kbiPartial ? "jump-kbi-partial-failed-closed"
+                        : kbiWrong ? "jump-kbi-wrong-rejected"
+                        : kbiTimeout ? "jump-kbi-deadline-expired"
                         : kbiCancel ? "jump-kbi-cancelled"
                         : firstTrust ? "jump-first-trust-reconnect-target-pty"
                         : targetFirstTrust ? "jump-target-first-trust-saved-reconnect-target-pty"
