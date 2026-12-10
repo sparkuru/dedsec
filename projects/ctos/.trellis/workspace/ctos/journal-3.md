@@ -554,3 +554,37 @@
 ### Next Steps
 
 - 真实 native revocation 故障与设备生命周期仍开放；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 122: SSH profiles：超限断言的整轮集成验证
+<!-- trellis-session: v=2 fp=3ff3f00639a61867 -->
+
+**Date**: 2026-12-10
+**Task**: SSH profiles：超限断言的整轮集成验证
+**Branch**: `antitrust`
+
+### Summary
+
+完整官方夹具在更新 PRODUCT_PROFILES 期望行后整轮通过。
+
+### Main Changes
+
+- verification 的 #20261210-ssh-profile-route-cycle 增加整轮集成证据与受测身份。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8079df2` | docs(ctos): close the over-limit fixture integration |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-overlimit-20261210r --expect-jump-open 退出 0；PRODUCT_PROFILES … over-limit=closed sockets=0，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备矩阵仍为两张 blocked 测试单；更多离线回执可继续挖掘。
