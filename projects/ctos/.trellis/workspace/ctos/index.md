@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 135
+- **Total Sessions**: 136
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~1057 | Active |
+| `journal-3.md` | ~1091 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 136 | 2026-12-10 | SSH ProxyJump：child continue/discovered 设计决定 | `1a78078` | `antitrust` |
 | 135 | 2026-12-10 | 公共库：导出 finalizing guard 前置拒绝 | `00b888b`, `2f6620e` | `antitrust` |
 | 134 | 2026-12-10 | 公共库：导出标签写入失败的不确定回执 | `9e44036`, `c3d8c03` | `antitrust` |
 | 133 | 2026-12-10 | SSH ProxyJump：中间 hop 加密私钥 | `bad581c`, `942e766` | `antitrust` |

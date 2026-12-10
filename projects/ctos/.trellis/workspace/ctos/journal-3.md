@@ -1055,3 +1055,37 @@
 ### Next Steps
 
 - 真实 SAF provider／设备仍开放；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 136: SSH ProxyJump：child continue/discovered 设计决定
+<!-- trellis-session: v=2 fp=2972b60bb9b6cd14 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：child continue/discovered 设计决定
+**Branch**: `antitrust`
+
+### Summary
+
+记录 child 续接路径的现状、所需改动与 A/B/C 选项，建议保持不支持，待用户确认。
+
+### Main Changes
+
+- 新增 research/child-continue-discovered-decision-20261210.md，并在子任务 design/implement 中链接。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1a78078` | docs(ctos): decide the child continue and discovered boundary |
+
+### Testing
+
+- [OK] N/A 纯设计文档；现有失败关闭行为已由真实夹具覆盖。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 用户确认 A/B/C；设备矩阵与 SPAv1 确认仍待输入。
