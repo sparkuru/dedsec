@@ -378,7 +378,7 @@ CONFIG
 		timeout 180 /test/jdk/bin/java -Xcheck:jni -Djava.library.path=/test/native \
 			-cp /test/classes:/test/factory:/test/release:/test/bcprov.jar:/test/android.jar:/test/flutter.jar \
 			im.majo.ctos.SshProductProfilesRouteTest >"$FIXTURE_DIR/product-profiles.log" 2>&1
-		grep -Fxq 'PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0' \
+		grep -Fxq 'PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected cycle=rejected over-limit=closed sockets=0' \
 			"$FIXTURE_DIR/product-profiles.log" || die 'product profile route results missing'
 		if grep -Eqi 'WARNING in native method|WARNING.*JNI|FATAL ERROR in native method|JNI DETECTED ERROR' \
 			"$FIXTURE_DIR/product-profiles.log"; then die 'product profile JNI checks reported a warning or error'; fi

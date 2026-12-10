@@ -67,6 +67,27 @@ public final class SshProductProfilesRouteTest {
 
             require(HostLinux.socketCount() == 0, "listing a profile opened a network socket");
         } finally { VaultCodec.wipe(bytes); }
-        System.out.println("PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0");
+        // More than eight declared jumps is rejected as a whole: no truncation and no
+        // partially usable rows, even for unrelated Host blocks in the same file.
+        byte[] tooMany = ("Host over\n HostName over.example\n User overuser\n"
+                + " ProxyJump h1,h2,h3,h4,h5,h6,h7,h8,h9\n"
+                + "Host plain\n HostName plain.example\n User plainuser\n").getBytes(StandardCharsets.US_ASCII);
+        HostLinux.resetSocketEvidence();
+        try (VaultManifest manifest = new VaultManifest(List.of(), List.of(new VaultManifest.FileObject(
+                VaultManifest.FileType.CONFIG, SshConnectionMaterial.id("config", SshConnectionMaterial.ROOT),
+                SshConnectionMaterial.ROOT, SshConnectionMaterial.id("config-owner", SshConnectionMaterial.ROOT),
+                tooMany, List.of())));
+                SshConnectionMaterial.Snapshot source = new SshConnectionMaterial.Snapshot(manifest, 3, 7, "fixture")) {
+            List<Map<String, Object>> evaluated = SshProfilesBridge.profileHosts(source, List.of(),
+                    SystemClock.elapsedRealtime() + 30_000, () -> { });
+            require(!evaluated.isEmpty(), "the over-limit config produced no rows");
+            for (Map<String, Object> row : evaluated)
+                require("SSH_CONFIG_LIMIT".equals(row.get("error"))
+                                && row.get("binding") instanceof String,
+                        "an over-limit jump declaration must fail closed for every row");
+            require(HostLinux.socketCount() == 0, "listing an over-limit profile opened a network socket");
+        } finally { VaultCodec.wipe(tooMany); }
+        System.out.println("PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected"
+                + " cycle=rejected over-limit=closed sockets=0");
     }
 }
