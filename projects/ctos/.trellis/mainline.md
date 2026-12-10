@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 公共库：导出标签写入失败的不确定回执
+
+`VaultExportWriterTest` 新增标签中途写入失败用例：断言 `VAULT_EXPORT_UNCERTAIN` 且只写出 body＋半个标签；把 `tagStarted` 移到写入之后时测试失败。定向 4 项通过。[验证](../design/verification.md#20261210-export-writer-tag-uncertain)
+
 ## 2026-12-10 SSH ProxyJump：中间 hop KBI
 
 三跳路线中 `other` 使用 KBI（专用合成账号），成功后继续建立目标连接并执行目标 PTY。真实夹具断言 jump 密码、other `Accepted keyboard-interactive/pam` 与 `direct-tcpip`、target 密码与 shell，整轮退出 0。后续补了中间 hop 的多轮改密成功、PARTIAL 失败关闭（partial 时 target 零连接）、提示处取消、错误回答与 20 秒期限。只改测试夹具。[验证](../design/verification.md#20261210-ssh-target-hop-kbi)

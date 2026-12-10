@@ -16,10 +16,19 @@
 | AC7 配置导入 | [当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；编辑器追加成功；SAF 选择器自动化受阻 |
 | AC8 配置执行边界 | [当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；设备层未重复 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
-| AC10 公共库／认证 | [Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
+| AC10 公共库／认证 | [导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261210-export-writer-tag-uncertain"></a>
+## 2026-12-10 公共库：导出标签写入失败的不确定回执
+
+- 合同：GCM 标签开始写出之后，任何 provider 失败都可能是“已存储部分前缀仍可认证”，必须报告 `VAULT_EXPORT_UNCERTAIN`；标签之前失败才是 `VAULT_IO`（库未变）。
+- 测试：`VaultExportWriterTest.providerTagWriteFailureIsExplicitlyUncertain`：provider 在标签中途抛错，断言 `VAULT_EXPORT_UNCERTAIN` 且实际只写出 body＋半个标签。
+- 命令与结果：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.VaultExportWriterTest --offline --console=plain'` 退出 0；XML `tests=4 failures=0 errors=0 skipped=0`。
+- 区分力核对：临时把 `tagStarted = true` 移到标签写入之后，该测试失败（4 项中 1 项）；随后恢复源码。
+- 未覆盖：真实 SAF provider／设备，以及 `finalizing` guard 在标签前拒绝的独立断言。
 
 <a id="20261210-jvm-full-cumulative"></a>
 ## 2026-12-10 JVM 全量累计确认
