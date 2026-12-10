@@ -29,6 +29,57 @@ public final class SshJumpFailurePriorityTest {
         assertSame(uncertain, SshPasswordConnector.jumpCancellationDiagnostic(uncertain, () -> true, () -> false));
     }
 
+    private static VaultException trust(VaultException failure, boolean cancelled, boolean uncertain,
+            AppSecrets.EffectGuard live, int[] exactReads, boolean... exact) throws Exception {
+        java.util.concurrent.atomic.AtomicInteger index = new java.util.concurrent.atomic.AtomicInteger();
+        return SshPasswordConnector.jumpTrustDiagnostic(failure, () -> cancelled, () -> uncertain, live,
+                () -> {
+                    exactReads[0]++;
+                    return exact[Math.min(index.getAndIncrement(), exact.length - 1)];
+                });
+    }
+
+    @Test public void exactTrustRefusalNeedsTwoReadsBeforeRequestingReview() throws Exception {
+        VaultException unknown = new VaultException("SSH_HOSTKEY_UNKNOWN", "unknown jump host");
+        int[] reads = {0};
+        assertEquals("SSH_JUMP_HOST_TRUST_REQUIRED",
+                trust(unknown, false, false, () -> { }, reads, true, true).code);
+        assertEquals(2, reads[0]);
+        reads[0] = 0;
+        assertSame(unknown, trust(unknown, false, false, () -> { }, reads, true, false));
+        assertEquals(2, reads[0]);
+        reads[0] = 0;
+        assertSame(unknown, trust(unknown, false, false, () -> { }, reads, false));
+        assertEquals(1, reads[0]);
+    }
+
+    @Test public void changedTrustRefusalWithoutExactOwnerReportsTrustFailure() throws Exception {
+        VaultException changed = new VaultException("SSH_HOST_KEY_CHANGED", "changed");
+        int[] reads = {0};
+        VaultException result = trust(changed, false, false, () -> { }, reads, false);
+        assertEquals("SSH_JUMP_HOST_TRUST_FAILED", result.code);
+        assertEquals(1, reads[0]);
+    }
+
+    @Test public void ordinaryFailureSkipsTheLiveAndExactChecks() throws Exception {
+        VaultException ordinary = new VaultException("SSH_AUTHENTICATION", "ordinary");
+        int[] reads = {0};
+        assertSame(ordinary, trust(ordinary, false, false, () -> {
+            throw new AssertionError("an ordinary failure must not check the live guard");
+        }, reads, true, true));
+        assertEquals(0, reads[0]);
+    }
+
+    @Test public void liveCancellationDuringTrustDiagnosisWinsOverTheOriginalFailure() throws Exception {
+        VaultException unknown = new VaultException("SSH_HOSTKEY_UNKNOWN", "unknown jump host");
+        int[] reads = {0};
+        VaultException result = trust(unknown, true, false, () -> {
+            throw new VaultException("SSH_FILE_VIEW", "revoked");
+        }, reads);
+        assertEquals("SSH_CANCELLED", result.code);
+        assertEquals(0, reads[0]);
+    }
+
     @Test public void uncertaintyAppearingDuringCancellationIsNotReportedAsCancelled() throws Exception {
         AtomicBoolean pending = new AtomicBoolean();
         AtomicInteger reads = new AtomicInteger();
