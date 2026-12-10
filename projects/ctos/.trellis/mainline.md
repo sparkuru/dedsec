@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH ProxyJump／Stop：两跳已建立后的逆序清理
+
+真实 sshd `multi-jump-target-cancel`：jump、other 两跳真实认证后，在目标已保存密码提示处取消；Java 断言 `SSH_CANCELLED`、无目标会话、无提交、描述符释放，服务端断言三个 sshd 均关闭连接且目标未认证／未开会话。前两轮失败均定位为夹具自身缺陷（模式名过滤、2/3 跳 endpoint 映射），修正后整轮 31 条产品模式通过。仍经连接器取消与关闭，`SshSessionOwner` 服务停止／owner 释放与 Android 生命周期未覆盖。[验证](../design/verification.md#20261210-ssh-multi-jump-target-cancel)
+
 ## 2026-12-10 SSH ProxyJump：KBI 多轮与 PARTIAL
 
 真实 sshd 夹具补齐跳板 KBI 多轮与 PARTIAL：过期密码合成账号触发 pam_unix 真实多轮改密（旧／当前／新／重复新），产品逐轮回答并到达目标 PTY；`Match User` 限制 `AuthenticationMethods keyboard-interactive:pam,publickey` 后 KBI 只获 partial，产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭，目标零连接、0 次库提交。只改测试夹具，产品代码与 native 库未改；整轮夹具退出 0。[验证](../design/verification.md#20261210-ssh-jump-kbi-multi-partial)

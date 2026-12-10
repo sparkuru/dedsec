@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 SSH ProxyJump／Stop：两跳已建立后的逆序清理
+
+- 真实 sshd `multi-jump-target-cancel`：jump、other 两跳真实认证后，在目标已保存密码提示处取消；Java 断言 `SSH_CANCELLED`、无目标会话、无提交、描述符释放，服务端断言三个 sshd 均关闭连接且目标未认证／未开会话。
+- 首轮失败是测试模式名过滤，次轮是 2 跳与 3 跳的 hop→endpoint 映射，均为夹具自身缺陷；修正后整轮 31 条产品模式通过。
+- 仍经连接器 `cancel()` 与 `close()`，未覆盖 `SshSessionOwner` 服务停止／owner 释放与 Android 生命周期。[验证](verification.md#20261210-ssh-multi-jump-target-cancel)。
+
 ## 2026-12-10 SSH ProxyJump：跳板 KBI 多轮与 PARTIAL
 
 - 真实 sshd 夹具新增 `ctosmulti`（过期密码，pam_unix 真实多轮改密）与 `ctospartial`（`Match User` 限制 KBI→publickey）。

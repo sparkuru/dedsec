@@ -10,7 +10,7 @@
 | AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
 | AC3 config、Local／Dynamic／Remote 转发 | [配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收与单通道失败诊断；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
 | AC3／AC5 ProxyJump | [中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；设备 config 导入部分，设备跳板未完成 |
-| AC4 状态、取消、重试 | [信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入新增 STOP 先赢拒绝；部分竞态仍分层 |
+| AC4 状态、取消、重试 | [两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
 | AC5 主机信任 | [信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备 CHANGED |
 | AC6 生命周期 | [设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；Doze 未验 |
 | AC7 配置导入 | [设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 编辑器追加成功；SAF 选择器自动化受阻 |
@@ -20,6 +20,19 @@
 | KBI／MFA | [跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板多轮改密、PARTIAL 失败关闭与取消已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261210-ssh-multi-jump-target-cancel"></a>
+## 2026-12-10 SSH ProxyJump／Stop：两跳已建立后的目标提示取消与逆序清理
+
+- 缺口：既有 `multi-jump-middle-cancel` 在第二个 hop 认证前的 NEW 审阅处停止，且走连接器自身取消；已建立两个 hop 后的完整逆序清理没有真实 sshd 证据。
+- 夹具：新增 `multi-jump-target-cancel` 三跳模式（jump、other 均已知）。前两跳使用临时密码真实建立，目标 hop 使用已保存密码，在目标密码提示处延迟后 `connector.cancel()`。
+- Java 断言：`SSH_CANCELLED`、只出现 1 次目标提示、该提示未被确认、无目标会话、0 次库提交；关闭后描述符／socket 全部释放。
+- 服务端断言：jump 与 other 均已认证（`Accepted password`），目标服务器出现连接但未认证、未开 shell；三个 sshd 日志均出现连接关闭，未留下活动连接。
+- 命令与结果：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-targetcancel-20261210d --expect-jump-open` 退出 0；同轮 31 条 `PRODUCT_DOCKER mode=` 输出全部通过：
+  - `PRODUCT_DOCKER mode=multi-jump-target-cancel outcome=multi-jump-target-cancel-reverse-cleanup cleanup=pass commits=0 peer=real-sshd platform=host-jni`
+  - `FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+- 受测身份：`openssh-jump-fixture.sh` `519fb86e…`、`SshProductDockerTest.java` `8242c1b9…`（前后清单一致）；native `libctos_ssh_files.so` `99c440e4…`、`libctos_host_compat.so` `8f6e51ef…` 未改；release class `SshPasswordConnector.class` `cf229981…`、fixture class `SshProductDockerTest.class` `d67683bd…`。本轮只改测试夹具，产品代码与 native 库未改。
+- 未覆盖：`SshSessionOwner` 的服务停止／owner 释放（本用例仍经连接器 `cancel()` 与终端 `close()`）；Android 生命周期与真实屏锁；循环路由清理；mutation／operation 等逐资源回执。首轮失败是测试模式名过滤，次轮失败是 2 跳与 3 跳的 hop→endpoint 映射，均为夹具自身缺陷，修正后通过。
 
 <a id="20261210-ssh-jump-kbi-multi-partial"></a>
 ## 2026-12-10 SSH ProxyJump：跳板 KBI 多轮与 KBI 后 PARTIAL

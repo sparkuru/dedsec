@@ -6,6 +6,6 @@
 - [ ] 研究并落地既有合同所需的共同准入／回执及 owner 保留；不将不同资源的未知失败合并为可重试。
   - 已落地：信任写入在存储原子切换前的 `beforeCommit` 用逐回执共享 `Cancellation` 准入；STOP 先赢拒绝（`SSH_CANCELLED`，回执未写），写入先赢仍按 `confirmTrust` 转不确定。mutation／operation、其他逐资源回执与不可重试边界未改。
 - [ ] 以必要的真实 owner／JNI 屏障覆盖已准入效果、独立撤销、创建期失败、确认前后与逆序关闭。
-  - 已覆盖：NEW 与真实 CHANGED 的提交入口屏障（停止前后两种顺序）、根 hop 停止后子 hop 写入被拒；真实 sshd 三跳中间 hop 审阅处 Stop 的链路清理。仍未覆盖：已建立两个 hop 后的完整逆序清理、`SshSessionOwner` 服务停止与 owner 释放、真实 JNI 故障注入、Android 生命周期。
+  - 已覆盖：NEW 与真实 CHANGED 的提交入口屏障（停止前后两种顺序）、根 hop 停止后子 hop 写入被拒；真实 sshd 三跳中间 hop 审阅处 Stop 的链路清理；两跳已建立后在目标密码提示处取消的逆序清理（三 sshd 连接关闭、目标未认证、描述符释放）。仍未覆盖：`SshSessionOwner` 服务停止与 owner 释放、真实 JNI 故障注入、Android 生命周期、循环路由清理。
 - [x] 和 ProxyJump／转发子任务交换精确资源身份及测试依赖；不得把旧 `inconclusive` 或局部通过扩写为整链通过。[排序梳理](research/trust-stop-write-ordering-20261209.md) 记录了共享 `Ledger.cancellation`、逐 hop 回执与 fixture 身份；转发 listener 边界仍由转发子任务负责。
 - [ ] 按测试交接和独立审核约定记录快照、原始失败与范围，再更新相关设计和父任务证据。

@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 信任／Stop 子任务进度：真实 sshd 新增 `multi-jump-target-cancel` 三跳模式，jump／other 两跳真实认证后在目标密码提示处取消；Java 断言 `SSH_CANCELLED`、无目标会话、无提交、描述符释放，服务端断言三个连接全部关闭且目标未认证／未开会话。仍开放 `SshSessionOwner` 服务停止与 owner 释放、Android 生命周期、循环路由清理与其他逐资源回执。父任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-multi-jump-target-cancel)。
+
 2026-12-10 ProxyJump 子任务进度：真实 sshd 夹具补齐跳板 KBI 多轮与 PARTIAL。过期密码合成账号驱动 pam_unix 真实改密对话，产品逐轮回答后到达目标 PTY；受限 `AuthenticationMethods` 产生真实 partial 后产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭，目标零连接、无库提交。只改测试夹具，产品与 native 未改；设备与真实账号仍开放。父任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-multi-partial)。
 
 2026-12-09 信任／Stop 子任务进度：信任写入在存储暂存完成、原子切换前增加逐回执共享 STOP 准入；Stop 先赢拒绝写入（`SSH_CANCELLED`，无提交、无不确定），写入先赢仍按回执确认收敛。JVM 新增提交屏障与祖先 Stop 两项（74 套／1232 项），真实 sshd 新增三跳中间 hop 审阅处 Stop 夹具（28 模式通过）。仍开放：Android 生命周期／真实屏锁与服务器、已建立两跳后的完整逆序清理、其他逐资源未开始／未知回执；父任务保持 `in_progress`。[验证](../../../design/verification.md#20261209-ssh-trust-write-stop-admission)。
