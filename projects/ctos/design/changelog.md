@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 SSH 综合验收：配置导入设备矩阵测试单
+
+- 按测试管理格式创建 blocked 任务单 `20261210T114339Z-opencode-ssh-config-device-drift-boundary`，接续旧配置导入安全单记录的外部源漂移／设备矩阵缺口。
+- 案例：外部源变化隔离、SAF 取消、冲突替换、执行边界负例、无标记／额外网络、受管密文回收；前置条件为当次设备授权与解锁方式。[任务单](../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)。
+
 ## 2026-12-10 SSH：socket ownership 关闭回执
 
 - 新增 `SshSocketOwnershipTest` 4 项：adopted native owner 关闭失败保留 owner 可重试；raw 描述符关闭失败消费不重试；描述符 adopted／closed 后不可读；owner 线程外拒绝。

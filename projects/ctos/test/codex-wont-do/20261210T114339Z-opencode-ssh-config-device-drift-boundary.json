@@ -1,0 +1,170 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "test_task",
+  "worker_instructions": "执行方先读 AGENTS.md、test/codex-wont-do/template.json 和本任务单；确认依赖、授权及固定输入，按模板领取并执行，将实际命令、结果与证据写回本单，交独立 Codex 审核。不能执行时如实记录原因。",
+  "task_id": "20261210T114339Z-opencode-ssh-config-device-drift-boundary",
+  "state": "blocked",
+  "created_at_utc": "2026-12-10T11:43:39Z",
+  "creator": {
+    "agent": "opencode",
+    "model": "SubQ Savant 1.4 Free",
+    "model_precision": "exact",
+    "start_timestamp_utc": "2026-12-10T11:43:39Z"
+  },
+  "request": {
+    "title": "SSH 配置导入：外部源变化、SAF 取消／冲突与设备执行边界",
+    "goal": "接续 20261127T062718Z-gpt-6-ssh-config-import-security 已接受报告中明确记录的限制（无常真实外部文件漂移或设备文件系统矩阵），在 AIO-3568J／Android 11／API 30 开发板上验证：已导入副本不受外部源变化或 SAF 授权撤销影响；SAF 取消与冲突不替换有效状态；执行型与信任绕过声明被定位拒绝且不回退直连；导入／预览／失败路径无非预期标记或网络效果。",
+    "baseline": {
+      "git_head": "7e95a2bbeac502ea045a969e164de3ff892c20c7",
+      "dirty_worktree": false,
+      "pinned_files": [
+        {
+          "path": ".trellis/spec/backend/ssh-config-import.md",
+          "sha256": "eb21f429a2e164bfbbfedb2292bc3f666f45e610df0ba11e5c408cfa618268bf"
+        },
+        {
+          "path": ".trellis/tasks/12-07-ssh-config-import-security/research/ac-mapping-20261210.md",
+          "sha256": "ac78737475b3194be92175b7839f99c6ca68eddec6edceb423b302ea0d40ebe0"
+        },
+        {
+          "path": ".trellis/tasks/12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md",
+          "sha256": "7611d8a1674db398eb79bd09688d2dd956a776ea834d289ac3e478fd529e1859"
+        },
+        {
+          "path": "test/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security.json",
+          "sha256": "d0ef7e7fcf1362717b84a6a13eeb5aa2ef3bab0c4e60dddacecc44472c4077b2"
+        }
+      ],
+      "capture_policy": "固定文件只是最低限度；执行前后记录完整相关输入及工作树状态、安装 APK 与设备身份。"
+    },
+    "resources": {
+      "read": [
+        {
+          "path": ".trellis/spec/backend/ssh-config-import.md",
+          "why": "执行型配置、引用与资源限制合同。"
+        },
+        {
+          "path": ".trellis/tasks/12-07-ssh-config-import-security/research/ac-mapping-20261210.md",
+          "why": "AC3／AC7／AC8 证据映射与设备缺口。"
+        },
+        {
+          "path": ".trellis/tasks/12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md",
+          "why": "设备场景、前置条件与断言。"
+        },
+        {
+          "path": "test/codex-wont-do/20261127T062718Z-gpt-6-ssh-config-import-security.json",
+          "why": "前序测试单及其已接受报告的限制。"
+        },
+        {
+          "path": ".trellis/tasks/10-08-ssh-terminal/prd.md",
+          "why": "父任务 R3／R7／R9 与 AC3／AC7／AC8。"
+        }
+      ],
+      "environment": [
+        "AIO-3568J／Android 11／API 30／arm64 开发板，经 adb 连接；执行时以实际确认的 serial 为准",
+        "当前构建的 ctOS release APK 与签名身份",
+        "可人工操作的 DocumentsUI（SAF 文件选择器）",
+        "无外部网络依赖；合成 sshd 如需使用必须是容器内临时账号"
+      ],
+      "allowed_writes": [
+        "设备：经应用自身 UI 写入受管 SSH 配置／私钥；不直接修改应用数据目录",
+        "设备：安装／卸载当前 APK 与截图、logcat 采集（需当次授权）",
+        "项目：build/ 或 /tmp 下本单专属证据目录"
+      ],
+      "exclusive_locks": [
+        "ssh-dev-board-aio3568j"
+      ],
+      "secrets_policy": "不使用真实密码、令牌、私钥或用户配置；设备秘密库口令由用户当次提供，不写入报告或日志。"
+    },
+    "dependencies": [
+      {
+        "task_id": "20261127T062718Z-gpt-6-ssh-config-import-security",
+        "satisfied_when": "其已接受报告保留；本单只接续其记录的外部漂移与设备文件系统矩阵缺口，不重跑已有 native／JVM 覆盖。"
+      }
+    ],
+    "preconditions": [
+      "用户当次明确授权设备连接、APK 安装／启动、截图／输入操作及秘密库解锁方式；历史授权不沿用。",
+      "执行前确认设备为 AIO-3568J／API 30／arm64 并记录 serial、APK SHA-256 与签名证书。",
+      "准备一份含多个 Host、Include、执行型声明与信任绕过选项的合成 config；不读取用户真实配置。",
+      "如使用合成 sshd，仅限容器内临时账号并在结束后清理。"
+    ],
+    "cases": [
+      {
+        "id": "C1-external-drift",
+        "exercise": "通过应用导入合成 config 快照后，在设备外部修改或删除来源文件，并撤销其 SAF 授权；再打开主机列表并连接。",
+        "pass": "已导入副本与连接不受来源变化影响；只有用户主动重新导入才出现新内容；旧授权不复活。"
+      },
+      {
+        "id": "C2-saf-cancel",
+        "exercise": "打开 SAF 选择器后取消；再次选择文件但在确认前返回。",
+        "pass": "现有受管配置／私钥与主机列表不变，无半成品或新授权记录。"
+      },
+      {
+        "id": "C3-conflict-replace",
+        "exercise": "重新导入与现有对象冲突的配置；分别选择取消与明确替换。",
+        "pass": "取消保留旧库；替换只在明确确认后发生，并展示实际影响；失败保留旧库。"
+      },
+      {
+        "id": "C4-execution-boundary",
+        "exercise": "导入根文件、嵌套 Include 与跳板 Host 中含 ProxyCommand、Match exec、LocalCommand、KnownHostsCommand、StrictHostKeyChecking no 的 config；另含合法的 none／no。",
+        "pass": "执行型与信任绕过声明被定位到文件／行并拒绝，不回退直连、无放行开关；合法 none／no 不误报；普通 Include／ProxyJump 仍可用。"
+      },
+      {
+        "id": "C5-no-marker-no-extra-network",
+        "exercise": "在导入、预览、拒绝和连接失败路径上观察是否产生标记文件或额外网络请求（合成服务范围内）。",
+        "pass": "无夹具标记文件、无额外网络请求；失败路径不产生会话。"
+      },
+      {
+        "id": "C6-managed-ciphertext",
+        "exercise": "检查受管副本在设备上持久化；锁库、取消与失败后检查无长期明文。",
+        "pass": "受管副本密文持久化；锁定／失败／取消后无长期明文；秘密不进入普通日志。"
+      }
+    ],
+    "commands": [],
+    "acceptance": [
+      "C1–C4 任一未执行或失败时不得声明通过；可记录 blocked／fail。",
+      "每个案例记录实际步骤、结果、截图／logcat 与限制。",
+      "不得把本单的设备结果与既有 native／JVM 结果合并冒充完整矩阵。",
+      "结束后移除本单创建的合成文件／测试主机与信任记录，保留用户原有数据。"
+    ],
+    "stop_conditions": [
+      "设备身份或 serial 与授权不符。",
+      "无法解锁秘密库或用户未提供当前解锁方式。",
+      "SAF 选择器无法人工操作且编辑配置路径也不能覆盖目标案例。",
+      "测试需要真实账号、真实服务器或用户真实配置。"
+    ],
+    "codex_review": [
+      "执行者与审核者独立性、设备与 APK 身份、授权范围。",
+      "前后源码／输入清单、dirty 状态与产物摘要。",
+      "C1–C6 的实际结果与证据可否访问、是否与断言一致。",
+      "是否误把导入成功当连接成功、把 native 矩阵当设备矩阵。"
+    ]
+  },
+  "blockers": [
+    {
+      "kind": "authorization",
+      "detail": "当前没有用户对设备连接、安装、输入／截图操作及秘密库解锁方式的当次明确授权。",
+      "release_condition": "用户明确批准目标 serial 与动作后，补齐基线、APK 身份和前置条件，才可转 queued。"
+    }
+  ],
+  "execution": {
+    "claim": null,
+    "attempts": []
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewed_at_utc": null,
+    "findings": [],
+    "decision_scope": null,
+    "decisions": []
+  },
+  "history": [
+    {
+      "at_utc": "2026-12-10T11:43:39Z",
+      "actor": "opencode",
+      "event": "created",
+      "detail": "由综合验收的 AC 矩阵与设备验收计划派生，接续旧配置导入安全单记录的外部漂移／设备矩阵缺口；因设备授权未到保持 blocked。"
+    }
+  ]
+}
