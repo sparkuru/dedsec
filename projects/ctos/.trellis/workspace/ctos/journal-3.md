@@ -945,3 +945,39 @@
 ### Next Steps
 
 - 设备与 SAF 导入后的有效配置仍待授权；其余 SSH 回执族已饱和。
+
+
+## Session 133: SSH ProxyJump：中间 hop 加密私钥
+<!-- trellis-session: v=2 fp=f0c30f91f827516b -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：中间 hop 加密私钥
+**Branch**: `antitrust`
+
+### Summary
+
+中间 hop 使用口令加密私钥（计划提供口令）并通过官方完整夹具。
+
+### Main Changes
+
+- 夹具新增 other_client_enc 与授权；SshProductDockerTest 新增 multi-jump-middle-encrypted-key，密钥装配按模式选择。
+- 同步 verification、changelog、README、mainline、父 PRD 与子任务文档；只改测试夹具。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `bad581c` | test(ctos): pass an encrypted key through a middle hop |
+| `942e766` | docs(ctos): record the middle-hop encrypted-key evidence |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-middleenckey-20261210y --expect-jump-open 退出 0；multi-jump-middle-encrypted-key cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、交互式口令提示、continue/discovered 路径、真实 UI 仍开放。
