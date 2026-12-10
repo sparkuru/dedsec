@@ -1766,3 +1766,39 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 需先设计并实现 child hop 非密码选择的 native 效果准入，再重测 KBI／私钥组合；设备与真实账号仍开放。
+
+
+## Session 101: SSH profiles：循环路由与跳数边界
+<!-- trellis-session: v=2 fp=d76af30d608b3cd3 -->
+
+**Date**: 2026-12-10
+**Task**: SSH profiles：循环路由与跳数边界
+**Branch**: `antitrust`
+
+### Summary
+
+产品 profiles 测试加入循环路由反例，并观察 8／9 跳边界；只改测试源码。
+
+### Main Changes
+
+- SshProductProfilesRouteTest 增加 cycle-a ↔ cycle-b，断言逐 host SSH_CONFIG_UNSUPPORTED 且 sockets=0。
+- 观察：8 跳接受为有效路线；9 跳整表 SSH_CONFIG_LIMIT（fail closed，不截断），未固化为断言。
+- 同步 verification、changelog、README、父 PRD、主线与 ProxyJump 子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1167c8e` | test(ctos): reject a cyclic profile route with no sockets |
+
+### Testing
+
+- [OK] OK 独立运行 SshProductProfilesRouteTest（固定 SSH 镜像、真实受管 JNI 解析器、无 sshd）退出 0，输出 PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 超限是否改为逐 host 诊断待决定；目标 hop 非密码凭据的 native 效果准入仍待设计；设备与真实账号开放。
