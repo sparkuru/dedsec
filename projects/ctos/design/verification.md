@@ -126,6 +126,10 @@
   - `FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
   - 受测身份：`openssh-jump-fixture.sh` `244a0550…`、`SshProductDockerTest.java` `a0185f23…`（前后清单一致）；native `4c2d64d9…` 与 release class `SshNativeSession.class` `740fff5e…` 未变；fixture class `SshProductDockerTest.class` `7b212a1d…`。本轮只改测试夹具。
 - 边界（提示式口令）：跳板循环没有口令提示邮箱，`privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达；child hop 只支持计划中显式提供或已保存的私钥口令。若要支持交互式输入，需要把 `KEY_PASSPHRASE` 邮箱接入跳板循环，属功能变更，本轮未做。
+- 中间 hop 私钥：三跳路线中 `other` 使用已保存私钥（`other_client`，绑定 `ctosother` 账号）。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-middlekey-20261210w --expect-jump-open` 退出 0：
+  - `PRODUCT_DOCKER mode=multi-jump-middle-key outcome=multi-jump-middle-key-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni`；
+  - 夹具断言 jump 密码、other `Accepted publickey for ctosother` 与 `direct-tcpip`、target 密码与 shell；`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+  - 受测身份：`SshProductDockerTest.java` `9a5bc4c6…`、`openssh-jump-fixture.sh` `87aeb143…`（前后清单一致）；native `4c2d64d9…` 与 release class `b2da3541…` 未变；fixture class `SshProductDockerTest.class` `11aec3e2…`。只改测试夹具。
 - 未覆盖：设备与真实账号；交互式私钥口令提示；`continuePrivateKeyAuth` 的 child 路径；真实 UI 呈现。
 
 <a id="20261210-ssh-target-hop-kbi"></a>

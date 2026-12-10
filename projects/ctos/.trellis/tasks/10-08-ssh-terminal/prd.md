@@ -14,7 +14,7 @@
 
 2026-12-10 ProxyJump 子任务进度：child hop 私钥口令提示已接通。加密跳板私钥在计划无口令时延迟到跳板循环的 `KEY_PASSPHRASE` 邮箱，提示阶段的 child 检查使用受保护元数据 guard；真实夹具（目标加密私钥由提示回答）通过，JVM 74 套／1,232 项通过。提示中的保存仍被拒绝（只能经计划），设备／真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-jump-key-prompt)。
 
-2026-12-10 ProxyJump 子任务进度：child hop 私钥已接通。`enter_jump_effect` 与私钥字节交付 frame 接受 PRIVATE_KEY，私钥发包在 guarded 时获取效果，并新增 guarded begin 的 JNI／Java 分派；真实 sshd 目标私钥到达目标 PTY，native 10,192,698 checks、JVM 74 套／1,232 项通过；后续又补了口令加密的目标密钥（计划中显式口令）真实夹具。跳板循环没有口令提示邮箱，交互式 `privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达；设备与真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-target-hop-key)。
+2026-12-10 ProxyJump 子任务进度：child hop 私钥已接通。`enter_jump_effect` 与私钥字节交付 frame 接受 PRIVATE_KEY，私钥发包在 guarded 时获取效果，并新增 guarded begin 的 JNI／Java 分派；真实 sshd 目标私钥到达目标 PTY，native 10,192,698 checks、JVM 74 套／1,232 项通过；后续又补了口令加密的目标密钥（计划中显式口令）与中间 hop 已保存私钥的真实夹具。跳板循环没有口令提示邮箱，交互式 `privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达；设备与真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-target-hop-key)。
 
 2026-12-10 ProxyJump 子任务进度：child hop KBI 已接通。`enter_jump_effect` 允许 KBI 选择，KBI 请求／应答使用与密码相同的 guarded 效果获取，并新增 guarded begin／respond 的 JNI／Java 分派；真实 sshd 目标 KBI 到达目标 PTY，native 10,198,805 checks、JVM 74 套／1,232 项通过；后续又补齐目标 hop 多轮改密、PARTIAL 失败关闭与取消三个真实夹具。仍开放 child hop 的私钥、真实 UI 与设备／真实账号。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)。
 
