@@ -79,3 +79,39 @@
 ### Next Steps
 
 - child hop 的多轮／PARTIAL／取消、私钥、真实 UI、设备与真实账号仍开放。
+
+
+## Session 109: SSH ProxyJump：目标 hop KBI 多轮／PARTIAL／取消
+<!-- trellis-session: v=2 fp=d057cbca203ff076 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：目标 hop KBI 多轮／PARTIAL／取消
+**Branch**: `antitrust`
+
+### Summary
+
+扩展 guarded child KBI 的真实夹具矩阵；只改测试夹具，整轮官方夹具通过。
+
+### Main Changes
+
+- SshProductDockerTest.java 新增 jump-password-target-kbi-multi／-partial／-cancel：专用过期密码账号、受限 AuthenticationMethods、提示处取消。
+- openssh-jump-fixture.sh 加入三账号、Match 配置与用例断言；同步 verification、changelog、README、mainline、父 PRD 与子任务 implement。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a06a2bc` | test(ctos): cover multi-round, PARTIAL and cancel target KBI |
+| `150588f` | docs(ctos): record the expanded target KBI matrix |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-targetkbi-cases-20261210j --expect-jump-open 退出 0；四个目标 KBI 模式均 cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- child hop 私钥凭据与真实 UI、设备／真实账号仍开放；continue／discovered 路径当前不可达。
