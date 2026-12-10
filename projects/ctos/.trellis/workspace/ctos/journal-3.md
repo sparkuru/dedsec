@@ -299,3 +299,40 @@
 ### Next Steps
 
 - 设备与 SAF 导入后的有效配置仍待授权；ssh -G 不打印的内部策略由 native 审计矩阵负责。
+
+
+## Session 115: SSH：socket ownership 关闭回执 JVM 切面
+<!-- trellis-session: v=2 fp=d18088dd2b825f9a -->
+
+**Date**: 2026-12-10
+**Task**: SSH：socket ownership 关闭回执 JVM 切面
+**Branch**: `antitrust`
+
+### Summary
+
+为逐资源关闭回执补 4 项 JVM 测试，并用变异核对证明区分力。
+
+### Main Changes
+
+- 新增 SshSocketOwnershipTest：adopted native close 失败保留 owner 重试；raw close 失败消费不重试；descriptor 读取边界；owner 线程绑定。
+- 临时丢弃 owner 的重跑使重试测试失败，随后恢复；同步 verification、changelog、README、父 PRD、主线和信任／Stop 子任务 implement。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b65522a` | test(ctos): pin socket ownership close receipts |
+| `e8fcfcf` | docs(ctos): record the socket ownership receipt boundary |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshSocketOwnershipTest --offline --console=plain' 退出 0；XML tests=4 failures=0 errors=0 skipped=0。
+- [OK] OK 变异版本 4 项中 1 项失败（adoptedNativeCloseFailureRetainsTheSameOwnerForRetry），恢复后工作区干净。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实 JNI／native close 故障注入、trust／role 与 mutation／operation 回执、设备生命周期仍开放。
