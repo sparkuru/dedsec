@@ -74,7 +74,9 @@ public final class SshProductDockerTest {
     private static boolean middleKbiMode(String mode) {
         return "multi-jump-middle-kbi".equals(mode) || "multi-jump-middle-kbi-multi".equals(mode)
                 || "multi-jump-middle-kbi-partial".equals(mode)
-                || "multi-jump-middle-kbi-cancel".equals(mode);
+                || "multi-jump-middle-kbi-cancel".equals(mode)
+                || "multi-jump-middle-kbi-wrong".equals(mode)
+                || "multi-jump-middle-kbi-timeout".equals(mode);
     }
 
     private static String targetUser(String mode) {
@@ -284,11 +286,12 @@ public final class SshProductDockerTest {
                 return;
             }
             // Leave the round unanswered; the owner deadline must end the attempt.
-            if ("jump-kbi-timeout".equals(mode)) return;
+            if ("jump-kbi-timeout".equals(mode) || "multi-jump-middle-kbi-timeout".equals(mode)) return;
             final boolean multiRound = "jump-kbi-multi".equals(mode)
                     || "jump-password-target-kbi-multi".equals(mode)
                     || "multi-jump-middle-kbi-multi".equals(mode);
-            final boolean wrongAnswer = "jump-kbi-wrong".equals(mode);
+            final boolean wrongAnswer = "jump-kbi-wrong".equals(mode)
+                    || "multi-jump-middle-kbi-wrong".equals(mode);
             Thread worker = new Thread(() -> {
                 try {
                     byte[] secret = hop == 0 || middleKbi ? keyboardSecret : targetKeyboardSecret;
@@ -828,6 +831,8 @@ public final class SshProductDockerTest {
         boolean middleKbiMulti = "multi-jump-middle-kbi-multi".equals(mode);
         boolean middleKbiPartial = "multi-jump-middle-kbi-partial".equals(mode);
         boolean middleKbiCancel = "multi-jump-middle-kbi-cancel".equals(mode);
+        boolean middleKbiWrong = "multi-jump-middle-kbi-wrong".equals(mode);
+        boolean middleKbiTimeout = "multi-jump-middle-kbi-timeout".equals(mode);
         boolean targetEncryptedKeyAuth = "jump-password-target-encrypted-key".equals(mode);
         boolean targetKeyPrompt = "jump-password-target-key-prompt".equals(mode);
         boolean targetKbiMulti = "jump-password-target-kbi-multi".equals(mode);
@@ -857,7 +862,8 @@ public final class SshProductDockerTest {
             vault.session.foreground(true);
             vault.unlock(VAULT_PASSWORD, () -> { });
             unlocked = true;
-            long deadline = SystemClock.elapsedRealtime() + (kbiTimeout ? 20_000 : 55_000);
+            long deadline = SystemClock.elapsedRealtime()
+                    + (kbiTimeout || middleKbiTimeout ? 20_000 : 55_000);
             String binding = selectionBinding(vault, deadline, directNone);
             if (multi || middleTrust || middleChanged || middleCancel || targetCancel || middleKbi)
                 verifyMultiJumpConfig(vault, deadline, otherUser(mode));
@@ -1148,8 +1154,8 @@ public final class SshProductDockerTest {
                     events.awaitWorkers();
                     require(events.keyboardPrompts >= 1 && events.passwordPrompts == 0,
                             "jump KBI cancellation did not reach a bounded keyboard round");
-                } else if (kbiWrong || kbiTimeout) {
-                    String expected = kbiWrong ? "SSH_JUMP_KEYBOARD_INTERACTIVE" : "SSH_ROLE_EXPIRED";
+                } else if (kbiWrong || kbiTimeout || middleKbiWrong || middleKbiTimeout) {
+                    String expected = kbiWrong || middleKbiWrong ? "SSH_JUMP_KEYBOARD_INTERACTIVE" : "SSH_ROLE_EXPIRED";
                     require(rejected != null && expected.equals(rejected.code),
                             "jump KBI " + (kbiWrong ? "rejection" : "timeout") + " reported "
                                     + (rejected == null ? "null" : rejected.code));
@@ -1538,6 +1544,8 @@ public final class SshProductDockerTest {
                         : middleKbiMulti ? "multi-jump-middle-kbi-multi-round-target-pty-command"
                         : middleKbiPartial ? "multi-jump-middle-kbi-partial-failed-closed"
                         : middleKbiCancel ? "multi-jump-middle-kbi-cancelled"
+                        : middleKbiWrong ? "multi-jump-middle-kbi-wrong-rejected"
+                        : middleKbiTimeout ? "multi-jump-middle-kbi-deadline-expired"
                         : middleKbi ? "multi-jump-middle-kbi-target-pty-command"
                         : targetEncryptedKeyAuth ? "jump-password-target-encrypted-key-target-pty-command"
                         : targetKeyPrompt ? "jump-password-target-key-prompt-target-pty-command"

@@ -30,6 +30,8 @@ cleanup() {
 			"$FIXTURE_DIR/product-multi-jump-middle-kbi-multi.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-kbi-partial.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-kbi-cancel.log" \
+			"$FIXTURE_DIR/product-multi-jump-middle-kbi-wrong.log" \
+			"$FIXTURE_DIR/product-multi-jump-middle-kbi-timeout.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
@@ -781,6 +783,42 @@ REFERENCE
 			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
 				grep -Eq 'Connection from|userauth-request|Accepted '; then
 				die 'cancelled middle-hop KBI reached the target server'
+			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case multi-jump-middle-kbi-wrong; then
+				cat "$FIXTURE_DIR/product-multi-jump-middle-kbi-wrong.log" >&2 || true
+				die 'multi-jump-middle-kbi-wrong Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-middle-kbi-wrong outcome=multi-jump-middle-kbi-wrong-rejected cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump-middle-kbi-wrong.log" || die 'middle-hop KBI wrong-answer result missing'
+			cat "$FIXTURE_DIR/product-multi-jump-middle-kbi-wrong.log"
+			if tail -n "+$other_start" "$FIXTURE_DIR/other.log" |
+				grep -q 'Accepted keyboard-interactive/pam for ctosotherkbi'; then
+				die 'wrong middle-hop KBI answer was accepted'
+			fi
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -Eq 'Connection from|userauth-request|Accepted '; then
+				die 'wrong middle-hop KBI answer reached the target server'
+			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case multi-jump-middle-kbi-timeout; then
+				cat "$FIXTURE_DIR/product-multi-jump-middle-kbi-timeout.log" >&2 || true
+				die 'multi-jump-middle-kbi-timeout Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-middle-kbi-timeout outcome=multi-jump-middle-kbi-deadline-expired cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump-middle-kbi-timeout.log" || die 'middle-hop KBI timeout result missing'
+			cat "$FIXTURE_DIR/product-multi-jump-middle-kbi-timeout.log"
+			if tail -n "+$other_start" "$FIXTURE_DIR/other.log" |
+				grep -q 'Accepted keyboard-interactive/pam for ctosotherkbi'; then
+				die 'timed-out middle-hop KBI was accepted'
+			fi
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -Eq 'Connection from|userauth-request|Accepted '; then
+				die 'timed-out middle-hop KBI reached the target server'
 			fi
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
