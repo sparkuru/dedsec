@@ -909,3 +909,39 @@
 ### Next Steps
 
 - child continue/discovered 仍需设计决定；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 132: SSH 配置：参考对照扩展到 RequestTTY／ServerAlive
+<!-- trellis-session: v=2 fp=44b83759d4c1ef0d -->
+
+**Date**: 2026-12-10
+**Task**: SSH 配置：参考对照扩展到 RequestTTY／ServerAlive
+**Branch**: `antitrust`
+
+### Summary
+
+把 OpenSSH 参考对照从 42 项扩展到 69 项，新增 requesttty、serveraliveinterval、serveralivecountmax；官方夹具通过。
+
+### Main Changes
+
+- SshProductReferenceTest：新增字段与 RequestTTY 归一（ssh -G 把 no/yes 打印为 false/true）。
+- 夹具 reference.config 增加 RequestTTY/ServerAlive 与 force-tty Host；同步 verification、changelog、README、mainline、配置导入映射与 implement。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d051fb6` | test(ctos): compare request-tty and server-alive with ssh -G |
+| `06cfa4a` | docs(ctos): record the extended reference comparison |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-reference2-20261210x --expect-jump-open 退出 0；REFERENCE_COMPARE comparisons=69 differences=0，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与 SAF 导入后的有效配置仍待授权；其余 SSH 回执族已饱和。
