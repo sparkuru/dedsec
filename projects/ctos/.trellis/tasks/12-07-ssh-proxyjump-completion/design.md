@@ -29,7 +29,8 @@
 ## 2026-12-10 进展：中间 hop KBI
 
 - 三跳路线中 `other` 使用 KBI（专用 `ctosotherkbi` 账号），成功后继续建立目标连接并执行目标 PTY。
-- 真实夹具断言 jump 密码、other KBI 与 `direct-tcpip`、target 密码与 shell；整轮通过。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)
+- 真实夹具断言 jump 密码、other KBI 与 `direct-tcpip`、target 密码与 shell；整轮通过。
+- 另补 `other` 的多轮改密成功路径与 PARTIAL 失败关闭（partial 时 target 零连接）。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)
 
 ## 2026-12-10 进展：跳板 KBI 错误回答与期限
 

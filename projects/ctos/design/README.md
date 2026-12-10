@@ -2,7 +2,7 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
-2026-12-10：SSH ProxyJump 中间 hop KBI：三跳中 `other` 用 KBI 成功后继续建立目标并执行目标 PTY，真实夹具整轮通过。[验证](verification.md#20261210-ssh-target-hop-kbi)
+2026-12-10：SSH ProxyJump 中间 hop KBI：三跳中 `other` 用 KBI 成功后继续建立目标并执行目标 PTY；另补多轮改密成功后继续与 PARTIAL 失败关闭（partial 时 target 零连接），真实夹具整轮通过。[验证](verification.md#20261210-ssh-target-hop-kbi)
 
 2026-12-10：SSH 共享视图对底层“未开始”标记的 owner 重归属补 JVM 测试：直接抛原标记时失败，重归属后可重试；150 项通过。[验证](verification.md#20261210-shared-view-not-started-owner)
 

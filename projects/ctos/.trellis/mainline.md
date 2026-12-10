@@ -2,7 +2,7 @@
 
 ## 2026-12-10 SSH ProxyJump：中间 hop KBI
 
-三跳路线中 `other` 使用 KBI（专用合成账号），成功后继续建立目标连接并执行目标 PTY。真实夹具断言 jump 密码、other `Accepted keyboard-interactive/pam` 与 `direct-tcpip`、target 密码与 shell，整轮退出 0；只改测试夹具。[验证](../design/verification.md#20261210-ssh-target-hop-kbi)
+三跳路线中 `other` 使用 KBI（专用合成账号），成功后继续建立目标连接并执行目标 PTY。真实夹具断言 jump 密码、other `Accepted keyboard-interactive/pam` 与 `direct-tcpip`、target 密码与 shell，整轮退出 0。后续补了中间 hop 的多轮改密成功与 PARTIAL 失败关闭（partial 时 target 零连接）。只改测试夹具。[验证](../design/verification.md#20261210-ssh-target-hop-kbi)
 
 ## 2026-12-10 SSH：共享视图重归属“未开始”标记
 
