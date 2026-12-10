@@ -1337,3 +1337,39 @@
 ### Next Steps
 
 - 设备与真实账号、提示中的保存、continue/discovered 路径、真实 UI 仍开放。
+
+
+## Session 144: JVM 全量确认与 SPAv1 凭据生命周期
+<!-- trellis-session: v=2 fp=a9c7a8b838f4e865 -->
+
+**Date**: 2026-12-10
+**Task**: JVM 全量确认与 SPAv1 凭据生命周期
+**Branch**: `antitrust`
+
+### Summary
+
+当前快照 JVM 75 套／1248 项通过；SPA 设计补凭据存储与生命周期。
+
+### Main Changes
+
+- verification 的累计 JVM 节记录新增 7 项后的再次全量结果。
+- SPA design.md 新增凭据类型、存储依赖、库锁定行为与生命周期；prd 讨论记录登记。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b8c74b5` | docs(ctos): confirm the cumulative jvm snapshot again |
+| `0d98109` | docs(ctos): add the SPAv1 credential lifecycle |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain' 退出 0；reports=75 tests=1248 failures=0 errors=0 skipped=0。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- SPAv1 字段级问题仍待用户确认；设备矩阵仍为两张 blocked 测试单。
