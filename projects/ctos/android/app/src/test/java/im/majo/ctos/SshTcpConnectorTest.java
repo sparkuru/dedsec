@@ -14,9 +14,17 @@ public final class SshTcpConnectorTest {
         long now = 1000;
         @Override public long now() { return now; }
     }
+    private static final class NativeOwner implements AutoCloseable {
+        int closes;
+        @Override public void close() throws IOException {
+            closes++;
+            if (closes == 1) throw new IOException("Synthetic retryable native close failure");
+        }
+    }
     private static final class Socket implements SshTcpConnector.Socket {
         int polls, closes, detaches, descriptorCloses;
-        boolean ready = true, wrongPeer, closeFails, rawClosed;
+        boolean ready = true, wrongPeer, closeFails, closeFailsOnce, rawClosed, adoptedNativeFailsOnce;
+        NativeOwner adoptedOwner;
         Runnable onPoll, afterDetach;
         InetAddress chosen;
         int port;
@@ -32,10 +40,16 @@ public final class SshTcpConnectorTest {
         @Override public SshSocketOwnership detach() {
             detaches++;
             SshSocketOwnership result = new SshSocketOwnership(37, fd -> { assertEquals(37, fd); descriptorCloses++; });
+            if (adoptedNativeFailsOnce) {
+                adoptedOwner = new NativeOwner();
+                result.prepareNativeOwner(adoptedOwner);
+                result.nativeAdopted();
+            }
             if (afterDetach != null) afterDetach.run(); return result;
         }
         @Override public void close() throws IOException {
             if (rawClosed) return;
+            if (closeFailsOnce) { closeFailsOnce = false; closes++; throw new IOException("Synthetic retryable close failure"); }
             rawClosed = true; closes++;
             if (closeFails) throw new IOException("Synthetic consumed original close failure");
         }
@@ -148,6 +162,29 @@ public final class SshTcpConnectorTest {
             fail("A failed acquisition must not create a socket owner");
         } catch (IOException expected) { }
         assertEquals(0, closes.get());
+    }
+    @Test public void closeRetainsThePendingSocketUntilItsCloseIsConfirmed() throws Exception {
+        Clock clock = new Clock(); Socket socket = new Socket(); socket.wrongPeer = true; socket.closeFailsOnce = true;
+        SshTcpConnector connector = connector(clock, socket);
+        try { connector.connect(profile(), 60000, () -> { }); fail("The wrong peer was expected to fail"); }
+        catch (IOException expected) { }
+        assertEquals(1, socket.closes);
+        connector.close();
+        assertEquals(2, socket.closes);
+        connector.close();
+        assertEquals(2, socket.closes);
+    }
+    @Test public void closeRetainsTheDetachedOwnershipUntilItsNativeCloseIsConfirmed() throws Exception {
+        Clock clock = new Clock(); Socket socket = new Socket(); socket.adoptedNativeFailsOnce = true;
+        SshTcpConnector connector = connector(clock, socket);
+        connector.connect(profile(), 60000, () -> { });
+        try { connector.close(); fail("The first native close was expected to fail"); }
+        catch (IOException expected) { }
+        assertEquals(1, socket.adoptedOwner.closes);
+        connector.close();
+        assertEquals(2, socket.adoptedOwner.closes);
+        connector.close();
+        assertEquals(2, socket.adoptedOwner.closes);
     }
     @Test public void actualOsSocketCloseAlsoConsumesOwnershipBeforeUncheckedFailure() throws Exception {
         AtomicInteger kernelCloses = new AtomicInteger();
