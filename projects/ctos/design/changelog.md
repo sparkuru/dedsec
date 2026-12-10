@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 SSH：deferred 私钥口令关闭回执
+
+- `SshKeyPassphraseTest` 新增：关闭 deferred key 后 `needsPhrase()` 为假，后续 `supplyPhrase` 返回 `SSH_CREDENTIAL_PROVIDER`，无库写入。
+- 变异核对：移除 `closed = true` 时新测试与既有取消测试失败；定向 13 项通过。[验证](verification.md#20261210-transient-key-close-receipt)。
+
 ## 2026-12-10 SSH：跳板信任诊断优先级回执
 
 - `SshJumpFailurePriorityTest` 新增 4 项固定 `jumpTrustDiagnostic` 的优先级与两次精确读取语义。

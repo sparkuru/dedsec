@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH：deferred 私钥口令关闭回执
+
+`SshKeyPassphraseTest` 新增关闭后拒绝安装口令的断言；移除 `closed = true` 时新测试与既有取消测试均失败，定向 13 项通过。[验证](../design/verification.md#20261210-transient-key-close-receipt)
+
 ## 2026-12-10 SSH：跳板信任诊断优先级回执
 
 `SshJumpFailurePriorityTest` 新增 4 项：精确拒绝需两次读取才请求审阅；CHANGED 非精确转 `SSH_JUMP_HOST_TRUST_FAILED`；普通错误不触发 live／exact；生命周期取消优先。把两次读取改为一次时测试失败；定向 7 项通过。[验证](../design/verification.md#20261210-jump-trust-diagnostic-receipts)

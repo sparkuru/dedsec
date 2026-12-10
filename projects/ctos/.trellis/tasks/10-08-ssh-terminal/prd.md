@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 私钥口令回执：`SshKeyPassphraseTest` 新增“deferred 口令关闭后不得再安装”：关闭使 `needsPhrase()` 为假，后续有效 host／KEX 的 `supplyPhrase` 返回 `SSH_CREDENTIAL_PROVIDER`，且无库写入。移除关闭标志时新测试与既有取消测试均失败；定向 13 项通过。[验证](../../../design/verification.md#20261210-transient-key-close-receipt)。
+
 2026-12-10 信任／Stop 回执：`SshJumpFailurePriorityTest` 新增 4 项固定 `jumpTrustDiagnostic` 优先级：精确拒绝两次读取后才请求审阅、CHANGED 非精确转信任失败、普通错误不触发 live／exact、生命周期取消优先。把两次读取改为一次时测试失败；定向 7 项通过。[验证](../../../design/verification.md#20261210-jump-trust-diagnostic-receipts)。
 
 2026-12-10 公共库回执：`VaultExportWriterTest` 新增“标签写入本身失败 → `VAULT_EXPORT_UNCERTAIN`”：标签开始写出后 provider 失败可能留下仍可认证的前缀；把 `tagStarted` 移到写入之后时测试失败；另断言 `finalizing` guard 在标签前拒绝时不产生认证备份（移动该检查后测试失败）。定向 5 项通过。[验证](../../../design/verification.md#20261210-export-writer-tag-uncertain)。
