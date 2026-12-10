@@ -139,10 +139,11 @@
 ## 2026-12-10 SSH 产品 profiles：循环路由与跳数边界
 
 - 目的：给 ProxyJump AC 的“多跳配置循环／超限”补产品求值层的可审阅结果。在 `SshProductProfilesRouteTest` 的合成 CONFIG 中加入 `cycle-a ↔ cycle-b` 互指，并临时观察 8／9 跳。
-- 结果：独立运行产品 profiles 测试（固定 SSH 镜像，真实受管 JNI 解析器，无 sshd）退出 0，输出 `PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0`。
+- 结果：独立运行产品 profiles 测试（固定 SSH 镜像，真实受管 JNI 解析器，无 sshd）退出 0，输出 `PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected cycle=rejected over-limit=closed sockets=0`。
   - 精确元组循环：`cycle-a` 行被逐 host 拒绝为 `SSH_CONFIG_UNSUPPORTED`（行内 host／username 为空，binding 保留），未打开 socket。
   - 8 跳：作为有效路线接受（8 个有序 jump）。
-  - 9 跳：观察为整张 profiles 表全部 `SSH_CONFIG_LIMIT`（fail closed，未截断）；本轮未把该整表行为固化为断言，是否应改为逐 host 诊断仍待决定。
+  - 9 跳：整张 profiles 表全部 `SSH_CONFIG_LIMIT`（fail closed，不截断、无部分可用行），每行保留 binding，`sockets=0`；该行为现已被断言固定。
+- 区分力核对：临时把 9 跳改为 8 跳后重跑，断言 `an over-limit jump declaration must fail closed for every row` 失败；随后恢复源码。
 - 受测身份：`SshProductProfilesRouteTest.java` `a532aa81…`；native `libctos_ssh_files.so` `99c440e4…`、`libctos_host_compat.so` `8f6e51ef…`；release class `SshPasswordConnector.class` `cf229981…`。本轮只改测试源码。
 - 未覆盖：Android／设备、真实 SAF、10 跳以上嵌套声明、循环与超限同时出现。
 

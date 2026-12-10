@@ -53,7 +53,7 @@
 ## 2026-12-10 SSH profiles：循环路由与跳数边界
 
 - `SshProductProfilesRouteTest` 增加 `cycle-a ↔ cycle-b` 互指：逐 host 拒绝为 `SSH_CONFIG_UNSUPPORTED`，binding 保留，`sockets=0`。
-- 8 跳接受为有效路线；9 跳观察为整表 `SSH_CONFIG_LIMIT`（fail closed、不截断），未固化为断言，诊断粒度待决定。[验证](verification.md#20261210-ssh-profile-route-cycle)。
+- 8 跳接受为有效路线；9 跳为整表 `SSH_CONFIG_LIMIT`（fail closed、不截断、`sockets=0`），已被断言固定；把 9 跳改为 8 跳时断言失败。是否改为逐 host 诊断仍待决定。[验证](verification.md#20261210-ssh-profile-route-cycle)。
 
 ## 2026-12-10 SSH ProxyJump：目标 hop 非密码凭据被原生准入拒绝（未通过）
 

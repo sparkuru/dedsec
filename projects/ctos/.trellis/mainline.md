@@ -30,7 +30,7 @@ child hop 的显式 KBI 现在通过与密码相同的 guarded wire-effect 准�
 
 ## 2026-12-10 SSH profiles：循环路由与跳数边界
 
-`SshProductProfilesRouteTest` 增加精确元组互指循环：产品 profiles 逐 host 报 `SSH_CONFIG_UNSUPPORTED`，binding 保留且 `sockets=0`。8 跳接受；9 跳观察为整表 `SSH_CONFIG_LIMIT`（fail closed、不截断），未固化为断言，超限诊断粒度待决定。只改测试源码，独立运行通过。[验证](../design/verification.md#20261210-ssh-profile-route-cycle)
+`SshProductProfilesRouteTest` 增加精确元组互指循环：产品 profiles 逐 host 报 `SSH_CONFIG_UNSUPPORTED`，binding 保留且 `sockets=0`。8 跳接受；9 跳为整表 `SSH_CONFIG_LIMIT`（fail closed、不截断、无 socket），已被断言固定，改为 8 跳时断言失败；超限诊断粒度待决定。独立运行通过。[验证](../design/verification.md#20261210-ssh-profile-route-cycle)
 
 ## 2026-12-10 SSH ProxyJump：目标 hop 非密码凭据被原生准入拒绝（未通过）
 
