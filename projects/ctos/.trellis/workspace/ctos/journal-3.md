@@ -189,3 +189,39 @@
 ### Next Steps
 
 - 带口令／加密私钥在 child hop、continuePrivateKeyAuth child 路径、真实 UI、设备与真实账号仍开放。
+
+
+## Session 112: SSH ProxyJump：child hop 加密私钥（显式口令）
+<!-- trellis-session: v=2 fp=b02d75aa84313bd5 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：child hop 加密私钥（显式口令）
+**Branch**: `antitrust`
+
+### Summary
+
+验证 child hop 的口令加密私钥可经显式计划口令完成认证；记录交互式提示在跳板循环不可达。
+
+### Main Changes
+
+- 夹具新增口令加密的目标客户端密钥与授权；SshProductDockerTest 新增 jump-password-target-encrypted-key。
+- 同步 verification、changelog、README、ssh-proxyjump、父 PRD、主线与子任务文档；只改测试夹具。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `83396d5` | test(ctos): cover an encrypted target key through a jump |
+| `cedf3ca` | docs(ctos): record the encrypted target-key path and prompt limit |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-targetenckey-official-20261210n --expect-jump-open 退出 0；PRODUCT_DOCKER 目标加密私钥 cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 交互式私钥口令提示需要把 KEY_PASSPHRASE 邮箱接入跳板循环（功能设计）；设备与真实账号仍待授权。
