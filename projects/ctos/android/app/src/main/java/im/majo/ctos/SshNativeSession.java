@@ -2102,13 +2102,18 @@ final class SshNativeSession implements AutoCloseable {
     }
 
     Object privateKeyPromptStage() throws VaultException {
-        requireOwnerThread(); requireFreshEffectGuard(); requireProtocolState(); requireProtocolLive();
+        requireOwnerThread();
+        if (callback.hasChildTrustSource()) {
+            if (ownedByJump == null) throw failure("SSH_JUMP_EFFECT_GUARD");
+            ownedByJump.requireProtectedMetadata();
+        }
+        requireProtocolState(); requireProtocolLive();
         boolean initial = phase == Phase.SERVICE_READY
                 && (discoveryResult == AuthDiscoveryResult.METHODS || discoveryResult == AuthDiscoveryResult.PARTIAL)
                 && (discoveryMethods & AuthDiscoveryStatus.PUBLIC_KEY) != 0;
         boolean continuation = phase == Phase.FINISHED && authenticationCanContinue() && authenticationStage < 4;
         if (privateKeyPromptIssued || expectedSelectionReceipt == null || (!initial && !continuation)) throw phaseFailure();
-        callback.requireAutomaticKeySelection();
+        if (ownedByJump != null) callback.requireJumpKeySelection(); else callback.requireAutomaticKeySelection();
         if (continuation && (authContinuationMethods() & AuthDiscoveryStatus.PUBLIC_KEY) == 0) throw phaseFailure();
         if (callback.kexProof() == null || callback.hostProof() == null) throw SshAuthenticationSelection.invalid();
         privateKeyPromptIssued = true; privateKeyPromptStage = new Object();
@@ -2116,7 +2121,10 @@ final class SshNativeSession implements AutoCloseable {
     }
 
     void requirePrivateKeyPromptStageLive(Object stage) throws VaultException {
-        requireFreshEffectGuard();
+        if (callback.hasChildTrustSource()) {
+            if (ownedByJump == null) throw failure("SSH_JUMP_EFFECT_GUARD");
+            ownedByJump.requireProtectedMetadata();
+        }
         requireProtocolState(); requireProtocolLive();
         if (stage == null || privateKeyPromptStage != stage
                 || !(phase == Phase.SERVICE_READY || phase == Phase.FINISHED && authenticationCanContinue())) throw phaseFailure();

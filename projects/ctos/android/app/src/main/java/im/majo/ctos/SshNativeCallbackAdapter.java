@@ -2418,6 +2418,16 @@ final class SshNativeCallbackAdapter implements AutoCloseable {
         }
     }
 
+    /** Exact explicit key selection for a guarded child hop. */
+    void requireJumpKeySelection() throws VaultException {
+        synchronized (stateLock) {
+            requireAuthenticationSelectionLive();
+            if (authenticationSelection == null
+                    || authenticationSelection.kind != SshCredentialBridge.Kind.PRIVATE_KEY)
+                throw SshAuthenticationSelection.invalid();
+        }
+    }
+
     void requireAutomaticKeySelection() throws VaultException {
         synchronized (stateLock) {
             requireAuthenticationSelectionLive();

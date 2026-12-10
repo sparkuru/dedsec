@@ -41,6 +41,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-jump-password-target-kbi-cancel.log" \
 			"$FIXTURE_DIR/product-jump-password-target-key.log" \
 			"$FIXTURE_DIR/product-jump-password-target-encrypted-key.log" \
+			"$FIXTURE_DIR/product-jump-password-target-key-prompt.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
 			"$FIXTURE_DIR/product-jump-cancel.log"; do
 			if [ -f "$log" ]; then
@@ -896,6 +897,21 @@ CONFIG
 				die 'target-hop encrypted private-key target authentication was not accepted'
 			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
 				die 'target-hop encrypted private-key target PTY shell was not observed'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-password-target-key-prompt; then
+				cat "$FIXTURE_DIR/product-jump-password-target-key-prompt.log" >&2 || true
+				die 'jump-password-target-key-prompt Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-password-target-key-prompt outcome=jump-password-target-key-prompt-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-password-target-key-prompt.log" || die 'prompted target key phrase result missing'
+			cat "$FIXTURE_DIR/product-jump-password-target-key-prompt.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'prompted target key phrase jump password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted publickey for ctostarget' ||
+				die 'prompted target key phrase target authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'prompted target key phrase target PTY shell was not observed'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			run_product_jump_case jump

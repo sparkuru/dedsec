@@ -1206,10 +1206,8 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                             if (saved == null) throw new VaultException("SSH_KEY_PASSPHRASE_MISSING",
                                     "No saved passphrase matches this per-hop private key");
                             hop.resolvedPassphrase = saved.secret.clone();
-                        } else if (credential.passphrase == null || credential.passphrase.length == 0) {
-                            throw new VaultException("SSH_KEY_PASSPHRASE_REQUIRED",
-                                    "The per-hop private key requires its passphrase");
                         }
+                        // Otherwise the phrase is deferred to the guarded prompt in the hop loop.
                     }
                 }
                 result.add(hop);
@@ -1424,6 +1422,7 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                     } else if (hop.credential != null
                             && hop.credential.kind == JumpCredential.Kind.PRIVATE_KEY) {
                         requireJumpPrivateKeyMethod(hop.plan.preferredAuthenticationOrder, discovery.methods);
+                        completeDeferredJumpKeyPhrase(hops, index);
                         beginFirstFactor(hop.session, hop.callback, true, this::check, this::trackedWrite);
                         SshNativeSession.PrivateKeyAuthResult result;
                         while ((result = hop.session.privateKeyAuthResult())
@@ -1601,8 +1600,11 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 if (hop.key.encrypted) {
                     byte[] phrase = hop.resolvedPassphrase != null
                             ? hop.resolvedPassphrase : hop.credential.passphrase;
-                    hop.transientKey = new SshTransientKey(vault, hop.profile, hop.key, hop.privateBody,
-                            phrase, deadline, this::check, clock);
+                    hop.transientKey = phrase == null || phrase.length == 0
+                            ? SshTransientKey.deferred(vault, hop.profile, hop.key, hop.privateBody,
+                                    deadline, this::check, clock, hop.commit.cancellation)
+                            : new SshTransientKey(vault, hop.profile, hop.key, hop.privateBody,
+                                    phrase, deadline, this::check, clock);
                     selection = SshAuthenticationSelection.privateKey(hop.issued.role,
                             hop.profile.username, hop.key.path, hop.key.identity, blob,
                             hop.transientKey.entryId, clock);
@@ -2365,6 +2367,55 @@ final class SshPasswordConnector implements MainActivity.AuthenticatedSshFactory
                 session.finishPrivateKeyPrompt(stage);
                 if (response.choice == SshPasswordMailbox.Choice.SAVE)
                     rememberAutomaticSave(purpose, response.bytes);
+            } finally { if (secret != response.bytes) VaultCodec.wipe(secret); }
+        } finally {
+            passwordMailbox.close(); passwordMailbox = null;
+        }
+    }
+
+    /** Answer a deferred per-hop key phrase through the guarded prompt mailbox. */
+    private void completeDeferredJumpKeyPhrase(java.util.List<JumpHop> hops, int index) throws VaultException {
+        JumpHop hop = hops.get(index);
+        if (hop.transientKey == null || !hop.transientKey.needsPhrase()) return;
+        SshHostKeyAuthority.Proof actualHost = hop.callback.hostProof();
+        SshKexProof actualKex = hop.callback.kexProof();
+        Object stage = hop.session.privateKeyPromptStage();
+        if (actualHost == null || actualKex == null) throw denied();
+        actualKex.requireMatches(hop.issued.role, actualHost);
+        SshPasswordMailbox.LiveCheck live = () -> {
+            check(); hop.callback.requireAuthenticationSelection(hop.selection);
+            hop.session.requirePrivateKeyPromptStageLive(stage);
+            if (hop.callback.hostProof() != actualHost || hop.callback.kexProof() != actualKex) throw denied();
+            actualKex.requireMatches(hop.issued.role, actualHost);
+        };
+        SshPasswordMailbox.Purpose purpose = SshPasswordMailbox.Purpose.KEY_PASSPHRASE;
+        // A saved phrase is selected through the plan (useSavedPassphrase), not
+        // through this prompt; automatic saved-credential reads are bound to the
+        // main connection's automatic discovery.
+        boolean savedAvailable = false;
+        passwordMailbox = new SshPasswordMailbox(hop.issued.role, hop.selection, clock, live,
+                new SshPasswordMailbox.Sink() {
+                    @Override public void present(SshPasswordMailbox.Ticket pending) throws VaultException {
+                        events.present(pending);
+                    }
+                    @Override public void dismiss(SshPasswordMailbox.Ticket pending) { events.dismiss(pending); }
+                }, purpose, hop.commit.cancellation);
+        try (SshPasswordMailbox.Response response = passwordMailbox.await(() -> {
+            if ((hop.session.privateKeyPromptMethods(stage) & SshNativeSession.AuthDiscoveryStatus.PUBLIC_KEY) == 0)
+                throw new VaultException("SSH_AUTHENTICATION",
+                        "SSH public-key authentication is no longer available");
+        }, savedAvailable)) {
+            // Saving here would mutate the vault after the managed view is open;
+            // a jump phrase is saved only through the connection plan before it.
+            if (response.choice == SshPasswordMailbox.Choice.SAVE)
+                throw new VaultException("SSH_KEY_PASSPHRASE_REQUIRED",
+                        "A jump passphrase must be saved through the connection plan");
+            live.check();
+            byte[] secret = promptSecret(response, hop.selection, purpose, actualHost, actualKex, live);
+            try {
+                live.check();
+                hop.transientKey.supplyPhrase(hop.issued.role, actualHost, actualKex, live::check, secret);
+                hop.session.finishPrivateKeyPrompt(stage);
             } finally { if (secret != response.bytes) VaultCodec.wipe(secret); }
         } finally {
             passwordMailbox.close(); passwordMailbox = null;
