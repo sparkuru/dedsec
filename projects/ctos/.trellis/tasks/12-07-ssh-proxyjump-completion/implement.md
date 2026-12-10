@@ -10,7 +10,7 @@
 - [x] KBI 多轮／PARTIAL 真实夹具：`jump-kbi-multi` 经 pam_unix 真实改密多轮到达目标 PTY；`jump-kbi-partial` 真实 partial 后 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭，目标零连接、无提交。逐跳 KBI 保存按父任务禁止，不实现。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-multi-partial)
 - [x] KBI 错误回答与期限：逐轮错误后 `SSH_JUMP_KEYBOARD_INTERACTIVE`；20 秒期限且不回答得到 `SSH_ROLE_EXPIRED`；两者目标零连接。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-errors)
 - [x] 中间 hop KBI：三跳中 `other` 用 KBI 成功后继续建立目标并执行目标 PTY；真实夹具断言三台服务器行为。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)
-  - 已补：中间 hop 的多轮改密成功路径、PARTIAL 失败关闭（partial 时 target 零连接）与提示处取消（`SSH_CANCELLED`）。
+  - 已补：中间 hop 的多轮改密成功路径、PARTIAL 失败关闭（partial 时 target 零连接）、提示处取消（`SSH_CANCELLED`）、错误回答与 20 秒期限。
 - [ ] 与信任／Stop 子任务确定跨跳写入、祖先撤销、结果不确定及资源 owner 的交接。
 - [x] 为逐跳私钥口令保存补加密跳板密钥夹具（`jump-save-passphrase`），验证保存→已保存口令重连→目标 PTY；其余多跳认证组合、拒绝／取消、循环超限和逆序清理仍待补证。
 - [x] 目标（child）hop 的 KBI 显式凭据：扩展效果准入并新增 guarded KBI begin／respond；真实 sshd 目标 KBI、native 10,198,805 checks 与 JVM 74 套／1,232 项通过。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)／[方案研究](research/child-nonpassword-effect-20261210.md)
