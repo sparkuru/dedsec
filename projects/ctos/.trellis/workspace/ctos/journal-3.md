@@ -1373,3 +1373,40 @@
 ### Next Steps
 
 - SPAv1 字段级问题仍待用户确认；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 145: SSH 转发：后台会话凭据复用回执
+<!-- trellis-session: v=2 fp=fcc8384dd4af89ae -->
+
+**Date**: 2026-12-10
+**Task**: SSH 转发：后台会话凭据复用回执
+**Branch**: `antitrust`
+
+### Summary
+
+为 SshForwardSessions 的凭据清洗补 2 项 JVM 测试并做变异核对。
+
+### Main Changes
+
+- 新增 SshForwardSessionsTest：临时密码／私钥转为仅标记；未保存临时密码或 KBI 使计划不可用；不保留明文。
+- 同步 verification、changelog、README、父 PRD 与主线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c93fc11` | test(ctos): reject transient forwarding credentials |
+| `b5c736f` | docs(ctos): record the forwarding credential receipt |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshForwardSessionsTest --offline --console=plain' 退出 0；XML tests=2 failures=0 errors=0 skipped=0。
+- [OK] OK 变异（未保存临时密码当作已保存）后 2 项中 1 项失败；恢复源码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实转发会话、设备与 open() 完整拒绝路径仍开放；设备矩阵仍为两张 blocked 测试单。

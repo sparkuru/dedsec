@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 144
+- **Total Sessions**: 145
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~1375 | Active |
+| `journal-3.md` | ~1412 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 145 | 2026-12-10 | SSH 转发：后台会话凭据复用回执 | `c93fc11`, `b5c736f` | `antitrust` |
 | 144 | 2026-12-10 | JVM 全量确认与 SPAv1 凭据生命周期 | `b8c74b5`, `0d98109` | `antitrust` |
 | 143 | 2026-12-10 | SSH ProxyJump：中间 hop 交互式口令提示 | `831ef10`, `a29828d` | `antitrust` |
 | 142 | 2026-12-10 | SPA 触发：SPAv1 状态机与错误码 | `33391c6` | `antitrust` |
