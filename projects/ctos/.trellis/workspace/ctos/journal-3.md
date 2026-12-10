@@ -225,3 +225,41 @@
 ### Next Steps
 
 - 交互式私钥口令提示需要把 KEY_PASSPHRASE 邮箱接入跳板循环（功能设计）；设备与真实账号仍待授权。
+
+
+## Session 113: SSH ProxyJump：child hop 私钥口令提示
+<!-- trellis-session: v=2 fp=4fed725c8464a115 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：child hop 私钥口令提示
+**Branch**: `antitrust`
+
+### Summary
+
+把 KEY_PASSPHRASE 邮箱接入跳板循环并验证；JVM 通过，native 未改。
+
+### Main Changes
+
+- 连接器：加密跳板私钥无口令时 deferred；首因素前提示、注入、结束提示；提示中的保存拒绝并说明原因。
+- 会话／adapter：child 提示元数据 guard、跳板精确选择检查；测试新增 jump-password-target-key-prompt 与夹具用例。
+- 同步 verification、changelog、README、ssh-proxyjump、父 PRD、主线和子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `406c1dc` | feat(ctos): prompt for a child jump key phrase |
+| `4b540e1` | docs(ctos): record the child jump key phrase prompt |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-targetkeyprompt-official-20261210p --expect-jump-open 退出 0；目标口令提示 cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+- [OK] OK :app:testReleaseUnitTest 74 套／1232 项，0 失败／错误／跳过；native 源码未变，既有 10,192,698 checks 证据适用。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 提示中的保存、设备与真实账号、真实 UI 仍开放；continuePrivateKeyAuth 属方法续接，不在单凭据跳板路径。
