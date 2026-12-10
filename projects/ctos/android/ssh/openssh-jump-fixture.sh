@@ -26,6 +26,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-multi-jump-middle-changed.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-cancel.log" \
 			"$FIXTURE_DIR/product-multi-jump-target-cancel.log" \
+			"$FIXTURE_DIR/product-multi-jump-middle-kbi.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
@@ -183,7 +184,7 @@ main() {
 		command -v "$tool" >/dev/null 2>&1 || die "required command not found: $tool"
 	done
 	[ -x /usr/sbin/sshd ] || die 'missing sshd'
-	for fixture_account in ctosjump ctosother ctostarget ctosmulti ctospartial ctoskbiuser ctoskbimulti ctoskbipartial; do
+	for fixture_account in ctosjump ctosother ctostarget ctosmulti ctospartial ctoskbiuser ctoskbimulti ctoskbipartial ctosotherkbi; do
 		if getent passwd "$fixture_account" >/dev/null; then die 'fixture account already exists'; fi
 	done
 	trap cleanup EXIT
@@ -215,6 +216,8 @@ main() {
 		printf '%s:%s\n' "$fixture_account" "$(cat "$FIXTURE_DIR/ctostarget.password")" | chpasswd
 	done
 	chage -d 0 ctoskbimulti
+	useradd --create-home --shell /bin/sh ctosotherkbi
+	printf '%s:%s\n' ctosotherkbi "$(cat "$FIXTURE_DIR/ctosother.password")" | chpasswd
 	cat "$FIXTURE_DIR/ctosjump.password" "$FIXTURE_DIR/ctostarget.password" >"$FIXTURE_DIR/passwords"
 	[ "$(wc -c <"$FIXTURE_DIR/passwords")" -eq 96 ] || die 'invalid combined password input'
 	for name in jump other target rogue; do
@@ -247,7 +250,12 @@ main() {
 Match User ctospartial
     AuthenticationMethods keyboard-interactive:pam,publickey
 CONFIG
-	write_server_config other 22223 all ctosother no
+	write_server_config other 22223 all "ctosother ctosotherkbi" no
+	cat >>"$FIXTURE_DIR/other.config" <<'CONFIG'
+
+Match User ctosotherkbi
+    KbdInteractiveAuthentication yes
+CONFIG
 	write_server_config target 22222 all "ctostarget ctoskbiuser ctoskbimulti ctoskbipartial" no
 	cat >>"$FIXTURE_DIR/target.config" <<'CONFIG'
 
@@ -682,6 +690,26 @@ REFERENCE
 				die 'target cancellation left the second hop connection open'
 			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -Eq 'Disconnected from|Connection closed' ||
 				die 'target cancellation left the target connection open'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case multi-jump-middle-kbi; then
+				cat "$FIXTURE_DIR/product-multi-jump-middle-kbi.log" >&2 || true
+				die 'multi-jump-middle-kbi Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-middle-kbi outcome=multi-jump-middle-kbi-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump-middle-kbi.log" || die 'middle-hop KBI result missing'
+			cat "$FIXTURE_DIR/product-multi-jump-middle-kbi.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'middle-hop KBI jump password was not accepted'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'Accepted keyboard-interactive/pam for ctosotherkbi' ||
+				die 'middle-hop KBI other authentication was not accepted'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'ctype direct-tcpip' ||
+				die 'middle-hop KBI other did not open direct-tcpip'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget' ||
+				die 'middle-hop KBI target password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'middle-hop KBI target PTY shell was not observed'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			if ! run_product_jump_case jump-first-trust; then
