@@ -1,0 +1,37 @@
+# 生产 SSH 恢复 hook 接入：现状与选项（2026-12-10）
+
+本文件记录事实、风险与选项，供用户决定；不修改产品或安全策略。合同来源为 [AppSecrets](../../../.trellis/spec/backend/app-secrets.md) 与 [SSH 配置导入规范](../../../.trellis/spec/backend/ssh-config-import.md)。
+
+## 1. 现状
+
+- `AppSecrets.attachSshRestoreReviewer(id, version, reviewer, approval)` 已存在，但**生产代码没有调用者**；只有 `SshRestoreTest` 等测试调用。
+- 没有注册 reviewer 时，包含 SSH 对象的恢复预览被明确拒绝（fail-closed）。
+- 已具备：`SshRestoreReviewer` 合同、`SshRestoreReview`／`ExactRestoreApproval`、`SshRestoreTest` 的合成审阅测试、`SshVaultAdapter` 的 bundle 提交与 SSH validator 边界。
+- 缺失：生产 reviewer 的实际实现（对真实来源／目标清单给出 coverage／conflict／trust 投影）、审批 UI 接线、启动时注册点、提交时与 native／信任校验的联合路径。
+
+## 2. 风险
+
+- 若只注册一个不完整的 reviewer 就打开 mixed 导入，会把“有 SSH 对象”的恢复从 fail-closed 变为可执行，而 trust 冲突、密钥口令关联、外部来源等校验可能不全。
+- 真实 SAF／设备路径未验收；JVM 结果不能替代。
+- 恢复成功后旧会话／包装失效、重新登记等行为需要与公共库会话合同一起验证。
+
+## 3. 选项
+
+- **A. 保持 fail-closed（现状）**
+  - 直到设备授权与完整联合验收可用；不改变安全姿态。
+  - 混合恢复的用户需求暂时只能通过不启用。
+- **B. 实现 Java 侧生产 reviewer 与注册点，但保留显式开关**
+  - 先完成语义校验与 JVM 测试，默认仍关闭；需要用户明确开启并有设备验收。
+  - 风险中等，需要明确 approval UI 与来源信任。
+- **C. 直接完整接入（默认开启 mixed 导入）**
+  - 需要同时完成 reviewer、approval UI、native／信任联合校验、设备验收与失败恢复；不在一轮内可行。
+
+## 4. 建议
+
+保持 A，先由用户确认是否需要 mixed 恢复的产品目标；若需要，按 B 实施并保留显式开关，设备验收后再评估 C。
+
+## 5. 需要用户确认
+
+1. mixed SSH／TOTP 恢复是否是当前产品目标，还是继续 fail-closed？
+2. 若实施，是否接受“Java 完成、设备未验收前默认关闭”的 B 方案？
+3. 审批 UI 的入口与授权方式（沿用现有公共设置页）。
