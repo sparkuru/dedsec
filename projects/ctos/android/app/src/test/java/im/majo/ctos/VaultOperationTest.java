@@ -26,6 +26,23 @@ public final class VaultOperationTest {
         assertTrue(b.active); assertFalse(second.cancelled);
     }
 
+    @Test public void unconfirmedCancellationKeepsItsReceiptAndIsNotRepeated() throws Exception {
+        VaultOperation request = request();
+        IllegalStateException failure = new IllegalStateException("Synthetic revocation unconfirmed");
+        int[] calls = {0};
+        VaultSession.Revocation unknown = new VaultSession.Revocation() {
+            @Override public boolean active() { return true; }
+            @Override public void revoke() { calls[0]++; throw failure; }
+        };
+        request.attachRevocation(unknown);
+        assertFalse(request.cancel());
+        assertTrue(request.cleanupUnconfirmed());
+        assertSame(failure, request.cleanupFailure());
+        assertFalse(request.cancel());
+        assertFalse(request.retire());
+        assertEquals(1, calls[0]);
+    }
+
     @Test public void cancellationBeforeAttachmentRejectsAndPreservesCallerOwnership() throws Exception {
         VaultOperation request = request(); Lease lease = new Lease(); request.cancel();
         try { request.attachRevocation(lease); fail(); }
