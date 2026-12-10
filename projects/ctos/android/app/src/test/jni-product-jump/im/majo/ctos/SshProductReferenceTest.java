@@ -23,7 +23,8 @@ public final class SshProductReferenceTest {
             "~/.ssh/id_ed25519_sk", "~/.ssh/id_xmss", "~/.ssh/id_dsa");
     private static final List<String> FIELDS = Arrays.asList(
             "user", "hostname", "port", "connecttimeout", "identityfile", "proxyjump",
-            "localforward", "dynamicforward", "remoteforward", "exitonforwardfailure", "gatewayports");
+            "localforward", "dynamicforward", "remoteforward", "exitonforwardfailure", "gatewayports",
+            "requesttty", "serveraliveinterval", "serveralivecountmax");
 
     private static void require(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
@@ -103,6 +104,11 @@ public final class SshProductReferenceTest {
                 expected.put("exitonforwardfailure", List.of(target.exitOnForwardFailure ? "yes" : "no"));
                 expected.put("gatewayports", List.of(target.gatewayPorts == 0 ? "no"
                         : target.gatewayPorts == 1 ? "yes" : "clientspecified"));
+                // ssh -G dumps RequestTTY no/yes as false/true, force as force and auto as auto.
+                expected.put("requesttty", List.of(target.requestTty == 0 ? "auto"
+                        : target.requestTty == 1 ? "false" : target.requestTty == 2 ? "true" : "force"));
+                expected.put("serveraliveinterval", List.of(Integer.toString(target.serverAliveInterval)));
+                expected.put("serveralivecountmax", List.of(Integer.toString(target.serverAliveCountMax)));
                 Map<String, List<String>> actual = reference(config, alias);
                 if (actual.containsKey("proxyjump")) {
                     List<String> resolved = new ArrayList<>();

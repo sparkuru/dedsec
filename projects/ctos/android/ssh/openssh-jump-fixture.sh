@@ -433,6 +433,15 @@ Host single
  DynamicForward 127.0.0.1:1080
  RemoteForward 127.0.0.1:15086 127.0.0.1:22
  ExitOnForwardFailure yes
+ RequestTTY no
+ ServerAliveInterval 17
+ ServerAliveCountMax 4
+
+Host force-tty
+ HostName tty.example
+ User ttyuser
+ RequestTTY force
+ ServerAliveInterval 23
 
 Host multi
  HostName multi.example
@@ -450,7 +459,7 @@ REFERENCE
 		timeout 180 /test/jdk/bin/java -Xcheck:jni -Djava.library.path=/test/native \
 			-cp /test/classes:/test/factory:/test/release:/test/bcprov.jar:/test/android.jar:/test/flutter.jar \
 			im.majo.ctos.SshProductReferenceTest "$FIXTURE_DIR/reference.config" \
-			direct jump second single multi wildcard >"$FIXTURE_DIR/product-reference.log" 2>&1
+			direct jump second single multi wildcard force-tty >"$FIXTURE_DIR/product-reference.log" 2>&1
 		grep -Eq '^REFERENCE_COMPARE comparisons=[1-9][0-9]* differences=0$' \
 			"$FIXTURE_DIR/product-reference.log" || die 'OpenSSH reference comparison results missing'
 		if grep -Eqi 'WARNING in native method|WARNING.*JNI|FATAL ERROR in native method|JNI DETECTED ERROR' \
