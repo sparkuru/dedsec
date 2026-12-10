@@ -263,3 +263,39 @@
 ### Next Steps
 
 - 提示中的保存、设备与真实账号、真实 UI 仍开放；continuePrivateKeyAuth 属方法续接，不在单凭据跳板路径。
+
+
+## Session 114: SSH 配置：OpenSSH 参考客户端对照
+<!-- trellis-session: v=2 fp=97cd2ae3866f63b3 -->
+
+**Date**: 2026-12-10
+**Task**: SSH 配置：OpenSSH 参考客户端对照
+**Branch**: `antitrust`
+
+### Summary
+
+新增 SshProductReferenceTest，在同一容器内比较产品有效计划与 ssh -G；42 项、0 差异。
+
+### Main Changes
+
+- 对照字段：user／hostname／port／ConnectTimeout／IdentityFile 顺序／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts；配置覆盖直接、单跳、多跳、Host * 与重复 IdentityFile。
+- 接入官方真实夹具并断言 REFERENCE_COMPARE differences=0；同步 verification、changelog、README、父 PRD、主线和配置导入子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `16f64f6` | test(ctos): compare the effective config with the OpenSSH client |
+| `afe7e49` | docs(ctos): record the bounded OpenSSH reference comparison |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-reference-20261210q --expect-jump-open 退出 0；REFERENCE_COMPARE comparisons=42 differences=0，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与 SAF 导入后的有效配置仍待授权；ssh -G 不打印的内部策略由 native 审计矩阵负责。
