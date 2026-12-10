@@ -4,7 +4,8 @@
 
 - child hop 显式 KBI 通过与密码相同的 guarded wire-effect 准入：`enter_jump_effect` 允许 KBI；KBI 请求／应答在效果持有期间发包；新增 guarded begin／respond 的 native、JNI 与 Java 入口；键盘阶段存活检查改用 child 元数据 guard。
 - 真实 sshd `jump-password-target-kbi`（跳板临时密码、目标 KBI）到达目标 PTY；native 客户端 10,198,805 checks、JVM 74 套／1,232 项通过。[验证](verification.md#20261210-ssh-target-hop-kbi)。
-- 仍开放：child hop 的多轮／PARTIAL／取消、私钥、真实 UI、设备与真实账号。
+- 后续补齐目标 hop 多轮改密、PARTIAL 与取消三个真实夹具（专用过期密码账号、受限 `AuthenticationMethods`、提示处取消），整轮通过。[验证](verification.md#20261210-ssh-target-hop-kbi)。
+- 仍开放：child hop 的私钥、`continue`／`discovered` 路径（当前不可达）、真实 UI、设备与真实账号。
 
 ## 2026-12-10 SSH 综合验收：AC1–AC10 映射初版
 

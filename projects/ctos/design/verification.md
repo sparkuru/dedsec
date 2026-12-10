@@ -35,7 +35,12 @@
 - native 客户端回归：`android-password-client-build.sh --output /app/build/ssh-kbi-guarded-client-20261210 --client` 构建 `gate=pass mode=client runtime=not-run`，宿主 `prlimit --core=0:0 -- qemu-aarch64` 运行 `checks=10198805 admission=pass descriptor=pass view=pass close=pass open_failure_ownership=pass runtime=synthetic`，退出 0；测试二进制 SHA-256 `98be0ad9…`。
 - JVM：`:app:testReleaseUnitTest` **74 套／1,232 项**，0 失败／错误／跳过。
 - 受测身份：`SshNativeSession.java` `5071bf0f…`、`ssh_native_client.c` `c487482e…`、`ssh_session_jni.c` `12d9c2fd…`、`openssh-jump-fixture.sh` `6bf9eac6…`、`SshProductDockerTest.java` `9519abf1…`（前后清单一致）；native `libctos_ssh_files.so` `228f7a34…`（本轮变更）、`libctos_host_compat.so` `8f6e51ef…` 未改；release class `SshNativeSession.class` `22b97bb4…`、`SshPasswordConnector.class` `cf229981…`；fixture class `SshProductDockerTest.class` `e245333c…`。
-- 未覆盖：设备与真实账号；目标 hop 的多轮改密／PARTIAL／取消（本轮目标 KBI 为单轮 PAM 正常路径）；`continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard` 在 child hop 上仍走原 `requireFreshEffectGuard`；真实 UI 呈现。
+- 后续扩展（同一实现的更多目标 hop 场景）：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-targetkbi-cases-20261210j --expect-jump-open` 退出 0，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`：
+  - `PRODUCT_DOCKER mode=jump-password-target-kbi-multi outcome=jump-password-target-kbi-multi-round-target-pty-command`：目标账号密码过期，pam_unix 真实多轮改密，每轮经 guarded respond 准入，最终到达目标 PTY；
+  - `PRODUCT_DOCKER mode=jump-password-target-kbi-partial outcome=jump-password-target-kbi-partial-failed-closed`：目标 KBI 只获 partial，产品失败关闭，无目标会话、无提交、无 shell；
+  - `PRODUCT_DOCKER mode=jump-password-target-kbi-cancel outcome=jump-password-target-kbi-cancelled`：目标提示处取消，`SSH_CANCELLED`，无目标 shell。
+  - 受测身份：`openssh-jump-fixture.sh` `0a3fbb1c…`、`SshProductDockerTest.java` `1fab40f6…`（前后清单一致）；native 与 release class 同前（`228f7a34…`、`8f6e51ef…`、`22b97bb4…`）；fixture class `SshProductDockerTest.class` `b446d3ec…`。本轮只改测试夹具。
+- 未覆盖：设备与真实账号；child hop 的 `continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard`（当前跳板循环每 hop 只携带一个凭据且不允许续接，产品路径不可达）；child hop 的私钥凭据；真实 UI 呈现。
 
 <a id="20261210-flutter-baseline"></a>
 ## 2026-12-10 Flutter 与 Android lint 当前快照基线
