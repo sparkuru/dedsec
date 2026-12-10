@@ -2621,6 +2621,32 @@ public final class SshNativeSessionTest {
         }
     }
 
+    @Test public void sharedViewReownsANotStartedRevokeMarkerAndRetries() throws Exception {
+        Setup setup = new Setup();
+        AtomicInteger revokes = new AtomicInteger();
+        SshSharedPublicView shared = new SshSharedPublicView(setup.view, setup.view, () -> {
+            if (revokes.incrementAndGet() == 1)
+                throw new SshCleanupNotStartedRuntime(setup.view, "SSH_FILE_VIEW", "lease not started");
+            setup.view.active = false;
+        });
+        try {
+            SshSharedPublicView.Binding binding = shared.issue(setup.callback);
+            try { shared.cancel(); fail(); }
+            catch (SshCleanupNotStartedRuntime expected) { assertSame(shared, expected.owner); }
+            assertFalse(binding.active());
+            // The retry belongs to the shared view, not to the lease that reported not-started.
+            assertCode("SSH_SESSION_CLEANUP", shared::close);
+            binding.abortUnadopted();
+            shared.cancel();
+            assertEquals(2, revokes.get());
+            shared.close();
+            assertEquals(1, setup.view.closeCalls);
+        } finally {
+            setup.callback.close();
+            setup.closeRegistry();
+        }
+    }
+
     @Test public void sharedViewCloseWaitsForInFlightRevoke() throws Exception {
         Setup setup = new Setup();
         CountDownLatch entered = new CountDownLatch(1), resume = new CountDownLatch(1);
