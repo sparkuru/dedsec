@@ -694,3 +694,39 @@
 ### Next Steps
 
 - 需用户逐项确认 6 个待决问题后才能进入实施规划；SSH 设备矩阵仍待授权。
+
+
+## Session 126: SSH ProxyJump：中间 hop KBI
+<!-- trellis-session: v=2 fp=b446a167eb522ed4 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：中间 hop KBI
+**Branch**: `antitrust`
+
+### Summary
+
+三跳中间 hop 使用 KBI 并继续到目标 PTY，真实夹具整轮通过；只改测试夹具。
+
+### Main Changes
+
+- SshProductDockerTest 新增 multi-jump-middle-kbi：other 使用专用 KBI 账号，凭据 [临时密码, KBI, 临时密码]；端点／用户断言按模式区分。
+- 夹具新增 ctosotherkbi 与 Match KBI、known_hosts 条目和用例断言；同步 verification、changelog、README、父 PRD、主线与子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `7893a2d` | test(ctos): authenticate a middle hop with jump KBI |
+| `24779d8` | docs(ctos): record the middle-hop KBI evidence |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-middlekbi-20261210s --expect-jump-open 退出 0；multi-jump-middle-kbi cleanup=pass，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与真实账号、child continue/discovered 路径、真实 UI 仍开放。
