@@ -1478,3 +1478,37 @@
 ### Next Steps
 
 - 归档历史不重写；设备矩阵与 SPAv1 确认仍待输入。
+
+
+## Session 148: 公共库：生产 SSH 恢复 hook 接入研究
+<!-- trellis-session: v=2 fp=474201ee99d665e5 -->
+
+**Date**: 2026-12-10
+**Task**: 公共库：生产 SSH 恢复 hook 接入研究
+**Branch**: `antitrust`
+
+### Summary
+
+固定生产恢复 hook 仅测试调用的事实，给出 A/B/C 选项与建议，等待产品决定。
+
+### Main Changes
+
+- 新增 research/production-ssh-restore-integration-20261210.md；AC10 矩阵下一步引用。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1a5d1ee` | docs(ctos): record the production ssh restore decision |
+
+### Testing
+
+- [OK] N/A 只读调查与设计文档；无代码或运行时变更。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需用户确认 mixed 恢复是否为产品目标，以及是否接受默认关闭的 B 方案。
