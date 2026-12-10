@@ -7,6 +7,12 @@
 - 临时材料按已有生命周期擦除；长期保存必须显式选中并依目标或密钥身份绑定，KBI 挑战不默认可保存。
 - 覆盖三跳以上、组合失败和逆序释放时区分已确认、明确未开始、未知状态；旧证据只证明其原有快照和场景。
 
+## 2026-12-10 发现：目标 hop 非密码显式凭据被原生效果准入拒绝
+
+- 尝试补“跳板密码 + 目标 hop KBI”组合时真实失败：`SSH_SESSION_SERVICE` at `beginUserauthService` for the target child hop。
+- 原因：`enter_jump_effect` 只接受 `authentication_selection_kind == PASSWORD` 且 `stage == 1`；child hop 的 KBI／私钥选择无法通过受保护服务请求。根 hop 不受影响。
+- 未修改产品或 native 代码；失败轮保留。修复需要扩展 native 效果模型，属安全敏感变更，单独设计后实施。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi-guard)
+
 ## 2026-12-10 进展：KBI 多轮与 PARTIAL
 
 - `jump-kbi-multi`：合成账号 `ctosmulti` 使用过期密码，pam_unix 产生真实多轮改密对话；产品逐轮回答并最终到达目标 PTY。测试按提示文本区分旧口令与“New/Retype”新口令，断言至少两个带提示的轮次和至少一次改密提示。

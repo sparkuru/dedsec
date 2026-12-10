@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-10 SSH ProxyJump：目标 hop 非密码凭据被原生准入拒绝（未通过）
+
+- 尝试“跳板密码 + 目标 hop KBI”组合，真实 sshd 夹具失败：`SSH_SESSION_SERVICE` at `beginUserauthService`；目标完成 KEX 后即被客户端关闭，无 userauth 请求。
+- 源码原因：child hop 的 `enter_jump_effect` 要求 PASSWORD 选择且 stage 1，KBI／私钥显式凭据无法通过受保护服务请求；根 hop 不受影响。
+- 未修改产品或 native 代码，失败轮保留；修复需扩展 native 效果模型并单独设计。[验证](verification.md#20261210-ssh-target-hop-kbi-guard)。
+
 ## 2026-12-10 SSH 配置导入／安全：当前快照基线
 
 - 配置导入安全子任务启动；AC3／AC7／AC8 证据映射完成，区分可复用夹具、历史实测与设备缺口。
