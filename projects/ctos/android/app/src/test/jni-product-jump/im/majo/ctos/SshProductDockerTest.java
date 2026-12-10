@@ -52,6 +52,7 @@ public final class SshProductDockerTest {
     private static final long[] CONFIRM_DELAYS_MS = {3500, 1200, 800};
     private static final String JUMP_KEY_PASSPHRASE = "fixture-jump-passphrase";
     private static final String TARGET_KEY_PASSPHRASE = "fixture-target-passphrase";
+    private static final String OTHER_KEY_PASSPHRASE = "fixture-other-passphrase";
     private static final char[] VAULT_PASSWORD = "disposable local fixture vault".toCharArray();
 
     private static boolean kbiMode(String mode) {
@@ -494,7 +495,7 @@ public final class SshProductDockerTest {
                         || "multi-jump-middle-changed".equals(mode)
                         || "multi-jump-middle-cancel".equals(mode)
                         || "multi-jump-target-cancel".equals(mode) || middleKbiMode(mode)
-                        || "multi-jump-middle-key".equals(mode)
+                        || "multi-jump-middle-key".equals(mode) || "multi-jump-middle-encrypted-key".equals(mode)
                         ? "Host other\n HostName " + ADDRESS
                         + "\n Port 22223\n User " + otherUser(mode) + "\n UserKnownHostsFile ~/.ssh/known_hosts\n"
                         + ("multi-jump-middle-trust".equals(mode) || "multi-jump-middle-changed".equals(mode)
@@ -526,7 +527,7 @@ public final class SshProductDockerTest {
                                 || "multi-jump-middle-changed".equals(mode)
                                 || "multi-jump-middle-cancel".equals(mode)
                                 || "multi-jump-target-cancel".equals(mode) || middleKbiMode(mode)
-                                || "multi-jump-middle-key".equals(mode)
+                                || "multi-jump-middle-key".equals(mode) || "multi-jump-middle-encrypted-key".equals(mode)
                                 ? " ProxyJump jump,other\n"
                         : mode.startsWith("jump") ? " ProxyJump jump\n ConnectTimeout 2\n" : "");
         byte[] configBytes = config.getBytes(StandardCharsets.US_ASCII);
@@ -535,7 +536,7 @@ public final class SshProductDockerTest {
         byte[] hosts = (("jump-unknown-root".equals(mode) || "jump-first-trust".equals(mode) ? ""
                 : "[" + ADDRESS + "]:" + JUMP_PORT + " " + jumpKey + "\n")
                 + ("multi-jump".equals(mode) || "multi-jump-target-cancel".equals(mode)
-                        || middleKbiMode(mode) || "multi-jump-middle-key".equals(mode)
+                        || middleKbiMode(mode) || "multi-jump-middle-key".equals(mode) || "multi-jump-middle-encrypted-key".equals(mode)
                         ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + otherKey + "\n"
                         : "multi-jump-middle-changed".equals(mode)
                                 ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + rogueKey + "\n"
@@ -569,15 +570,17 @@ public final class SshProductDockerTest {
         String targetKeyPath = ".ssh/" + targetClientName;
         String targetBinding = SshConnectionMaterial.bindingId(targetKeyPath, targetIdentityValue);
         targetKeyBinding = targetBinding;
-        Path otherClientKey = Path.of(jumpKeyPath).resolveSibling("other_client");
-        Path otherClientPublic = Path.of(jumpKeyPath).resolveSibling("other_client.pub");
+        String otherClientName = "multi-jump-middle-encrypted-key".equals(mode)
+                ? "other_client_enc" : "other_client";
+        Path otherClientKey = Path.of(jumpKeyPath).resolveSibling(otherClientName);
+        Path otherClientPublic = Path.of(jumpKeyPath).resolveSibling(otherClientName + ".pub");
         byte[] otherPrivateBody = Files.readAllBytes(otherClientKey);
         String[] otherPublicFields = Files.readString(otherClientPublic, StandardCharsets.US_ASCII)
                 .trim().split("\\s+");
         String otherPublicLine = otherPublicFields[0] + " " + otherPublicFields[1] + "\n";
         byte[] otherPublicBlob = Base64.getDecoder().decode(otherPublicFields[1]);
         String otherIdentityValue = "ctos-key-" + SshConnectionMaterial.hex(VaultCodec.digest(otherPublicBlob));
-        String otherKeyPath = ".ssh/other_client";
+        String otherKeyPath = ".ssh/" + otherClientName;
         String otherBinding = SshConnectionMaterial.bindingId(otherKeyPath, otherIdentityValue);
         otherKeyBinding = otherBinding;
         byte[] salt = new byte[16], key = null, plain = null;
@@ -857,7 +860,9 @@ public final class SshProductDockerTest {
         boolean targetKbi = targetKbiMode(mode);
         boolean targetKeyAuth = "jump-password-target-key".equals(mode);
         boolean middleKbi = middleKbiMode(mode);
-        boolean middleKey = "multi-jump-middle-key".equals(mode);
+        boolean middleKey = "multi-jump-middle-key".equals(mode)
+                || "multi-jump-middle-encrypted-key".equals(mode);
+        boolean middleEncryptedKey = "multi-jump-middle-encrypted-key".equals(mode);
         boolean middleKbiMulti = "multi-jump-middle-kbi-multi".equals(mode);
         boolean middleKbiPartial = "multi-jump-middle-kbi-partial".equals(mode);
         boolean middleKbiCancel = "multi-jump-middle-kbi-cancel".equals(mode);
@@ -958,7 +963,12 @@ public final class SshProductDockerTest {
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.keyboardInteractive(),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
-                if (middleKey) connector.setJumpCredentials(Arrays.asList(
+                if (middleEncryptedKey) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
+                        SshPasswordConnector.JumpCredential.privateKey(otherKeyBinding,
+                                OTHER_KEY_PASSPHRASE.getBytes(StandardCharsets.US_ASCII)),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
+                else if (middleKey) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.privateKey(otherKeyBinding, null),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
@@ -1580,6 +1590,7 @@ public final class SshProductDockerTest {
                         : middleKbiCancel ? "multi-jump-middle-kbi-cancelled"
                         : middleKbiWrong ? "multi-jump-middle-kbi-wrong-rejected"
                         : middleKbiTimeout ? "multi-jump-middle-kbi-deadline-expired"
+                        : middleEncryptedKey ? "multi-jump-middle-encrypted-key-target-pty-command"
                         : middleKey ? "multi-jump-middle-key-target-pty-command"
                         : middleKbi ? "multi-jump-middle-kbi-target-pty-command"
                         : targetEncryptedKeyAuth ? "jump-password-target-encrypted-key-target-pty-command"
