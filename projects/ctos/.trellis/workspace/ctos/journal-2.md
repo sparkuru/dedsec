@@ -1908,3 +1908,38 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 若要实施方案 A，先增加 guarded native KBI begin／respond 与 native 正反例；短期可先做方案 B 的精确拒绝。
+
+
+## Session 105: SSH 综合验收：AC1–AC10 映射初版
+<!-- trellis-session: v=2 fp=e6edfce004513128 -->
+
+**Date**: 2026-12-10
+**Task**: SSH 综合验收：AC1–AC10 映射初版
+**Branch**: `antitrust`
+
+### Summary
+
+启动综合验收子任务并建立父 AC1–AC10 可追溯矩阵；无 AC 标记通过。
+
+### Main Changes
+
+- 新增 research/ac-matrix-20261210.md：按 H-JVM／H-JNI／DEV／SRV／HUM 分层记录场景、证据、结果、限制与下一步。
+- 同步 verification 索引引用、changelog、README、父 PRD、主线与综合验收子任务文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `51d64d2` | docs(ctos): map the parent AC1-AC10 evidence matrix |
+
+### Testing
+
+- [OK] N/A 文档映射；结论来自既有验证记录，未新增运行时测试。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop KBI 效果模型是主要阻塞。
