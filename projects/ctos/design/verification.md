@@ -55,6 +55,7 @@
 - 源码原因：`ctos_ssh_native_client_begin_userauth_service` 对带上游的 child hop 走 `enter_jump_effect`，后者要求 `authentication_selection_kind == PASSWORD` 且 `authentication_stage == 1`。目标 hop 的显式 KBI 选择不是 PASSWORD，因此受保护的服务请求被拒绝（EACCES），Java 统一映射为 `SSH_SESSION_SERVICE`。根 hop 的 KBI 不受影响（`jump-kbi` 通过），该限制只出现在 child hop。
 - 范围与边界：这是源码与真实 sshd 失败共同证明的当前产品限制，非夹具错误；本轮未修改产品或 native 代码，也未把失败改写成通过。修复需要扩展 native 跳板效果模型以支持非密码选择，属于安全敏感设计变更，未在本轮实施。
 - 证据：`/tmp/ctos-product-jump-targetkbi-20261210e/`（失败轮输出）、`/tmp/opencode/host-jump-targetkbi-20261210e.log`；临时证据可能消失，此后以本条记录为准。用于诊断的精简夹具容器不改变上述产品类与 native 库身份。
+- 后续实验：临时放宽 `enter_jump_effect` 的选择类型限制后重跑，失败前移为 `SSH_JUMP_EFFECT_GUARD`；`beginKeyboardInteractiveAuth` 仍要求 child 在未注册 fence 的路径上拒绝，且 native 缺少 guarded KBI 入口。实验已回退，无产品或 native 改动保留；方案见[研究](../.trellis/tasks/12-07-ssh-proxyjump-completion/research/child-nonpassword-effect-20261210.md#5-实验只放宽-enter_jump_effect-不足2026-12-10)。
 
 <a id="20261210-ssh-config-import-baseline"></a>
 ## 2026-12-10 SSH 配置导入／安全：当前快照基线重跑

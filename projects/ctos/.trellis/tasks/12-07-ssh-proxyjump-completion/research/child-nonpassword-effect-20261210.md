@@ -48,7 +48,15 @@
 - **C. 独立 KBI 效果域（长期）**
   - 为 KBI 往返建立与选定凭据分离的效果记账；工作量和风险显著高于 A，只有 A 被证明不可行时才考虑。
 
-## 5. 建议顺序
+## 5. 实验：只放宽 `enter_jump_effect` 不足（2026-12-10）
+
+- 临时把 `enter_jump_effect()` 的选择类型限制扩为 `PASSWORD` 或 `KEYBOARD_INTERACTIVE`，其余条件不变，并重跑目标 hop KBI 的真实夹具。
+- 结果：失败从 `SSH_SESSION_SERVICE`（service 准入）前移到 `SSH_JUMP_EFFECT_GUARD`（Java）。目标 sshd 的 KEX 已通过，服务请求已发出，但 KBI 认证开始前被拒绝。
+- 第二道门：`SshNativeSession.beginKeyboardInteractiveAuth()` 直接调用 `requireFreshEffectGuard()` → `SshNativeCallbackAdapter.requireChildEffectGuard()`。后者在 child 存在 trust source 时，除不确定／已取消外恒拒绝；它不像 `beginSelectedSavedPassword()` 那样先用 `captureFreshSelectedEffect()` 取得代次再调用 guarded native。
+- 同时，native 的 `begin_keyboard_interactive_auth()` 没有 generation 参数，也没有 `enter_jump_effect` 路径；即缺少与 `beginPasswordAuthGuarded` 对等的 guarded KBI 入口。
+- 因此方案 A 至少需要：guarded native KBI begin（可能还有 respond）、Java 代次捕获与 fence 接线、native 正反例和真实夹具。实验已完整回退，仓库无残留改动。
+
+## 6. 建议顺序
 
 1. 先做 B 的产品级精确诊断（若用户接受短期边界），避免把“未实现”暴露为通用会话错误。
 2. 为 A 补 native 测试与非密码 child hop 的正反例；通过后再改准入条件并跑完整夹具。
