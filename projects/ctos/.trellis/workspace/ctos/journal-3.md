@@ -1546,3 +1546,37 @@
 ### Next Steps
 
 - 字段级确认后按 L1 开始实现；L4 需要设备与 Wi-Fi 授权。
+
+
+## Session 150: Android lint 基线复核
+<!-- trellis-session: v=2 fp=cb57f23142fb8351 -->
+
+**Date**: 2026-12-10
+**Task**: Android lint 基线复核
+**Branch**: `antitrust`
+
+### Summary
+
+最近 Java 改动后重跑 lintRelease：0 errors、3 既有 warnings。
+
+### Main Changes
+
+- verification 的当前快照基线追加 lint 结果。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b9ede7a` | docs(ctos): refresh the lint baseline |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:lintRelease --offline --console=plain' 退出 0；0 errors、3 warnings。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 回执族已饱和；设备矩阵、SPAv1 确认与 child continue/discovered 决定仍待输入。
