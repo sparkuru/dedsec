@@ -35,7 +35,7 @@
 ## 2026-12-10 SSH：OpenSSH 参考客户端的有效配置对照
 
 - 新增 `SshProductReferenceTest`：在固定 SSH 镜像内把产品 profile route 与 `ssh -G` 逐字段比较并打印 `REF … same|DIFF`，有差异即失败。
-- 覆盖 user／hostname／port／ConnectTimeout／IdentityFile 顺序／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts；直接、单跳、多跳、`Host *` 与重复 IdentityFile 共 42 项比较、0 差异。
+- 覆盖 user／hostname／port／ConnectTimeout／IdentityFile 顺序／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts；直接、单跳、多跳、`Host *` 与重复 IdentityFile 共 69 项比较、0 差异（后续加入 RequestTTY／ServerAlive）。
 - 参考为夹具镜像 OpenSSH 9.2p1，产品解析器为固定 10.6p1；只改测试夹具。[验证](verification.md#20261210-ssh-config-reference-compare)。
 
 ## 2026-12-10 SSH ProxyJump：child hop 私钥口令提示
