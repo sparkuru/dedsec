@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 配置导入／安全子任务进度：新增与 OpenSSH 参考客户端的有效配置对照（同一容器内产品 profile route vs `ssh -G`），覆盖 user／hostname／port／ConnectTimeout／IdentityFile／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts，42 项比较 0 差异；参考为夹具镜像 9.2p1，产品解析器为固定 10.6p1。只改测试夹具；设备与 SAF 导入后配置仍待授权。[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)。
+
 2026-12-10 ProxyJump 子任务进度：child hop 私钥口令提示已接通。加密跳板私钥在计划无口令时延迟到跳板循环的 `KEY_PASSPHRASE` 邮箱，提示阶段的 child 检查使用受保护元数据 guard；真实夹具（目标加密私钥由提示回答）通过，JVM 74 套／1,232 项通过。提示中的保存仍被拒绝（只能经计划），设备／真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-jump-key-prompt)。
 
 2026-12-10 ProxyJump 子任务进度：child hop 私钥已接通。`enter_jump_effect` 与私钥字节交付 frame 接受 PRIVATE_KEY，私钥发包在 guarded 时获取效果，并新增 guarded begin 的 JNI／Java 分派；真实 sshd 目标私钥到达目标 PTY，native 10,192,698 checks、JVM 74 套／1,232 项通过；后续又补了口令加密的目标密钥（计划中显式口令）真实夹具。跳板循环没有口令提示邮箱，交互式 `privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达；设备与真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-target-hop-key)。

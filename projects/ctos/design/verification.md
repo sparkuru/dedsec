@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | AC1 无 Root APK、安装 | [设备安装](#20261209-ssh-device-install)、[设备连接](#20261209-ssh-device-acceptance) | 保留数据安装、启动、无 Root 连接自建 Docker sshd |
 | AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
-| AC3 config、Local／Dynamic／Remote 转发 | [配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收与单通道失败诊断；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
+| AC3 config、Local／Dynamic／Remote 转发 | [OpenSSH 参考对照](#20261210-ssh-config-reference-compare)、[配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收与单通道失败诊断；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
 | AC3／AC5 ProxyJump | [目标 hop 口令提示](#20261210-ssh-jump-key-prompt)、[目标 hop 私钥](#20261210-ssh-target-hop-key)、[目标 hop KBI](#20261210-ssh-target-hop-kbi)、[早前失败](#20261210-ssh-target-hop-kbi-guard)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；child hop 的非密码显式凭据当前被原生准入拒绝；设备 config 导入部分，设备跳板未完成 |
 | AC4 状态、取消、重试 | [两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
 | AC5 主机信任 | [信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备 CHANGED |
@@ -20,6 +20,18 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261210-ssh-config-reference-compare"></a>
+## 2026-12-10 SSH：与 OpenSSH 参考客户端的有效配置对照
+
+- 目的：为父 AC3“批准范围的有效配置与受控 OpenSSH 参考客户端对比”提供可重复的有界对照。
+- 方法：新增 `SshProductReferenceTest`，在固定 SSH 镜像内对同一份合成 CONFIG 同时求值产品 profile route 并调用镜像自带 `ssh -G`，逐字段打印 `REF alias=… field=… product=… reference=… same|DIFF`，有差异即失败。
+- 对照字段：user、hostname、port、connecttimeout（秒）、identityfile（过滤 OpenSSH 默认身份文件，保留 config 声明顺序）、proxyjump（参考侧逐别名解析为 hostname）、localforward／dynamicforward／remoteforward（统一 `[host]:port` 形式）、exitonforwardfailure、gatewayports。
+- 配置覆盖：直接 Host、单跳、多跳、`Host *` 默认、显式端口／用户、重复 IdentityFile、三类转发、ConnectTimeout、ExitOnForwardFailure。
+- 结果：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-reference-20261210q --expect-jump-open` 退出 0；夹具日志 `REFERENCE_COMPARE comparisons=42 differences=0`，`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+- 版本边界：参考客户端为夹具镜像内 OpenSSH 9.2p1；产品解析器为固定 OpenSSH 10.6p1。两者版本不同，本对照只覆盖上述稳定字段，不代表所有默认值一致。
+- 受测身份：`SshProductReferenceTest.java` `ab3be652…`、`openssh-jump-fixture.sh` `d7d7d6fc…`；native `libctos_ssh_files.so` `4c2d64d9…` 未改。只改测试夹具，无产品代码改动。
+- 未覆盖：设备上的参考对照、SAF 导入后的有效配置；`ssh -G` 不打印的内部策略（执行型声明、信任来源）由 native 审计矩阵和综合验收负责。
 
 <a id="20261210-ssh-jump-key-prompt"></a>
 ## 2026-12-10 SSH ProxyJump：child hop 的私钥口令提示

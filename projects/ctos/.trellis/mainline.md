@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH 配置：OpenSSH 参考对照
+
+产品有效计划与夹具镜像内的 `ssh -G` 对同一份合成 CONFIG 逐字段比较：user、hostname、port、ConnectTimeout、IdentityFile 顺序、ProxyJump（解析为 hostname）、Local／Dynamic／RemoteForward、ExitOnForwardFailure、GatewayPorts，共 42 项、0 差异；覆盖直接 Host、单跳、多跳、`Host *` 默认与三类转发。参考为 OpenSSH 9.2p1，产品解析器为固定 10.6p1；只改测试夹具，设备与 SAF 导入后配置仍待授权。[验证](../design/verification.md#20261210-ssh-config-reference-compare)
+
 ## 2026-12-10 SSH ProxyJump：child hop 私钥口令提示
 
 跳板循环接入 `KEY_PASSPHRASE` 邮箱：加密跳板私钥在计划无口令时创建 deferred 材料，提示回答后注入并继续认证；child 提示阶段使用受保护元数据 guard。真实 sshd（目标加密私钥由提示回答）到达目标 PTY，JVM 74 套／1,232 项通过；native 未改。提示中的保存仍被拒绝，设备／真实账号开放。[验证](../design/verification.md#20261210-ssh-jump-key-prompt)

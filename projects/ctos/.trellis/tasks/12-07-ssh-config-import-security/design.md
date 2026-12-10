@@ -11,3 +11,4 @@
 
 - [映射](research/ac-mapping-20261210.md) 把 AC3／AC7／AC8 关注点分到可复用夹具、历史实测与缺口；设备 SAF／外部源变化是主要缺口。
 - 当前快照七套 native 配置矩阵与完整 JVM 重跑通过，未发现需要新实现的行为缺口；详见[验证](../../../design/verification.md#20261210-ssh-config-import-baseline)。
+- 参考对照：同一夹具容器内产品有效计划与 `ssh -G` 比较 42 项、0 差异（参考 9.2p1，产品解析器 10.6p1）；只覆盖稳定字段，不代表所有默认值一致。[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)
