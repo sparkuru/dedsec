@@ -1197,3 +1197,37 @@
 ### Next Steps
 
 - 真实 native 库与设备仍开放；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 140: SPA 触发：SPAv1 威胁模型与时序
+<!-- trellis-session: v=2 fp=7d6a3f54ef4e7b42 -->
+
+**Date**: 2026-12-10
+**Task**: SPA 触发：SPAv1 威胁模型与时序
+**Branch**: `antitrust`
+
+### Summary
+
+补充 SPAv1 威胁模型、防重放窗口、请求／回执时序、DENY 不可认证性与现场授权等待，未改待确认字段。
+
+### Main Changes
+
+- design.md 新增 2026-12-10 补充分析节；prd.md 讨论记录登记。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e0c3138` | docs(ctos): add the SPAv1 threat model and receipt timing |
+
+### Testing
+
+- [OK] N/A 设计文档；无代码或运行时变更。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 仍待用户确认 SPAv1 的 6 个字段级问题后才能进入实施规划。
