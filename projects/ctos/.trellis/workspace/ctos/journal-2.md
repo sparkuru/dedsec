@@ -1839,3 +1839,37 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 设备与真实账号、真实 UI 超时提示、16 轮上限与多 hop 同时 KBI 组合仍开放。
+
+
+## Session 103: SSH ProxyJump：child hop 非密码效果准入研究
+<!-- trellis-session: v=2 fp=59395cda6eb403d9 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：child hop 非密码效果准入研究
+**Branch**: `antitrust`
+
+### Summary
+
+记录 enter_jump_effect 现状、风险不变量与 A/B/C 方案，未改产品或 native 代码。
+
+### Main Changes
+
+- 新增 research/child-nonpassword-effect-20261210.md，并在子任务 design／implement 中链接。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2f1e9bb` | docs(ctos): study child-hop non-password effect admission |
+
+### Testing
+
+- [OK] N/A 纯研究文档，无代码或运行时变更。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 优先验证方案 A 的 native 正反例；短期可先做方案 B 的精确拒绝；设备与真实账号另行验收。

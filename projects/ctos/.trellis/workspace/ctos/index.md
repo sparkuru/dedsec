@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-2.md`
-- **Total Sessions**: 102
+- **Total Sessions**: 103
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1841 | Active |
+| `journal-2.md` | ~1875 | Active |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +30,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 103 | 2026-12-10 | SSH ProxyJump：child hop 非密码效果准入研究 | `2f1e9bb` | `antitrust` |
 | 102 | 2026-12-10 | SSH ProxyJump：跳板 KBI 错误回答与期限 | `2d92a5a`, `a7737f2` | `antitrust` |
 | 101 | 2026-12-10 | SSH profiles：循环路由与跳数边界 | `1167c8e` | `antitrust` |
 | 100 | 2026-12-10 | SSH ProxyJump：目标 hop KBI 组合失败与原生准入限制 | `580cf9d` | `antitrust` |
