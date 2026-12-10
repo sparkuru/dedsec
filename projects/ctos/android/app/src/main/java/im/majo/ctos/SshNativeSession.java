@@ -302,6 +302,9 @@ final class SshNativeSession implements AutoCloseable {
         default void beginKeyboardInteractiveAuth(long handle) throws IOException {
             throw new IOException("SSH keyboard-interactive authentication is unavailable");
         }
+        default void beginKeyboardInteractiveAuthGuarded(long handle, long generation) throws IOException {
+            throw new IOException("SSH keyboard-interactive authentication is unavailable");
+        }
         default byte[] continueKeyboardInteractiveAuth(long handle, byte[] planReceipt) throws IOException {
             throw new IOException("SSH authentication continuation is unavailable");
         }
@@ -315,6 +318,10 @@ final class SshNativeSession implements AutoCloseable {
             throw new IOException("SSH keyboard-interactive authentication is unavailable");
         }
         default void respondKeyboardInteractive(long handle, byte[] response) throws IOException {
+            throw new IOException("SSH keyboard-interactive authentication is unavailable");
+        }
+        default void respondKeyboardInteractiveGuarded(long handle, byte[] response, long generation)
+                throws IOException {
             throw new IOException("SSH keyboard-interactive authentication is unavailable");
         }
         default void configureServerAlive(long handle, int interval, int countMax) throws IOException {
@@ -527,6 +534,10 @@ final class SshNativeSession implements AutoCloseable {
         @Override public void beginKeyboardInteractiveAuth(long handle) throws IOException {
             Native.beginKeyboardInteractiveAuth(handle);
         }
+        @Override public void beginKeyboardInteractiveAuthGuarded(long handle, long generation)
+                throws IOException {
+            Native.beginKeyboardInteractiveAuthGuarded(handle, generation);
+        }
         @Override public int keyboardInteractiveAuthResult(long handle) throws IOException {
             return Native.keyboardInteractiveAuthResult(handle);
         }
@@ -541,6 +552,10 @@ final class SshNativeSession implements AutoCloseable {
         }
         @Override public void respondKeyboardInteractive(long handle, byte[] response) throws IOException {
             Native.respondKeyboardInteractive(handle, response);
+        }
+        @Override public void respondKeyboardInteractiveGuarded(long handle, byte[] response, long generation)
+                throws IOException {
+            Native.respondKeyboardInteractiveGuarded(handle, response, generation);
         }
 
         @Override public void configureServerAlive(long handle, int interval, int countMax) throws IOException {
@@ -644,11 +659,14 @@ final class SshNativeSession implements AutoCloseable {
         static native byte[] continuePrivateKeyAuth(long handle, byte[] planReceipt) throws IOException;
         static native int privateKeyAuthResult(long handle) throws IOException;
         static native void beginKeyboardInteractiveAuth(long handle) throws IOException;
+        static native void beginKeyboardInteractiveAuthGuarded(long handle, long generation) throws IOException;
         static native byte[] continueKeyboardInteractiveAuth(long handle, byte[] planReceipt) throws IOException;
         static native byte[] beginDiscoveredKeyboard(long handle, byte[] planReceipt) throws IOException;
         static native int keyboardInteractiveAuthResult(long handle) throws IOException;
         static native byte[] keyboardInteractiveChallenge(long handle) throws IOException;
         static native void respondKeyboardInteractive(long handle, byte[] response) throws IOException;
+        static native void respondKeyboardInteractiveGuarded(long handle, byte[] response, long generation)
+                throws IOException;
         static native void configureServerAlive(long handle, int interval, int countMax) throws IOException;
         static native void configureNoPty(long handle) throws IOException;
         static native void beginShell(long handle, int columns, int rows) throws IOException;
@@ -2309,7 +2327,7 @@ final class SshNativeSession implements AutoCloseable {
         requireOwnerThread();
         enterNative();
         try {
-            requireFreshEffectGuard();
+            long generation = captureFreshSelectedEffect();
             requireProtocolState();
             if (phase != Phase.SERVICE_READY || !discoveryAllows(AuthDiscoveryStatus.KEYBOARD_INTERACTIVE)) throw phaseFailure();
             if (expectedSelectionReceipt == null) throw SshAuthenticationSelection.invalid();
@@ -2317,7 +2335,8 @@ final class SshNativeSession implements AutoCloseable {
             if (!callback.authenticationSelectionAllows(AuthDiscoveryStatus.KEYBOARD_INTERACTIVE,
                     discoveryResult == AuthDiscoveryResult.METHODS || discoveryResult == AuthDiscoveryResult.PARTIAL)) throw phaseFailure();
             try {
-                nativeBinding.beginKeyboardInteractiveAuth(nativeHandle);
+                if (generation == 0) nativeBinding.beginKeyboardInteractiveAuth(nativeHandle);
+                else nativeBinding.beginKeyboardInteractiveAuthGuarded(nativeHandle, generation);
                 requireProtocolLive();
                 keyboardStage = new Object();
                 keyboardInteractiveAuthentication = true;
@@ -2426,7 +2445,10 @@ final class SshNativeSession implements AutoCloseable {
 
     /** Metadata-only guard is safe for the event publisher; native entry remains owner-only. */
     void requireKeyboardStageLive(Object stage) throws VaultException {
-        requireFreshEffectGuard();
+        if (callback.hasChildTrustSource()) {
+            if (ownedByJump == null) throw failure("SSH_JUMP_EFFECT_GUARD");
+            ownedByJump.requireProtectedMetadata();
+        }
         requireProtocolState(); requireProtocolLive();
         if (stage == null || keyboardStage != stage || !keyboardInteractiveAuthentication
                 || phase != Phase.KEYBOARD_PENDING) throw phaseFailure();
@@ -2502,7 +2524,7 @@ final class SshNativeSession implements AutoCloseable {
         enterNative();
         byte[] owned = null;
         try {
-            requireFreshEffectGuard();
+            long generation = captureFreshSelectedEffect();
             requireProtocolState(); requireProtocolLive();
             if (phase != Phase.KEYBOARD_PENDING || keyboardResult != KeyboardInteractiveAuthResult.CHALLENGE
                     || challenge == null || keyboardChallenge != challenge) throw phaseFailure();
@@ -2510,7 +2532,8 @@ final class SshNativeSession implements AutoCloseable {
                 challenge.requireResponse(response);
                 callback.requireLocalEffectAdmission();
                 owned = response.clone();
-                nativeBinding.respondKeyboardInteractive(nativeHandle, owned);
+                if (generation == 0) nativeBinding.respondKeyboardInteractive(nativeHandle, owned);
+                else nativeBinding.respondKeyboardInteractiveGuarded(nativeHandle, owned, generation);
                 requireProtocolLive();
                 keyboardChallenge = null;
                 keyboardResult = KeyboardInteractiveAuthResult.PENDING;

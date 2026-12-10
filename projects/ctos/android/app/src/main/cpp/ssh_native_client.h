@@ -262,6 +262,9 @@ int ctos_ssh_native_client_private_key_auth_result(
  * is a bounded CSKIv1 public copy. CSKRv1 answers consume exactly the current
  * round once, under the original selected role/KEX/view/deadline proof. */
 int ctos_ssh_native_client_begin_keyboard_interactive_auth(struct ctos_ssh_native_client *);
+/* Guarded child variants: the caller captured the jump wire generation. */
+int ctos_ssh_native_client_begin_keyboard_interactive_auth_guarded(
+    struct ctos_ssh_native_client *, uint32_t);
 /* Server-listed KBI allows the authorized same-owner transition after PARTIAL;
  * CSASv4 also permits an untried KBI alternative after ordinary rejection.
  * CSASv3 receives CSAPv1; CSASv4 receives CSAPv2 with the actual stage number.
@@ -281,6 +284,8 @@ int ctos_ssh_native_client_keyboard_interactive_challenge(
     const struct ctos_ssh_native_client *, unsigned char *, size_t, size_t *);
 int ctos_ssh_native_client_respond_keyboard_interactive(
     struct ctos_ssh_native_client *, const unsigned char *, size_t);
+int ctos_ssh_native_client_respond_keyboard_interactive_guarded(
+    struct ctos_ssh_native_client *, const unsigned char *, size_t, uint32_t);
 
 /* Explicitly continue a proved initial KEX into fixed ssh-userauth service
  * negotiation. No username or credential is sent; ready is not authentication.

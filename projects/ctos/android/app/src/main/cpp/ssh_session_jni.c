@@ -967,6 +967,17 @@ JNIEXPORT void JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_beginKeybo
     if (result != 0) fail(env);
 }
 
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_beginKeyboardInteractiveAuthGuarded(
+    JNIEnv *env, jclass type, jlong handle, jlong generation) {
+    (void)type;
+    struct session_slot *slot = lock_session(env, handle);
+    if (slot == NULL) return;
+    int result = ctos_ssh_native_client_begin_keyboard_interactive_auth_guarded(
+        slot->client, (uint32_t)generation);
+    pthread_mutex_unlock(&sessions_lock);
+    if (result != 0) fail(env);
+}
+
 JNIEXPORT jint JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_keyboardInteractiveAuthResult(
     JNIEnv *env, jclass type, jlong handle) {
     (void)type;
@@ -1143,6 +1154,23 @@ JNIEXPORT void JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_respondKey
         if (ctos_ssh_native_client_admit_input_copy(slot->client) != 0
             || copy_array(env, input, CTOS_SSH_NATIVE_CLIENT_KBI_WIRE_BYTES, &bytes, &length) != 0
             || ctos_ssh_native_client_respond_keyboard_interactive(slot->client, bytes, length) != 0) fail(env);
+        pthread_mutex_unlock(&sessions_lock);
+    }
+    wipe_bytes(bytes, length);
+    free(bytes);
+}
+
+JNIEXPORT void JNICALL Java_im_majo_ctos_SshNativeSession_00024Native_respondKeyboardInteractiveGuarded(
+    JNIEnv *env, jclass type, jlong handle, jbyteArray input, jlong generation) {
+    (void)type;
+    unsigned char *bytes = NULL;
+    size_t length = 0;
+    struct session_slot *slot = lock_session(env, handle);
+    if (slot != NULL) {
+        if (ctos_ssh_native_client_admit_input_copy(slot->client) != 0
+            || copy_array(env, input, CTOS_SSH_NATIVE_CLIENT_KBI_WIRE_BYTES, &bytes, &length) != 0
+            || ctos_ssh_native_client_respond_keyboard_interactive_guarded(
+                slot->client, bytes, length, (uint32_t)generation) != 0) fail(env);
         pthread_mutex_unlock(&sessions_lock);
     }
     wipe_bytes(bytes, length);

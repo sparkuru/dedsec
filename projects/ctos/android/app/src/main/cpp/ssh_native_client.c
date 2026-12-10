@@ -1870,7 +1870,8 @@ static int enter_jump_effect(struct ctos_ssh_native_client *client, uint32_t gen
     if (client_owner(client) != 0) return -1;
     if (client->closed || client->failed || client->upstream_relay == NULL
         || client->jump_effect_generation != 0 || client->automatic_selection
-        || client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_PASSWORD
+        || (client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_PASSWORD
+            && client->authentication_selection_kind != CTOS_SSH_CALLBACK_CREDENTIAL_KEYBOARD_INTERACTIVE)
         || client->authentication_stage != 1U || !client->completed
         || client->wire_effect_phase != WIRE_EFFECT_AUTHENTICATING
         || client->wire_effect_generation != generation || wire_effect_pair(client, &parent) != 0
@@ -2188,14 +2189,18 @@ out:
 }
 
 static int send_keyboard_auth_request(struct ctos_ssh_native_client *client) {
-    if (auth_effect_upstream_open(client) != 0 || stop_effect_admit(client) != 0) return -1;
-    if (sshpkt_start(client->ssh, SSH2_MSG_USERAUTH_REQUEST) != 0
+    if (auth_effect_upstream_open(client) != 0) return -1;
+    int guarded = client->upstream_relay != NULL && client->jump_effect_generation != 0;
+    if ((guarded ? effect_acquire_for_client(client) : stop_effect_admit(client)) != 0) return -1;
+    int packet_error = sshpkt_start(client->ssh, SSH2_MSG_USERAUTH_REQUEST) != 0
         || sshpkt_put_string(client->ssh, client->authentication_selection_wire
             + client->authentication_username_offset, client->authentication_username_length) != 0
         || sshpkt_put_cstring(client->ssh, "ssh-connection") != 0
         || sshpkt_put_cstring(client->ssh, "keyboard-interactive") != 0
         || sshpkt_put_cstring(client->ssh, "") != 0 || sshpkt_put_cstring(client->ssh, "") != 0
-        || sshpkt_send(client->ssh) != 0) {
+        || sshpkt_send(client->ssh) != 0;
+    if (guarded) ctos_ssh_effect_release();
+    if (packet_error) {
         (void)sshpkt_start(client->ssh, SSH2_MSG_IGNORE);
         return terminal_error(client, EIO);
     }
@@ -2307,6 +2312,14 @@ int ctos_ssh_native_client_begin_keyboard_interactive_auth(struct ctos_ssh_nativ
     return send_keyboard_auth_request(client);
 }
 
+int ctos_ssh_native_client_begin_keyboard_interactive_auth_guarded(struct ctos_ssh_native_client *client,
+    uint32_t generation) {
+    if (enter_jump_effect(client, generation) != 0) return -1;
+    int result = ctos_ssh_native_client_begin_keyboard_interactive_auth(client);
+    client->jump_effect_generation = 0;
+    return result;
+}
+
 int ctos_ssh_native_client_keyboard_interactive_auth_result(
     const struct ctos_ssh_native_client *client,
     enum ctos_ssh_native_client_keyboard_interactive_auth_result *outcome) {
@@ -2378,20 +2391,34 @@ int ctos_ssh_native_client_respond_keyboard_interactive(struct ctos_ssh_native_c
     }
     if (cursor.remaining != 0) { errno = EINVAL; return -1; }
     if (auth_is_live(client, 0) != 0 || auth_output_is_clear(client) != 0
-        || auth_effect_upstream_open(client) != 0 || stop_effect_admit(client) != 0) return -1;
-    if (sshpkt_start(client->ssh, SSH2_MSG_USERAUTH_INFO_RESPONSE) != 0
-        || sshpkt_put_u32(client->ssh, count) != 0) goto failed;
-    for (uint32_t index = 0; index < count; index++) {
-        if (sshpkt_put_string(client->ssh, answers[index].data, answers[index].length) != 0) goto failed;
+        || auth_effect_upstream_open(client) != 0) return -1;
+    int guarded = client->upstream_relay != NULL && client->jump_effect_generation != 0;
+    if ((guarded ? effect_acquire_for_client(client) : stop_effect_admit(client)) != 0) return -1;
+    int packet_error = sshpkt_start(client->ssh, SSH2_MSG_USERAUTH_INFO_RESPONSE) != 0
+        || sshpkt_put_u32(client->ssh, count) != 0;
+    for (uint32_t index = 0; !packet_error && index < count; index++) {
+        if (sshpkt_put_string(client->ssh, answers[index].data, answers[index].length) != 0)
+            packet_error = 1;
     }
-    if (sshpkt_add_padding(client->ssh, 64) != 0 || sshpkt_send(client->ssh) != 0) goto failed;
+    if (!packet_error && (sshpkt_add_padding(client->ssh, 64) != 0 || sshpkt_send(client->ssh) != 0))
+        packet_error = 1;
+    if (guarded) ctos_ssh_effect_release();
+    if (packet_error) {
+        (void)sshpkt_start(client->ssh, SSH2_MSG_IGNORE);
+        return terminal_error(client, EIO);
+    }
     clear_keyboard_challenge(client);
     client->auth_phase = AUTH_REQUEST_PENDING;
     client->auth_result = CTOS_SSH_KEYBOARD_AUTH_PENDING;
     return 0;
-failed:
-    (void)sshpkt_start(client->ssh, SSH2_MSG_IGNORE);
-    return terminal_error(client, EIO);
+}
+
+int ctos_ssh_native_client_respond_keyboard_interactive_guarded(struct ctos_ssh_native_client *client,
+    const unsigned char *wire, size_t length, uint32_t generation) {
+    if (enter_jump_effect(client, generation) != 0) return -1;
+    int result = ctos_ssh_native_client_respond_keyboard_interactive(client, wire, length);
+    client->jump_effect_generation = 0;
+    return result;
 }
 
 static int auth_method_mask(const unsigned char *text, size_t length, unsigned int *mask) {

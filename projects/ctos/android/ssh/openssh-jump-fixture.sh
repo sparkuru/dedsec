@@ -35,6 +35,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-jump-kbi-partial.log" \
 			"$FIXTURE_DIR/product-jump-kbi-wrong.log" \
 			"$FIXTURE_DIR/product-jump-kbi-timeout.log" \
+			"$FIXTURE_DIR/product-jump-password-target-kbi.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
 			"$FIXTURE_DIR/product-jump-cancel.log"; do
 			if [ -f "$log" ]; then
@@ -175,7 +176,7 @@ main() {
 		command -v "$tool" >/dev/null 2>&1 || die "required command not found: $tool"
 	done
 	[ -x /usr/sbin/sshd ] || die 'missing sshd'
-	for fixture_account in ctosjump ctosother ctostarget ctosmulti ctospartial; do
+	for fixture_account in ctosjump ctosother ctostarget ctosmulti ctospartial ctoskbiuser; do
 		if getent passwd "$fixture_account" >/dev/null; then die 'fixture account already exists'; fi
 	done
 	trap cleanup EXIT
@@ -202,6 +203,8 @@ main() {
 		printf '%s:%s\n' "$fixture_account" "$(cat "$FIXTURE_DIR/ctosjump.password")" | chpasswd
 	done
 	chage -d 0 ctosmulti
+	useradd --create-home --shell /bin/sh ctoskbiuser
+	printf '%s:%s\n' ctoskbiuser "$(cat "$FIXTURE_DIR/ctostarget.password")" | chpasswd
 	cat "$FIXTURE_DIR/ctosjump.password" "$FIXTURE_DIR/ctostarget.password" >"$FIXTURE_DIR/passwords"
 	[ "$(wc -c <"$FIXTURE_DIR/passwords")" -eq 96 ] || die 'invalid combined password input'
 	for name in jump other target rogue; do
@@ -233,7 +236,12 @@ Match User ctospartial
     AuthenticationMethods keyboard-interactive:pam,publickey
 CONFIG
 	write_server_config other 22223 all ctosother no
-	write_server_config target 22222 all ctostarget no
+	write_server_config target 22222 all "ctostarget ctoskbiuser" no
+	cat >>"$FIXTURE_DIR/target.config" <<'CONFIG'
+
+Match User ctoskbiuser
+    KbdInteractiveAuthentication yes
+CONFIG
 	write_client_config "$FIXTURE_DIR/client.config" "$FIXTURE_DIR/known_hosts"
 	write_client_config "$FIXTURE_DIR/wrong.config" "$FIXTURE_DIR/wrong_hosts"
 	/usr/sbin/sshd -t -f "$FIXTURE_DIR/jump.config"
@@ -777,6 +785,21 @@ CONFIG
 				grep -Eq 'Connection from|userauth-request|Accepted '; then
 				die 'timed-out KBI reached the target server'
 			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-password-target-kbi; then
+				cat "$FIXTURE_DIR/product-jump-password-target-kbi.log" >&2 || true
+				die 'jump-password-target-kbi Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-password-target-kbi outcome=jump-password-target-kbi-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-password-target-kbi.log" || die 'target-hop KBI result missing'
+			cat "$FIXTURE_DIR/product-jump-password-target-kbi.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'target-hop KBI jump password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted keyboard-interactive/pam for ctoskbiuser' ||
+				die 'target-hop KBI target authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'target-hop KBI target PTY shell was not observed'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			run_product_jump_case jump
