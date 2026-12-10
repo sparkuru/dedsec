@@ -2,7 +2,9 @@
 
 本文件对应 [执行计划](../implement.md) 的第二步：只为 [AC 矩阵](ac-matrix-20261210.md) 中的实际缺口制定测试需求、前置条件、资源和验收标准。**只有用户当次明确授权后才执行**；历史设备、账号或安装授权不延续。执行时按项目约束确认设备身份、显式指定目标、记录证据并清理。
 
-已按测试管理格式创建的 blocked 任务单：[20261210T114339Z-opencode-ssh-config-device-drift-boundary](../../../../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)（配置导入的外部源变化、SAF 取消／冲突与设备执行边界）。
+已按测试管理格式创建的 blocked 任务单：
+- [20261210T114339Z-opencode-ssh-config-device-drift-boundary](../../../../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)（配置导入的外部源变化、SAF 取消／冲突与设备执行边界）；
+- [20261210T114720Z-opencode-mixed-vault-restore](../../../../test/codex-wont-do/20261210T114720Z-opencode-mixed-vault-restore.json)（混合 SSH／TOTP 库导出、恢复与换代）。
 
 ## 1. 需要的当次授权
 

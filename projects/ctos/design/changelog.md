@@ -1,9 +1,10 @@
 # Changelog
 
-## 2026-12-10 SSH 综合验收：配置导入设备矩阵测试单
+## 2026-12-10 SSH 综合验收：设备矩阵测试单
 
 - 按测试管理格式创建 blocked 任务单 `20261210T114339Z-opencode-ssh-config-device-drift-boundary`，接续旧配置导入安全单记录的外部源漂移／设备矩阵缺口。
 - 案例：外部源变化隔离、SAF 取消、冲突替换、执行边界负例、无标记／额外网络、受管密文回收；前置条件为当次设备授权与解锁方式。[任务单](../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)。
+- 另建 blocked 任务单 `20261210T114720Z-opencode-mixed-vault-restore`：混合 SSH／TOTP 库的导出、来源／目标认证、混合审阅、成功恢复与换代、失败／锁定／旧备份口令。均需当次设备与库授权。[任务单](../test/codex-wont-do/20261210T114720Z-opencode-mixed-vault-restore.json)。
 
 ## 2026-12-10 SSH：socket ownership 关闭回执
 

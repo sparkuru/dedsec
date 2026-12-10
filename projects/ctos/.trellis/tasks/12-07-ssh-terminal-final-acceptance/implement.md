@@ -6,6 +6,7 @@
 - [ ] 只为实际缺口制定必要的产品测试需求、前置条件、资源和验收标准；遵守 Codex 测试交接协议。
   - 已起草[设备／服务器验收计划](research/device-acceptance-plan-20261210.md)：执行前需当次设备、解锁方式、服务器／账号与混合库授权。
   - 已按测试管理格式创建一张 blocked 测试单接续旧的配置导入安全单：[外部源变化、SAF 取消／冲突与设备执行边界](../../../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)；设备授权到位前不转 queued。
+  - 另建 blocked 测试单覆盖混合 SSH／TOTP 库恢复：[导出、恢复与换代](../../../test/codex-wont-do/20261210T114720Z-opencode-mixed-vault-restore.json)。
 - [ ] 分别验证终端／旧入口、真实 SSH、Android 生命周期以及公共库跨业务／跨设备场景；设备及账号按当次授权。
 - [ ] 独立审核报告和人工反馈，核对源码漂移、失败与不确定结果；不要因为报告被接受就标为通过。
 - [ ] 将实际结果同步到项目 design 和父任务，由父任务管理者逐项作最终签收决定；不自动归档。

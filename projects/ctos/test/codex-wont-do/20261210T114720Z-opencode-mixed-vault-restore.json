@@ -1,0 +1,161 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "test_task",
+  "worker_instructions": "执行方先读 AGENTS.md、test/codex-wont-do/template.json 和本任务单；确认依赖、授权及固定输入，按模板领取并执行，将实际命令、结果与证据写回本单，交独立 Codex 审核。不能执行时如实记录原因。",
+  "task_id": "20261210T114720Z-opencode-mixed-vault-restore",
+  "state": "blocked",
+  "created_at_utc": "2026-12-10T11:47:20Z",
+  "creator": {
+    "agent": "opencode",
+    "model": "SubQ Savant 1.4 Free",
+    "model_precision": "exact",
+    "start_timestamp_utc": "2026-12-10T11:47:20Z"
+  },
+  "request": {
+    "title": "SSH／TOTP 混合统一库的导出、恢复与换代",
+    "goal": "在开发板上用一次性混合库验证公共秘密库的混合 SSH／TOTP 备份恢复：来源口令认证、目标口令要求、错误口令／取消／锁定保留旧库、成功恢复同代次且保持 SSH 文件／身份／凭据关联、旧会话与包装失效、旧备份旧口令／新库新口令，并确认秘密不进入日志或磁盘明文。",
+    "baseline": {
+      "git_head": "9f77e3608d476261f4921fec5a623d72eefd3408",
+      "dirty_worktree": false,
+      "pinned_files": [
+        {
+          "path": ".trellis/spec/backend/app-secrets.md",
+          "sha256": "01245773f5e0661917020b942cb748ed92017111f82f11a21c23ea79be199d62"
+        },
+        {
+          "path": ".trellis/spec/frontend/app-secrets.md",
+          "sha256": "3e7874a342e0069f64d51f51bcb0344ffa2b9dbb6b7399d731bf239600b07d97"
+        },
+        {
+          "path": ".trellis/tasks/10-08-app-authentication/prd.md",
+          "sha256": "47eda5df912acbd205eaba4ab842eb870d58aa55883ec39ed27aa2f0f52d79ac"
+        },
+        {
+          "path": ".trellis/tasks/12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md",
+          "sha256": "424acb069f9b52563be6ba351a77cfcdca38b93d850bee420e0ab034bbe3055c"
+        }
+      ],
+      "capture_policy": "固定文件只是最低限度；执行前后记录完整相关输入及工作树状态、安装 APK 与设备身份。"
+    },
+    "resources": {
+      "read": [
+        {
+          "path": ".trellis/spec/backend/app-secrets.md",
+          "why": "公共库格式、会话、恢复与错误合同。"
+        },
+        {
+          "path": ".trellis/spec/frontend/app-secrets.md",
+          "why": "设置、敏感页面与恢复 UI 合同。"
+        },
+        {
+          "path": ".trellis/tasks/10-08-app-authentication/prd.md",
+          "why": "BASE-10／BASE-11／BASE-12 与混合恢复联合目标。"
+        },
+        {
+          "path": ".trellis/tasks/12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md",
+          "why": "MIX 场景与授权清单。"
+        }
+      ],
+      "environment": [
+        "AIO-3568J／Android 11／API 30／arm64 开发板，经 adb 连接；执行时以实际确认的 serial 为准",
+        "当前构建的 ctOS release APK 与签名身份",
+        "可人工操作的 DocumentsUI（SAF）",
+        "一次性混合库：合成 SSH 配置／私钥／信任／凭据与 TOTP，不使用用户真实库或真实账号"
+      ],
+      "allowed_writes": [
+        "设备：经应用 UI 创建／导出／导入一次性混合库；不��接修改应用数据目录",
+        "设备：安装／卸载当前 APK、截图与 logcat 采集（需当次授权）",
+        "项目：build/ 或 /tmp 下本单专属证据目录"
+      ],
+      "exclusive_locks": [
+        "ssh-dev-board-aio3568j"
+      ],
+      "secrets_policy": "只用一次性库口令与合成条目；不使用真实密码、令牌、私钥或用户数据，口令不写入报告或日志。"
+    },
+    "dependencies": [],
+    "preconditions": [
+      "用户当次明确授权设备连接、APK 安装／启动、SAF 操作、截图／输入及秘密库解锁方式；历史授权不沿用。",
+      "公共库子任务的独立验收材料可用；本单只验证混合 SSH／TOTP 的恢复与换代联合行为。",
+      "准备一次性混合库，至少含一个 SSH CONFIG、一个私钥及其口令关联、一条信任记录、一条 SSH 凭据与一个 TOTP 条目。",
+      "执行前确认设备身份、APK SHA-256 与签名证书。"
+    ],
+    "cases": [
+      {
+        "id": "R1-export",
+        "exercise": "用当前口令创建一次性混合库并经 SAF 导出一份备份，读回文件。",
+        "pass": "导出可读回且格式有效；磁盘上没有未加密明文；备份包含全部 SSH／TOTP 图元素。"
+      },
+      {
+        "id": "R2-source-authentication",
+        "exercise": "分别用正确来源口令、错误来源口令和取消导入备份。",
+        "pass": "正确口令进入预览；错误口令被拒且目标库不变；取消不替换任何对象。"
+      },
+      {
+        "id": "R3-target-authentication",
+        "exercise": "目标库已有 SSH 对象时导入；错误目标口令／取消；再对空目标导入。",
+        "pass": "目标含 SSH 时要求当前目标口令；错误或取消保留目标库；空目标不要求不存在的口令。"
+      },
+      {
+        "id": "R4-mixed-review",
+        "exercise": "检查预览展示的实际 coverage／trust／conflict；尝试用仅 TOTP 覆盖目标 SSH 的投影；检查审批绑定。",
+        "pass": "只要来源或已认证目标含 SSH 就要求完整 SSH coverage；仅 TOTP 不能覆盖目标 SSH；错误 reviewBinding 被拒。"
+      },
+      {
+        "id": "R5-success",
+        "exercise": "确认恢复并重新打开库。",
+        "pass": "同代次恢复成功；SSH 文件／身份／凭据关联保持；新库用来源口令打开；旧会话与设备包装失效并按需重新登记。"
+      },
+      {
+        "id": "R6-failure-and-generation",
+        "exercise": "在提交前制造失败／取消／锁定／迟到回调；另检查旧备份与换代后的口令。",
+        "pass": "提交前失败保留旧库；不确定提交报告 VAULT_COMMIT_UNCERTAIN 并锁定；旧备份仍用旧口令；新库用新口令；秘密不进入日志。"
+      }
+    ],
+    "commands": [],
+    "acceptance": [
+      "R1–R6 任一未执行或失败时不得声明通过；可记录 blocked／fail。",
+      "每项记录实际步骤、结果、截图与 logcat，并区分合成库与真实用户库。",
+      "不得用纯 TOTP 或空库测试替代混合恢复，也不得把 JVM 结果冒充设备结果。",
+      "清理本单创建的一次性库与合成条目，保留用户原有数据。"
+    ],
+    "stop_conditions": [
+      "设备身份或 serial 与授权不符。",
+      "无法解锁秘密库或用户未提供当前解锁方式。",
+      "需要读取或覆盖用户真实库。",
+      "SAF 选择器无法人工操作。"
+    ],
+    "codex_review": [
+      "执行者与审核者独立性、设备与 APK 身份、授权范围。",
+      "实际 coverage／信任／冲突展示与 reviewBinding 断言。",
+      "错误口令、取消、锁定与不确定提交是否保留旧库。",
+      "是否把导出成功当恢复成功、把 TOTP-only 结果当混合证据。"
+    ]
+  },
+  "blockers": [
+    {
+      "kind": "authorization",
+      "detail": "当前没有用户对设备连接、安装、SAF 操作、输入／截图及秘密库解锁方式的当次明确授权。",
+      "release_condition": "用户明确批准目标 serial 与动作后，补齐基线、APK 身份和一次性混合库材料，才可转 queued。"
+    }
+  ],
+  "execution": {
+    "claim": null,
+    "attempts": []
+  },
+  "review": {
+    "status": "pending",
+    "reviewer": null,
+    "reviewed_at_utc": null,
+    "findings": [],
+    "decision_scope": null,
+    "decisions": []
+  },
+  "history": [
+    {
+      "at_utc": "2026-12-10T11:47:20Z",
+      "actor": "opencode",
+      "event": "created",
+      "detail": "由综合验收的 AC9／AC10 与设备验收计划 MIX 场景派生；因设备授权未到保持 blocked。"
+    }
+  ]
+}
