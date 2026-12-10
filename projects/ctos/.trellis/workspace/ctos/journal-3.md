@@ -1018,3 +1018,40 @@
 ### Next Steps
 
 - 真实 SAF provider／设备与 finalizing guard 断言仍开放；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 135: 公共库：导出 finalizing guard 前置拒绝
+<!-- trellis-session: v=2 fp=eff10bd0f2862669 -->
+
+**Date**: 2026-12-10
+**Task**: 公共库：导出 finalizing guard 前置拒绝
+**Branch**: `antitrust`
+
+### Summary
+
+断言 finalizing guard 在 GCM 标签前拒绝时不产生认证备份，并做变异核对。
+
+### Main Changes
+
+- VaultExportWriterTest 新增 finalizingRejectionBeforeTagLeavesNoAuthenticatedBackup：原错误返回、只写 body、解析失败。
+- 同步 verification、changelog、README、父 PRD 与主线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `00b888b` | test(ctos): reject the finalizing guard before the export tag |
+| `2f6620e` | docs(ctos): record the finalizing export guard |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.VaultExportWriterTest --offline --console=plain' 退出 0；XML tests=5 failures=0 errors=0 skipped=0。
+- [OK] OK 变异（finalizing.check 移到标签后）后 5 项中 1 项失败；恢复源码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实 SAF provider／设备仍开放；设备矩阵仍为两张 blocked 测试单。
