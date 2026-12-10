@@ -1873,3 +1873,38 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 优先验证方案 A 的 native 正反例；短期可先做方案 B 的精确拒绝；设备与真实账号另行验收。
+
+
+## Session 104: SSH ProxyJump：child KBI 准入实验与第二道门
+<!-- trellis-session: v=2 fp=0aec1826b25c3970 -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：child KBI 准入实验与第二道门
+**Branch**: `antitrust`
+
+### Summary
+
+实验性放宽 enter_jump_effect 后失败前移到 Java effect guard，确认 A 需要 guarded KBI 入口；已回退并记录。
+
+### Main Changes
+
+- 研究文档新增实验节：第二道门为 beginKeyboardInteractiveAuth 的 requireFreshEffectGuard，且 native KBI 无 generation 参数入口。
+- 同步 verification 与 ProxyJump 子任务 design；仓库无产品或 native 改动残留。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `289352d` | docs(ctos): record why a one-line child KBI admission is insufficient |
+
+### Testing
+
+- [OK] FAIL 目标 hop KBI 真实夹具在实验分支仍失败（SSH_JUMP_EFFECT_GUARD）；实验已回退，不记为通过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 若要实施方案 A，先增加 guarded native KBI begin／respond 与 native 正反例；短期可先做方案 B 的精确拒绝。
