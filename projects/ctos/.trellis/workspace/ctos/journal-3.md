@@ -517,3 +517,40 @@
 ### Next Steps
 
 - 真实 native revocation 故障与设备生命周期仍开放；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 121: 公共库：Operation 粘性未知回执
+<!-- trellis-session: v=2 fp=1768523ffa3fceae -->
+
+**Date**: 2026-12-10
+**Task**: 公共库：Operation 粘性未知回执
+**Branch**: `antitrust`
+
+### Summary
+
+为 VaultOperation 撤销未知后的粘性回执补 JVM 测试并做变异核对。
+
+### Main Changes
+
+- VaultOperationTest 新增 unconfirmedCancellationKeepsItsReceiptAndIsNotRepeated：二次 cancel 与 retire 不重复撤销。
+- 同步 verification、changelog、README、父 PRD 与主线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2e27a8c` | test(ctos): keep an unconfirmed operation cancellation sticky |
+| `5ff367f` | docs(ctos): record the operation sticky-unknown receipt |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.VaultOperationTest --offline --console=plain' 退出 0；XML tests=4 failures=0 errors=0 skipped=0。
+- [OK] OK 变异（移除粘性判断）后 4 项中 1 项失败；恢复源码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实 native revocation 故障与设备生命周期仍开放；设备矩阵仍为两张 blocked 测试单。
