@@ -40,6 +40,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-jump-password-target-kbi-partial.log" \
 			"$FIXTURE_DIR/product-jump-password-target-kbi-cancel.log" \
 			"$FIXTURE_DIR/product-jump-password-target-key.log" \
+			"$FIXTURE_DIR/product-jump-password-target-encrypted-key.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
 			"$FIXTURE_DIR/product-jump-cancel.log"; do
 			if [ -f "$log" ]; then
@@ -228,6 +229,8 @@ main() {
 	done
 	ssh-keygen -q -t ed25519 -N 'fixture-jump-passphrase' -f "$FIXTURE_DIR/jump_client_enc"
 	cat "$FIXTURE_DIR/jump_client_enc.pub" >>"/home/ctosjump/.ssh/authorized_keys"
+	ssh-keygen -q -t ed25519 -N 'fixture-target-passphrase' -f "$FIXTURE_DIR/target_client_enc"
+	cat "$FIXTURE_DIR/target_client_enc.pub" >>"/home/ctostarget/.ssh/authorized_keys"
 	awk '{print $1, $2}' "$FIXTURE_DIR/jump_host.pub" >"$FIXTURE_DIR/jump.public"
 	awk '{print $1, $2}' "$FIXTURE_DIR/target_host.pub" >"$FIXTURE_DIR/target.public"
 	if cmp -s "$FIXTURE_DIR/jump.public" "$FIXTURE_DIR/target.public"; then die 'host keys must differ'; fi
@@ -878,6 +881,21 @@ CONFIG
 				die 'target-hop private-key target authentication was not accepted'
 			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
 				die 'target-hop private-key target PTY shell was not observed'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-password-target-encrypted-key; then
+				cat "$FIXTURE_DIR/product-jump-password-target-encrypted-key.log" >&2 || true
+				die 'jump-password-target-encrypted-key Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-password-target-encrypted-key outcome=jump-password-target-encrypted-key-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-password-target-encrypted-key.log" || die 'target-hop encrypted private-key result missing'
+			cat "$FIXTURE_DIR/product-jump-password-target-encrypted-key.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'target-hop encrypted private-key jump password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted publickey for ctostarget' ||
+				die 'target-hop encrypted private-key target authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'target-hop encrypted private-key target PTY shell was not observed'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			run_product_jump_case jump

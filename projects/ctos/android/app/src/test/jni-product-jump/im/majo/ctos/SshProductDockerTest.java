@@ -48,6 +48,7 @@ public final class SshProductDockerTest {
     private static final String MULTI_KBI_NEW_PASSWORD = "ctos-fixture-multi-new-secret";
     private static final long[] CONFIRM_DELAYS_MS = {3500, 1200, 800};
     private static final String JUMP_KEY_PASSPHRASE = "fixture-jump-passphrase";
+    private static final String TARGET_KEY_PASSPHRASE = "fixture-target-passphrase";
     private static final char[] VAULT_PASSWORD = "disposable local fixture vault".toCharArray();
 
     private static boolean kbiMode(String mode) {
@@ -508,15 +509,17 @@ public final class SshProductDockerTest {
         String keyPath = ".ssh/" + jumpClientName;
         String binding = SshConnectionMaterial.bindingId(keyPath, identity);
         privateKeyBinding = binding;
-        Path targetClientKey = Path.of(jumpKeyPath).resolveSibling("target_client");
-        Path targetClientPublic = Path.of(jumpKeyPath).resolveSibling("target_client.pub");
+        String targetClientName = "jump-password-target-encrypted-key".equals(mode)
+                ? "target_client_enc" : "target_client";
+        Path targetClientKey = Path.of(jumpKeyPath).resolveSibling(targetClientName);
+        Path targetClientPublic = Path.of(jumpKeyPath).resolveSibling(targetClientName + ".pub");
         byte[] targetPrivateBody = Files.readAllBytes(targetClientKey);
         String[] targetPublicFields = Files.readString(targetClientPublic, StandardCharsets.US_ASCII)
                 .trim().split("\\s+");
         String targetPublicLine = targetPublicFields[0] + " " + targetPublicFields[1] + "\n";
         byte[] targetPublicBlob = Base64.getDecoder().decode(targetPublicFields[1]);
         String targetIdentityValue = "ctos-key-" + SshConnectionMaterial.hex(VaultCodec.digest(targetPublicBlob));
-        String targetKeyPath = ".ssh/target_client";
+        String targetKeyPath = ".ssh/" + targetClientName;
         String targetBinding = SshConnectionMaterial.bindingId(targetKeyPath, targetIdentityValue);
         targetKeyBinding = targetBinding;
         byte[] salt = new byte[16], key = null, plain = null;
@@ -779,6 +782,7 @@ public final class SshProductDockerTest {
         boolean kbiTimeout = "jump-kbi-timeout".equals(mode);
         boolean targetKbi = targetKbiMode(mode);
         boolean targetKeyAuth = "jump-password-target-key".equals(mode);
+        boolean targetEncryptedKeyAuth = "jump-password-target-encrypted-key".equals(mode);
         boolean targetKbiMulti = "jump-password-target-kbi-multi".equals(mode);
         boolean targetKbiPartial = "jump-password-target-kbi-partial".equals(mode);
         boolean targetKbiCancel = "jump-password-target-kbi-cancel".equals(mode);
@@ -790,7 +794,7 @@ public final class SshProductDockerTest {
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
                         || cancel || multi || middleTrust || middleChanged || middleCancel || targetCancel || localForward || dynamicForward
                         || remoteForward
-                        || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || targetKbi || targetKeyAuth || firstTrust
+                        || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || targetKbi || targetKeyAuth || targetEncryptedKeyAuth || firstTrust
                         || saveJumpPassword
                         || saveJumpPassphrase || targetFirstTrust || directFirstTrustSave,
                 "unsupported fixture mode");
@@ -811,7 +815,7 @@ public final class SshProductDockerTest {
             if (multi || middleTrust || middleChanged || middleCancel || targetCancel)
                 verifyMultiJumpConfig(vault, deadline);
             else if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
-                    || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || targetKbi || targetKeyAuth || firstTrust || saveJumpPassword || saveJumpPassphrase
+                    || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || targetKbi || targetKeyAuth || targetEncryptedKeyAuth || firstTrust || saveJumpPassword || saveJumpPassphrase
                     || targetFirstTrust)
                 verifyJumpTargetConfig(vault, deadline, jumpUser(mode), targetUser(mode));
             events = new Events(mode);
@@ -821,7 +825,7 @@ public final class SshProductDockerTest {
             nativeDescriptors();
             descriptors = nativeDescriptors();
             if (gate || multi || middleTrust || middleChanged || middleCancel || targetCancel || jump || changed || unknown || unknownRoot || cancel
-                    || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || targetKbi || targetKeyAuth || firstTrust
+                    || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || kbiWrong || kbiTimeout || targetKbi || targetKeyAuth || targetEncryptedKeyAuth || firstTrust
                     || saveJumpPassword || saveJumpPassphrase || targetFirstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
                 events.connector = connector;
@@ -841,6 +845,10 @@ public final class SshProductDockerTest {
                 if (targetKeyAuth) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.privateKey(targetKeyBinding, null)));
+                if (targetEncryptedKeyAuth) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
+                        SshPasswordConnector.JumpCredential.privateKey(targetKeyBinding,
+                                TARGET_KEY_PASSPHRASE.getBytes(StandardCharsets.US_ASCII))));
                 if (saveJumpPassword) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret, true),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
@@ -1129,8 +1137,9 @@ public final class SshProductDockerTest {
                     if (rejected != null) rejected.printStackTrace();
                     require(rejected == null && target != null, "single-jump connection was not established: "
                             + (rejected == null ? "null" : rejected.code + " " + rejected.getMessage()));
-                    if (transientPassword || privateKey || targetKeyAuth) require(events.passwordPrompts == 0,
-                            "per-hop explicit credentials still requested a prompt");
+                    if (transientPassword || privateKey || targetKeyAuth || targetEncryptedKeyAuth)
+                        require(events.passwordPrompts == 0,
+                                "per-hop explicit credentials still requested a prompt");
                     else if (kbi || kbiMulti || targetKbi) {
                         require(events.keyboardPrompts >= 1 && events.keyboardPrompts <= 8
                                         && events.passwordPrompts == 0,
@@ -1452,6 +1461,7 @@ public final class SshProductDockerTest {
                         : targetKbiPartial ? "jump-password-target-kbi-partial-failed-closed"
                         : targetKbiCancel ? "jump-password-target-kbi-cancelled"
                         : targetKeyAuth ? "jump-password-target-key-target-pty-command"
+                        : targetEncryptedKeyAuth ? "jump-password-target-encrypted-key-target-pty-command"
                         : targetKbi ? "jump-password-target-kbi-target-pty-command"
                         : kbiMulti ? "jump-kbi-multi-round-target-pty-command"
                         : kbiPartial ? "jump-kbi-partial-failed-closed"
