@@ -1943,3 +1943,37 @@ Delivered service-owned SSH with screen-lock disconnection and explicit fresh re
 ### Next Steps
 
 - 设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop KBI 效果模型是主要阻塞。
+
+
+## Session 106: Flutter 当前快照基线
+<!-- trellis-session: v=2 fp=a7dfdaf51cbd692f -->
+
+**Date**: 2026-12-10
+**Task**: Flutter 当前快照基线
+**Branch**: `antitrust`
+
+### Summary
+
+flutter analyze 无问题，flutter test 517 项全部通过；补入综合验收矩阵。
+
+### Main Changes
+
+- verification 新增 20261210-flutter-baseline；最终验收 AC2 行引用该基线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c1d835f` | docs(ctos): record the current Flutter baseline |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'flutter analyze --no-pub && flutter test --no-pub --reporter expanded' 退出 0；517 项通过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备 UI／IME／SAF／锁屏场景仍需当前授权。
