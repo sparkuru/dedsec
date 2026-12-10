@@ -408,3 +408,38 @@
 ### Next Steps
 
 - 设备授权到位后补齐基线、APK 身份并转 queued；其他设备／服务器场景仍待授权。
+
+
+## Session 118: 综合验收：混合库恢复测试单
+<!-- trellis-session: v=2 fp=f417c31a33b8f2fb -->
+
+**Date**: 2026-12-10
+**Task**: 综合验收：混合库恢复测试单
+**Branch**: `antitrust`
+
+### Summary
+
+创建混合 SSH／TOTP 库恢复的设备测试单（blocked），并同步综合验收文档。
+
+### Main Changes
+
+- 新单 20261210T114720Z-opencode-mixed-vault-restore：导出、来源／目标认证、混合审阅、成功恢复、失败／锁定／换代与旧备份口令。
+- 资源锁 ssh-dev-board-aio3568j；前置条件为当次设备授权、解锁方式与一次性混合库；同步 implement、设备计划和 changelog。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `868b62d` | docs(ctos): queue the mixed vault restore matrix test |
+
+### Testing
+
+- [OK] N/A 文档／任务单变更；jq 校验 JSON 通过，队列视图显示 blocked。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备授权到位后补齐 APK 身份与一次性混合库并转 queued；公共库合同级剩余项仍按 app-authentication 任务推进。
