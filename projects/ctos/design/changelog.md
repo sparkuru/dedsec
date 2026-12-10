@@ -65,7 +65,7 @@
 
 - child hop 显式私钥纳入 guarded wire-effect 准入：`enter_jump_effect` 与私钥字节交付 frame 接受 `PRIVATE_KEY`；最终发包在效果持有期间完成；新增 guarded begin 的 native／JNI／Java 入口；adapter 对受保护 child 的选定私钥调用使用受保护 owner 元数据 guard。
 - 真实 sshd `jump-password-target-key`（跳板临时密码、目标已保存私钥）到达目标 PTY；native 客户端 10,192,698 checks、JVM 74 套／1,232 项通过。[验证](verification.md#20261210-ssh-target-hop-key)。
-- 后续补了口令加密的目标密钥、中间 hop 加密私钥（计划中显式口令）与中间 hop 已保存私钥真实用例；跳板循环没有口令提示邮箱，交互式 `privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达。
+- 后续补了口令加密的目标密钥、中间 hop 加密私钥（显式与已保存口令）与中间 hop 已保存私钥真实用例；跳板循环没有口令提示邮箱，交互式 `privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达。
 - 仍开放：交互式口令提示（需功能设计）、真实 UI、设备与真实账号。
 
 ## 2026-12-10 SSH ProxyJump：目标 hop KBI 接通

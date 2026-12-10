@@ -168,6 +168,10 @@
   - `PRODUCT_DOCKER mode=multi-jump-middle-encrypted-key outcome=multi-jump-middle-encrypted-key-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni`；
   - 夹具断言 other `Accepted publickey for ctosother` 与 `direct-tcpip`、target 密码与 shell；`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`。
   - 受测身份：`SshProductDockerTest.java` `2f775b13…`、`openssh-jump-fixture.sh` `4316b36f…`（前后清单一致）；native `4c2d64d9…` 与 release class `b2da3541…` 未变；fixture class `SshProductDockerTest.class` `c3d559e4…`。只改测试夹具。
+- 中间 hop 加密私钥（已保存口令）：库中存在绑定该密钥身份的 `SSH_KEY_PASSPHRASE` 条目，计划使用 `useSavedPassphrase`。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-middlesaved-20261210z --expect-jump-open` 退出 0：
+  - `PRODUCT_DOCKER mode=multi-jump-middle-saved-passphrase outcome=multi-jump-middle-saved-passphrase-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni`；
+  - 夹具断言 other `Accepted publickey for ctosother` 与 `direct-tcpip`、target 密码与 shell；`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+  - 受测身份：`SshProductDockerTest.java` `1b855a50…`、`openssh-jump-fixture.sh` `4980c40c…`（前后清单一致）；native `4c2d64d9…` 与 release class `b2da3541…` 未变；fixture class `SshProductDockerTest.class` `599a1830…`。只改测试夹具。
 - 未覆盖：设备与真实账号；交互式私钥口令提示；`continuePrivateKeyAuth` 的 child 路径；真实 UI 呈现。
 
 <a id="20261210-ssh-target-hop-kbi"></a>
