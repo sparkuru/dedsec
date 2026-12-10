@@ -30,8 +30,14 @@
   - raw close 失败后再次 close 不重复调用（共 1 次）；
   - 描述符在 adopted／closed 后不可再读取；
   - owner 线程之外的 close 被 `IllegalStateException` 拒绝。
-- 命令与结果：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshSocketOwnershipTest --offline --console=plain'` 退出 0；XML `tests=4 failures=0 errors=0 skipped=0`。
-- 区分力核对：临时把 adopted 分支改为关闭前丢弃 owner，重跑时 `adoptedNativeCloseFailureRetainsTheSameOwnerForRetry` 失败（4 项中 1 项失败）；随后恢复源码，工作区无残留改动。
+- 连接器层：`SshTcpConnectorTest` 增加两项，固定 `close()` 在未确认时保留 owner 以便重试：
+  - pending socket 首次 close 抛错后保留，第二次关闭成功，第三次无操作（close 共 2 次）；
+  - detached ownership 的 adopted native close 首次失败后保留，第二次成功，第三次无操作（native close 共 2 次）。
+- 命令与结果：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshTcpConnectorTest --tests im.majo.ctos.SshSocketOwnershipTest --offline --console=plain'` 退出 0；XML `SshTcpConnectorTest tests=11 failures=0 errors=0 skipped=0`、`SshSocketOwnershipTest tests=4 failures=0 errors=0 skipped=0`。
+- 区分力核对：
+  - 临时把 adopted 分支改为关闭前丢弃 owner，`adoptedNativeCloseFailureRetainsTheSameOwnerForRetry` 失败（4 项中 1 项失败）；
+  - 临时把连接器 `close()` 改为关闭前清空 pending／ownership，两个新用例失败（11 项中 2 项失败）；
+  - 两次均随后恢复源码，工作区无残留改动。
 - 未覆盖：真实 JNI／native close 故障注入；trust／role、mutation／operation 等其余逐资源回执；设备生命周期。
 
 <a id="20261210-ssh-config-reference-compare"></a>

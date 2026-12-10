@@ -3,7 +3,8 @@
 ## 2026-12-10 SSH：socket ownership 关闭回执
 
 - 新增 `SshSocketOwnershipTest` 4 项：adopted native owner 关闭失败保留 owner 可重试；raw 描述符关闭失败消费不重试；描述符 adopted／closed 后不可读；owner 线程外拒绝。
-- 变异核对：关闭前丢弃 owner 时重试测试失败，随后恢复；无产品改动。[验证](verification.md#20261210-ssh-socket-ownership-receipts)。
+- `SshTcpConnectorTest` 增加 2 项：连接器 close 对 pending socket 与 detached ownership 在未确认时保留并重试。
+- 变异核对：关闭前丢弃 owner 或连接器提前清空 owner 时对应测试失败，随后恢复；无产品改动。[验证](verification.md#20261210-ssh-socket-ownership-receipts)。
 
 ## 2026-12-10 SSH：OpenSSH 参考客户端的有效配置对照
 
