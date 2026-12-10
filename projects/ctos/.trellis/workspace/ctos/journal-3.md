@@ -1444,3 +1444,37 @@
 ### Next Steps
 
 - 仍待用户确认传输、凭据、现场授权与 ADB 开关策略后才能进入实施规划。
+
+
+## Session 147: 文档链接检查与修复
+<!-- trellis-session: v=2 fp=0c6cad900712a97f -->
+
+**Date**: 2026-12-10
+**Task**: 文档链接检查与修复
+**Branch**: `antitrust`
+
+### Summary
+
+对 design／.trellis 文档做相对链接与锚点检查，修复两处坏链；归档任务的历史链接保持不动。
+
+### Main Changes
+
+- design/ssh-terminal.md 研究链接补 ../；10-08-ssh-terminal/implement.md 状态链接改为 ../../../design/verification.md。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9ace83c` | docs(ctos): repair two relative documentation links |
+
+### Testing
+
+- [OK] OK 自建检查器扫描 2,897 个相对链接／锚点：修复前 3 处坏链（其中两处为同一类路径错误），修复后仅剩归档任务 2026-09 的 2 条历史链接。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 归档历史不重写；设备矩阵与 SPAv1 确认仍待输入。
