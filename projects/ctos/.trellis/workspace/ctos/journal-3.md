@@ -115,3 +115,38 @@
 ### Next Steps
 
 - child hop 私钥凭据与真实 UI、设备／真实账号仍开放；continue／discovered 路径当前不可达。
+
+
+## Session 110: SSH ProxyJump：child 私钥效果准入探测
+<!-- trellis-session: v=2 fp=02a1bfd1e548549d -->
+
+**Date**: 2026-12-10
+**Task**: SSH ProxyJump：child 私钥效果准入探测
+**Branch**: `antitrust`
+
+### Summary
+
+探测目标 hop 私钥凭据，确认同一入口被拒并记录所需的额外改动；未保留产品改动。
+
+### Main Changes
+
+- 研究文档新增私钥探测节：effect_callback_frame 仍要求 PASSWORD，私钥发包缺少 guarded 获取。
+- verification 更新未覆盖项；代理测试改动已回退。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `367b7f7` | docs(ctos): record the child private-key effect limit |
+
+### Testing
+
+- [OK] FAIL 精简真实夹具（同一产品类／native）：SSH_SESSION_SERVICE at beginUserauthService；探测模式未保留。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 若继续：放宽两处选择检查、增加 guarded 私钥发包与 native／JNI／Java 分派，并补私钥材料交付测试。

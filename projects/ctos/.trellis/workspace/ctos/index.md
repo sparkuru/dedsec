@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 109
+- **Total Sessions**: 110
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~117 | Active |
+| `journal-3.md` | ~152 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 110 | 2026-12-10 | SSH ProxyJump：child 私钥效果准入探测 | `367b7f7` | `antitrust` |
 | 109 | 2026-12-10 | SSH ProxyJump：目标 hop KBI 多轮／PARTIAL／取消 | `a06a2bc`, `150588f` | `antitrust` |
 | 108 | 2026-12-10 | SSH ProxyJump：目标 hop KBI guarded 准入 | `a13884e`, `51f3e86` | `antitrust` |
 | 107 | 2026-12-10 | SSH 综合验收：lint 基线与设备验收计划 | `d4199ca` | `antitrust` |
