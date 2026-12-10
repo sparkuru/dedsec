@@ -24,6 +24,7 @@ cleanup() {
 			"$FIXTURE_DIR/product-multi-jump-middle-trust.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-changed.log" \
 			"$FIXTURE_DIR/product-multi-jump-middle-cancel.log" \
+			"$FIXTURE_DIR/product-multi-jump-target-cancel.log" \
 			"$FIXTURE_DIR/product-jump.log" "$FIXTURE_DIR/product-jump-changed.log" "$FIXTURE_DIR/product-jump-unknown.log" \
 			"$FIXTURE_DIR/product-jump-target-first-trust.log" "$FIXTURE_DIR/product-jump-save-password.log" \
 			"$FIXTURE_DIR/product-jump-save-passphrase.log" \
@@ -577,6 +578,32 @@ CONFIG
 			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget'; then
 				die 'cancelled middle hop still reached the target'
 			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case multi-jump-target-cancel; then
+				cat "$FIXTURE_DIR/product-multi-jump-target-cancel.log" >&2 || true
+				die 'multi-jump-target-cancel Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-target-cancel outcome=multi-jump-target-cancel-reverse-cleanup cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-multi-jump-target-cancel.log" || die 'target cancellation result missing'
+			cat "$FIXTURE_DIR/product-multi-jump-target-cancel.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'target cancellation did not establish the first hop'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'Accepted password for ctosother' ||
+				die 'target cancellation did not establish the second hop'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Connection from 127.0.0.1' ||
+				die 'target cancellation did not reach the target server'
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -Eq 'Accepted password for ctostarget|Starting session'; then
+				die 'cancelled target prompt still authenticated or started a session'
+			fi
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -Eq 'Disconnected from|Connection closed' ||
+				die 'target cancellation left the first hop connection open'
+			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -Eq 'Disconnected from|Connection closed' ||
+				die 'target cancellation left the second hop connection open'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -Eq 'Disconnected from|Connection closed' ||
+				die 'target cancellation left the target connection open'
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			if ! run_product_jump_case jump-first-trust; then

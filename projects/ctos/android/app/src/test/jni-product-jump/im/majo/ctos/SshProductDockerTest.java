@@ -44,7 +44,7 @@ public final class SshProductDockerTest {
     private static final String JUMP_USER = "ctosjump", OTHER_USER = "ctosother", TARGET_USER = "ctostarget";
     private static final String MULTI_KBI_USER = "ctosmulti", PARTIAL_KBI_USER = "ctospartial";
     private static final String MULTI_KBI_NEW_PASSWORD = "ctos-fixture-multi-new-secret";
-    private static final long[] CONFIRM_DELAYS_MS = {3500, 1200};
+    private static final long[] CONFIRM_DELAYS_MS = {3500, 1200, 800};
     private static final String JUMP_KEY_PASSPHRASE = "fixture-jump-passphrase";
     private static final char[] VAULT_PASSWORD = "disposable local fixture vault".toCharArray();
 
@@ -92,8 +92,8 @@ public final class SshProductDockerTest {
         final String mode;
         final List<Thread> workers = new ArrayList<>();
         final AtomicReference<Throwable> workerFailure = new AtomicReference<>();
-        final boolean[] confirmed = new boolean[2];
-        final long[] elapsed = new long[2];
+        final boolean[] confirmed = new boolean[3];
+        final long[] elapsed = new long[3];
         volatile SshPasswordConnector connector;
         volatile boolean targetCancelled;
         volatile byte[] keyboardSecret, targetKeyboardSecret;
@@ -266,13 +266,20 @@ public final class SshProductDockerTest {
         }
         @Override public void dismiss(SshKeyboardMailbox.Ticket ticket) { }
         @Override public void present(SshPasswordMailbox.Ticket ticket) {
-            require(mode.startsWith("jump"), "unexpected password prompt");
-            int hop = passwordPrompts++;
-            require(hop < 2 && ticket.hop == hop && ticket.savedOnly && ticket.savedAvailable
+            require(mode.startsWith("jump") || "multi-jump-target-cancel".equals(mode),
+                    "unexpected password prompt");
+            int hop = ticket.hop;
+            int sequence = passwordPrompts++;
+            boolean targetCancel = "multi-jump-target-cancel".equals(mode);
+            boolean threeHop = mode.startsWith("multi-jump");
+            require(hop < 3 && ticket.savedOnly && ticket.savedAvailable
                     && ticket.purpose == SshPasswordMailbox.Purpose.PASSWORD
                     && ADDRESS.equals(ticket.host)
-                    && ticket.port == (hop == 0 ? JUMP_PORT : TARGET_PORT)
-                    && (hop == 0 ? JUMP_USER : TARGET_USER).equals(ticket.username),
+                    && ticket.port == (hop == 0 ? JUMP_PORT
+                            : threeHop && hop == 1 ? OTHER_PORT : TARGET_PORT)
+                    && (hop == 0 ? JUMP_USER
+                            : threeHop && hop == 1 ? OTHER_USER : TARGET_USER).equals(ticket.username)
+                    && (targetCancel ? sequence == 0 && hop == 2 : hop == sequence),
                     "wrong saved-password prompt or hop order");
             Thread worker = new Thread(() -> {
                 try {
@@ -284,7 +291,7 @@ public final class SshProductDockerTest {
                         TimeUnit.NANOSECONDS.sleep(remaining);
                     }
                     elapsed[hop] = System.nanoTime() - start;
-                    if ("jump-cancel".equals(mode) && hop == 1) {
+                    if (targetCancel || ("jump-cancel".equals(mode) && hop == 1)) {
                         connector.cancel();
                         targetCancelled = true;
                     } else {
@@ -316,6 +323,13 @@ public final class SshProductDockerTest {
                 require(confirmed[hop] == !(cancelledTarget && hop == 1), "wrong confirmation result");
             }
             require(targetCancelled == cancelledTarget, "wrong target cancellation result");
+        }
+
+        void requireTargetCancel() {
+            require(passwordPrompts == 1, "wrong number of saved-password prompts at the target");
+            require(elapsed[2] >= TimeUnit.MILLISECONDS.toNanos(CONFIRM_DELAYS_MS[2]),
+                    "target cancellation was not delayed long enough");
+            require(!confirmed[2] && targetCancelled, "target saved-password prompt was not cancelled");
         }
     }
 
@@ -411,6 +425,7 @@ public final class SshProductDockerTest {
                 + ("multi-jump".equals(mode) || "multi-jump-middle-trust".equals(mode)
                         || "multi-jump-middle-changed".equals(mode)
                         || "multi-jump-middle-cancel".equals(mode)
+                        || "multi-jump-target-cancel".equals(mode)
                         ? "Host other\n HostName " + ADDRESS
                         + "\n Port 22223\n User ctosother\n UserKnownHostsFile ~/.ssh/known_hosts\n"
                         + ("multi-jump-middle-trust".equals(mode) || "multi-jump-middle-changed".equals(mode)
@@ -441,6 +456,7 @@ public final class SshProductDockerTest {
                         : "multi-jump".equals(mode) || "multi-jump-middle-trust".equals(mode)
                                 || "multi-jump-middle-changed".equals(mode)
                                 || "multi-jump-middle-cancel".equals(mode)
+                                || "multi-jump-target-cancel".equals(mode)
                                 ? " ProxyJump jump,other\n"
                         : mode.startsWith("jump") ? " ProxyJump jump\n ConnectTimeout 2\n" : "");
         byte[] configBytes = config.getBytes(StandardCharsets.US_ASCII);
@@ -448,7 +464,7 @@ public final class SshProductDockerTest {
         String rogueKey = publicKey(Path.of(jumpKeyPath).resolveSibling("rogue_host.pub"));
         byte[] hosts = (("jump-unknown-root".equals(mode) || "jump-first-trust".equals(mode) ? ""
                 : "[" + ADDRESS + "]:" + JUMP_PORT + " " + jumpKey + "\n")
-                + ("multi-jump".equals(mode)
+                + ("multi-jump".equals(mode) || "multi-jump-target-cancel".equals(mode)
                         ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + otherKey + "\n"
                         : "multi-jump-middle-changed".equals(mode)
                                 ? "[" + ADDRESS + "]:" + OTHER_PORT + " " + rogueKey + "\n"
@@ -716,6 +732,7 @@ public final class SshProductDockerTest {
         boolean middleTrust = "multi-jump-middle-trust".equals(mode);
         boolean middleChanged = "multi-jump-middle-changed".equals(mode);
         boolean middleCancel = "multi-jump-middle-cancel".equals(mode);
+        boolean targetCancel = "multi-jump-target-cancel".equals(mode);
         boolean localForward = "local-forward".equals(mode);
         boolean dynamicForward = "dynamic-forward".equals(mode);
         boolean remoteForward = "remote-forward".equals(mode);
@@ -735,7 +752,7 @@ public final class SshProductDockerTest {
         boolean targetFirstTrust = "jump-target-first-trust".equals(mode);
         boolean directFirstTrustSave = "direct-first-trust-save".equals(mode);
         require(gate || "direct".equals(mode) || directNone || jump || changed || unknown || unknownRoot
-                        || cancel || multi || middleTrust || middleChanged || middleCancel || localForward || dynamicForward
+                        || cancel || multi || middleTrust || middleChanged || middleCancel || targetCancel || localForward || dynamicForward
                         || remoteForward
                         || configForward || configForwardDuplicate || configForwardFailures || configRemoteForward || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || firstTrust
                         || saveJumpPassword
@@ -755,7 +772,8 @@ public final class SshProductDockerTest {
             unlocked = true;
             long deadline = SystemClock.elapsedRealtime() + 55_000;
             String binding = selectionBinding(vault, deadline, directNone);
-            if (multi || middleTrust || middleChanged || middleCancel) verifyMultiJumpConfig(vault, deadline);
+            if (multi || middleTrust || middleChanged || middleCancel || targetCancel)
+                verifyMultiJumpConfig(vault, deadline);
             else if (jump || changed || unknown || unknownRoot || cancel || transientPassword || privateKey || kbi
                     || kbiCancel || kbiMulti || kbiPartial || firstTrust || saveJumpPassword || saveJumpPassphrase
                     || targetFirstTrust)
@@ -766,7 +784,7 @@ public final class SshProductDockerTest {
             HostLinux.resetSocketEvidence();
             nativeDescriptors();
             descriptors = nativeDescriptors();
-            if (gate || multi || middleTrust || middleChanged || middleCancel || jump || changed || unknown || unknownRoot || cancel
+            if (gate || multi || middleTrust || middleChanged || middleCancel || targetCancel || jump || changed || unknown || unknownRoot || cancel
                     || transientPassword || privateKey || kbi || kbiCancel || kbiMulti || kbiPartial || firstTrust
                     || saveJumpPassword || saveJumpPassphrase || targetFirstTrust) {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
@@ -796,6 +814,10 @@ public final class SshProductDockerTest {
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
+                if (targetCancel) connector.setJumpCredentials(Arrays.asList(
+                        SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
+                        SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
+                        SshPasswordConnector.JumpCredential.savedPassword()));
                 SshNativeSession target = null;
                 VaultException rejected = null;
                 try {
@@ -1007,6 +1029,14 @@ public final class SshProductDockerTest {
                             "middle-hop cancellation did not reach the exact host review");
                     require(store.commits == 0, "a cancelled middle-hop review still wrote trust");
                     require(target == null, "a cancelled middle-hop review still returned a session");
+                } else if (targetCancel) {
+                    require(rejected != null && "SSH_CANCELLED".equals(rejected.code),
+                            "target prompt cancellation did not report SSH_CANCELLED after two established hops: "
+                                    + (rejected == null ? "null" : rejected.code));
+                    events.awaitWorkers();
+                    events.requireTargetCancel();
+                    require(target == null && store.commits == 0,
+                            "a cancelled target prompt still returned a session or wrote trust");
                 } else if (kbiCancel) {
                     require(rejected != null && "SSH_CANCELLED".equals(rejected.code),
                             "jump KBI cancellation did not report SSH_CANCELLED: "
@@ -1339,6 +1369,7 @@ public final class SshProductDockerTest {
                         : middleTrust ? "multi-jump-middle-trust-saved-reconnect-target-pty"
                         : middleChanged ? "multi-jump-middle-changed-saved-reconnect-target-pty"
                         : middleCancel ? "multi-jump-middle-cancel-cleared"
+                        : targetCancel ? "multi-jump-target-cancel-reverse-cleanup"
                         : changed ? "changed-target-first-trust-saved-reconnect" : unknown ? "unknown-before-target-auth"
                         : unknownRoot ? "unknown-jump-before-auth"
                         : cancel ? "target-prompt-cancelled"
