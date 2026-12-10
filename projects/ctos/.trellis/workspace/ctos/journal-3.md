@@ -1410,3 +1410,37 @@
 ### Next Steps
 
 - 真实转发会话、设备与 open() 完整拒绝路径仍开放；设备矩阵仍为两张 blocked 测试单。
+
+
+## Session 146: SPA 触发：功能注册表与无线 ADB schema
+<!-- trellis-session: v=2 fp=751f19f36b2d98ce -->
+
+**Date**: 2026-12-10
+**Task**: SPA 触发：功能注册表与无线 ADB schema
+**Branch**: `antitrust`
+
+### Summary
+
+把 SPA 功能注册表的 TLV 编码与 WIRELESS_ADB_ENABLE 的参数／结果／状态写具体，全部为候选。
+
+### Main Changes
+
+- design.md 新增功能注册表节；prd.md 讨论记录登记。未改变已列待确认问题。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `af4e98c` | docs(ctos): specify the SPA function registry |
+
+### Testing
+
+- [OK] N/A 设计文档；无代码或运行时变更。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 仍待用户确认传输、凭据、现场授权与 ADB 开关策略后才能进入实施规划。
