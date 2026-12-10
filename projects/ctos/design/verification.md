@@ -21,6 +21,17 @@
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
 
+<a id="20261210-ssh-profile-route-cycle"></a>
+## 2026-12-10 SSH 产品 profiles：循环路由与跳数边界
+
+- 目的：给 ProxyJump AC 的“多跳配置循环／超限”补产品求值层的可审阅结果。在 `SshProductProfilesRouteTest` 的合成 CONFIG 中加入 `cycle-a ↔ cycle-b` 互指，并临时观察 8／9 跳。
+- 结果：独立运行产品 profiles 测试（固定 SSH 镜像，真实受管 JNI 解析器，无 sshd）退出 0，输出 `PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0`。
+  - 精确元组循环：`cycle-a` 行被逐 host 拒绝为 `SSH_CONFIG_UNSUPPORTED`（行内 host／username 为空，binding 保留），未打开 socket。
+  - 8 跳：作为有效路线接受（8 个有序 jump）。
+  - 9 跳：观察为整张 profiles 表全部 `SSH_CONFIG_LIMIT`（fail closed，未截断）；本轮未把该整表行为固化为断言，是否应改为逐 host 诊断仍待决定。
+- 受测身份：`SshProductProfilesRouteTest.java` `a532aa81…`；native `libctos_ssh_files.so` `99c440e4…`、`libctos_host_compat.so` `8f6e51ef…`；release class `SshPasswordConnector.class` `cf229981…`。本轮只改测试源码。
+- 未覆盖：Android／设备、真实 SAF、10 跳以上嵌套声明、循环与超限同时出现。
+
 <a id="20261210-ssh-target-hop-kbi-guard"></a>
 ## 2026-12-10 SSH ProxyJump：目标 hop 的 KBI 显式凭据被原生效果准入拒绝（未通过）
 

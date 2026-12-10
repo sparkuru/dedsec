@@ -40,7 +40,9 @@ public final class SshProductProfilesRouteTest {
                 + "Host single\n HostName single.example\n Port 2105\n User singleuser\n ProxyJump jump\n"
                 + "Host multi\n HostName multi.example\n Port 2106\n User multiuser\n ProxyJump jump,second\n"
                 + "Host broken\n HostName broken.example\n Port 2107\n User brokenuser\n ProxyJump badjump\n"
-                + "Host badjump\n HostName bad.example\n User baduser\n ProxyCommand /bin/false\n";
+                + "Host badjump\n HostName bad.example\n User baduser\n ProxyCommand /bin/false\n"
+                + "Host cycle-a\n HostName cycle-a.example\n User cycleuser\n ProxyJump cycle-b\n"
+                + "Host cycle-b\n HostName cycle-b.example\n User cycleuser\n ProxyJump cycle-a\n";
         byte[] bytes = config.getBytes(StandardCharsets.US_ASCII);
         HostLinux.resetSocketEvidence();
         try (VaultManifest manifest = new VaultManifest(List.of(), List.of(new VaultManifest.FileObject(
@@ -61,6 +63,8 @@ public final class SshProductProfilesRouteTest {
                     Map.of("host", "jump.example", "port", 2103, "username", "jumpuser"),
                     Map.of("host", "second.example", "port", 2104, "username", "seconduser")), source);
             error(rows, "broken", "SSH_CONFIG_UNSUPPORTED", source);
+            error(rows, "cycle-a", "SSH_CONFIG_UNSUPPORTED", source);
+
             require(HostLinux.socketCount() == 0, "listing a profile opened a network socket");
         } finally { VaultCodec.wipe(bytes); }
         System.out.println("PRODUCT_PROFILES direct=pass none=pass single=pass multi=pass bad-hop=rejected sockets=0");

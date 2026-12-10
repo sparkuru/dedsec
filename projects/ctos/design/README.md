@@ -2,6 +2,8 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-10：SSH 产品 profiles 增加循环路由反例：精确元组互指被逐 host 拒绝（binding 保留、无 socket）；8 跳接受，9 跳当前整表 `SSH_CONFIG_LIMIT`（fail closed，诊断粒度待决定）。[验证](verification.md#20261210-ssh-profile-route-cycle)
+
 2026-12-10：SSH ProxyJump 尝试“跳板密码 + 目标 hop KBI”组合时真实失败：child hop 的原生效果准入只接受 PASSWORD 选择，KBI／私钥显式凭据无法开始 userauth（根 hop 不受影响）。未改产品或 native 代码，失败保留；修复需单独设计。[验证](verification.md#20261210-ssh-target-hop-kbi-guard)
 
 2026-12-10：SSH 配置导入／安全子任务启动：完成 AC3／AC7／AC8 证据映射，当前快照七套 native 配置矩阵与完整 JVM（74 套／1,232 项）重跑通过，无新实现缺口。设备 SAF、外部源变化与设备级执行边界负例仍待设备授权。[验证](verification.md#20261210-ssh-config-import-baseline)

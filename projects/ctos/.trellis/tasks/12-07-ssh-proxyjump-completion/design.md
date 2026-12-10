@@ -7,6 +7,12 @@
 - 临时材料按已有生命周期擦除；长期保存必须显式选中并依目标或密钥身份绑定，KBI 挑战不默认可保存。
 - 覆盖三跳以上、组合失败和逆序释放时区分已确认、明确未开始、未知状态；旧证据只证明其原有快照和场景。
 
+## 2026-12-10 进展：产品 profiles 的循环路由与跳数边界
+
+- `SshProductProfilesRouteTest` 增加 `cycle-a ↔ cycle-b`：产品 profiles 逐 host 报 `SSH_CONFIG_UNSUPPORTED`，binding 保留，`sockets=0`。
+- 8 跳被接受为有效路线；9 跳观察为整表 `SSH_CONFIG_LIMIT`（fail closed，不截断）。9 跳的整表行为未固化为断言，是否改为逐 host 诊断待决定。
+- 只改测试源码；独立运行通过。[验证](../../../design/verification.md#20261210-ssh-profile-route-cycle)
+
 ## 2026-12-10 发现：目标 hop 非密码显式凭据被原生效果准入拒绝
 
 - 尝试补“跳板密码 + 目标 hop KBI”组合时真实失败：`SSH_SESSION_SERVICE` at `beginUserauthService` for the target child hop。

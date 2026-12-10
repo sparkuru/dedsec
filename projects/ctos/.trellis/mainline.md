@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 SSH profiles：循环路由与跳数边界
+
+`SshProductProfilesRouteTest` 增加精确元组互指循环：产品 profiles 逐 host 报 `SSH_CONFIG_UNSUPPORTED`，binding 保留且 `sockets=0`。8 跳接受；9 跳观察为整表 `SSH_CONFIG_LIMIT`（fail closed、不截断），未固化为断言，超限诊断粒度待决定。只改测试源码，独立运行通过。[验证](../design/verification.md#20261210-ssh-profile-route-cycle)
+
 ## 2026-12-10 SSH ProxyJump：目标 hop 非密码凭据被原生准入拒绝（未通过）
 
 尝试“跳板密码 + 目标 hop KBI”组合，真实夹具失败：`SSH_SESSION_SERVICE` at `beginUserauthService`。源码确认 child hop 的 `enter_jump_effect` 只接受 PASSWORD 选择，KBI／私钥显式凭据无法开始 userauth；根 hop 不受影响。未改产品或 native 代码，未把失败记为通过；修复需扩展 native 效果模型并单独设计。[验证](../design/verification.md#20261210-ssh-target-hop-kbi-guard)

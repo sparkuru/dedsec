@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-10 ProxyJump 路由边界：产品 profiles 对精确元组循环逐 host 拒绝（`SSH_CONFIG_UNSUPPORTED`，binding 保留，`sockets=0`）；8 跳接受，9 跳当前整表 `SSH_CONFIG_LIMIT`（fail closed、不截断，未固化为断言）。只改测试源码；超限是否改为逐 host 诊断待决定。[验证](../../../design/verification.md#20261210-ssh-profile-route-cycle)。
+
 2026-12-10 ProxyJump 发现：尝试“跳板密码 + 目标 hop KBI”组合时真实失败（`SSH_SESSION_SERVICE` at `beginUserauthService`）。源码确认 child hop 的原生效果准入 `enter_jump_effect` 只接受 PASSWORD 选择，KBI／私钥显式凭据无法开始 userauth；根 hop 不受影响。本轮未改产品或 native 代码，失败轮保留；修复需单独设计。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi-guard)。
 
 2026-12-10 配置导入／安全子任务进度：用户授权规划与启动后，完成 AC3／AC7／AC8 [证据映射](../../../.trellis/tasks/12-07-ssh-config-import-security/research/ac-mapping-20261210.md)并重跑当前快照基线：七套 native 配置矩阵（evaluator 4,506、handle 5,299、catalog 71,923、detached 1,261、managed-detached 16,027、audit 13,290、resource 4,872，均 effects=0）与完整 JVM（74 套／1,232 项）通过，未发现需新实现的行为缺口。设备 SAF 导入、外部源变化与设备级执行边界负例仍待设备授权；子任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-config-import-baseline)。
