@@ -12,6 +12,13 @@
 - [研究记录](research/child-nonpassword-effect-20261210.md)：固定 `enter_jump_effect` 的现有条件、wire effect 生命周期、风险不变量与三种候选方案。
 - 结论：方案 A（同 wire effect 下允许 KBI）是目标，但实验证明仅放宽 native 选择检查会把失败前移到 Java effect guard；还需要 guarded KBI 入口与 native 正反例。后续已按 A 完成 guarded begin／respond 并验证通过；child hop 的多轮／PARTIAL／取消与私钥仍开放。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)
 
+## 2026-12-10 进展：child hop 私钥口令提示
+
+- 加密跳板私钥在计划无口令时创建 deferred `SshTransientKey`；跳板循环在首因素前用 `KEY_PASSPHRASE` 邮箱提示并把答案注入，再开始认证。
+- `privateKeyPromptStage`／`requirePrivateKeyPromptStageLive` 使用 child 元数据 guard；跳板选择用 `requireJumpKeySelection`；提示等待不调用仅支持自动选择的 native prompt 轮询。
+- 真实夹具（目标加密私钥由提示回答）通过；JVM 74 套／1,232 项；native 未改。[验证](../../../design/verification.md#20261210-ssh-jump-key-prompt)
+- 边界：提示中的保存被拒绝；`continuePrivateKeyAuth`（方法续接）不在单凭据跳板路径。
+
 ## 2026-12-10 进展：目标 hop 私钥
 
 - child hop 私钥接通：`enter_jump_effect` 与私钥字节交付 frame 接受 PRIVATE_KEY；私钥最终发包在 guarded 时获取效果；新增 guarded native begin／JNI／Java 分派；adapter 对受保护 child 的选定私钥调用使用 `requireProtectedEffect()`。

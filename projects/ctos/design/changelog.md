@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10 SSH ProxyJump：child hop 私钥口令提示
+
+- 加密跳板私钥在计划无口令时改为 deferred `SshTransientKey`；跳板循环用 `KEY_PASSPHRASE` 邮箱提示，答案注入后继续认证。
+- `privateKeyPromptStage`／`requirePrivateKeyPromptStageLive` 改用 child 元数据 guard；跳板选择使用 `requireJumpKeySelection`；提示等待不调用仅支持自动选择的 native poll。
+- 真实 sshd（目标加密私钥由提示回答）通过；JVM 74 套／1,232 项；native 未改。[验证](verification.md#20261210-ssh-jump-key-prompt)。
+- 提示中的保存被拒绝（受管视图已打开，只能经计划保存）；设备与真实账号仍开放。
+
 ## 2026-12-10 SSH ProxyJump：目标 hop 私钥接通
 
 - child hop 显式私钥纳入 guarded wire-effect 准入：`enter_jump_effect` 与私钥字节交付 frame 接受 `PRIVATE_KEY`；最终发包在效果持有期间完成；新增 guarded begin 的 native／JNI／Java 入口；adapter 对受保护 child 的选定私钥调用使用受保护 owner 元数据 guard。

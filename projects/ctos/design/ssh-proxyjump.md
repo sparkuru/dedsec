@@ -2,6 +2,10 @@
 
 状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop 与中间 child hop 的 NEW/CHANGED 均支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连、target-hop NEW/CHANGED 保存后重连以及中间 hop NEW/CHANGED 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI 取消、多轮改密、KBI 后 PARTIAL 失败关闭、错误回答与期限均已由真实夹具覆盖；目标 hop 的 guarded KBI 与私钥已接通并验证；两跳已建立后的目标取消与逆序清理已由真实夹具覆盖，服务 owner 释放仍未；跨跳写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
 
+## 2026-12-10 child hop 私钥口令提示
+
+加密跳板私钥在计划中没有显式／已保存口令时不再失败，而是延迟到跳板循环中的 `KEY_PASSPHRASE` 邮箱提示；答案注入 deferred `SshTransientKey` 后继续认证。提示阶段的 child 检查使用受保护元数据 guard，跳板选择使用独立的精确选择检查。提示中的保存被拒绝，因为受管视图已打开；保存仍只能经连接计划。真实 sshd（目标加密私钥由提示回答）通过，JVM 74 套／1,232 项通过。[验证](verification.md#20261210-ssh-jump-key-prompt)。
+
 ## 2026-12-10 目标 hop 私钥：guarded 效果准入
 
 目标（child）hop 的显式私钥原先也在受保护 service 请求处被拒。现在 `enter_jump_effect` 与私钥字节交付 frame 接受 `PRIVATE_KEY`，私钥最终发包在 guarded 时获取效果，新增 guarded native begin／JNI／Java 分派，adapter 对受保护 child 的原生选定私钥调用使用 `requireProtectedEffect()`。真实 sshd `jump-password-target-key`（跳板临时密码、目标已保存私钥）到达目标 PTY；native 客户端 10,192,698 checks、JVM 74 套／1,232 项通过。后续补了口令加密的目标密钥（计划中显式口令）用例；跳板循环没有口令提示邮箱，交互式 `privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达。[验证](verification.md#20261210-ssh-target-hop-key)。

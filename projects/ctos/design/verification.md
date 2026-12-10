@@ -9,7 +9,7 @@
 | AC1 无 Root APK、安装 | [设备安装](#20261209-ssh-device-install)、[设备连接](#20261209-ssh-device-acceptance) | 保留数据安装、启动、无 Root 连接自建 Docker sshd |
 | AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
 | AC3 config、Local／Dynamic／Remote 转发 | [配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收与单通道失败诊断；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
-| AC3／AC5 ProxyJump | [目标 hop 私钥](#20261210-ssh-target-hop-key)、[目标 hop KBI](#20261210-ssh-target-hop-kbi)、[早前失败](#20261210-ssh-target-hop-kbi-guard)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；child hop 的非密码显式凭据当前被原生准入拒绝；设备 config 导入部分，设备跳板未完成 |
+| AC3／AC5 ProxyJump | [目标 hop 口令提示](#20261210-ssh-jump-key-prompt)、[目标 hop 私钥](#20261210-ssh-target-hop-key)、[目标 hop KBI](#20261210-ssh-target-hop-kbi)、[早前失败](#20261210-ssh-target-hop-kbi-guard)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；child hop 的非密码显式凭据当前被原生准入拒绝；设备 config 导入部分，设备跳板未完成 |
 | AC4 状态、取消、重试 | [两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
 | AC5 主机信任 | [信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备 CHANGED |
 | AC6 生命周期 | [设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；Doze 未验 |
@@ -20,6 +20,23 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261210-ssh-jump-key-prompt"></a>
+## 2026-12-10 SSH ProxyJump：child hop 的私钥口令提示
+
+- 背景：上一轮只支持计划中显式提供或已保存的口令；跳板循环没有 `KEY_PASSPHRASE` 邮箱，`privateKeyPromptStage` 在 child hop 上被 `requireFreshEffectGuard` 拒绝。
+- 实现（产品代码）：
+  - 跳板 hop 计划对加密私钥在无显式／已保存口令时不再失败，而是创建 deferred `SshTransientKey`；
+  - 跳板循环在首因素前运行 `completeDeferredJumpKeyPhrase`：用 `KEY_PASSPHRASE` 邮箱提示，答案经 `supplyPhrase` 注入并结束提示；
+  - `privateKeyPromptStage`／`requirePrivateKeyPromptStageLive` 改用 child 元数据 guard；跳板选择使用新增的 `requireJumpKeySelection`；
+  - 提示等待不调用只支持自动选择的 native prompt 轮询；响应后由既有认证循环泵传输。
+- 边界：提示中的 `SAVE` 被拒绝（受管视图已打开，跳板口令只能经连接计划在打开前保存）；已保存口令仍经计划 `useSavedPassphrase`；`continuePrivateKeyAuth` 是认证方法续接，跳板每 hop 只有一个凭据且不允许续接，不在本路径。
+- 真实 sshd：目标 hop 使用加密私钥且计划不给口令，由提示回答。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-targetkeyprompt-official-20261210p --expect-jump-open` 退出 0：
+  - `PRODUCT_DOCKER mode=jump-password-target-key-prompt outcome=jump-password-target-key-prompt-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni`；
+  - `FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+- JVM：`:app:testReleaseUnitTest` **74 套／1,232 项**，0 失败／错误／跳过。native 源码与上一轮通过时一致（`ssh_native_client.c` `de2a469e…`、`ssh_session_jni.c` `41893a41…`），native 客户端 **10,192,698 checks** 证据继续适用。
+- 受测身份：`SshPasswordConnector.java` `16c29b05…`、`SshNativeSession.java` `5d222cfc…`、`SshNativeCallbackAdapter.java` `e4d2e4bc…`、`openssh-jump-fixture.sh` `5dd9d6ac…`、`SshProductDockerTest.java` `b16e58bb…`（前后清单一致）；native `libctos_ssh_files.so` `4c2d64d9…`、`libctos_host_compat.so` `8f6e51ef…` 未改；release class `SshPasswordConnector.class` `03fce801…`、`SshNativeSession.class` `b2da3541…`、`SshNativeCallbackAdapter.class` `d99cae0a…`；fixture class `SshProductDockerTest.class` `90eb0042…`。
+- 未覆盖：提示中的保存、设备与真实账号、真实 UI 呈现；首轮官方夹具失败是测试分支把原 `else if` 链拆开，属夹具自身缺陷，修正后通过。
 
 <a id="20261210-ssh-target-hop-key"></a>
 ## 2026-12-10 SSH ProxyJump：目标 hop 私钥（guarded 效果准入实现）
