@@ -36,6 +36,9 @@ cleanup() {
 			"$FIXTURE_DIR/product-jump-kbi-wrong.log" \
 			"$FIXTURE_DIR/product-jump-kbi-timeout.log" \
 			"$FIXTURE_DIR/product-jump-password-target-kbi.log" \
+			"$FIXTURE_DIR/product-jump-password-target-kbi-multi.log" \
+			"$FIXTURE_DIR/product-jump-password-target-kbi-partial.log" \
+			"$FIXTURE_DIR/product-jump-password-target-kbi-cancel.log" \
 			"$FIXTURE_DIR/product-jump-unknown-root.log" \
 			"$FIXTURE_DIR/product-jump-cancel.log"; do
 			if [ -f "$log" ]; then
@@ -176,7 +179,7 @@ main() {
 		command -v "$tool" >/dev/null 2>&1 || die "required command not found: $tool"
 	done
 	[ -x /usr/sbin/sshd ] || die 'missing sshd'
-	for fixture_account in ctosjump ctosother ctostarget ctosmulti ctospartial ctoskbiuser; do
+	for fixture_account in ctosjump ctosother ctostarget ctosmulti ctospartial ctoskbiuser ctoskbimulti ctoskbipartial; do
 		if getent passwd "$fixture_account" >/dev/null; then die 'fixture account already exists'; fi
 	done
 	trap cleanup EXIT
@@ -203,8 +206,11 @@ main() {
 		printf '%s:%s\n' "$fixture_account" "$(cat "$FIXTURE_DIR/ctosjump.password")" | chpasswd
 	done
 	chage -d 0 ctosmulti
-	useradd --create-home --shell /bin/sh ctoskbiuser
-	printf '%s:%s\n' ctoskbiuser "$(cat "$FIXTURE_DIR/ctostarget.password")" | chpasswd
+	for fixture_account in ctoskbiuser ctoskbimulti ctoskbipartial; do
+		useradd --create-home --shell /bin/sh "$fixture_account"
+		printf '%s:%s\n' "$fixture_account" "$(cat "$FIXTURE_DIR/ctostarget.password")" | chpasswd
+	done
+	chage -d 0 ctoskbimulti
 	cat "$FIXTURE_DIR/ctosjump.password" "$FIXTURE_DIR/ctostarget.password" >"$FIXTURE_DIR/passwords"
 	[ "$(wc -c <"$FIXTURE_DIR/passwords")" -eq 96 ] || die 'invalid combined password input'
 	for name in jump other target rogue; do
@@ -236,11 +242,15 @@ Match User ctospartial
     AuthenticationMethods keyboard-interactive:pam,publickey
 CONFIG
 	write_server_config other 22223 all ctosother no
-	write_server_config target 22222 all "ctostarget ctoskbiuser" no
+	write_server_config target 22222 all "ctostarget ctoskbiuser ctoskbimulti ctoskbipartial" no
 	cat >>"$FIXTURE_DIR/target.config" <<'CONFIG'
 
-Match User ctoskbiuser
+Match User ctoskbiuser,ctoskbimulti
     KbdInteractiveAuthentication yes
+
+Match User ctoskbipartial
+    KbdInteractiveAuthentication yes
+    AuthenticationMethods keyboard-interactive:pam,publickey
 CONFIG
 	write_client_config "$FIXTURE_DIR/client.config" "$FIXTURE_DIR/known_hosts"
 	write_client_config "$FIXTURE_DIR/wrong.config" "$FIXTURE_DIR/wrong_hosts"
@@ -800,6 +810,58 @@ CONFIG
 				die 'target-hop KBI target authentication was not accepted'
 			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
 				die 'target-hop KBI target PTY shell was not observed'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-password-target-kbi-multi; then
+				cat "$FIXTURE_DIR/product-jump-password-target-kbi-multi.log" >&2 || true
+				die 'jump-password-target-kbi-multi Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-password-target-kbi-multi outcome=jump-password-target-kbi-multi-round-target-pty-command cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-password-target-kbi-multi.log" || die 'target-hop multi-round KBI result missing'
+			cat "$FIXTURE_DIR/product-jump-password-target-kbi-multi.log"
+			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+				die 'target-hop multi-round KBI jump password was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted keyboard-interactive/pam for ctoskbimulti' ||
+				die 'target-hop multi-round KBI target authentication was not accepted'
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session: shell on ' ||
+				die 'target-hop multi-round KBI target PTY shell was not observed'
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-password-target-kbi-partial; then
+				cat "$FIXTURE_DIR/product-jump-password-target-kbi-partial.log" >&2 || true
+				die 'jump-password-target-kbi-partial Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-password-target-kbi-partial outcome=jump-password-target-kbi-partial-failed-closed cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-password-target-kbi-partial.log" || die 'target-hop KBI PARTIAL result missing'
+			cat "$FIXTURE_DIR/product-jump-password-target-kbi-partial.log"
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -q 'userauth-request for user ctoskbipartial service ssh-connection method keyboard-interactive' ||
+				die 'target-hop KBI PARTIAL did not reach a keyboard request'
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -q 'Accepted keyboard-interactive/pam for ctoskbipartial'; then
+				die 'target-hop KBI PARTIAL was accepted as a full authentication'
+			fi
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session'; then
+				die 'target-hop KBI PARTIAL started a session'
+			fi
+			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+			if ! run_product_jump_case jump-password-target-kbi-cancel; then
+				cat "$FIXTURE_DIR/product-jump-password-target-kbi-cancel.log" >&2 || true
+				die 'jump-password-target-kbi-cancel Java fixture failed'
+			fi
+			grep -Fxq 'PRODUCT_DOCKER mode=jump-password-target-kbi-cancel outcome=jump-password-target-kbi-cancelled cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+				"$FIXTURE_DIR/product-jump-password-target-kbi-cancel.log" || die 'target-hop KBI cancellation result missing'
+			cat "$FIXTURE_DIR/product-jump-password-target-kbi-cancel.log"
+			tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+				grep -q 'userauth-request for user ctoskbiuser service ssh-connection method keyboard-interactive' ||
+				die 'target-hop KBI cancellation did not reach a keyboard request'
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted keyboard-interactive/pam for ctoskbiuser'; then
+				die 'cancelled target-hop KBI was accepted'
+			fi
+			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Starting session'; then
+				die 'cancelled target-hop KBI started a session'
+			fi
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
 			run_product_jump_case jump
