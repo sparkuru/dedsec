@@ -7,8 +7,8 @@
 ## Current Status
 
 <!-- @@@auto:current-status -->
-- **Active File**: `journal-2.md`
-- **Total Sessions**: 106
+- **Active File**: `journal-3.md`
+- **Total Sessions**: 107
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,8 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-2.md` | ~1979 | Active |
+| `journal-3.md` | ~42 | Active |
+| `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
 
@@ -30,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 107 | 2026-12-10 | SSH 综合验收：lint 基线与设备验收计划 | `d4199ca` | `antitrust` |
 | 106 | 2026-12-10 | Flutter 当前快照基线 | `c1d835f` | `antitrust` |
 | 105 | 2026-12-10 | SSH 综合验收：AC1–AC10 映射初版 | `51d64d2` | `antitrust` |
 | 104 | 2026-12-10 | SSH ProxyJump：child KBI 准入实验与第二道门 | `289352d` | `antitrust` |
