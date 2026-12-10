@@ -12,6 +12,12 @@
 - [研究记录](research/child-nonpassword-effect-20261210.md)：固定 `enter_jump_effect` 的现有条件、wire effect 生命周期、风险不变量与三种候选方案。
 - 结论：方案 A（同 wire effect 下允许 KBI）是目标，但实验证明仅放宽 native 选择检查会把失败前移到 Java effect guard；还需要 guarded KBI 入口与 native 正反例。后续已按 A 完成 guarded begin／respond 并验证通过；child hop 的多轮／PARTIAL／取消与私钥仍开放。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)
 
+## 2026-12-10 进展：目标 hop 私钥
+
+- child hop 私钥接通：`enter_jump_effect` 与私钥字节交付 frame 接受 PRIVATE_KEY；私钥最终发包在 guarded 时获取效果；新增 guarded native begin／JNI／Java 分派；adapter 对受保护 child 的选定私钥调用使用 `requireProtectedEffect()`。
+- 真实 sshd（跳板临时密码、目标已保存私钥）到达目标 PTY；native 10,192,698 checks、JVM 74 套／1,232 项通过。[验证](../../../design/verification.md#20261210-ssh-target-hop-key)
+- 仍开放：带口令／加密私钥、`continuePrivateKeyAuth` child 路径、设备与真实账号。
+
 ## 2026-12-10 进展：跳板 KBI 错误回答与期限
 
 - 错误回答：PAM 继续发轮次，测试逐轮回答错误口令，产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝，目标零连接。

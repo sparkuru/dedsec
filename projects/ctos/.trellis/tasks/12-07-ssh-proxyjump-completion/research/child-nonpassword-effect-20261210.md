@@ -74,7 +74,12 @@
 - 源码上即使允许 `enter_jump_effect` 接受 PRIVATE_KEY，还有两处限制：
   1. `effect_callback_frame()` 要求 `authentication_selection_kind == PASSWORD`，而私钥正文复制走该 frame；
   2. `begin_private_key_auth()` 的发包路径只有 `stop_effect_admit()`，没有 guarded `effect_acquire_for_client()`。
-- 因此 child hop 私钥至少需要：放宽两处选择检查、guarded 私钥发包、guarded native begin／JNI／Java 分派，以及私钥材料交付的专项测试。探测改动已回退，未保留产品改动。
+- 因此 child hop 私钥至少需要：放宽两处选择检查、guarded 私钥发包、guarded native begin／JNI／Java 分派，以及私钥材料交付的专项测试。探测改动当时已回退。
+
+### 结果（后续实现）
+
+- 上述四处均已落地，另需 `SshNativeCallbackAdapter.credentialBytes` 对受保护 child 的私钥选定调用改走 `requireProtectedEffect()`。
+- 真实 sshd 目标私钥、native 客户端 10,192,698 checks 与 JVM 74 套／1,232 项通过。证据见[验证](../../../../design/verification.md#20261210-ssh-target-hop-key)。
 
 ## 8. 建议顺序
 
