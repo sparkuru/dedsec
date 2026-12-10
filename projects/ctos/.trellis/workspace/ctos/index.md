@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 133
+- **Total Sessions**: 134
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~983 | Active |
+| `journal-3.md` | ~1020 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 134 | 2026-12-10 | 公共库：导出标签写入失败的不确定回执 | `9e44036`, `c3d8c03` | `antitrust` |
 | 133 | 2026-12-10 | SSH ProxyJump：中间 hop 加密私钥 | `bad581c`, `942e766` | `antitrust` |
 | 132 | 2026-12-10 | SSH 配置：参考对照扩展到 RequestTTY／ServerAlive | `d051fb6`, `06cfa4a` | `antitrust` |
 | 131 | 2026-12-10 | SSH 规范：child KBI／私钥 guarded 合同 | `ba8fb34` | `antitrust` |

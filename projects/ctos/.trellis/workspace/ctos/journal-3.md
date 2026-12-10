@@ -981,3 +981,40 @@
 ### Next Steps
 
 - 设备与真实账号、交互式口令提示、continue/discovered 路径、真实 UI 仍开放。
+
+
+## Session 134: 公共库：导出标签写入失败的不确定回执
+<!-- trellis-session: v=2 fp=d78bf2e265538e9b -->
+
+**Date**: 2026-12-10
+**Task**: 公共库：导出标签写入失败的不确定回执
+**Branch**: `antitrust`
+
+### Summary
+
+为 VaultExportWriter 标签中途写入失败补 JVM 测试并做变异核对。
+
+### Main Changes
+
+- VaultExportWriterTest 新增 providerTagWriteFailureIsExplicitlyUncertain：断言 VAULT_EXPORT_UNCERTAIN 与部分标签写出。
+- 同步 verification、changelog、README、父 PRD 与主线。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9e44036` | test(ctos): mark a failed export tag write uncertain |
+| `c3d8c03` | docs(ctos): record the export tag uncertainty |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.VaultExportWriterTest --offline --console=plain' 退出 0；XML tests=4 failures=0 errors=0 skipped=0。
+- [OK] OK 变异（tagStarted 移到写入之后）后 4 项中 1 项失败；恢复源码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实 SAF provider／设备与 finalizing guard 断言仍开放；设备矩阵仍为两张 blocked 测试单。
