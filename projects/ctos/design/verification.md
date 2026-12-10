@@ -59,6 +59,7 @@
 
 - 命令：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain'`，退出 0。
 - 结果：**75 套／1,241 项**，0 失败／错误／跳过（此前为 74 套／1,232 项；新增 `SshSocketOwnershipTest` 一套与各回执测试）。
+- 同日再次运行（新增导出标签、跳板诊断优先级与 deferred key 关闭 7 项后）：`BUILD SUCCESSFUL`，**75 套／1,248 项**，0 失败／错误／跳过。
 - 边界：宿主 JVM 层，不含 Android 运行、设备、真实 JNI 故障注入或外部服务；后续源码变化会使该计数失效。
 
 <a id="20261210-shared-view-not-started-owner"></a>
