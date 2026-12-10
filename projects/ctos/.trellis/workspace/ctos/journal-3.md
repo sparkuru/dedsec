@@ -1650,3 +1650,37 @@
 ### Next Steps
 
 - 设备矩阵、SPAv1 确认与 child continue/discovered 决定仍待输入。
+
+
+## Session 153: ProxyJump：确定 child continue/discovered 边界
+<!-- trellis-session: v=2 fp=fcdc81d6006450e6 -->
+
+**Date**: 2026-12-11
+**Task**: ProxyJump：确定 child continue/discovered 边界
+**Branch**: `antitrust`
+
+### Summary
+
+按自行决策授权采用 A：跳板 hop 不支持认证方法续接；更新任务与研究文档。
+
+### Main Changes
+
+- 决定文档记录理由与可逆性；子任务 design/implement 同步。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e659702` | docs(ctos): keep per-hop authentication single-credential |
+
+### Testing
+
+- [OK] N/A 文档决定；现有 PARTIAL 失败关闭已由真实夹具覆盖。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 若用户改为 B／C，需要多凭据计划、UI、guarded continue 与逐 hop MFA 状态机；设备矩阵仍待授权。
