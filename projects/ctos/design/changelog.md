@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10 公共库：Operation 粘性未知回执
+
+- `VaultOperationTest` 新增：撤销抛错后 `cancel()` 为 false 并保留回执；后续 `cancel()`／`retire()` 不重复撤销。
+- 变异核对：移除粘性判断后新测试失败；恢复后 4 项通过。[验证](verification.md#20261210-vault-operation-sticky-unknown)。
+
 ## 2026-12-10 公共库：未开始标记的精确 owner
 
 - `VaultSessionTest` 新增：`SshCleanupNotStartedRuntime` 只有 owner 等于当前撤销资源时才允许重试；外来 owner 标记拒绝新用并在下一次 lock 报未确认，不重复 revoke。

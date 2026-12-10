@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-10 公共库：Operation 粘性未知回执
+
+`VaultOperationTest` 新增：撤销抛错后 `cancel()` 为 false 并保留 `cleanupUnconfirmed`／`cleanupFailure`；后续 `cancel()` 与 `retire()` 仍为 false，撤销只调用一次。移除粘性判断时测试失败；4 项通过。[验证](../design/verification.md#20261210-vault-operation-sticky-unknown)
+
 ## 2026-12-10 公共库：未开始标记的精确 owner
 
 `VaultSessionTest` 新增“未开始标记只在精确 owner 上可重试”：精确 owner 首次失败保留、第二次成功释放；外来 owner 标记拒绝新用，下一次 lock 直接报告未确认且不重复 revoke。移除 owner 判断时新测试失败；`VaultSessionTest` 21 项通过。[验证](../design/verification.md#20261210-vault-not-started-owner)
