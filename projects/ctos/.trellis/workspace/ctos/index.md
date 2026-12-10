@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 150
+- **Total Sessions**: 151
 - **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~1582 | Active |
+| `journal-3.md` | ~1618 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 151 | 2026-12-10 | SSH 配置：Include 参考对照 | `e1e6fd8`, `84e78f0` | `antitrust` |
 | 150 | 2026-12-10 | Android lint 基线复核 | `b9ede7a` | `antitrust` |
 | 149 | 2026-12-10 | SPA 触发：SPAv1 验证计划 | `fffc5d2` | `antitrust` |
 | 148 | 2026-12-10 | 公共库：生产 SSH 恢复 hook 接入研究 | `1a5d1ee` | `antitrust` |

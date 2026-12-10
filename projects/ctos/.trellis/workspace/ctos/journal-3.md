@@ -1580,3 +1580,39 @@
 ### Next Steps
 
 - 回执族已饱和；设备矩阵、SPAv1 确认与 child continue/discovered 决定仍待输入。
+
+
+## Session 151: SSH 配置：Include 参考对照
+<!-- trellis-session: v=2 fp=8f5c3b8a0264e6ca -->
+
+**Date**: 2026-12-10
+**Task**: SSH 配置：Include 参考对照
+**Branch**: `antitrust`
+
+### Summary
+
+把参考对照扩展到 Include：产品从受管图解析、参考按 ~/.ssh 解析，同源文件放两处后 78 项 0 差异。
+
+### Main Changes
+
+- SshProductReferenceTest 解析根配置的 Include 行并把被包含文件加入 manifest；夹具新增 reference.inc 与 included 别名，并把文件放到参考客户端的 ~/.ssh。
+- 同步 verification、changelog、README、mainline、配置导入映射与 implement。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e1e6fd8` | test(ctos): compare Include resolution with ssh -G |
+| `84e78f0` | docs(ctos): record the Include reference comparison |
+
+### Testing
+
+- [OK] OK host-product-jump-test.sh --output /tmp/ctos-product-jump-include-20261210bb --expect-jump-open 退出 0；REFERENCE_COMPARE comparisons=78 differences=0，FIXTURE checks=pass、PRODUCT_HOST_INPUTS unchanged=pass。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备与 SAF 导入后的有效配置仍待授权；其余离线回执空间已饱和。
