@@ -18,7 +18,7 @@
 
 2026-12-10 信任／Stop 子任务进度：新增 `SshSocketOwnershipTest` 4 项与 `SshTcpConnectorTest` 2 项，固定 adopted native owner 及连接器 pending／detached owner 在关闭未确认时保留重试、raw 描述符关闭失败消费不重试、描述符读取边界与 owner 线程；变异核对时对应测试均失败。JVM 切面通过，真实 JNI 故障注入与其他逐资源回执仍开放。[验证](../../../design/verification.md#20261210-ssh-socket-ownership-receipts)。
 
-2026-12-10 配置导入／安全子任务进度：新增与 OpenSSH 参考客户端的有效配置对照（同一容器内产品 profile route vs `ssh -G`），覆盖 user／hostname／port／ConnectTimeout／IdentityFile／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts，42 项比较 0 差异；参考为夹具镜像 9.2p1，产品解析器为固定 10.6p1。只改测试夹具；设备与 SAF 导入后配置仍待授权。[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)。
+2026-12-10 配置导入／安全子任务进度：新增与 OpenSSH 参考客户端的有效配置对照（同一容器内产品 profile route vs `ssh -G`），覆盖 user／hostname／port／ConnectTimeout／IdentityFile／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts，78 项比较 0 差异；参考为夹具镜像 9.2p1，产品解析器为固定 10.6p1。只改测试夹具；设备与 SAF 导入后配置仍待授权。[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)。
 
 2026-12-10 ProxyJump 子任务进度：child hop 私钥口令提示已接通。加密跳板私钥在计划无口令时延迟到跳板循环的 `KEY_PASSPHRASE` 邮箱，提示阶段的 child 检查使用受保护元数据 guard；真实夹具（目标加密私钥由提示回答）通过，JVM 74 套／1,232 项通过。提示中的保存仍被拒绝（只能经计划），设备／真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-jump-key-prompt)。
 

@@ -127,8 +127,9 @@
 - 目的：为父 AC3“批准范围的有效配置与受控 OpenSSH 参考客户端对比”提供可重复的有界对照。
 - 方法：新增 `SshProductReferenceTest`，在固定 SSH 镜像内对同一份合成 CONFIG 同时求值产品 profile route 并调用镜像自带 `ssh -G`，逐字段打印 `REF alias=… field=… product=… reference=… same|DIFF`，有差异即失败。
 - 对照字段：user、hostname、port、connecttimeout（秒）、identityfile（过滤 OpenSSH 默认身份文件，保留 config 声明顺序）、proxyjump（参考侧逐别名解析为 hostname）、localforward／dynamicforward／remoteforward（统一 `[host]:port` 形式）、exitonforwardfailure、gatewayports，以及后续加入的 requesttty、serveraliveinterval、serveralivecountmax。`ssh -G` 把 `RequestTTY no`／`yes` 打印成 `false`／`true`，对照按此归一，不是产品差异。
-- 配置覆盖：直接 Host、单跳、多跳、`Host *` 默认、显式端口／用户、重复 IdentityFile、三类转发、ConnectTimeout、ExitOnForwardFailure。
+- 配置覆盖：直接 Host、单跳、多跳、`Host *` 默认、显式端口／用户、重复 IdentityFile、三类转发、ConnectTimeout、ExitOnForwardFailure，以及后续加入的 `Include`（产品从受管文件图解析；参考客户端按 `~/.ssh` 解析相对路径，夹具把同一文件放到两处，属环境安排而非产品差异）。
 - 结果：首轮 `bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-reference-20261210q --expect-jump-open` 退出 0（42 项、0 差异）；加入 RequestTTY／ServerAlive 后 `bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-reference2-20261210x --expect-jump-open` 退出 0，夹具日志 `REFERENCE_COMPARE comparisons=69 differences=0`，`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`。
+- 加入 `Include` 后：`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-include-20261210bb --expect-jump-open` 退出 0，`REFERENCE_COMPARE comparisons=78 differences=0`，`FIXTURE checks=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`；受测身份 `SshProductReferenceTest.java` `fa72e8b7…`、`openssh-jump-fixture.sh` `e416afaf…`，native `4c2d64d9…` 未变，reference test class `e920b8a8…`。
   - 扩展轮受测身份：`SshProductReferenceTest.java` `f1689b60…`、`openssh-jump-fixture.sh` `99cd5a0a…`；native `4c2d64d9…` 与 release class `b2da3541…` 未变；reference test class `82aacb57…`。
 - 版本边界：参考客户端为夹具镜像内 OpenSSH 9.2p1；产品解析器为固定 OpenSSH 10.6p1。两者版本不同，本对照只覆盖上述稳定字段，不代表所有默认值一致。
 - 受测身份：`SshProductReferenceTest.java` `ab3be652…`、`openssh-jump-fixture.sh` `d7d7d6fc…`；native `libctos_ssh_files.so` `4c2d64d9…` 未改。只改测试夹具，无产品代码改动。

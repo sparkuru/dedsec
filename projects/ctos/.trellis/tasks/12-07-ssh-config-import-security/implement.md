@@ -6,6 +6,6 @@
 - [ ] 补齐必要的配置匹配、引用闭包、导入保护及源变化问题；整目录导入保持取消。
   - 当前快照基线重跑未发现需要新实现的行为缺口；外部源变化与设备 SAF 路径尚未实测，不据此改代码。
 - [ ] 用必要的正反例验证执行与信任绕过策略、文件位置诊断、无额外效果、受管密文和取消／冲突保护。
-  - 已完成：当前快照的七套 native 配置矩阵与完整 JVM（74 套／1,232 项）重跑通过，见[验证](../../../design/verification.md#20261210-ssh-config-import-baseline)；与 OpenSSH 参考客户端的有界有效配置对照（69 项比较、0 差异），见[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)。未完成：设备侧正反例。
+  - 已完成：当前快照的七套 native 配置矩阵与完整 JVM（74 套／1,232 项）重跑通过，见[验证](../../../design/verification.md#20261210-ssh-config-import-baseline)；与 OpenSSH 参考客户端的有界有效配置对照（78 项比较、0 差异），见[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)。未完成：设备侧正反例。
 - [ ] 同公共库与综合验收子任务协调跨设备文件图、真实 SAF 与完整连接证据。
 - [ ] Codex 发起的产品测试按交接约定独立执行／审核；其他 agent 的独立工作按自身授权测试。记录环境和未经验证的边界。

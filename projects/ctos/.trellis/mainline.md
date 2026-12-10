@@ -38,7 +38,7 @@
 
 ## 2026-12-10 SSH 配置：OpenSSH 参考对照
 
-产品有效计划与夹具镜像内的 `ssh -G` 对同一份合成 CONFIG 逐字段比较：user、hostname、port、ConnectTimeout、IdentityFile 顺序、ProxyJump（解析为 hostname）、Local／Dynamic／RemoteForward、ExitOnForwardFailure、GatewayPorts，共 69 项、0 差异；覆盖直接 Host、单跳、多跳、`Host *` 默认、三类转发与 RequestTTY／ServerAlive。参考为 OpenSSH 9.2p1，产品解析器为固定 10.6p1；只改测试夹具，设备与 SAF 导入后配置仍待授权。[验证](../design/verification.md#20261210-ssh-config-reference-compare)
+产品有效计划与夹具镜像内的 `ssh -G` 对同一份合成 CONFIG 逐字段比较：user、hostname、port、ConnectTimeout、IdentityFile 顺序、ProxyJump（解析为 hostname）、Local／Dynamic／RemoteForward、ExitOnForwardFailure、GatewayPorts，共 78 项、0 差异；覆盖直接 Host、单跳、多跳、`Host *` 默认、三类转发、RequestTTY／ServerAlive 与 Include。参考为 OpenSSH 9.2p1，产品解析器为固定 10.6p1；只改测试夹具，设备与 SAF 导入后配置仍待授权。[验证](../design/verification.md#20261210-ssh-config-reference-compare)
 
 ## 2026-12-10 SSH ProxyJump：child hop 私钥口令提示
 

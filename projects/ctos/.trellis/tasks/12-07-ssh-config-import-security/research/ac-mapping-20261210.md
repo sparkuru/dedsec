@@ -28,7 +28,7 @@
 | --- | --- | --- | --- | --- |
 | AC3 多个明确 Host、`Host *`、通配、否定、首值优先、重复 `IdentityFile` | 固定 OpenSSH 10.6p1 解析器 + Java 求值器 | [ProxyJump 声明求值](../../../../design/verification.md#20261118-ssh-proxyjump-declaration)（4,399 checks，含优先级／IPv6／`none`／`-W`）、[catalog 历史](../../../../design/verification.md#20261019-config-catalog) | A/B | 当前快照重跑；逐项结果按套件记录 |
 | AC3 Include 嵌套／通配／条件／相对路径／缺失／上限 | AUDIT／DETACHED／MANAGED-DETACHED | [静态引用与审计](../../../../design/verification.md#20261023-config-audit)、[显式资源](../../../../design/verification.md#20261023-config-resources)、[受管 detached](../../../../design/verification.md#20261023-detached-managed) | B | 当前快照重跑；保留原配额／owner／取消边界 |
-| AC3 与受控 OpenSSH 参考客户端比较 | `SshProductReferenceTest`：同一容器内产品有效计划 vs `ssh -G` | [参考对照](../../../../design/verification.md#20261210-ssh-config-reference-compare)：69 项比较、0 差异 | A | 已覆盖 user／hostname／port／ConnectTimeout／IdentityFile／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts；设备与 SAF 导入后配置仍缺 |
+| AC3 与受控 OpenSSH 参考客户端比较 | `SshProductReferenceTest`：同一容器内产品有效计划 vs `ssh -G` | [参考对照](../../../../design/verification.md#20261210-ssh-config-reference-compare)：78 项比较、0 差异（含 Include） | A | 已覆盖 user／hostname／port／ConnectTimeout／IdentityFile／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts；设备与 SAF 导入后配置仍缺 |
 | AC7 单 config 多 Host、私钥独立导入、缺失引用诊断 | Java 清单／预览／身份选择 | [身份选择修正](../../../../design/verification.md#20261102-ssh-config-identity-selection)（当时设备人工反馈通过）、[设备导入部分](../../../../design/verification.md#20261209-ssh-device-config-import) | B | 当前 APK 的 SAF／编辑器导入路径需设备复测 |
 | AC7 外部源修改／SAF 撤销不影响已导入副本；重新导入才生效 | 受管密文快照（不引用外部路径） | [清单正式主线](../../../../design/ssh-manifest.md) 结构上只保存导入时字节 | A/C | 结构可核；设备上做一次“改外部源→原连接不受影响”的实测仍缺 |
 | AC7 取消／失败不替换有效状态、不删除源；冲突需明确选择 | 预览／提交事务 | `SshPreviewValidationTest`、`SshPreviewHandoffTest`、`SshUncertainPreviewTest`（JVM） | A/B | 当前快照 JVM 重跑；设备 SAF 取消／冲突路径未验 |
@@ -42,7 +42,7 @@
 ## 3. 缺口优先级
 
 1. **G1 当前快照基线**：已重跑七套 native 静态矩阵与完整 JVM，全部通过；计数与产物身份见 [验证](../../../../design/verification.md#20261210-ssh-config-import-baseline)。未发现需要新实现的行为缺口。
-2. **G2 参考对照**：已完成有界对照（42 项、0 差异，见[验证](../../../../design/verification.md#20261210-ssh-config-reference-compare)）；参考客户端为夹具镜像 OpenSSH 9.2p1，产品解析器为 10.6p1，不代表所有默认值一致，也不替代设备／SAF 验收。
+2. **G2 参考对照**：已完成有界对照（78 项、0 差异，见[验证](../../../../design/verification.md#20261210-ssh-config-reference-compare)）；参考客户端为夹具镜像 OpenSSH 9.2p1，产品解析器为 10.6p1，不代表所有默认值一致，也不替代设备／SAF 验收。
 3. **G3 设备导入与外部源变化**：真实 SAF 选择／取消、外部源修改后旧副本不受影响、冲突替换。需要设备授权。
 4. **G4 设备执行边界**：根／Include／跳板的执行型与信任绕过负例、无标记文件、无额外网络。需要设备授权。
 5. **G5 交接审核**：Codex 发起的产品测试按 [测试管理](../../../../design/codex-test-management.md) 独立执行与审核；其他 agent 的独立工作按自身授权。
