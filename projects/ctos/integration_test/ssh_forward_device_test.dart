@@ -81,6 +81,7 @@ void main() {
   }
 
   // WIP: the config-host re-entry after saving the config is not stable yet.
+  // WIP: leaving the config library and re-reading the managed host is not stable yet.
   testWidgets('forwards bytes and closes them on Stop', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const sshPassword = String.fromEnvironment('SSH_PASSWORD');
@@ -117,22 +118,25 @@ void main() {
       await tester.tap(find.byKey(const Key('ssh-import-confirm')));
       await pumpSeconds(tester, 4);
     }
-    expect(find.byTooltip('返回'), findsWidgets, reason: 'screen: ${visibleTexts(tester)}');
-    await tester.tap(find.byTooltip('返回').last);
-    await pumpSeconds(tester, 2);
-    // Re-enter the SSH page so it reads the new managed config.
-    if (find.byTooltip('返回').evaluate().isNotEmpty) {
-      await tester.tap(find.byTooltip('返回').last);
+    // Leave the library through the platform back so its own leave logic runs.
+    for (var i = 0; i < 4; i++) {
+      await tester.binding.handlePopRoute();
       await pumpSeconds(tester, 2);
+      if (find.byKey(const Key('ssh-select-config-host')).evaluate().isNotEmpty
+          || find.byKey(const Key('ssh-host')).evaluate().isNotEmpty
+          || find.text('解锁 ctOS 秘密库').evaluate().isNotEmpty
+          || find.text('设置秘密库').evaluate().isNotEmpty) break;
     }
-    if (find.byKey(const Key('terminal-ssh-entry')).evaluate().isEmpty) {
-      await tester.tap(find.textContaining('终端').first);
-      await pumpSeconds(tester, 1);
-    }
-    await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
-    await pumpSeconds(tester, 2);
+    // The page re-reads the managed config after the vault prompt is settled.
     await ensureVault(tester, vaultPassword);
-
+    if (find.byKey(const Key('ssh-select-config-host')).evaluate().isEmpty
+        && find.text('重新读取连接信息').evaluate().isNotEmpty) {
+      await tester.tap(find.text('重新读取连接信息'));
+      await pumpSeconds(tester, 2);
+      await ensureVault(tester, vaultPassword);
+    }
+    expect(find.byKey(const Key('ssh-select-config-host')), findsOneWidget,
+        reason: 'screen: ${visibleTexts(tester)}');
     await tester.tap(find.byKey(const Key('ssh-select-config-host')));
     await pumpSeconds(tester, 2);
     expect(find.textContaining('ctosdev@192.168.9.5:22225'), findsWidgets,
