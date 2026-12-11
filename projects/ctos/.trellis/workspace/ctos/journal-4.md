@@ -1168,3 +1168,37 @@ Doze 场景脚本两次因找不到连接按钮／终端而失败，服务器侧
 ### Next Steps
 
 - 待用户确认是否挂载，并需要一次设备 SAF 导入验收；其余待决项不变。
+
+
+## Session 196: 设备双跳：目标 sshd 改为可直连
+<!-- trellis-session: v=2 fp=7361eb77a371fca6 -->
+
+**Date**: 2026-12-12
+**Task**: 设备双跳：目标 sshd 改为可直连
+**Branch**: `antitrust`
+
+### Summary
+
+目标 sshd 监听 0.0.0.0:22226 并发布，设备可直连；下一步可先保存目标密码再走双跳。
+
+### Main Changes
+
+- verification 记录直连验证；容器清理。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2665d86` | docs(ctos): prepare the directly reachable target sshd |
+
+### Testing
+
+- [OK] OK 设备 nc 192.168.9.5:22226 收到 SSH banner。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 把 target HostName 改为 192.168.9.5，直连保存 jump/target 密码后再跑双跳。
