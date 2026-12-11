@@ -142,3 +142,37 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 需要在密码对话框可靠保存密码（或预置已保存凭据）后再测 1080／18080 字节传输与 Stop 回收。
+
+
+## Session 166: 设备验收：密码管理入口边界
+<!-- trellis-session: v=2 fp=e1b17139c4edd066 -->
+
+**Date**: 2026-12-11
+**Task**: 设备验收：密码管理入口边界
+**Branch**: `antitrust`
+
+### Summary
+
+确认密码管理页无保存登录密码入口；保存只能在连接对话框；转发字节传输仍未验。
+
+### Main Changes
+
+- verification 记录该边界与 fwd 转发配置观察。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5a3da97` | docs(ctos): note the password management boundary |
+
+### Testing
+
+- [OK] FAIL 转发会话未建立：临时密码被拒，保存密码自动化未成功。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要在密码对话框中可靠勾选保存密码（手动或更精确的语义定位），再测 1080／18080。
