@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -98,6 +99,14 @@ void main() {
       await tester.tap(find.byKey(const Key('ssh-config-manual')));
       await pumpSeconds(tester, 2);
     }
+    if (!await waitFor(tester, find.byKey(const Key('ssh-host')), seconds: 60)) {
+      // Re-enter once: distinguishes a first-navigation race from a blocked page.
+      if (find.byKey(const Key('terminal-ssh-entry')).evaluate().isNotEmpty) {
+        await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
+        await pumpSeconds(tester, 2);
+        await ensureUnlocked(tester, vaultPassword);
+      }
+    }
     await waitFor(tester, find.byKey(const Key('ssh-host')), seconds: 60);
     expect(find.byKey(const Key('ssh-host')), findsOneWidget,
         reason: 'screen: ${visibleTexts(tester)}');
@@ -113,7 +122,12 @@ void main() {
     }
     await tester.tap(find.byKey(const Key('ssh-connect')));
     await pumpSeconds(tester, 3);
-    if (await waitFor(tester, find.byKey(const Key('ssh-secret-input')), seconds: 30)) {
+    if (await waitFor(tester, find.text('信任并保存'), seconds: 30)) {
+      // A fresh vault has no known host yet; the root hop continues after saving.
+      await tester.tap(find.text('信任并保存'));
+      await pumpSeconds(tester, 5);
+    }
+    if (await waitFor(tester, find.byKey(const Key('ssh-secret-input')), seconds: 40)) {
       await tester.enterText(find.byKey(const Key('ssh-secret-input')), sshPassword);
       await tester.tap(find.byKey(const Key('ssh-secret-submit')));
       await pumpSeconds(tester, 3);
@@ -122,7 +136,24 @@ void main() {
       await tester.tap(find.text('继续').last);
       await pumpSeconds(tester, 3);
     }
-    expect(await waitFor(tester, find.text('执行命令'), seconds: 60), isTrue,
-        reason: 'the terminal did not become ready');
+    expect(await waitFor(tester, find.byKey(const Key('terminal-output-view')), seconds: 60), isTrue,
+        reason: 'the terminal did not become ready; screen: ${visibleTexts(tester)}');
+    // A real command round trip and a UTF-8 check through the output snapshot.
+    await tester.enterText(find.byKey(const Key('terminal-command-input')),
+        'id>/tmp/ctos-it-marker');
+    await tester.tap(find.byTooltip('执行命令'));
+    await pumpSeconds(tester, 3);
+    await tester.enterText(find.byKey(const Key('terminal-command-input')),
+        'cat /tmp/ctos-utf8');
+    await tester.tap(find.byTooltip('执行命令'));
+    await pumpSeconds(tester, 3);
+    await tester.tap(find.text('选择输出'));
+    await pumpSeconds(tester, 2);
+    await tester.tap(find.byTooltip('复制全部输出'));
+    await pumpSeconds(tester, 1);
+    final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
+    final copied = clipboard?.text ?? '';
+    expect(copied.contains('中文测试'), isTrue,
+        reason: 'utf8 output missing from ${copied.length} copied chars');
   });
 }
