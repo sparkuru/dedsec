@@ -1202,3 +1202,37 @@ Doze 场景脚本两次因找不到连接按钮／终端而失败，服务器侧
 ### Next Steps
 
 - 把 target HostName 改为 192.168.9.5，直连保存 jump/target 密码后再跑双跳。
+
+
+## Session 197: 设备双跳：integration 卸载导致跨步骤预置不可能
+<!-- trellis-session: v=2 fp=f05f05274a317c40 -->
+
+**Date**: 2026-12-12
+**Task**: 设备双跳：integration 卸载导致跨步骤预置不可能
+**Branch**: `antitrust`
+
+### Summary
+
+发现 flutter test 每轮卸载主包，双跳需在同一会话内完成全部预置；记录后停止。
+
+### Main Changes
+
+- verification 记录两种可行方式（单测试内完成或纯 adb 持久库）与均未完成的现状。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `909bd45` | docs(ctos): record the vault reset constraint for two-hop provisioning |
+
+### Testing
+
+- [OK] N/A 分析记录；此前证据不变。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 选择其一：把完整序列放进单个 integration test，或停止 integration test 改用 adb 持久库。

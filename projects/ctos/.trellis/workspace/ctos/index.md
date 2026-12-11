@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 196
+- **Total Sessions**: 197
 - **Last Active**: 2026-12-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1204 | Active |
+| `journal-4.md` | ~1238 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 197 | 2026-12-12 | 设备双跳：integration 卸载导致跨步骤预置不可能 | `909bd45` | `antitrust` |
 | 196 | 2026-12-12 | 设备双跳：目标 sshd 改为可直连 | `2665d86` | `antitrust` |
 | 195 | 2026-12-12 | 公共库：选项 C reviewer 的挂载评审 | `4d51fbb` | `antitrust` |
 | 194 | 2026-12-12 | 设备 Doze：仍未建立会话 | `e896cbc` | `antitrust` |
