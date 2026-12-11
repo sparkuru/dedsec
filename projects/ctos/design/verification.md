@@ -69,7 +69,9 @@
 单阶段 integration test（保持目标自动认证，经 `DropdownButton<SshJumpAuth>.onChanged` 把跳板行设为“临时密码”并填入口令）后，轨迹确认跳板行显示“第 1 跳 | 临时密码 | 跳板登录密码 | 保存此跳密码”。修复 `ssh-connect` 的点击命中（此前 tap 在可视区外、从未真正按下，警告 `would not hit test`）后，连接真正发起，但仍返回“跳板或目标缺少已保存密码…”（`SSH_JUMP_PASSWORD_MISSING`，来自 saved-password 分支）。后续在 bridge 记录实际收到的计划：`dart jumps=1 kinds=TEMPORARY_PASSWORD`，证明跳板临时密码**确实**到达 Java。真正缺失的是自动模式为目标 hop 追加的 `savedPassword()` 凭据——本库没有目标已保存密码，因此报 `SSH_JUMP_PASSWORD_MISSING`。即：自动跳板模式按设计要求所有 hop 都有已保存凭据，而保存目标密码又需要先连上目标（循环依赖）。
 为打破循环做准备：把容器内目标 sshd 改为监听 0.0.0.0:22226 并发布到宿主，设备已能直连 `192.168.9.5:22226`（读取到 `SSH-2.0-OpenSSH_9.2p1`）。若把 `target` Host 的 HostName 改为 `192.168.9.5`，即可先直连保存目标密码，再走双跳；该配置修改与保存步骤尚未执行。
 
-但发现一个结构性障碍：`flutter test integration_test/...` 每轮结束都会卸载主包并清空库，任何在两次运行之间预置的凭据都会被清掉；双跳又必须在同一会话中同时拥有跳板与目标的已保存凭据。因此要么把“建库→写配置→直连保存两个密码→双跳”全部放进同一个 integration test（每轮约 15 分钟），要么不再使用 integration test、完全用 adb 在同一持久库上操作。两种方式都尚未完成，双跳仍为 WIP。此前的结论保留如下。
+单会话完整序列（建库→配置 target=192.168.9.5→直连保存两个 hop 密码→双跳）在 run72 中两次直连保存均通过，双跳到达目标 hop 的首次信任保存；随后按“中止后重连”修正时序（run73 曾因点击过早被拒“已有终端或连接请求”），run74 仍在约 7 分钟后未打开双跳终端（最终屏幕为 target ��单，无错误文本）。共约 74 轮设备运行后停止该线。
+
+此前发现的另一约束：`flutter test integration_test/...` 每轮结束都会卸载主包并清空库，任何在两次运行之间预置的凭据都会被清掉；双跳又必须在同一会话中同时拥有跳板与目标的已保存凭据。因此要么把“建库→写配置→直连保存两个密码→双跳”全部放进同一个 integration test（每轮约 15 分钟），要么不再使用 integration test、完全用 adb 在同一持久库上操作。两种方式都尚未完成，双跳仍为 WIP。此前的结论保留如下。
 
 后续用 adb 在空库上复现：成功创建秘密库、并在配置编辑器中保存了 `jump`／`target`（target 经 ProxyJump jump）的配置；重新进入 SSH 页选择 `target` 后，跳板行在无障碍树中只是按钮 `ctosdev@192.168.9.5:22225`，点击不展开认证方式控件，连接仍报“跳板或目标缺少已保存密码”。因此 adb 路径同样卡在跳板凭据配置，双跳仍未建立。后续用 adb 直连 `jump`（单跳）尝试建立会话以做 Doze 测试时，密码提示也在自动化点击期间超时（服务器记录 `Connection closed by authenticating user ctosdev … [preauth]`），未建立会话；Doze 场景未验证。后续以设备脚本重试 Doze（force-idle → 命令往返 → unforce → 再次往返，并以服务器侧文件核对）：脚本仍未找到可用的“连接”按钮／终端，`NO_CONNECT`，`/tmp/doze-idle`、`/tmp/doze-after` 均未生成。Doze 仍未验证。双跳终端未打开，标记文件未生成，测试重新标记为 skip 的 WIP。
 - 限制：本轮未验证视觉字形渲染（代理不能目视检查截图）、复制、设备 ProxyJump、SAF 导入、Doze 与混合库恢复。
