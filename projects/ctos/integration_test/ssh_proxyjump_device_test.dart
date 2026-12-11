@@ -123,7 +123,7 @@ void main() {
     return false;
   }
 
-  // WIP: the two-hop route still reports SSH_JUMP_AUTH_UNSUPPORTED.
+  // WIP: the form cannot be switched back to the server-driven method in the test.
   testWidgets('connects a two-hop route', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const jumpPassword = String.fromEnvironment('JUMP_PASSWORD');
@@ -265,15 +265,18 @@ void main() {
       await ensureVault(tester, vaultPassword);
     }
     // The jump needs the server-driven flow; select the automatic method again.
-    if (find.byKey(const Key('ssh-other-authentication')).evaluate().isNotEmpty) {
-      await tester.tap(find.byKey(const Key('ssh-other-authentication')));
+    final otherAuth = find.byKey(const Key('ssh-other-authentication'));
+    if (otherAuth.evaluate().isNotEmpty) {
+      await tester.ensureVisible(otherAuth);
+      await tester.tap(otherAuth);
       await pumpSeconds(tester, 2);
+      expect(find.text('自动检测'), findsWidgets,
+          reason: 'the auth sheet did not open; screen: ${visibleTexts(tester)}');
       await tester.tap(find.text('自动检测').last);
       await pumpSeconds(tester, 2);
     }
-    if (find.byKey(const Key('ssh-password')).evaluate().isNotEmpty) {
-      await tester.enterText(find.byKey(const Key('ssh-password')), targetPassword);
-    }
+    expect(find.textContaining('自动'), findsWidgets,
+        reason: 'the automatic method was not selected; screen: ${visibleTexts(tester)}');
     expect(await connectLoop(tester, jumpPassword: jumpPassword, targetPassword: targetPassword),
         isTrue, reason: 'the two-hop terminal did not open; screen: ${visibleTexts(tester)}');
     await tester.enterText(find.byKey(const Key('terminal-command-input')), 'id>/tmp/ctos-pj-marker');
