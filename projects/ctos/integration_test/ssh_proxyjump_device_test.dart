@@ -126,7 +126,7 @@ void main() {
     return false;
   }
 
-  // WIP: the jump temporary password is shown but not forwarded in the jump plan.
+  // WIP: automatic jump mode requires a saved target password.
   testWidgets('connects a two-hop route', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const jumpPassword = String.fromEnvironment('JUMP_PASSWORD');
