@@ -862,3 +862,37 @@ saved-password 分支日志在复现中未出现，说明 SSH_JUMP_AUTH_UNSUPPOR
 ### Next Steps
 
 - 是否生产挂载仍待用户确认；含密钥／账号的清单需要合同扩展。
+
+
+## Session 187: 设备 ProxyJump：根因为未启用服务器驱动认证
+<!-- trellis-session: v=2 fp=3ab961fc177869cc -->
+
+**Date**: 2026-12-12
+**Task**: 设备 ProxyJump：根因为未启用服务器驱动认证
+**Branch**: `antitrust`
+
+### Summary
+
+日志证明 serverDriven=false 导致拒绝；测试无法把表单切回自动检测，停止该路线。
+
+### Main Changes
+
+- verification 记录决定性日志与弹层选择未生效；测试保持 skip；临时日志撤销。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5c196a6` | docs(ctos): record the server-driven jump root cause |
+
+### Testing
+
+- [OK] FAIL 双跳：prepareJumpRoute serverDriven=false。测试侧切换自动检测未生效。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要能重置表单认证方式的方式，或改用 adb 方式；其余待决项不变。
