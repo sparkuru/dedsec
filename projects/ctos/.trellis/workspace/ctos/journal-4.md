@@ -520,3 +520,38 @@ run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无�
 ### Next Steps
 
 - 在完整流程暴露 forward states/lastFailure，或检查会话生命周期接线。
+
+
+## Session 177: 设备转发：SOCKS 根因为端口占用，改用 11080 后通过
+<!-- trellis-session: v=2 fp=3edf6893b9de4406 -->
+
+**Date**: 2026-12-11
+**Task**: 设备转发：SOCKS 根因为端口占用，改用 11080 后通过
+**Branch**: `antitrust`
+
+### Summary
+
+产品日志定位 1080 EADDRINUSE 为 Clash Meta；改用 11080 后 SOCKS5 字节传输与 Stop 回收均通过。
+
+### Main Changes
+
+- ssh_forward_device_test.dart：DynamicForward 11080、分阶段 SOCKS5 断言、Stop 断言加入 11080；临时产品日志已撤销。
+- verification 记录根因与通过结果。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f369214` | test(ctos): verify socks forwarding on a free port |
+
+### Testing
+
+- [OK] OK flutter test integration_test/ssh_forward_device_test.dart -d 192.168.9.14:5555：All tests passed（LocalForward 18080、SOCKS5 11080、Stop 回收）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 继续设备 ProxyJump、SAF、Doze、混合恢复；trust 投影与 child continue/discovered 待决定。
