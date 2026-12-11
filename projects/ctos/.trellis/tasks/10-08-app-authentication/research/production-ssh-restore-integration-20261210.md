@@ -30,7 +30,16 @@
 
 保持 A，先由用户确认是否需要 mixed 恢复的产品目标；若需要，按 B 实施并保留显式开关，设备验收后再评估 C。
 
-## 5. 需要用户确认
+## 5. 2026-12-11 追加发现：trust 投影的来源
+
+- `SshRestoreReview.TrustChange` 需要逐条的 host、port、keyType 与来源／目标指纹。
+- 纯 Java 侧没有 known_hosts 解析器；现有 `SshHostTrustMaterial.inspect` 依赖 native `ctos_ssh_files`（`nativeInspect`）。
+- 因此生产 reviewer 若要产出 trust 变更，必须先决定：
+  1. 允许 review 路径调用 native known_hosts 检查并写入合同；
+  2. 或本版只产出 coverage／conflict，trust 行保持不可用（但 `TrustChange` 要求非空 host，需合同调整）。
+- 在此之前不能实现完整的生产 reviewer。
+
+## 6. 需要用户确认
 
 1. mixed SSH／TOTP 恢复是否是当前产品目标，还是继续 fail-closed？
 2. 若实施，是否接受“Java 完成、设备未验收前默认关闭”的 B 方案？
