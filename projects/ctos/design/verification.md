@@ -27,7 +27,7 @@
 - 新增 `SshManifestRestoreReviewer`：对来源与目标清单给出**完整 coverage**（全部文件与非 TOTP 条目）；known_hosts 以**文件级 `TRUST` 冲突**表达（导入为 `UNKNOWN_MAPPING`、内容变化为 `CONTENT_CHANGED`、目标独有为 `TARGET_REMOVED`），普通文件与凭据分别用 `FILE`／`CREDENTIAL` 冲突；**刻意不产出 `TrustChange`**（逐主机映射需要审查路径不拥有的解析器）。
 - 设计取舍与备选见[生产 SSH 恢复 hook 接入研究](../../.trellis/tasks/10-08-app-authentication/research/production-ssh-restore-integration-20261210.md)。
 - JVM：`SshManifestRestoreReviewerTest` 4 项通过（覆盖计数与零 trust 行；trust 冲突三态；凭据冲突三态；`bind` 拒绝其它清单的投影）。`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshManifestRestoreReviewerTest --offline --console=plain'` 退出 0。
-- 边界：**未在生���挂载**（`AppSecretsOwner` 未调用 `attachSshRestoreReviewer`），mixed 导入仍按 fail-closed 处理；挂载与否是待用户确认的产品决定。含 `keyBindings`／`accounts` 的清单仍被 `requireReviewedMetadata` 拒绝。
+- 边界：**未在生产挂载**（`AppSecretsOwner` 未调用 `attachSshRestoreReviewer`），mixed 导入仍按 fail-closed 处理；挂载与否是待用户确认的产品决定。含 `keyBindings`／`accounts` 的清单仍被 `requireReviewedMetadata` 拒绝。
 
 <a id="20261211-ssh-device-acceptance-current"></a>
 ## 2026-12-11 SSH：当前 APK 设备连接、远端命令与锁屏断开
