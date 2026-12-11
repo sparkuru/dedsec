@@ -1720,3 +1720,39 @@
 ### Next Steps
 
 - 继续设备专项需要你确认下一步范围；离线项仍为 child continue/discovered 与 SPAv1 确认。
+
+
+## Session 155: SSH 设备验收：UTF-8 与尺寸调整
+<!-- trellis-session: v=2 fp=a4584f24e11346c2 -->
+
+**Date**: 2026-12-11
+**Task**: SSH 设备验收：UTF-8 与尺寸调整
+**Branch**: `antitrust`
+
+### Summary
+
+设备上验证 1,441 字节中文／emoji 输出完整；发现旋转后远端 PTY 1×116 异常；搜索／复制未确认。
+
+### Main Changes
+
+- 记录输出快照读取方法、60/60 UTF-8 结果、尺寸异常与未确认项；同步 AC 矩阵、父 PRD、changelog、README。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `980fbee` | docs(ctos): record UTF-8 and resize device results |
+
+### Testing
+
+- [OK] OK AIO-3568J/API30：终端文本快照含 60 段中文测试，无替换字符。
+- [OK] FAIL 尺寸调整：横屏后立即仍 26×68，随后 1×116，应用横屏时仍 1×116。
+- [OK] 未确认：搜索过滤（ABC-000 仍在）、复制。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 修复旋转尺寸传播并复测；其余设备项仍开放。

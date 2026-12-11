@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 154
+- **Total Sessions**: 155
 - **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~1722 | Active |
+| `journal-3.md` | ~1758 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 155 | 2026-12-11 | SSH 设备验收：UTF-8 与尺寸调整 | `980fbee` | `antitrust` |
 | 154 | 2026-12-11 | SSH 设备验收：当前 APK 连接、远端命令与锁屏 | `bc41dad` | `antitrust` |
 | 153 | 2026-12-11 | ProxyJump：确定 child continue/discovered 边界 | `e659702` | `antitrust` |
 | 152 | 2026-12-11 | JVM 全量确认：76 套／1250 项 | `48ba6f4` | `antitrust` |
