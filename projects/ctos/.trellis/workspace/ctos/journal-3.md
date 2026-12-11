@@ -1684,3 +1684,39 @@
 ### Next Steps
 
 - 若用户改为 B／C，需要多凭据计划、UI、guarded continue 与逐 hop MFA 状态机；设备矩阵仍待授权。
+
+
+## Session 154: SSH 设备验收：当前 APK 连接、远端命令与锁屏
+<!-- trellis-session: v=2 fp=d9e7759bbf46c446 -->
+
+**Date**: 2026-12-11
+**Task**: SSH 设备验收：当前 APK 连接、远端命令与锁屏
+**Branch**: `antitrust`
+
+### Summary
+
+在用户当次授权下完成设备端部分验收：安装当前 APK、解锁、连接合成 sshd、远端命令验证与锁屏断开。
+
+### Main Changes
+
+- 记录 APK 16c6844c、设备身份、CHANGED 指纹更新、keyboard-interactive 认证、服务器侧标记文件与锁屏状态；合成容器已删除。
+- AC 矩阵与 design／mainline／changelog／README 同步。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `bc41dad` | docs(ctos): record the current device acceptance slice |
+
+### Testing
+
+- [OK] OK 设备 AIO-3568J/API30：SSH 终端会话建立，服务器日志 Accepted keyboard-interactive/pam；远端生成 uid=1000(ctosdev) 与主机名标记；锁屏后应用显示已断开。
+- [OK] N/A 未验证：UTF-8 显示、搜索复制、尺寸调整、转发、设备 ProxyJump、SAF、Doze、混合恢复。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 继续设备专项需要你确认下一步范围；离线项仍为 child continue/discovered 与 SPAv1 确认。
