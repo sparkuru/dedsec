@@ -1305,3 +1305,37 @@ Doze 场景脚本两次因找不到连接按钮／终端而失败，服务器侧
 ### Next Steps
 
 - 按 runbook 手动执行，或等设备自动化可靠性改善后继续。
+
+
+## Session 200: 设备双跳：停止自动化排查
+<!-- trellis-session: v=2 fp=21929e09e4b4b7b4 -->
+
+**Date**: 2026-12-12
+**Task**: 设备双跳：停止自动化排查
+**Branch**: `antitrust`
+
+### Summary
+
+run75 仍无终端；约 75 轮后停止，测试保持 skip，双跳未验证。
+
+### Main Changes
+
+- verification 记录最新轨迹与停止决定。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e74d173` | docs(ctos): stop the two-hop device line |
+
+### Testing
+
+- [OK] FAIL 双跳未建立；已通过项不受影响。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 改做其它设备场景（Doze／SAF）或其它待决项；双跳需要人工或专用调试入口。
