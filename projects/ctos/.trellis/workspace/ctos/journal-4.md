@@ -998,3 +998,37 @@ adb 直连 jump 时密码提示超时，未建立会话，Doze 未验证。
 ### Next Steps
 
 - 需要更可靠的提示响应方式或人工建立会话后再测 Doze。
+
+
+## Session 191: 设备双跳：显式跳板临时密码仍未开终端
+<!-- trellis-session: v=2 fp=e68e982616d0545c -->
+
+**Date**: 2026-12-12
+**Task**: 设备双跳：显式跳板临时密码仍未开终端
+**Branch**: `antitrust`
+
+### Summary
+
+onChanged 成功设置跳板临时密码并填入，但连接仍未打开终端；记录并继续其余待决项。
+
+### Main Changes
+
+- verification 记录轨迹证据；测试保持 WIP。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2fe4b83` | docs(ctos): record the explicit jump credential result |
+
+### Testing
+
+- [OK] FAIL 双跳终端未打开（跳板行显示临时密码）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要进一步定位连接点击后的静默失败；其余待决项（trust 投影、child continue/discovered、SPAv1）可继续推进。
