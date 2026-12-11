@@ -930,3 +930,37 @@ saved-password 分支日志在复现中未出现，说明 SSH_JUMP_AUTH_UNSUPPOR
 ### Next Steps
 
 - 需要能同时固定认证模式与跳板凭据的方式，或改用 adb 交互；其余待决项不变。
+
+
+## Session 189: 设备双跳：adb 路径同样卡在跳板凭据
+<!-- trellis-session: v=2 fp=2bd381b3c60fbe5f -->
+
+**Date**: 2026-12-12
+**Task**: 设备双跳：adb 路径同样卡在跳板凭据
+**Branch**: `antitrust`
+
+### Summary
+
+adb 成功建库并保存双跳配置，但跳板行无法展开认证方式，双跳未建立。
+
+### Main Changes
+
+- verification 记录 adb 复现步骤与阻塞点。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `3ffe719` | docs(ctos): record the adb two-hop credential blocker |
+
+### Testing
+
+- [OK] PARTIAL 建库与配置保存成功。FAIL 双跳连接：缺少跳板凭据，行控件不可展开。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要能操作跳板行凭据的方式（或人工配置一次）；其余待决项不变。

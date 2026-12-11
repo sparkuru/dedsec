@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 188
+- **Total Sessions**: 189
 - **Last Active**: 2026-12-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~932 | Active |
+| `journal-4.md` | ~966 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 189 | 2026-12-12 | 设备双跳：adb 路径同样卡在跳板凭据 | `3ffe719` | `antitrust` |
 | 188 | 2026-12-12 | 设备 ProxyJump：表单状态在两个失败模式间切换 | `476055b` | `antitrust` |
 | 187 | 2026-12-12 | 设备 ProxyJump：根因为未启用服务器驱动认证 | `5c196a6` | `antitrust` |
 | 186 | 2026-12-12 | 公共库：选项 C 恢复 reviewer 实现 | `d2565c4`, `fca9ce2` | `antitrust` |
