@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -110,7 +111,7 @@ void main() {
         '  Port 22225\n'
         '  User ctosdev\n'
         '  LocalForward 127.0.0.1:18080 127.0.0.1:22225\n'
-        '  DynamicForward 127.0.0.1:1080\n');
+        '  DynamicForward 127.0.0.1:11080\n');
     await pumpSeconds(tester, 1);
     await tester.tap(find.byKey(const Key('ssh-config-preview')));
     await pumpSeconds(tester, 4);
@@ -173,24 +174,33 @@ void main() {
     expect(localText.contains('SSH-'), isTrue, reason: 'local forward banner: $localText');
     await local.close();
 
-    // SOCKS investigation: report the greeting reply for both dynamic ports.
-    for (final port in [1080, 11080]) {
-      try {
-        final socks = await Socket.connect('127.0.0.1', port,
-            timeout: const Duration(seconds: 3));
-        socks.add(const [5, 1, 0]);
-        await socks.flush();
-        final reply = await socks.first.timeout(const Duration(seconds: 5));
-        debugPrint('SOCKS-$port: $reply');
-        await socks.close();
-      } catch (error) {
-        debugPrint('SOCKS-$port: unavailable ($error)');
-      }
+    // SOCKS5 through the dynamic listener on a free port (1080 is taken by another app).
+    final socks = await Socket.connect('127.0.0.1', 11080);
+    final socksBuffer = <int>[];
+    final socksCompleter = Completer<String>();
+    late StreamSubscription<List<int>> socksSubscription;
+    socksSubscription = socks.listen((data) {
+      socksBuffer.addAll(data);
+      final text = utf8.decode(socksBuffer, allowMalformed: true);
+      if (!socksCompleter.isCompleted && text.contains('SSH-')) socksCompleter.complete(text);
+    });
+    socks.add(const [5, 1, 0]);
+    final greetingDeadline = DateTime.now().add(const Duration(seconds: 5));
+    while (socksBuffer.length < 2 && DateTime.now().isBefore(greetingDeadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     }
-    // Stop must close the local forwarding listener.
+    expect(socksBuffer.length >= 2 && socksBuffer[1] == 0, isTrue,
+        reason: 'socks greeting: $socksBuffer');
+    socks.add(const [5, 1, 0, 1, 127, 0, 0, 1, 0x56, 0xD1]);
+    final socksText = await socksCompleter.future.timeout(const Duration(seconds: 10));
+    expect(socksText.contains('SSH-'), isTrue, reason: 'socks banner: $socksText');
+    await socksSubscription.cancel();
+    await socks.close();
+
+    // Stop must close both forwarding listeners.
     await tester.tap(find.byTooltip('关闭会话'));
     await pumpSeconds(tester, 4);
-    for (final port in [18080]) {
+    for (final port in [18080, 11080]) {
       await expectLater(Socket.connect('127.0.0.1', port), throwsA(isA<SocketException>()),
           reason: 'listener $port survived Stop');
     }
