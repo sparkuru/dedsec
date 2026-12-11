@@ -46,7 +46,8 @@
 - Instrumentation 驱动（替代 adb 坐标点击）：新增 `androidTest` 的 `UiDriver`（用 instrumentation 自带 `UiAutomation` 遍历无障碍节点、点击、`ACTION_SET_TEXT`）与 `SshDeviceUiTest`（从 instrumentation 参数读取库／SSH 口令，启动 MainActivity，进入终端并连接合成主机）。已构建并安装 `im.majo.ctos.test`，三次运行分别修正了 Enter 注入（改用 `UiAutomation.injectInputEvent`）、Activity 启动（Flutter 持续重绘，改为异步启动）与“重新读取连接信息”状态处理。后续运行：解锁改为先聚焦输入框再用 API 30 的 `ACTION_IME_ENTER` 提交，主机选择成功（选中 `jump`）。最新一轮的失败诊断显示活动窗口为哔哩哔哩首页（`observed` 屏幕文本），即设备曾被其它会话占用。
 后续在设备可用时继续：`UiDriver` 已能遍历节点、聚焦输入框、用 `ACTION_IME_ENTER` 解锁秘密库、点击主机选择器并选中 `jump`；但对表单的“连接”按钮，`ACTION_CLICK`、`MotionEvent` 注入与进程内 `input tap` 三种方式均未触发连接（屏幕始终停留在表单，无提示出现）。共运行 13 次，原因尚未定位。**该 instrumentation 冒烟测试仍未通过**，也未接入任何自动套件。
 - 转发设备尝试：配置中的测试 Host `fwd`（192.168.9.5:22225）声明 `DynamicForward 127.0.0.1:1080`、`LocalForward 127.0.0.1:18080 → ctos-forward-target:8080` 与另一动态端口 11080（界面可见）。对 `fwd` 发起连接时产品明确拒绝临时密码：“转发需要已保存密码、已保存私钥口令或无口令的受管私钥”。随后尝试在密码对话框保存密码并连接 `jump`：adb 点击可以激活“连接”、指纹 CHANGED 对话框可处理，但自动化输入密码后的认证未成功（服务器记录 `Connection closed by authenticating user ctosdev … [preauth]`）。“连接资料与密码管理”页面只展开出“私钥与配置／忘记全部 SSH 密码”，没有保存登录密码的入口；密码对话框本身也只提供一次性回答。后续在表单上把认证方式切到“密码”后发现“连接时保存密码”复选框，勾选并连接后密码被写入秘密库（再次打开表单出现“使用已保存密码”）。
-用已保存密码连接 `fwd` 成功：sshd 记录 `Accepted password for ctosdev from 192.168.9.14 port 51266`，终端就绪。但设备 `netstat -ltn` 中没有 `1080`／`11080`／`18080` 监听，**转发字节传输与 Stop 回收仍未验证**；原因尚未定位（可能与 `forwardExitOnFailure=false` 时失败只被记录而不抛出有关）。
+用已保存密码连接 `fwd` 成功：sshd 记录 `Accepted password for ctosdev from 192.168.9.14 port 51266`，终端就绪。但设备 `netstat -ltn` 中没有 `1080`／`11080`／`18080` 监听，**转发字节传输与 Stop 回收仍未验证**。
+后续带临时日志的复现尝试未能稳定进入同一状态：秘密库在长时间 UI 自动化中反复锁定、表单状态被清除，脚本多次停在“重新读取连接信息”或主机选择器。临时日志已撤销，没有保留产品改动。因此监听缺失的原因仍未定位；下一次应在设备状态受控时先固定“密码认证 + 已保存密码已勾选”的快照，再连接并读取 `ctos-forward` 日志。
 - 限制：本轮未验证视觉字形渲染（代理不能目视检查截图）、复制、转发、设备 ProxyJump、SAF 导入、Doze 与混合库恢复。
 - 清理：合成 sshd 容器在记录后停止并删除；设备既有测试信任记录保留（已更新为容器指纹）。
 
