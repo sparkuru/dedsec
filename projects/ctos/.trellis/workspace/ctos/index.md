@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 193
+- **Total Sessions**: 194
 - **Last Active**: 2026-12-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1102 | Active |
+| `journal-4.md` | ~1136 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 194 | 2026-12-12 | 设备 Doze：仍未建立会话 | `e896cbc` | `antitrust` |
 | 193 | 2026-12-12 | 设备双跳：确认缺目标已保存密码 | `4f3a59e` | `antitrust` |
 | 192 | 2026-12-12 | 设备双跳：点击命中修复后暴露跳板计划传参缺口 | `87b95e1` | `antitrust` |
 | 191 | 2026-12-12 | 设备双跳：显式跳板临时密码仍未开终端 | `2fe4b83` | `antitrust` |

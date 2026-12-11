@@ -1100,3 +1100,37 @@ ssh-connect 此前从未真正被点击；修复后连接发起，但跳板临�
 ### Next Steps
 
 - 需要打破循环：例如允许自动模式为目标使用表单密码，或先通过其它方式保存目标密码。
+
+
+## Session 194: 设备 Doze：仍未建立会话
+<!-- trellis-session: v=2 fp=24dac019e24c98b3 -->
+
+**Date**: 2026-12-12
+**Task**: 设备 Doze：仍未建立会话
+**Branch**: `antitrust`
+
+### Summary
+
+Doze 场景脚本两次因找不到连接按钮／终端而失败，服务器侧无标记文件；Doze 未验证。
+
+### Main Changes
+
+- verification 记录重试与 NO_CONNECT；容器清理。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e896cbc` | docs(ctos): record the repeated doze attempt blocker |
+
+### Testing
+
+- [OK] FAIL 未建立会话（NO_CONNECT），Doze 未验证。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要更可靠的会话建立方式；其余待决项不变。
