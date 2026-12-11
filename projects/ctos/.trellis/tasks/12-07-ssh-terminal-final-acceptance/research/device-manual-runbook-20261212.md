@@ -1,0 +1,79 @@
+# 剩余设备矩阵手动验收 Runbook（2026-12-12）
+
+用于 AIO-3568J（Android 11／API 30，adb root）。只在用户当次授权下执行。已通过项（连接＋UTF-8、旋转尺寸、LocalForward／SOCKS5／Stop）不再重复。
+
+## 0. 合成环境
+
+```sh
+# 目标 sshd：22225（ctosdev/ctos-device-20261211），22226（ctostarget/ctos-target-20261211）
+docker run -d --name ctos-device-sshd -p 22225:22225 -p 22226:22226 \
+  --mount type=bind,src=/tmp/opencode/device-sshd,dst=/hostkey,readonly \
+  --mount type=bind,src=/tmp/opencode/device-sshd/setup.sh,dst=/setup.sh,readonly \
+  --entrypoint /bin/sh sha256:30917cc575007b885a8f3fc478e3e2e643a6f52ec82ed33268a1370f7247b382 /setup.sh
+```
+
+设备端先安装当前 release APK。秘密库口令由用户提供（测试环境为 0000）。
+
+## 1. 双跳 ProxyJump
+
+准备（应用内）：
+1. 终端 → SSH 连接 → 解锁；
+2. 连接资料与密码管理 → 私钥与配置 → 编辑配置，写入：
+   ```
+   Host jump
+     HostName 192.168.9.5
+     Port 22225
+     User ctosdev
+   Host target
+     HostName 192.168.9.5
+     Port 22226
+     User ctostarget
+     ProxyJump jump
+   ```
+3. 保存并确认回执。
+
+保存两个 hop 的密码（直连，目标 22226 已发布可达）：
+- 手动连接 `192.168.9.5:22225`／`ctosdev`，认证方式“密码”，勾选“连接时保存密码”，连接成功。
+- 手动连接 `192.168.9.5:22226`／`ctostarget`，同样保存，连接成功。
+
+双跳：
+- 选择配置主机 `target`，保持默认自动认证，连接。
+- 首次主机信任（两个 hop）按提示保存；如出现“已中止，请重新连接”，等表单稳定后再次连接。
+- 预期：进入终端；执行 `id`，输出 `ctostarget`。
+- 记录：主机信任次数、是否需重连、终端输出。
+
+## 2. Doze
+
+1. 用第 1 节的会话（或单跳 `jump` 会话）保持终端打开；
+2. `adb shell dumpsys deviceidle force-idle`；
+3. 在终端执行写文件命令（如 `date>/tmp/doze-idle`），在容器内检查该文件；
+4. `adb shell dumpsys deviceidle unforce`，再执行 `date>/tmp/doze-after`；
+5. 记录：idle 期间命令是否送达、会话是否存活、退出 idle 后是否恢复。
+
+## 3. SAF 导入与外部源变化
+
+1. 在设备上准备一个合成 config 文件（可经 `adb push` 到 `/sdcard/Download`）；
+2. 应用内导入配置（SAF 选择器由人工操作）；
+3. 导入成功后修改／删除外部文件，确认主机列表与连接不受影响；
+4. 重新导入，确认变化只在主动重导入后出现；
+5. 记录：选择器是否可操作、导入前后库内容摘要、外部源修改后的行为。
+
+## 4. 搜索／复制
+
+1. 终端产生多行输出；
+2. 打开“选择输出”，搜索一个唯一字符串，确认是否过滤或仅高亮；
+3. 点“复制全部输出”，粘贴到终端输入框，确认内容一致；
+4. 记录：是否过滤、复制内容长度与首行。
+
+## 5. 记录方式
+
+每项在 `design/verification.md` 的 `#20261211-ssh-device-acceptance-current` 下追加：
+- 日期、设备与 APK 身份；
+- 实际步骤与命令；
+- 通过／失败／未确认及原始证据（截图名、日志片段、文件内容）；
+- 未覆盖项与原因。
+
+## 已知约束
+
+- `flutter test integration_test/...` 结束会卸载主包并清空库；设备验收应使用安装的 release APK，不要再跑 integration test。
+- 1080 端口被 Clash Meta 占用，动态转发请用 11080 等空闲端口。
