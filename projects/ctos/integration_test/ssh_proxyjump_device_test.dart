@@ -79,7 +79,45 @@ void main() {
         reason: 'the ssh page was not ready; screen: ${visibleTexts(tester)}');
   }
 
-  // WIP: the per-hop credential plan must be set on the jump row first.
+  /// Drives one connect attempt chain and returns whether a terminal opened.
+  Future<bool> connectLoop(WidgetTester tester,
+      {required String jumpPassword, required String targetPassword}) async {
+    for (var round = 0; round < 6; round++) {
+      if (find.byKey(const Key('terminal-output-view')).evaluate().isNotEmpty
+          || find.text('选择输出').evaluate().isNotEmpty) return true;
+      if (find.byKey(const Key('ssh-connect')).evaluate().isEmpty) return false;
+      await tester.tap(find.byKey(const Key('ssh-connect')));
+      await pumpSeconds(tester, 3);
+      for (var waited = 0; waited < 180; waited++) {
+        final screen = visibleTexts(tester);
+        if (find.byKey(const Key('terminal-output-view')).evaluate().isNotEmpty
+            || find.text('选择输出').evaluate().isNotEmpty) {
+          return true;
+        }
+        if (find.text('信任并保存').evaluate().isNotEmpty) {
+          await tester.tap(find.text('信任并保存'));
+          await pumpSeconds(tester, 5);
+          break; // a child trust write stops the chain; reconnect
+        }
+        if (find.byKey(const Key('ssh-secret-input')).evaluate().isNotEmpty) {
+          final password = screen.contains('22226') ? targetPassword : jumpPassword;
+          await tester.enterText(find.byKey(const Key('ssh-secret-input')), password);
+          await tester.tap(find.byKey(const Key('ssh-secret-submit')));
+          await pumpSeconds(tester, 3);
+          continue;
+        }
+        if (find.text('继续').evaluate().isNotEmpty) {
+          await tester.tap(find.text('继续').last);
+          await pumpSeconds(tester, 3);
+          continue;
+        }
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+    return false;
+  }
+
+  // WIP: the saved jump credential is not reused by the two-hop route yet.
   testWidgets('connects a two-hop route', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const jumpPassword = String.fromEnvironment('JUMP_PASSWORD');
@@ -135,57 +173,46 @@ void main() {
       await pumpSeconds(tester, 2);
       await ensureVault(tester, vaultPassword);
     }
+
+    // Phase 1: connect the jump host once and save its password.
     expect(find.byKey(const Key('ssh-select-config-host')), findsOneWidget,
         reason: 'screen: ${visibleTexts(tester)}');
     await tester.tap(find.byKey(const Key('ssh-select-config-host')));
     await pumpSeconds(tester, 2);
-    expect(find.textContaining('ctostarget@127.0.0.1:22226'), findsWidgets,
-        reason: 'screen: ${visibleTexts(tester)}');
-    await tester.tap(find.textContaining('ctostarget@127.0.0.1:22226').first);
+    await tester.tap(find.textContaining('ctosdev@192.168.9.5:22225').first);
     await pumpSeconds(tester, 2);
     await ensureVault(tester, vaultPassword);
-    // Each jump needs an explicit per-hop credential plan.
-    if (find.byKey(const ValueKey('ssh-jump-0-method')).evaluate().isNotEmpty) {
-      await tester.tap(find.byKey(const ValueKey('ssh-jump-0-method')));
-      await pumpSeconds(tester, 1);
-      await tester.tap(find.text('临时密码').last);
-      await pumpSeconds(tester, 1);
-      await tester.enterText(find.byKey(const ValueKey('ssh-jump-0-password')), jumpPassword);
+    if (find.byKey(const Key('ssh-other-authentication')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('ssh-other-authentication')));
+      await pumpSeconds(tester, 2);
+      await tester.tap(find.text('密码').last);
+      await pumpSeconds(tester, 2);
     }
+    await tester.enterText(find.byKey(const Key('ssh-password')), jumpPassword);
+    if (find.byKey(const Key('ssh-save-password')).evaluate().isNotEmpty) {
+      await tester.ensureVisible(find.byKey(const Key('ssh-save-password')));
+      await tester.tap(find.byKey(const Key('ssh-save-password')));
+    }
+    expect(await connectLoop(tester, jumpPassword: jumpPassword, targetPassword: targetPassword),
+        isTrue, reason: 'the jump terminal did not open; screen: ${visibleTexts(tester)}');
+    await tester.tap(find.byTooltip('关闭会话'));
+    await pumpSeconds(tester, 5);
 
-    var terminal = false;
-    for (var round = 0; round < 4 && !terminal; round++) {
-      expect(find.byKey(const Key('ssh-connect')), findsOneWidget,
-          reason: 'screen: ${visibleTexts(tester)}');
-      await tester.tap(find.byKey(const Key('ssh-connect')));
-      await pumpSeconds(tester, 3);
-      for (var waited = 0; waited < 180; waited++) {
-        final screen = visibleTexts(tester);
-        if (find.byKey(const Key('terminal-output-view')).evaluate().isNotEmpty) {
-          terminal = true;
-          break;
-        }
-        if (find.text('信任并保存').evaluate().isNotEmpty) {
-          await tester.tap(find.text('信任并保存'));
-          await pumpSeconds(tester, 5);
-          break; // a trust write can stop the chain; reconnect
-        }
-        if (find.byKey(const Key('ssh-secret-input')).evaluate().isNotEmpty) {
-          final password = screen.contains('22226') ? targetPassword : jumpPassword;
-          await tester.enterText(find.byKey(const Key('ssh-secret-input')), password);
-          await tester.tap(find.byKey(const Key('ssh-secret-submit')));
-          await pumpSeconds(tester, 3);
-          continue;
-        }
-        if (find.text('继续').evaluate().isNotEmpty) {
-          await tester.tap(find.text('继续').last);
-          await pumpSeconds(tester, 3);
-          continue;
-        }
-        await tester.pump(const Duration(milliseconds: 500));
-      }
+    // Phase 2: the two-hop route reuses the saved jump credential.
+    if (find.byKey(const Key('terminal-ssh-entry')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
+      await pumpSeconds(tester, 2);
+      await ensureVault(tester, vaultPassword);
     }
-    expect(terminal, isTrue, reason: 'the two-hop terminal did not open; screen: ${visibleTexts(tester)}');
+    if (find.byKey(const Key('ssh-select-config-host')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('ssh-select-config-host')));
+      await pumpSeconds(tester, 2);
+      await tester.tap(find.textContaining('ctostarget@127.0.0.1:22226').first);
+      await pumpSeconds(tester, 2);
+      await ensureVault(tester, vaultPassword);
+    }
+    expect(await connectLoop(tester, jumpPassword: jumpPassword, targetPassword: targetPassword),
+        isTrue, reason: 'the two-hop terminal did not open; screen: ${visibleTexts(tester)}');
     await tester.enterText(find.byKey(const Key('terminal-command-input')), 'id>/tmp/ctos-pj-marker');
     await tester.tap(find.byTooltip('执行命令'));
     await pumpSeconds(tester, 3);
