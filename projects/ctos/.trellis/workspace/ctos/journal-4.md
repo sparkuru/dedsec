@@ -964,3 +964,37 @@ adb 成功建库并保存双跳配置，但跳板行无法展开认证方式，�
 ### Next Steps
 
 - 需要能操作跳板行凭据的方式（或人工配置一次）；其余待决项不变。
+
+
+## Session 190: 设备：Doze 尝试未建立会话
+<!-- trellis-session: v=2 fp=4d8f46f5734d216b -->
+
+**Date**: 2026-12-12
+**Task**: 设备：Doze 尝试未建立会话
+**Branch**: `antitrust`
+
+### Summary
+
+adb 直连 jump 时密码提示超时，未建立会话，Doze 未验证。
+
+### Main Changes
+
+- verification 记录 preauth 关闭证据。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `df8ea3f` | docs(ctos): record the doze attempt blocker |
+
+### Testing
+
+- [OK] FAIL 未建立会话（preauth 关闭）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要更可靠的提示响应方式或人工建立会话后再测 Doze。
