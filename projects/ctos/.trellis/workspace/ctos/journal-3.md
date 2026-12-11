@@ -1756,3 +1756,40 @@
 ### Next Steps
 
 - 修复旋转尺寸传播并复测；其余设备项仍开放。
+
+
+## Session 156: SSH 终端：旋转尺寸传播修复
+<!-- trellis-session: v=2 fp=aaef987f493e1f76 -->
+
+**Date**: 2026-12-11
+**Task**: SSH 终端：旋转尺寸传播修复
+**Branch**: `antitrust`
+
+### Summary
+
+修复退化 resize 与丢失最终尺寸的问题；Flutter 517 项通过，设备复测未完成。
+
+### Main Changes
+
+- lib/main.dart：resize 合并到下一帧、丢弃 <2 行/列、保留 pending、didChangeMetrics 补发。
+- verification 记录异常、修复与未完成的设备复测；不声称设备已验证。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a0024f3` | fix(ctos): coalesce and bound terminal resize events |
+| `34fff9f` | docs(ctos): record the resize fix and pending device retest |
+
+### Testing
+
+- [OK] OK ./hako bash -lc 'flutter analyze --no-pub && flutter test --no-pub --reporter compact' 退出 0；517 项通过。
+- [OK] 未完成：设备复测（三次自动化尝试因会话重建不稳定中止）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要更可靠的设备端交互方式或人工复测旋转尺寸；其余设备项仍开放。
