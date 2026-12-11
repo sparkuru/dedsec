@@ -24,7 +24,6 @@ main() {
 	version_name=$(basename -- "$version_dir")
 
 	case "$version_name" in
-	android-8.0) api=26 ;;
 	android-8.1) api=27 ;;
 	android-9) api=28 ;;
 	android-10) api=29 ;;

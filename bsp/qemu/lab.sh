@@ -9,8 +9,8 @@ Usage: lab.sh start|status|stop|logs VERSION
        lab.sh adb VERSION ADB_ARGUMENTS...
 
 Run an Android AVD in an isolated network namespace and control it over SSH.
-VERSION is one of 8.0, 8.1, 9, 10, 11, 12, 13, 14, 15, or 16. The guest has
-no external network access. ADB commands run inside the emulator's namespace.
+VERSION is one of 8.1, 9, 10, 11, 12, 13, 14, 15, or 16. The guest has no
+external network access. ADB commands run inside the emulator's namespace.
 Stopping a booted guest syncs its files first; --force skips that check.
 EOF
 }
@@ -230,7 +230,7 @@ main() {
 	version=$1
 	shift
 	case "$version" in
-	8.0 | 8.1 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16) ;;
+	8.1 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16) ;;
 	*) die "unsupported Android version: $version" ;;
 	esac
 	force=false

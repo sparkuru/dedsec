@@ -7,8 +7,7 @@ usage() {
 Usage: root.sh VERSION
 
 Install the pinned Magisk and Vector releases on a stopped Android AVD under
-/opt. Android 8.0 receives Magisk only because Vector requires Android 8.1.
-The existing AVD is backed up first. The AVD is stopped after validation.
+/opt. The existing AVD is backed up first. The AVD is stopped after validation.
 The original system image is never overwritten. Existing Magisk installations
 or patched ramdisks require manual inspection and are not replaced.
 The isolated ADB shell is granted Magisk su; other apps need their own grants.
@@ -104,10 +103,10 @@ wait_for_adb_uid() {
 
 prepare_api28_preinit() {
 	cache_mounted=false
-	[ "$version" = 9 ] || return
+	[ "$version" = 9 ] || return 0
 	"$lab" adb "$version" shell chmod 755 "$guest_dir/magisk"
 	preinit=$("$lab" adb "$version" shell "$guest_dir/magisk" --preinit-device | tr -d '\r')
-	[ -z "$preinit" ] || return
+	[ -z "$preinit" ] || return 0
 
 	if command -v blkid >/dev/null 2>&1; then
 		blkid_command=$(command -v blkid)
@@ -138,7 +137,7 @@ main() {
 	}
 	version=$1
 	case "$version" in
-	8.0 | 8.1 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16) ;;
+	8.1 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16) ;;
 	*) die "unsupported Android version: $version" ;;
 	esac
 
@@ -165,10 +164,8 @@ main() {
 	mkdir -p -- "$cache_dir" "$root_dir/_backups"
 	get_file Magisk-v31.1.apk 89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7 \
 		https://github.com/topjohnwu/Magisk/releases/download/v31.1/Magisk-v31.1.apk
-	if [ "$version" != 8.0 ]; then
-		get_file Vector-v2.2-3080-Release.zip 9ee8323575d615f7b3f1076ff60b2a63a49390ef11881b52632311a37f6f79cc \
-			https://github.com/JingMatrix/Vector/releases/download/v2.2/Vector-v2.2-3080-Release.zip
-	fi
+	get_file Vector-v2.2-3080-Release.zip 9ee8323575d615f7b3f1076ff60b2a63a49390ef11881b52632311a37f6f79cc \
+		https://github.com/JingMatrix/Vector/releases/download/v2.2/Vector-v2.2-3080-Release.zip
 	get_file avd_patch-v31.1.sh ded1e6c39c2061ba112f1cd24b6c50811a987063d809a7502171e4fc1c8e877e \
 		https://raw.githubusercontent.com/topjohnwu/Magisk/v31.1/scripts/avd_patch.sh
 
@@ -218,11 +215,9 @@ main() {
 	"$lab" adb "$version" install "$cache_dir/Magisk-v31.1.apk"
 	"$lab" adb "$version" shell "$magisk --sqlite \"REPLACE INTO settings (key,value) VALUES(char(122,121,103,105,115,107),1)\""
 	"$lab" adb "$version" shell "$magisk --sqlite \"INSERT INTO policies (uid,policy,until,logging,notification) VALUES(2000,2,0,1,1)\""
-	if [ "$version" != 8.0 ]; then
-		"$lab" adb "$version" push "$cache_dir/Vector-v2.2-3080-Release.zip" "$guest_dir/vector.zip"
-		"$lab" adb "$version" shell "$magisk" --install-module "$guest_dir/vector.zip"
-		"$lab" adb "$version" shell 'test -s /data/adb/modules_update/zygisk_vector/module.prop && test -s /data/adb/modules_update/zygisk_vector/zygisk/x86_64.so'
-	fi
+	"$lab" adb "$version" push "$cache_dir/Vector-v2.2-3080-Release.zip" "$guest_dir/vector.zip"
+	"$lab" adb "$version" shell "$magisk" --install-module "$guest_dir/vector.zip"
+	"$lab" adb "$version" shell 'test -s /data/adb/modules_update/zygisk_vector/module.prop && test -s /data/adb/modules_update/zygisk_vector/zygisk/x86_64.so'
 	stop_owned
 
 	start_owned
@@ -230,17 +225,15 @@ main() {
 	magisk_tmp=$("$lab" adb "$version" shell "$magisk" --path | tr -d '\r')
 	case "$magisk_tmp" in /sbin | /debug_ramdisk) ;; *) die 'unexpected Magisk runtime path' ;; esac
 	"$lab" adb "$version" shell "MAGISKBIN=/data/adb/magisk MAGISKTMP=$magisk_tmp sh -c '. /data/adb/magisk/app_functions.sh; env_check 31.1 31100'" || die 'Magisk manager environment is incomplete'
-	if [ "$version" != 8.0 ]; then
-		tries=0
-		while ! status=$("$lab" adb "$version" shell /data/adb/lspd/cli --json status 2>/dev/null); do
-			[ "$tries" -lt 30 ] || die 'Vector did not start; inspect its logs before retrying'
-			tries=$((tries + 1))
-			sleep 2
-		done
-		printf '%s\n' "$status"
-		printf '%s\n' "$status" | grep -Fq '"Framework Version": "2.2"' || die 'unexpected Vector version'
-		printf '%s\n' "$status" | grep -Fq '"success": true' || die 'Vector status check failed'
-	fi
+	tries=0
+	while ! status=$("$lab" adb "$version" shell /data/adb/lspd/cli --json status 2>/dev/null); do
+		[ "$tries" -lt 30 ] || die 'Vector did not start; inspect its logs before retrying'
+		tries=$((tries + 1))
+		sleep 2
+	done
+	printf '%s\n' "$status"
+	printf '%s\n' "$status" | grep -Fq '"Framework Version": "2.2"' || die 'unexpected Vector version'
+	printf '%s\n' "$status" | grep -Fq '"success": true' || die 'Vector status check failed'
 	[ "$("$lab" adb "$version" shell getenforce | tr -d '\r')" = Enforcing ] || die 'SELinux is not Enforcing'
 	"$lab" adb "$version" unroot || :
 	wait_for_adb_uid 2000
@@ -252,11 +245,7 @@ main() {
 	wait_for_adb_uid 0
 	"$lab" adb "$version" shell "rm -rf $guest_dir"
 	stop_owned
-	if [ "$version" = 8.0 ]; then
-		printf 'Android %s: Magisk 31.1 installed; SELinux Enforcing. Vector requires Android 8.1.\n' "$version"
-	else
-		printf 'Android %s: Magisk 31.1 and Vector 2.2 installed; SELinux Enforcing.\n' "$version"
-	fi
+	printf 'Android %s: Magisk 31.1 and Vector 2.2 installed; SELinux Enforcing.\n' "$version"
 }
 
 main "$@"
