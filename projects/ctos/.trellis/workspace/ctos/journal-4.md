@@ -793,3 +793,37 @@ saved-password 分支日志在复现中未出现，说明 SSH_JUMP_AUTH_UNSUPPOR
 ### Next Steps
 
 - 需在其它认证分支继续定位，或改为显式逐跳凭据；其余待决项不变。
+
+
+## Session 185: 设备 ProxyJump：停止深度排查
+<!-- trellis-session: v=2 fp=cf22c80332b04929 -->
+
+**Date**: 2026-12-12
+**Task**: 设备 ProxyJump：停止深度排查
+**Branch**: `antitrust`
+
+### Summary
+
+约 60 轮设备测试后仍为 SSH_JUMP_AUTH_UNSUPPORTED；记录并保持 skip。
+
+### Main Changes
+
+- verification 记录日志未命中的阶段、自动检测的短暂变化与停止决定；临时日志撤销。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `76981d3` | docs(ctos): stop the two-hop device investigation |
+
+### Testing
+
+- [OK] FAIL 双跳未建立；已通过项不受影响。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要更高效的驱动方式或人工步骤；继续其它待决项。

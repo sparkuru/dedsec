@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 184
+- **Total Sessions**: 185
 - **Last Active**: 2026-12-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~795 | Active |
+| `journal-4.md` | ~829 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 185 | 2026-12-12 | 设备 ProxyJump：停止深度排查 | `76981d3` | `antitrust` |
 | 184 | 2026-12-12 | 设备 ProxyJump：认证拒绝未定位 | `bce7529` | `antitrust` |
 | 183 | 2026-12-12 | 设备 ProxyJump：认证方式被拒 | `7976834` | `antitrust` |
 | 182 | 2026-12-12 | 设备 ProxyJump：跳板凭据已保存，双跳仍未开 | `16dbd5c` | `antitrust` |
