@@ -623,3 +623,37 @@ run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无�
 ### Next Steps
 
 - 需确认保存是否生效及双跳路线的凭据路由；其余待决项不变。
+
+
+## Session 180: 设备 ProxyJump：跳板密码未保存
+<!-- trellis-session: v=2 fp=64527266d79a2ab1 -->
+
+**Date**: 2026-12-11
+**Task**: 设备 ProxyJump：跳板密码未保存
+**Branch**: `antitrust`
+
+### Summary
+
+相位 1.5 确认跳板密码未写入库；双跳路线缺凭据，测试保持 skip。
+
+### Main Changes
+
+- verification 记录证据与未定位的保存差异。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5dd80ce` | docs(ctos): record the unsaved jump credential |
+
+### Testing
+
+- [OK] FAIL 跳板密码未保存（重开表单无已保存选项）；双跳未建立。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 定位表单保存勾选为何未生效，或改用显式逐跳凭据；其余待决项不变。
