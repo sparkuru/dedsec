@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 180
-- **Last Active**: 2026-12-11
+- **Total Sessions**: 181
+- **Last Active**: 2026-12-12
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~659 | Active |
+| `journal-4.md` | ~693 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 181 | 2026-12-12 | 设备 ProxyJump：保存勾选但未入库 | `df722b2` | `antitrust` |
 | 180 | 2026-12-11 | 设备 ProxyJump：跳板密码未保存 | `5dd80ce` | `antitrust` |
 | 179 | 2026-12-11 | 设备 ProxyJump：两阶段 WIP | `3404a2d` | `antitrust` |
 | 178 | 2026-12-11 | 设备 ProxyJump：双跳 WIP | `9d30115` | `antitrust` |

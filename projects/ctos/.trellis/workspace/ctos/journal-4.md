@@ -657,3 +657,37 @@ run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无�
 ### Next Steps
 
 - 定位表单保存勾选为何未生效，或改用显式逐跳凭据；其余待决项不变。
+
+
+## Session 181: 设备 ProxyJump：保存勾选但未入库
+<!-- trellis-session: v=2 fp=f6154a00a16a7f0d -->
+
+**Date**: 2026-12-12
+**Task**: 设备 ProxyJump：保存勾选但未入库
+**Branch**: `antitrust`
+
+### Summary
+
+勾选框确认为选中，跳板密码仍未保存；双跳测试保持 skip。
+
+### Main Changes
+
+- verification 记录进一步证据与未定位原因。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `df722b2` | docs(ctos): record the checked but unsaved jump password |
+
+### Testing
+
+- [OK] FAIL 跳板密码未入库（重开表单无已保存选项），勾选状态为 true。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要诊断表单保存路径或改用显式逐跳凭据；其余待决项不变。
