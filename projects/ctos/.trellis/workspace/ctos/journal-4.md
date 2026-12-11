@@ -759,3 +759,37 @@ run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无�
 ### Next Steps
 
 - 需要进一步定位跳板认证顺序的来源；其余待决项不变。
+
+
+## Session 184: 设备 ProxyJump：认证拒绝未定位
+<!-- trellis-session: v=2 fp=b466fe8a0517dfac -->
+
+**Date**: 2026-12-12
+**Task**: 设备 ProxyJump：认证拒绝未定位
+**Branch**: `antitrust`
+
+### Summary
+
+saved-password 分支日志在复现中未出现，说明 SSH_JUMP_AUTH_UNSUPPORTED 来自其它分支；测试保持 skip。
+
+### Main Changes
+
+- verification 记录日志缺失与推断；临时日志已撤销。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `bce7529` | docs(ctos): record the unlocalized two-hop auth rejection |
+
+### Testing
+
+- [OK] FAIL 双跳：SSH_JUMP_AUTH_UNSUPPORTED；ctos-jump-auth 日志未出现。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需在其它认证分支继续定位，或改为显式逐跳凭据；其余待决项不变。
