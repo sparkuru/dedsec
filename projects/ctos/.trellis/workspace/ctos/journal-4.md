@@ -312,3 +312,37 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 把秘密库解锁、SSH 主机连接、转发与 ProxyJump 场景加入 integration test。
+
+
+## Session 171: 设备 integration：转发测试 WIP
+<!-- trellis-session: v=2 fp=b2d69db8637e5348 -->
+
+**Date**: 2026-12-11
+**Task**: 设备 integration：转发测试 WIP
+**Branch**: `antitrust`
+
+### Summary
+
+基础连接＋UTF-8 测试稳定通过；转发测试在配置主机重入处未收敛，标记 skip 保留。
+
+### Main Changes
+
+- 新增 ssh_forward_device_test.dart（WIP/skip）；verification 记录多次尝试与阻塞点。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `7540232` | test(ctos): keep the forwarding integration test as skipped wip |
+
+### Testing
+
+- [OK] OK ssh_device_test.dart 连续两次通过（run18、run26）。SKIP ssh_forward_device_test.dart：配置保存后的主机重入不稳定。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 转发设备验证仍需稳定导航；或改用 adb 坐标方式。其余待决项不变。
