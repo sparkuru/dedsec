@@ -4,7 +4,8 @@
 
 - 当前 APK `16c6844c…` 保留数据安装；秘密库用设备密码解锁。
 - 合成 sshd：CHANGED 指纹更新后 keyboard-interactive 认证成功；终端命令由服务器侧标记文件验证；锁屏后显示“已因锁屏断开／重新连接”。
-- 未验证：UTF-8 显示、搜索复制、转发、设备 ProxyJump、SAF、Doze、混合恢复。[验证](verification.md#20261211-ssh-device-acceptance-current)。
+- 后续：终端文本快照中 1,441 字节中文／emoji 输出 60/60 完整（UTF-8 通过文本缓冲层）；旋转后远端 PTY 为 1×116，属尺寸传播异常，需修复；搜索／复制未确认。
+- 未验证：视觉字形渲染、搜索复制、转发、设备 ProxyJump、SAF、Doze、混合恢复。[验证](verification.md#20261211-ssh-device-acceptance-current)。
 
 ## 2026-12-10 SSH 转发：后台会话只复用已保存凭据
 

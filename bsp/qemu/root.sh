@@ -102,6 +102,31 @@ wait_for_adb_uid() {
 	done
 }
 
+prepare_api28_preinit() {
+	cache_mounted=false
+	[ "$version" = 9 ] || return
+	"$lab" adb "$version" shell chmod 755 "$guest_dir/magisk"
+	preinit=$("$lab" adb "$version" shell "$guest_dir/magisk" --preinit-device | tr -d '\r')
+	[ -z "$preinit" ] || return
+
+	if command -v blkid >/dev/null 2>&1; then
+		blkid_command=$(command -v blkid)
+	elif [ -x /usr/sbin/blkid ]; then
+		blkid_command=/usr/sbin/blkid
+	else
+		die 'blkid is required to identify the Android 9 cache image'
+	fi
+	[ -f "$avd_dir/cache.img" ] || die 'Android 9 cache image is missing'
+	cache_uuid=$("$blkid_command" -p -s UUID -o value "$avd_dir/cache.img") || die 'cannot identify the Android 9 cache image'
+	guest_uuid=$("$lab" adb "$version" shell toybox blkid /dev/block/vdb | tr -d '\r' |
+		sed -n 's/^.*UUID="\([^"]*\)".*TYPE="ext4".*$/\1/p')
+	[ -n "$cache_uuid" ] || die 'Android 9 cache image has no UUID'
+	[ "$cache_uuid" = "$guest_uuid" ] || die 'Android 9 cache image does not match /dev/block/vdb'
+	# shellcheck disable=SC2016  # The command substitution runs inside the guest.
+	"$lab" adb "$version" shell 'test -b /dev/block/vdb && test -d /cache && test -z "$(ls -A /cache)" && ! grep -q " /cache " /proc/mounts && ! grep -q "^/dev/block/vdb " /proc/mounts && mount -t ext4 /dev/block/vdb /cache' || die 'cannot safely mount the Android 9 cache image'
+	cache_mounted=true
+}
+
 main() {
 	if [ "$#" -eq 1 ] && { [ "$1" = --help ] || [ "$1" = -h ]; }; then
 		usage
@@ -172,7 +197,11 @@ main() {
 	"$lab" adb "$version" shell mkdir "$guest_dir"
 	"$lab" adb "$version" push "$work_dir"/tools/* "$guest_dir/"
 	"$lab" adb "$version" push "$version_dir/image/ramdisk.img" "$guest_dir/ramdisk.img"
+	prepare_api28_preinit
 	"$lab" adb "$version" shell sh "$guest_dir/avd_patch.sh" "$guest_dir/ramdisk.img"
+	if [ "$cache_mounted" = true ]; then
+		"$lab" adb "$version" shell umount /cache
+	fi
 	"$lab" adb "$version" pull "$guest_dir/ramdisk.img.magisk" "$runtime_dir/ramdisk-magisk.img.pending"
 	[ -s "$runtime_dir/ramdisk-magisk.img.pending" ] || die 'patched ramdisk is empty'
 	stop_owned
