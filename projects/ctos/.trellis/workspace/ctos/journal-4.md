@@ -380,3 +380,37 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 需要更可控的设备驱动方式或人工介入；其余待决项不变。
+
+
+## Session 173: 设备 integration：配置库导航死路
+<!-- trellis-session: v=2 fp=8130a7d89294d210 -->
+
+**Date**: 2026-12-11
+**Task**: 设备 integration：配置库导航死路
+**Branch**: `antitrust`
+
+### Summary
+
+等待读取完成与多级返回均无法离开配置资料页；转发测试保持 skip。
+
+### Main Changes
+
+- verification 记录尝试与结论；无产品改动。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0956080` | docs(ctos): record the config library navigation dead end |
+
+### Testing
+
+- [OK] FAIL 转发 integration test 未到达断言；基础连接＋UTF-8 测试保持通过（2/2）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要另一种驱动方式或人工操作；设备转发验收仍未完成。
