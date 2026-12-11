@@ -117,7 +117,7 @@ void main() {
     return false;
   }
 
-  // WIP: the saved jump credential is not reused by the two-hop route yet.
+  // WIP: phase 1 does not persist the jump password on the device.
   testWidgets('connects a two-hop route', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const jumpPassword = String.fromEnvironment('JUMP_PASSWORD');
@@ -197,6 +197,21 @@ void main() {
         isTrue, reason: 'the jump terminal did not open; screen: ${visibleTexts(tester)}');
     await tester.tap(find.byTooltip('关闭会话'));
     await pumpSeconds(tester, 5);
+    // Phase 1.5: reopening the form must show the saved credential.
+    if (find.byKey(const Key('terminal-ssh-entry')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
+      await pumpSeconds(tester, 2);
+      await ensureVault(tester, vaultPassword);
+    }
+    if (find.byKey(const Key('ssh-select-config-host')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('ssh-select-config-host')));
+      await pumpSeconds(tester, 2);
+      await tester.tap(find.textContaining('ctosdev@192.168.9.5:22225').first);
+      await pumpSeconds(tester, 2);
+      await ensureVault(tester, vaultPassword);
+    }
+    expect(find.byKey(const Key('ssh-use-saved-password')), findsOneWidget,
+        reason: 'the jump password was not saved; screen: ${visibleTexts(tester)}');
 
     // Phase 2: the two-hop route reuses the saved jump credential.
     if (find.byKey(const Key('terminal-ssh-entry')).evaluate().isNotEmpty) {
