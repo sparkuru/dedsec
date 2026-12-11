@@ -1032,3 +1032,37 @@ onChanged 成功设置跳板临时密码并填入，但连接仍未打开终端�
 ### Next Steps
 
 - 需要进一步定位连接点击后的静默失败；其余待决项（trust 投影、child continue/discovered、SPAv1）可继续推进。
+
+
+## Session 192: 设备双跳：点击命中修复后暴露跳板计划传参缺口
+<!-- trellis-session: v=2 fp=b3ae98d55aff8c9e -->
+
+**Date**: 2026-12-12
+**Task**: 设备双跳：点击命中修复后暴露跳板计划传参缺口
+**Branch**: `antitrust`
+
+### Summary
+
+ssh-connect 此前从未真正被点击；修复后连接发起，但跳板临时密码未进入计划，仍报 SSH_JUMP_PASSWORD_MISSING。
+
+### Main Changes
+
+- verification 记录命中警告、轨迹与产品侧推断；测试保持 skip。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `87b95e1` | docs(ctos): record the jump plan forwarding gap |
+
+### Testing
+
+- [OK] FAIL 双跳：跳板行显示临时密码但计划缺失。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 检查 Dart 表单 _sshJumpArguments 在自动路径的构造；其余待决项不变。
