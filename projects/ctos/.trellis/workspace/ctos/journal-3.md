@@ -1897,3 +1897,38 @@
 ### Next Steps
 
 - 需要更可靠的设备驱动方式；host 侧 ProxyJump 已由真实夹具覆盖。
+
+
+## Session 160: 设备驱动：instrumentation 无障碍 UiDriver
+<!-- trellis-session: v=2 fp=acd45674390fd2ed -->
+
+**Date**: 2026-12-11
+**Task**: 设备驱动：instrumentation 无障碍 UiDriver
+**Branch**: `antitrust`
+
+### Summary
+
+用项目 instrumentation 基础设施替代 adb 坐标点击：新增 UiDriver 与 SshDeviceUiTest，修正三处问题，但最终步骤受设备并发占用影响未通过。
+
+### Main Changes
+
+- androidTest 新增 UiDriver（UiAutomation 节点遍历／点击／SET_TEXT）与 SshDeviceUiTest（参数化口令、启动 MainActivity、终端连接）。
+- verification 记录方法、三次失败修正与并发占用证据；测试未接入套件。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `796afa0` | test(ctos): add an in-process accessibility ui driver |
+
+### Testing
+
+- [OK] FAIL 最终运行在 host picker 步骤失败；运行期间设备前台被哔哩哔哩占用。构建 :app:assembleReleaseAndroidTest 成功并安装。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要设备独占或明确协调后重跑；之后继续转发／ProxyJump 设备场景。
