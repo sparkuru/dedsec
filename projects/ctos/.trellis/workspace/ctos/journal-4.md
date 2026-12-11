@@ -827,3 +827,38 @@ saved-password 分支日志在复现中未出现，说明 SSH_JUMP_AUTH_UNSUPPOR
 ### Next Steps
 
 - 需要更高效的驱动方式或人工步骤；继续其它待决项。
+
+
+## Session 186: 公共库：选项 C 恢复 reviewer 实现
+<!-- trellis-session: v=2 fp=d5657de4662f0717 -->
+
+**Date**: 2026-12-12
+**Task**: 公共库：选项 C 恢复 reviewer 实现
+**Branch**: `antitrust`
+
+### Summary
+
+实现清单级 SSH 恢复 reviewer（完整 coverage＋文件级 TRUST 冲突，无 TrustChange）并附 4 项 JVM 测试；未生产挂载。
+
+### Main Changes
+
+- 新增 SshManifestRestoreReviewer 与 SshManifestRestoreReviewerTest；verification 记录边界（未挂载、含 keyBindings／accounts 仍拒绝）。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d2565c4` | feat(ctos): add the manifest-level ssh restore reviewer |
+| `fca9ce2` | docs(ctos): fix a corrupted character in the restore record |
+
+### Testing
+
+- [OK] OK ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshManifestRestoreReviewerTest --offline --console=plain 退出 0；tests=4 failures=0 errors=0 skipped=0。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 是否生产挂载仍待用户确认；含密钥／账号的清单需要合同扩展。
