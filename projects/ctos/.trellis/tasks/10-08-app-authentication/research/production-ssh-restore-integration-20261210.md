@@ -39,7 +39,14 @@
   2. 或本版只产出 coverage／conflict，trust 行保持不可用（但 `TrustChange` 要求非空 host，需合同调整）。
 - 在此之前不能实现完整的生产 reviewer。
 
-## 6. 需要用户确认
+## 6. 2026-12-11 追加：trust 投影的可行选项
+
+- **A. 允许 review 路径调用 native known_hosts 检查**：`SshHostTrustMaterial.inspect(body, host, port, …)` 需要先知道 host，而枚举 host 仍缺解析器；等于还要再引入一层解析。不建议。
+- **B. 调整 `TrustChange` 合同**：允许空 host 的文件级 trust 行。改动合同和 UI，但能表达“此 known_hosts 文件将被导入／替换／移除”。
+- **C. 只用 coverage + `Conflict(kind=TRUST)`（推荐 v1）**：`TrustChange` 留空，known_hosts 的导入／替换／移除以文件级冲突行表达（`SshRestoreReview.Conflict` 已支持 TRUST 与源／目标对象 ID）。不需要解析器，也不改变现有合同；代价是没有逐主机指纹展示。
+- 另外发现：`SshRestoreReview.requireReviewedMetadata` 对含 `keyBindings` 或 `accounts` 的清单直接返回 `VAULT_SSH_REVIEW_REQUIRED`，即使已注册 reviewer。含私钥／凭据的混合恢复因此还需要单独的合同扩展（review 行类型或 file-level 审阅），这与 trust 投影相互独立。
+
+## 7. 需要用户确认
 
 1. mixed SSH／TOTP 恢复是否是当前产品目标，还是继续 fail-closed？
 2. 若实施，是否接受“Java 完成、设备未验收前默认关闭”的 B 方案？
