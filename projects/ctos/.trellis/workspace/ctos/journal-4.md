@@ -176,3 +176,37 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 需要在密码对话框中可靠勾选保存密码（手动或更精确的语义定位），再测 1080／18080。
+
+
+## Session 167: 设备验收：转发凭据预置受阻
+<!-- trellis-session: v=2 fp=6b5837bfe2a5b311 -->
+
+**Date**: 2026-12-11
+**Task**: 设备验收：转发凭据预置受阻
+**Branch**: `antitrust`
+
+### Summary
+
+密码对话框为一次性凭证且无保存入口，转发会话无法建立；字节传输与 Stop 回收仍未验。
+
+### Main Changes
+
+- verification 记录对话框节点与结论；容器清理。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fdd76d8` | docs(ctos): record the one-shot credential dialog boundary |
+
+### Testing
+
+- [OK] FAIL 未建立转发会话；未出现保存选项。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需用户手动预置可复用凭据／受管密钥，或授权其它方式后再测 1080／18080。
