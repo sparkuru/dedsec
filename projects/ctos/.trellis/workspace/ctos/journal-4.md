@@ -210,3 +210,37 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 需用户手动预置可复用凭据／受管密钥，或授权其它方式后再测 1080／18080。
+
+
+## Session 168: 设备验收：已保存密码与转发监听缺失
+<!-- trellis-session: v=2 fp=c3fee05da0dd2ad8 -->
+
+**Date**: 2026-12-11
+**Task**: 设备验收：已保存密码与转发监听缺失
+**Branch**: `antitrust`
+
+### Summary
+
+成功保存密码并用它连接 fwd，但设备上没有转发监听；字节传输与 Stop 回收未验。
+
+### Main Changes
+
+- verification 记录保存路径、Accepted 证据、netstat 无监听与未定位原因。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `dcfdbdc` | docs(ctos): record the saved-password forwarding attempt |
+
+### Testing
+
+- [OK] PARTIAL saved password accepted (port 51266), terminal ready; FAIL no listeners on 1080/11080/18080.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 定位 SshForwardManager.start 在设备上的失败原因（例如通过日志或测试钩子），再测字节传输与 Stop 回收。

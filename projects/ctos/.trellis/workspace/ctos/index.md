@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 167
+- **Total Sessions**: 168
 - **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~212 | Active |
+| `journal-4.md` | ~246 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 168 | 2026-12-11 | 设备验收：已保存密码与转发监听缺失 | `dcfdbdc` | `antitrust` |
 | 167 | 2026-12-11 | 设备验收：转发凭据预置受阻 | `fdd76d8` | `antitrust` |
 | 166 | 2026-12-11 | 设备验收：密码管理入口边界 | `5a3da97` | `antitrust` |
 | 165 | 2026-12-11 | 设备验收：转发尝试 | `8e81f70` | `antitrust` |
