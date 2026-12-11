@@ -173,7 +173,20 @@ void main() {
     expect(localText.contains('SSH-'), isTrue, reason: 'local forward banner: $localText');
     await local.close();
 
-    // TODO(device): the SOCKS5 greeting on 1080 is not answered yet; see verification.
+    // SOCKS investigation: report the greeting reply for both dynamic ports.
+    for (final port in [1080, 11080]) {
+      try {
+        final socks = await Socket.connect('127.0.0.1', port,
+            timeout: const Duration(seconds: 3));
+        socks.add(const [5, 1, 0]);
+        await socks.flush();
+        final reply = await socks.first.timeout(const Duration(seconds: 5));
+        debugPrint('SOCKS-$port: $reply');
+        await socks.close();
+      } catch (error) {
+        debugPrint('SOCKS-$port: unavailable ($error)');
+      }
+    }
     // Stop must close the local forwarding listener.
     await tester.tap(find.byTooltip('关闭会话'));
     await pumpSeconds(tester, 4);
