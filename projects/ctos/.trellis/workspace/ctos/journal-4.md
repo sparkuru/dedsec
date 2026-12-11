@@ -725,3 +725,37 @@ run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无�
 ### Next Steps
 
 - 定位双跳在跳板成功后的目标认证／路由；其余待决项不变。
+
+
+## Session 183: 设备 ProxyJump：认证方式被拒
+<!-- trellis-session: v=2 fp=45384ff81588b1c2 -->
+
+**Date**: 2026-12-12
+**Task**: 设备 ProxyJump：认证方式被拒
+**Branch**: `antitrust`
+
+### Summary
+
+补上目标密码后双跳报 SSH_JUMP_AUTH_UNSUPPORTED；显式密码优先与关闭 KBI 均未解决。
+
+### Main Changes
+
+- verification 记录轨迹、错误与尝试；测试保持 skip。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `7976834` | docs(ctos): record the two-hop auth rejection |
+
+### Testing
+
+- [OK] FAIL 双跳：跳板认证方式不被接受。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要进一步定位跳板认证顺序的来源；其余待决项不变。
