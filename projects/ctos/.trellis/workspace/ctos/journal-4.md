@@ -1236,3 +1236,38 @@ Doze 场景脚本两次因找不到连接按钮／终端而失败，服务器侧
 ### Next Steps
 
 - 选择其一：把完整序列放进单个 integration test，或停止 integration test 改用 adb 持久库。
+
+
+## Session 198: 设备双跳：单会话完整序列结果
+<!-- trellis-session: v=2 fp=e3cbbabf6fc85098 -->
+
+**Date**: 2026-12-12
+**Task**: 设备双跳：单会话完整序列结果
+**Branch**: `antitrust`
+
+### Summary
+
+两次直连保存通过，双跳在目标信任后重连仍无终端；约 74 轮后停止。
+
+### Main Changes
+
+- verification 记录 run72–74 结果与约束。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8f6e00c` | docs(ctos): record the two-hop single-session result |
+| `daa69bb` | docs(ctos): fix a corrupted character |
+
+### Testing
+
+- [OK] PARTIAL 直连保存两 hop 成功。FAIL 双跳终端未打开。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要根本性更好的驱动或人工会话；其余待决项不变。
