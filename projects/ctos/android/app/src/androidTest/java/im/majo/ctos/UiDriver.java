@@ -34,6 +34,19 @@ final class UiDriver {
         return null;
     }
 
+    private static AccessibilityNodeInfo findExact(AccessibilityNodeInfo node, String marker) {
+        if (node == null) return null;
+        CharSequence description = node.getContentDescription();
+        CharSequence text = node.getText();
+        if (description != null && description.toString().equals(marker)
+                || text != null && text.toString().equals(marker)) return node;
+        for (int index = 0; index < node.getChildCount(); index++) {
+            AccessibilityNodeInfo found = findExact(node.getChild(index), marker);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     private static AccessibilityNodeInfo findClass(AccessibilityNodeInfo node, String className) {
         if (node == null) return null;
         if (className.equals(node.getClassName())) return node;
@@ -62,6 +75,21 @@ final class UiDriver {
         return (clickable == null ? node : clickable).performAction(AccessibilityNodeInfo.ACTION_CLICK);
     }
 
+    boolean clickExact(String marker, long timeoutMillis) throws InterruptedException {
+        long deadline = SystemClock.elapsedRealtime() + timeoutMillis;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            AccessibilityNodeInfo node = findExact(root(), marker);
+            if (node != null) {
+                AccessibilityNodeInfo clickable = node;
+                while (clickable != null && !clickable.isClickable()) clickable = clickable.getParent();
+                return (clickable == null ? node : clickable)
+                        .performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            }
+            Thread.sleep(200);
+        }
+        return false;
+    }
+
     boolean typeInto(String className, String value, long timeoutMillis) throws InterruptedException {
         long deadline = SystemClock.elapsedRealtime() + timeoutMillis;
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -84,6 +112,38 @@ final class UiDriver {
         node.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
         return android.os.Build.VERSION.SDK_INT >= 30
                 && node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+    }
+
+    /** Closes the IME when it is covering the page. */
+    boolean hideIme() {
+        for (android.view.accessibility.AccessibilityWindowInfo window : automation.getWindows()) {
+            if (window.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                automation.performGlobalAction(
+                        android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Real touch injection at the node's center, for widgets that ignore ACTION_CLICK. */
+    boolean tapExact(String marker, long timeoutMillis) throws InterruptedException {
+        long deadline = SystemClock.elapsedRealtime() + timeoutMillis;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            AccessibilityNodeInfo node = findExact(root(), marker);
+            if (node != null) {
+                android.graphics.Rect bounds = new android.graphics.Rect();
+                node.getBoundsInScreen(bounds);
+                if (bounds.width() > 0 && bounds.height() > 0) {
+                    try (android.os.ParcelFileDescriptor result = automation.executeShellCommand(
+                            "input tap " + bounds.centerX() + " " + bounds.centerY())) {
+                        return result != null;
+                    } catch (java.io.IOException failure) { return false; }
+                }
+            }
+            Thread.sleep(200);
+        }
+        return false;
     }
 
     String text() {

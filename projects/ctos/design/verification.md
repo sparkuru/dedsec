@@ -43,7 +43,8 @@
   - **搜索输出：未确认**。在快照中搜索 `ABC-059` 后又测 `beta-222`（输入后按 Enter），`alpha-111`／`gamma-333` 仍各出现 1 次；可能只是高亮而非过滤，无障碍树无法证明过滤生效，不记为通过。
   - **复制：未验证**。“复制全部输出”按钮可达并已点击，但 Android 11／Flutter 输入框不接受 adb 的 `KEYCODE_PASTE`，读回为空；剪贴板内容无法用现有工具核验，因此不声称复制成功。
 - 设备 ProxyJump／转发尝试（同一设备）：配置列表中保留了 12-09 的测试 Host（`jump`→192.168.9.5:22225、`target`→127.0.0.1:22226 经 jump），列表中同时存在用户真实 Host（未选择、未连接、未修改）。在容器内为 `ctostarget` 启动第二个 sshd（22226）后，自动化成功选中 `target`，但随后无法稳定找到“连接”按钮（`NO_CONNECT`），因此**设备 ProxyJump 与转发场景未完成**。原因主要是 Flutter 界面的坐标随布局变化、库在后台 30 秒即锁定，自动化在提示期限内难以稳定重建会话；不记为通过。
-- Instrumentation 驱动（替代 adb 坐标点击）：新增 `androidTest` 的 `UiDriver`（用 instrumentation 自带 `UiAutomation` 遍历无障碍节点、点击、`ACTION_SET_TEXT`）与 `SshDeviceUiTest`（从 instrumentation 参数读取库／SSH 口令，启动 MainActivity，进入终端并连接合成主机）。已构建并安装 `im.majo.ctos.test`，三次运行分别修正了 Enter 注入（改用 `UiAutomation.injectInputEvent`）、Activity 启动（Flutter 持续重绘，改为异步启动）与“重新读取连接信息”状态处理。后续运行：解锁改为先聚焦输入框再用 API 30 的 `ACTION_IME_ENTER` 提交，主机选择成功（选中 `jump`）。最新一轮的失败诊断显示活动窗口为哔哩哔哩首页（`observed` 屏幕文本），即**设备被其它会话持续占用**，而不是 ctOS 逻辑错误。**该 instrumentation 测试尚未通过**，也未接入任何自动套件。
+- Instrumentation 驱动（替代 adb 坐标点击）：新增 `androidTest` 的 `UiDriver`（用 instrumentation 自带 `UiAutomation` 遍历无障碍节点、点击、`ACTION_SET_TEXT`）与 `SshDeviceUiTest`（从 instrumentation 参数读取库／SSH 口令，启动 MainActivity，进入终端并连接合成主机）。已构建并安装 `im.majo.ctos.test`，三次运行分别修正了 Enter 注入（改用 `UiAutomation.injectInputEvent`）、Activity 启动（Flutter 持续重绘，改为异步启动）与“重新读取连接信息”状态处理。后续运行：解锁改为先聚焦输入框再用 API 30 的 `ACTION_IME_ENTER` 提交，主机选择成功（选中 `jump`）。最新一轮的失败诊断显示活动窗口为哔哩哔哩首页（`observed` 屏幕文本），即设备曾被其它会话占用。
+后续在设备可用时继续：`UiDriver` 已能遍历节点、聚焦输入框、用 `ACTION_IME_ENTER` 解锁秘密库、点击主机选择器并选中 `jump`；但对表单的“连接”按钮，`ACTION_CLICK`、`MotionEvent` 注入与进程内 `input tap` 三种方式均未触发连接（屏幕始终停留在表单，无提示出现）。共运行 13 次，原因尚未定位。**该 instrumentation 冒烟测试仍未通过**，也未接入任何自动套件。
 - 限制：本轮未验证视觉字形渲染（代理不能目视检查截图）、复制、转发、设备 ProxyJump、SAF 导入、Doze 与混合库恢复。
 - 清理：合成 sshd 容器在记录后停止并删除；设备既有测试信任记录保留（已更新为容器指纹）。
 
