@@ -79,7 +79,12 @@ void main() {
 
   /// Answers trust and continuation prompts until the terminal appears.
   Future<bool> finishConnect(WidgetTester tester, String password) async {
+    final trail = <String>[];
     for (var waited = 0; waited < 240; waited++) {
+      final current = visibleTexts(tester);
+      if (trail.isEmpty || trail.last != current) {
+        trail.add(current.length > 200 ? current.substring(0, 200) : current);
+      }
       if (find.byKey(const Key('terminal-output-view')).evaluate().isNotEmpty
           || find.text('选择输出').evaluate().isNotEmpty) return true;
       if (find.text('信任并保存').evaluate().isNotEmpty) {
@@ -119,6 +124,7 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 500));
     }
+    debugPrint('FINISH-TRAIL: ${trail.join(' || ')}');
     return false;
   }
 
@@ -177,7 +183,7 @@ void main() {
     await closeSession(tester);
   }
 
-  // WIP: the two-hop terminal does not open after the target trust reconnect.
+  // WIP: the post-trust reconnect never reaches a two-hop terminal.
   testWidgets('connects a two-hop route in one session', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const jumpPassword = String.fromEnvironment('JUMP_PASSWORD');
