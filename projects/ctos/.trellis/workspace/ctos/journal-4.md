@@ -589,3 +589,37 @@ run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无�
 ### Next Steps
 
 - 先保存跳板密码或修正下拉选择，再完成双跳；其余待决项不变。
+
+
+## Session 179: 设备 ProxyJump：两阶段 WIP
+<!-- trellis-session: v=2 fp=42e2a0deca2abeab -->
+
+**Date**: 2026-12-11
+**Task**: 设备 ProxyJump：两阶段 WIP
+**Branch**: `antitrust`
+
+### Summary
+
+跳板连接与保存路径在测试中可用，但双跳路线未复用已保存跳板凭据（SSH_JUMP_PASSWORD_MISSING）；测试保持 skip。
+
+### Main Changes
+
+- ssh_proxyjump_device_test.dart 改为两阶段并记录结果；verification 更新。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `3404a2d` | test(ctos): keep the two-hop device test as skipped wip |
+
+### Testing
+
+- [OK] PARTIAL 相位 1 跳板终端打开。FAIL 相位 2 双跳：缺少已保存密码。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需确认保存是否生效及双跳路线的凭据路由；其余待决项不变。
