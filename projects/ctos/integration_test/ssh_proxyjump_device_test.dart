@@ -123,7 +123,7 @@ void main() {
     return false;
   }
 
-  // WIP: the two-hop route is rejected with SSH_JUMP_AUTH_UNSUPPORTED.
+  // WIP: the two-hop route still reports SSH_JUMP_AUTH_UNSUPPORTED.
   testWidgets('connects a two-hop route', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const jumpPassword = String.fromEnvironment('JUMP_PASSWORD');
@@ -263,6 +263,13 @@ void main() {
       await tester.tap(find.textContaining('ctostarget@127.0.0.1:22226').first);
       await pumpSeconds(tester, 2);
       await ensureVault(tester, vaultPassword);
+    }
+    // The jump needs the server-driven flow; select the automatic method again.
+    if (find.byKey(const Key('ssh-other-authentication')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('ssh-other-authentication')));
+      await pumpSeconds(tester, 2);
+      await tester.tap(find.text('自动检测').last);
+      await pumpSeconds(tester, 2);
     }
     if (find.byKey(const Key('ssh-password')).evaluate().isNotEmpty) {
       await tester.enterText(find.byKey(const Key('ssh-password')), targetPassword);
