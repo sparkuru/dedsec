@@ -896,3 +896,37 @@ saved-password 分支日志在复现中未出现，说明 SSH_JUMP_AUTH_UNSUPPOR
 ### Next Steps
 
 - 需要能重置表单认证方式的方式，或改用 adb 方式；其余待决项不变。
+
+
+## Session 188: 设备 ProxyJump：表单状态在两个失败模式间切换
+<!-- trellis-session: v=2 fp=ba6b28496f8279e2 -->
+
+**Date**: 2026-12-12
+**Task**: 设备 ProxyJump：表单状态在两个失败模式间切换
+**Branch**: `antitrust`
+
+### Summary
+
+重进表单后恢复自动模式但跳板凭据缺失；显式密码模式则 serverDriven=false。测试最终保持 skip。
+
+### Main Changes
+
+- verification 记录两种表单状态与结论（未证明产品缺陷）。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `476055b` | docs(ctos): record the two-hop form-state oscillation |
+
+### Testing
+
+- [OK] FAIL 双跳：两种模式下分别失败（认证方式／缺少已保存密码）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要能同时固定认证模式与跳板凭据的方式，或改用 adb 交互；其余待决项不变。
