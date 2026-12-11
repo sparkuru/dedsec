@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 171
+- **Total Sessions**: 172
 - **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~348 | Active |
+| `journal-4.md` | ~382 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 172 | 2026-12-11 | 设备 integration：转发测试导航限制 | `5ebfb05` | `antitrust` |
 | 171 | 2026-12-11 | 设备 integration：转发测试 WIP | `7540232` | `antitrust` |
 | 170 | 2026-12-11 | 设备驱动：Flutter integration_test 打通 | `d95524d` | `antitrust` |
 | 169 | 2026-12-11 | 设备验收：转发监听未启动原因未定位 | `0d556d9` | `antitrust` |

@@ -346,3 +346,37 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 转发设备验证仍需稳定导航；或改用 adb 坐标方式。其余待决项不变。
+
+
+## Session 172: 设备 integration：转发测试导航限制
+<!-- trellis-session: v=2 fp=aa2da3a5c3487c3e -->
+
+**Date**: 2026-12-11
+**Task**: 设备 integration：转发测试导航限制
+**Branch**: `antitrust`
+
+### Summary
+
+多次修正导航后仍停在配置资料页；转发测试重新 skip，基础连接＋UTF-8 测试保持通过。
+
+### Main Changes
+
+- ssh_forward_device_test.dart 保持 skip 并注明原因；verification 记录最新阻塞点。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5ebfb05` | test(ctos): keep the forwarding test skipped after navigation limits |
+
+### Testing
+
+- [OK] OK 基础测试连续两次通过。FAIL 转发测试未到达断言：停在配置资料页。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要更可控的设备驱动方式或人工介入；其余待决项不变。
