@@ -108,3 +108,37 @@
 ### Next Steps
 
 - 需要进一步定位 Flutter 语义按钮的激活方式（或改用手动流程）；设备转发／ProxyJump 仍未验。
+
+
+## Session 165: 设备验收：转发尝试
+<!-- trellis-session: v=2 fp=8aacdfab27e09881 -->
+
+**Date**: 2026-12-11
+**Task**: 设备验收：转发尝试
+**Branch**: `antitrust`
+
+### Summary
+
+fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密码与认证自动化未成功，字节传输未验。
+
+### Main Changes
+
+- verification 记录 fwd 配置、产品拒绝消息、adb 点击成功与认证失败。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8e81f70` | docs(ctos): record the forwarding device attempt |
+
+### Testing
+
+- [OK] FAIL 未建立转发会话；sshd 记录 preauth 连接关闭。已观察：产品正确要求可复用凭据。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要在密码对话框可靠保存密码（或预置已保存凭据）后再测 1080／18080 字节传输与 Stop 回收。
