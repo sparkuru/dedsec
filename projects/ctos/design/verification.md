@@ -73,7 +73,7 @@
 
 此前发现的另一约束：`flutter test integration_test/...` 每轮结束都会卸载主包并清空库，任何在两次运行之间预置的凭据都会被清掉；双跳又必须在同一会话中同时拥有跳板与目标的已保存凭据。因此要么把“建库→写配置→直连保存两个密码→双跳”全部放进同一个 integration test（每轮约 15 分钟），要么不再使用 integration test、完全用 adb 在同一持久库上操作。两种方式都尚未完成，双跳仍为 WIP。此前的结论保留如下。
 
-后续用 adb 在空库上复现：成功创建秘密库、并在配置编辑器中保存了 `jump`／`target`（target 经 ProxyJump jump）的配置；重新进入 SSH 页选择 `target` 后，跳板行在无障碍树中只是按钮 `ctosdev@192.168.9.5:22225`，点击不展开认证方式控件，连接仍报“跳板或目标缺少已保存密码”。因此 adb 路径同样卡在跳板凭据配置，双跳仍未建立。后续用 adb 直连 `jump`（单跳）尝试建立会话以做 Doze 测试时，密码提示也在自动化点击期间超时（服务器记录 `Connection closed by authenticating user ctosdev … [preauth]`），未建立会话；Doze 场景未验证。后续以设备脚本重试 Doze（force-idle → 命令往返 → unforce → 再次往返，并以服务器侧文件核对）：脚本仍未找到可用的“连接”按钮／终端，`NO_CONNECT`，`/tmp/doze-idle`、`/tmp/doze-after` 均未生成。Doze 仍未验证。双跳终端未打开，标记文件未生成，测试重新标记为 skip 的 WIP。
+后续用 adb 在空库上复现：成功创建秘密库、并在配置编辑器中保存了 `jump`／`target`（target 经 ProxyJump jump）的配置；重新进入 SSH 页选择 `target` 后，跳板行在无障碍树中只是按钮 `ctosdev@192.168.9.5:22225`，点击不展开认证方式控件，连接仍报“跳板或目标缺少已保存密码”。因此 adb 路径同样卡在跳板凭据配置，双跳仍未建立。后续用 adb 直连 `jump`（单跳）尝试建立会话以做 Doze 测试时，密码提示也在自动化点击期间超时（服务器记录 `Connection closed by authenticating user ctosdev … [preauth]`），未建立会话；Doze 场景未验证。后续实现 `integration_test/doze_device_test.dart`（复用通过的连接＋UTF-8 流程，随后经应用的 root 执行 `dumpsys deviceidle force-idle`／`unforce`，并在 idle 期间与之后各写一个服务器标记文件）。该测试已能跑到 Doze 步骤，但应用的 `su` 被 Magisk 拒绝（`exit 13: Permission denied`）；即使把应用 UID 写入 Magisk 策略库也未立即生效（守护进程缓存，需要重启或重启设备）。为避免打断设备上的其它使用者，本轮未重启设备；Doze 仍未验证，测试标记为 `skip` 的 WIP。后续以设备脚本重试 Doze（force-idle → 命令往返 → unforce → 再次往返，并以服务器侧文件核对）：脚本仍未找到可用的“连接”按钮／终端，`NO_CONNECT`，`/tmp/doze-idle`、`/tmp/doze-after` 均未生成。Doze 仍未验证。双跳终端未打开，标记文件未生成，测试重新标记为 skip 的 WIP。
 - 限制：本轮未验证视觉字形渲染（代理不能目视检查截图）、复制、设备 ProxyJump、SAF 导入、Doze 与混合库恢复。
 - 清理：合成 sshd 容器在记录后停止并删除；设备既有测试信任记录保留（已更新为容器指纹）。
 
