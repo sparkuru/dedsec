@@ -77,6 +77,15 @@ final class UiDriver {
         return false;
     }
 
+    /** Focus the field and submit it through the IME action when the platform supports it. */
+    boolean imeEnter(String className) {
+        AccessibilityNodeInfo node = findClass(root(), className);
+        if (node == null) return false;
+        node.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        return android.os.Build.VERSION.SDK_INT >= 30
+                && node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+    }
+
     String text() {
         StringBuilder result = new StringBuilder();
         collect(root(), result);

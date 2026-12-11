@@ -30,7 +30,7 @@ public final class SshDeviceUiTest {
     private void unlock(UiDriver driver, String vaultPassword) throws Exception {
         if (driver.await("解锁 ctOS 秘密库", 2_000) == null) return;
         assertTrue("vault password field", driver.typeInto("android.widget.EditText", vaultPassword, 10_000));
-        submit();
+        if (!driver.imeEnter("android.widget.EditText")) submit();
     }
 
     @Test public void opensTheFixtureHostAndRunsAMarkerCommand() throws Exception {
@@ -65,11 +65,13 @@ public final class SshDeviceUiTest {
                 }
                 assertTrue("connect", driver.click("连接", 20_000));
                 long deadline = android.os.SystemClock.elapsedRealtime() + 120_000;
+                String observed = "";
                 while (android.os.SystemClock.elapsedRealtime() < deadline) {
+                    observed = driver.text();
                     if (driver.await("Password", 2_000) != null) {
                         assertTrue("ssh password field",
                                 driver.typeInto("android.widget.EditText", sshPassword, 10_000));
-                        submit();
+                        if (!driver.imeEnter("android.widget.EditText")) submit();
                     } else if (driver.await("继续", 2_000) != null) {
                         driver.click("继续", 5_000);
                     } else if (driver.await("信任新指纹并继续", 2_000) != null) {
@@ -84,6 +86,8 @@ public final class SshDeviceUiTest {
                     }
                     Thread.sleep(300);
                 }
+                assertNotNull("terminal input; last screen was: " + observed,
+                        driver.await("执行命令", 5_000));
             }
             if (driver.await("执行命令", 60_000) == null) {
                 assertNotNull("terminal input; screen was: " + driver.text(), null);
