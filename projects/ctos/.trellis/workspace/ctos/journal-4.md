@@ -1134,3 +1134,37 @@ Doze 场景脚本两次因找不到连接按钮／终端而失败，服务器侧
 ### Next Steps
 
 - 需要更可靠的会话建立方式；其余待决项不变。
+
+
+## Session 195: 公共库：选项 C reviewer 的挂载评审
+<!-- trellis-session: v=2 fp=eecc396c7de4f100 -->
+
+**Date**: 2026-12-12
+**Task**: 公共库：选项 C reviewer 的挂载评审
+**Branch**: `antitrust`
+
+### Summary
+
+生产 reviewer 通过核心编排的 JVM 测试（18 项），并完成挂载评审；仍未挂载。
+
+### Main Changes
+
+- SshRestoreTest 新增真实 reviewer＋最小 approval 的 preview/commit/内容核对；研究文档记录挂载方式、风险、回滚与建议。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4d51fbb` | test(ctos): run the production restore reviewer through the core |
+
+### Testing
+
+- [OK] OK ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshRestoreTest --offline --console=plain 退出 0；XML tests=18 failures=0 errors=0 skipped=0。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 待用户确认是否挂载，并需要一次设备 SAF 导入验收；其余待决项不变。
