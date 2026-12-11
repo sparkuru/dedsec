@@ -74,3 +74,37 @@
 ### Next Steps
 
 - 需要设备独占后重跑；SPAv1 与恢复 trust 投影仍待决定。
+
+
+## Session 164: 设备驱动：连接按钮激活未解决
+<!-- trellis-session: v=2 fp=d2a3e9b1eaff33f5 -->
+
+**Date**: 2026-12-11
+**Task**: 设备驱动：连接按钮激活未解决
+**Branch**: `antitrust`
+
+### Summary
+
+13 次 instrumentation 运行后仍未触发连接按钮；已记录三种激活方式均失败，测试未通过。
+
+### Main Changes
+
+- UiDriver 增加 shell tap 回退并记录；verification 更新运行历史与未定位的失败原因；合成容器清理。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d63fa36` | test(ctos): try shell taps for the device ui driver |
+
+### Testing
+
+- [OK] FAIL SshDeviceUiTest：表单停留、无提示；ACTION_CLICK／MotionEvent／shell input tap 均无效。已通过的部分：解锁、主机选择器、选中 jump。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要进一步定位 Flutter 语义按钮的激活方式（或改用手动流程）；设备转发／ProxyJump 仍未验。
