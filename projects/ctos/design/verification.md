@@ -28,6 +28,7 @@
 - 设计取舍与备选见[生产 SSH 恢复 hook 接入研究](../../.trellis/tasks/10-08-app-authentication/research/production-ssh-restore-integration-20261210.md)。
 - JVM：`SshManifestRestoreReviewerTest` 4 项通过（覆盖计数与零 trust 行；trust 冲突三态；凭据冲突三态；`bind` 拒绝其它清单的投影）。`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshManifestRestoreReviewerTest --offline --console=plain'` 退出 0。
 - 边界：**未在生产挂载**（`AppSecretsOwner` 未调用 `attachSshRestoreReviewer`），mixed 导入仍按 fail-closed 处理；挂载与否是待用户确认的产品决定。含 `keyBindings`／`accounts` 的清单仍被 `requireReviewedMetadata` 拒绝。
+- 生产 reviewer 的完整编排：`SshRestoreTest.productionManifestReviewerCoversObjectsAndCommits` 用真实 `SshManifestRestoreReviewer` 与一个只复核 `review.requireOpen()` 和 consent binding 的 approval，完成 preview → 校验 review 映射（coverage 非空、零 trust 行、known_hosts 为 trust 冲突）→ commit → 内容与来源一致的恢复。`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshRestoreTest --offline --console=plain'` 退出 0，XML `tests=18 failures=0 errors=0 skipped=0`。这证明挂载所需的 Java 编排可用；仍未挂载。
 
 <a id="20261211-ssh-device-acceptance-current"></a>
 ## 2026-12-11 SSH：当前 APK 设备连接、远端命令与锁屏断开

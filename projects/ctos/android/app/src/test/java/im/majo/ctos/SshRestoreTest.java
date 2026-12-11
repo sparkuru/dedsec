@@ -367,6 +367,26 @@ public final class SshRestoreTest {
         throw new AssertionError("synthetic missing credential coverage");
     }
 
+    @Test public void productionManifestReviewerCoversObjectsAndCommits() throws Exception {
+        vault.attachSshRestoreReviewer("ctos-ssh", "1", new SshManifestRestoreReviewer(),
+                (review, consent) -> {
+                    review.requireOpen();
+                    if (!review.binding.equals(consent.reviewBinding)) throw VaultException.invalid();
+                });
+        AppSecrets.ImportPreview preview = preview(mixed);
+        Map<String, Object> review = preview.reviewMap();
+        assertNotNull(review);
+        assertEquals(0, ((List<?>) review.get("trustChanges")).size());
+        assertFalse(((List<?>) review.get("coverage")).isEmpty());
+        boolean trustConflict = false;
+        for (Object object : (List<?>) review.get("conflicts")) {
+            if ("trust".equals(((Map<?, ?>) object).get("kind"))) trustConflict = true;
+        }
+        assertTrue("the imported known_hosts must be a file-level trust conflict", trustConflict);
+        vault.importCommit(preview.id, preview.reviewBinding, true, () -> { });
+        assertSourceRestored();
+    }
+
     private AppSecrets.ImportPreview preview(byte[] source) throws Exception {
         return vault.preview(source, PASSWORD, store.bytes == null ? null : TARGET_PASSWORD, "restore", () -> { });
     }

@@ -46,7 +46,21 @@
 - **C. 只用 coverage + `Conflict(kind=TRUST)`（推荐 v1）**：`TrustChange` 留空，known_hosts 的导入／替换／移除以文件级冲突行表达（`SshRestoreReview.Conflict` 已支持 TRUST 与源／目标对象 ID）。不需要解析器，也不改变现有合同；代价是没有逐主机指纹展示。
 - 另外发现：`SshRestoreReview.requireReviewedMetadata` 对含 `keyBindings` 或 `accounts` 的清单直接返回 `VAULT_SSH_REVIEW_REQUIRED`，即使已注册 reviewer。含私钥／凭据的混合恢复因此还需要单独的合同扩展（review 行类型或 file-level 审阅），这与 trust 投影相互独立。
 
-## 7. 需要用户确认
+## 7. 2026-12-12 挂载评审（选项 C）
+
+- 现状：`SshManifestRestoreReviewer` 已实现并有 JVM 测试；`SshRestoreTest` 新增的真实编排测试用该 reviewer 与最小 approval 完成 preview→commit→内容核对（18 项通过）。
+- 挂载方式：在 `AppSecretsOwner.acquire` 中 `attachSshValidator` 之后调用
+  `instance.attachSshRestoreReviewer("ctos-ssh", "1", new SshManifestRestoreReviewer(), approval)`。
+  approval 只需做有界复核：`review.requireOpen()`，并确认 `consent.reviewBinding` 与 `review.binding` 一致；真正的用户确认已由 Flutter 预览页展示并由核心绑定。
+- 风险：
+  - mixed 导入将从 fail-closed 变为可执行；
+  - trust 变更只有文件级冲突，没有逐主机指纹；
+  - 含 `keyBindings`／`accounts` 的包仍会被拒绝（循环依赖未解决）；
+  - 真实 SAF／设备路径尚未验证。
+- 回滚：删除该一次挂载调用即回到 fail-closed。
+- 建议：在用户确认产品目标，并完成一次设备 SAF 导入验收后再挂载；当前证据只支持“挂载在 Java 层可行”。
+
+## 8. 需要用户确认
 
 1. mixed SSH／TOTP 恢复是否是当前产品目标，还是继续 fail-closed？
 2. 若实施，是否接受“Java 完成、设备未验收前默认关闭”的 B 方案？
