@@ -1863,3 +1863,37 @@
 ### Next Steps
 
 - 需要人工目视或可读回剪贴板的方式；继续转发／ProxyJump 设备场景需要更可靠的驱动。
+
+
+## Session 159: SSH 设备验收：转发／ProxyJump 未完成
+<!-- trellis-session: v=2 fp=776fde0a70ce2a5a -->
+
+**Date**: 2026-12-11
+**Task**: SSH 设备验收：转发／ProxyJump 未完成
+**Branch**: `antitrust`
+
+### Summary
+
+设备上准备了双 sshd，但自动化仅成功选中 target，连接按钮无法稳定定位；如实记录未完成。
+
+### Main Changes
+
+- verification 记录配置列表含真实 Host（未触）与测试 Host、22226 目标 sshd、NO_CONNECT 结果；容器已清理。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8e9afe3` | docs(ctos): record the incomplete device proxyjump attempt |
+
+### Testing
+
+- [OK] SELECTED_TARGET 成功；设备 ProxyJump 未完成（NO_CONNECT）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要更可靠的设备驱动方式；host 侧 ProxyJump 已由真实夹具覆盖。
