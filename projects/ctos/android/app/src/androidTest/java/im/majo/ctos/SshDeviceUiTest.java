@@ -56,10 +56,13 @@ public final class SshDeviceUiTest {
                     driver.click("重新读取连接信息", 5_000);
                     unlock(driver, vaultPassword);
                 }
-                if (!driver.click("选择配置主机", 15_000)) {
-                    assertTrue("host picker", driver.click("更换配置主机", 15_000));
+                if (!driver.click("选择配置主机", 15_000)
+                        && !driver.click("更换配置主机", 15_000)) {
+                    assertTrue("host picker; screen was: " + driver.text(), false);
                 }
-                assertTrue("fixture host row", driver.click("ctosdev@192.168.9.5:22225", 20_000));
+                if (!driver.click("ctosdev@192.168.9.5:22225", 20_000)) {
+                    assertTrue("fixture host row; screen was: " + driver.text(), false);
+                }
                 assertTrue("connect", driver.click("连接", 20_000));
                 long deadline = android.os.SystemClock.elapsedRealtime() + 120_000;
                 while (android.os.SystemClock.elapsedRealtime() < deadline) {
@@ -82,7 +85,9 @@ public final class SshDeviceUiTest {
                     Thread.sleep(300);
                 }
             }
-            assertNotNull("terminal input", driver.await("执行命令", 60_000));
+            if (driver.await("执行命令", 60_000) == null) {
+                assertNotNull("terminal input; screen was: " + driver.text(), null);
+            }
             assertTrue("marker command typed",
                     driver.typeInto("android.widget.EditText", "id>/tmp/ctos-instrumentation-marker", 10_000));
             assertTrue("marker command run", driver.click("执行命令", 10_000));
