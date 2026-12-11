@@ -450,3 +450,38 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 调查 SshDynamicForwardService 在设备上的 accept／握手；继续 ProxyJump 设备场景。
+
+
+## Session 175: 设备转发：LocalForward/Stop 绿，SOCKS 诊断记录
+<!-- trellis-session: v=2 fp=004d8737dd95c6e8 -->
+
+**Date**: 2026-12-11
+**Task**: 设备转发：LocalForward/Stop 绿，SOCKS 诊断记录
+**Branch**: `antitrust`
+
+### Summary
+
+run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无响应；同时完成 trust 投影选项分析。
+
+### Main Changes
+
+- verification 记录 SOCKS-1080 超时与 11080 拒绝；trust 投影 A/B/C 分析与 requireReviewedMetadata 限制写入研究文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a1a7709` | docs(ctos): analyze the restore trust projection options |
+| `87def76` | docs(ctos): record the socks device diagnostic |
+
+### Testing
+
+- [OK] OK ssh_forward_device_test.dart 在设备通过（All tests passed）。FAIL SOCKS-1080 greeting 无响应。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要应用侧诊断或人工介入来定位 SOCKS；其余设备项与待决项仍开放。
