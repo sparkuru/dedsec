@@ -278,3 +278,37 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 设备状态受控时先固定认证快照，再连接并读 ctos-forward 日志；其余设备项仍待推进。
+
+
+## Session 170: 设备驱动：Flutter integration_test 打通
+<!-- trellis-session: v=2 fp=1cf247f3acd71e59 -->
+
+**Date**: 2026-12-11
+**Task**: 设备驱动：Flutter integration_test 打通
+**Branch**: `antitrust`
+
+### Summary
+
+用 Flutter 官方 integration_test 在板上驱动真实应用，冒烟测试通过；记录 hako 内 adb 连接方法。
+
+### Main Changes
+
+- pubspec 增加 SDK integration_test；新增 integration_test/ssh_device_test.dart；verification 记录命令与边界。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d95524d` | test(ctos): add on-device flutter integration tests |
+
+### Testing
+
+- [OK] OK ./hako bash -lc '... adb connect 192.168.9.14:5555; flutter test integration_test/ssh_device_test.dart -d 192.168.9.14:5555 --no-pub' 退出 0，All tests passed（约 4m10s）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 把秘密库解锁、SSH 主机连接、转发与 ProxyJump 场景加入 integration test。
