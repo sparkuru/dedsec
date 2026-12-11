@@ -485,3 +485,38 @@ run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无�
 ### Next Steps
 
 - 需要应用侧诊断或人工介入来定位 SOCKS；其余设备项与待决项仍开放。
+
+
+## Session 176: 设备转发：SOCKS 隔离诊断
+<!-- trellis-session: v=2 fp=62491bf596ebf504 -->
+
+**Date**: 2026-12-11
+**Task**: 设备转发：SOCKS 隔离诊断
+**Branch**: `antitrust`
+
+### Summary
+
+平台测试证明 SshDynamicForwardService 与 manager 的 dynamic 路径在设备上正常；完整流程的 1080 超时仍未定位。
+
+### Main Changes
+
+- 新增 androidTest 隔离测试两项；verification 记录结果与推断。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `abc63c9` | test(ctos): isolate the dynamic forward path on device |
+
+### Testing
+
+- [OK] OK am instrument SshDynamicForwardServicePlatformTest：OK (2 tests)（service greeting、manager dynamic listener）。
+- [OK] FAIL 完整应用流程 SOCKS-1080 超时（run39），原因未定位。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 在完整流程暴露 forward states/lastFailure，或检查会话生命周期接线。
