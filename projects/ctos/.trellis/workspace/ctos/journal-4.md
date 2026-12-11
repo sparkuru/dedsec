@@ -1271,3 +1271,37 @@ Doze 场景脚本两次因找不到连接按钮／终端而失败，服务器侧
 ### Next Steps
 
 - 需要根本性更好的驱动或人工会话；其余待决项不变。
+
+
+## Session 199: 综合验收：剩余设备矩阵 Runbook
+<!-- trellis-session: v=2 fp=dcedf91aa0a14f9f -->
+
+**Date**: 2026-12-12
+**Task**: 综合验收：剩余设备矩阵 Runbook
+**Branch**: `antitrust`
+
+### Summary
+
+把双跳、Doze、SAF、搜索复制写成可执行的手动验收步骤与记录方式。
+
+### Main Changes
+
+- 新增 research/device-manual-runbook-20261212.md。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e30cc42` | docs(ctos): add the remaining device acceptance runbook |
+
+### Testing
+
+- [OK] N/A 文档；步骤来源于本会话已实际执行的流程。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 按 runbook 手动执行，或等设备自动化可靠性改善后继续。

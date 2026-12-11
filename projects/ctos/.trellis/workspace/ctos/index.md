@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 198
+- **Total Sessions**: 199
 - **Last Active**: 2026-12-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1273 | Active |
+| `journal-4.md` | ~1307 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 199 | 2026-12-12 | 综合验收：剩余设备矩阵 Runbook | `e30cc42` | `antitrust` |
 | 198 | 2026-12-12 | 设备双跳：单会话完整序列结果 | `8f6e00c`, `daa69bb` | `antitrust` |
 | 197 | 2026-12-12 | 设备双跳：integration 卸载导致跨步骤预置不可能 | `909bd45` | `antitrust` |
 | 196 | 2026-12-12 | 设备双跳：目标 sshd 改为可直连 | `2665d86` | `antitrust` |
