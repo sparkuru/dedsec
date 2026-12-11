@@ -84,6 +84,8 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
   Completer<bool>? sshForegroundWaiter;
   int terminalInputRevision = 0;
   int terminalGeneration = 0;
+  int? pendingTerminalColumns, pendingTerminalRows;
+  bool terminalResizeScheduled = false;
   int terminalLineSyncGeneration = 0;
   bool terminalLineSyncPending = false;
   bool terminalLineWriteReady = false;
@@ -194,10 +196,30 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
       if (!terminalReplaying) sendTerminal(text);
     };
     terminal.onResize = (columns, rows, width, height) {
-      if (session && !terminalReplaying) {
-        unawaited(resizeTerminal(columns, rows));
-      }
+      if (!terminalReplaying) requestTerminalResize(columns, rows);
     };
+  }
+
+  /// Coalesces layout-driven resizes. A rotation or IME transition may report a
+  /// degenerate size for one frame, and the settled size may arrive while the
+  /// session is temporarily unavailable; neither may be lost or sent as-is.
+  void requestTerminalResize(int columns, int rows) {
+    if (columns < 2 || rows < 2) return;
+    pendingTerminalColumns = columns;
+    pendingTerminalRows = rows;
+    if (terminalResizeScheduled) return;
+    terminalResizeScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      terminalResizeScheduled = false;
+      if (!mounted) return;
+      final pendingColumns = pendingTerminalColumns;
+      final pendingRows = pendingTerminalRows;
+      if (pendingColumns == null || pendingRows == null) return;
+      if (!session || terminalReplaying) return;
+      pendingTerminalColumns = null;
+      pendingTerminalRows = null;
+      unawaited(resizeTerminal(pendingColumns, pendingRows));
+    });
   }
 
   void resizeRestoredTerminal() {
@@ -208,9 +230,14 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
           session &&
           terminalRemote &&
           terminalGeneration == generation) {
-        unawaited(resizeTerminal(terminal.viewWidth, terminal.viewHeight));
+        requestTerminalResize(terminal.viewWidth, terminal.viewHeight);
       }
     });
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (session) resizeRestoredTerminal();
   }
 
   @override
