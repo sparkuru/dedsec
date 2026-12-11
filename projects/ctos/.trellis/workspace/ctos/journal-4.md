@@ -1066,3 +1066,37 @@ ssh-connect 此前从未真正被点击；修复后连接发起，但跳板临�
 ### Next Steps
 
 - 检查 Dart 表单 _sshJumpArguments 在自动路径的构造；其余待决项不变。
+
+
+## Session 193: 设备双跳：确认缺目标已保存密码
+<!-- trellis-session: v=2 fp=842b02ea58da0311 -->
+
+**Date**: 2026-12-12
+**Task**: 设备双跳：确认缺目标已保存密码
+**Branch**: `antitrust`
+
+### Summary
+
+日志证明跳板临时密码已传；自动模式要求目标 savedPassword，目标密码的保存又依赖先连上目标，形成循环。
+
+### Main Changes
+
+- verification 更新结论；临时 bridge 日志撤销；测试保持 skip。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4f3a59e` | docs(ctos): identify the target saved credential requirement |
+
+### Testing
+
+- [OK] FAIL 双跳：SSH_JUMP_PASSWORD_MISSING（目标 hop）。证据：dart jumps=1 kinds=TEMPORARY_PASSWORD。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要打破循环：例如允许自动模式为目标使用表单密码，或先通过其它方式保存目标密码。
