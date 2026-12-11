@@ -117,7 +117,7 @@ void main() {
     return false;
   }
 
-  // WIP: phase 1 does not persist the jump password on the device.
+  // WIP: the checked save option still does not persist the jump password.
   testWidgets('connects a two-hop route', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const jumpPassword = String.fromEnvironment('JUMP_PASSWORD');
@@ -189,9 +189,18 @@ void main() {
       await pumpSeconds(tester, 2);
     }
     await tester.enterText(find.byKey(const Key('ssh-password')), jumpPassword);
-    if (find.byKey(const Key('ssh-save-password')).evaluate().isNotEmpty) {
-      await tester.ensureVisible(find.byKey(const Key('ssh-save-password')));
-      await tester.tap(find.byKey(const Key('ssh-save-password')));
+    final saveTile = find.byKey(const Key('ssh-save-password'));
+    if (saveTile.evaluate().isNotEmpty) {
+      await tester.ensureVisible(saveTile);
+      // The tile is disabled while the saved-password status loads.
+      for (var i = 0; i < 30; i++) {
+        final tile = tester.widget<CheckboxListTile>(saveTile);
+        if (tile.value == true) break;
+        if (tile.onChanged != null) await tester.tap(saveTile);
+        await pumpSeconds(tester, 1);
+      }
+      expect(tester.widget<CheckboxListTile>(saveTile).value, isTrue,
+          reason: 'the save option stayed disabled; screen: ${visibleTexts(tester)}');
     }
     expect(await connectLoop(tester, jumpPassword: jumpPassword, targetPassword: targetPassword),
         isTrue, reason: 'the jump terminal did not open; screen: ${visibleTexts(tester)}');
