@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 162
+- **Total Sessions**: 163
 - **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~41 | Active |
+| `journal-4.md` | ~76 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 163 | 2026-12-11 | 设备驱动：IME 提交与并发占用证据 | `bce2eb0` | `antitrust` |
 | 162 | 2026-12-11 | 公共库：生产恢复 hook 的 trust 投影依赖 | `c889b66` | `antitrust` |
 | 161 | 2026-12-11 | 设备驱动：失败屏幕诊断 | `82bd365` | `antitrust` |
 | 160 | 2026-12-11 | 设备驱动：instrumentation 无障碍 UiDriver | `796afa0` | `antitrust` |

@@ -39,3 +39,38 @@
 ### Next Steps
 
 - 需要决定 review 路径是否允许 native 解析，或调整 TrustChange 合同；设备独占后重跑 instrumentation。
+
+
+## Session 163: 设备驱动：IME 提交与并发占用证据
+<!-- trellis-session: v=2 fp=8ea1b983e3025495 -->
+
+**Date**: 2026-12-11
+**Task**: 设备驱动：IME 提交与并发占用证据
+**Branch**: `antitrust`
+
+### Summary
+
+修正解锁提交方式后主机选择成功；诊断显示设备被哔哩哔哩会话占用，测试仍未通过。
+
+### Main Changes
+
+- UiDriver 增加 imeEnter（聚焦 + ACTION_IME_ENTER）；测试记录循环内屏幕文本。
+- verification 更新实际进展与并发占用证据；容器已清理。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `bce2eb0` | test(ctos): submit device ui fields through the ime action |
+
+### Testing
+
+- [OK] 部分进展：解锁与主机选择成功；最终失败时活动窗口为哔哩哔哩首页。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要设备独占后重跑；SPAv1 与恢复 trust 投影仍待决定。
