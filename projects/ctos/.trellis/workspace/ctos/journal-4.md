@@ -1339,3 +1339,37 @@ run75 仍无终端；约 75 轮后停止，测试保持 skip，双跳未验证�
 ### Next Steps
 
 - 改做其它设备场景（Doze／SAF）或其它待决项；双跳需要人工或专用调试入口。
+
+
+## Session 201: 设备 Doze：实现测试，root 授权待重启生效
+<!-- trellis-session: v=2 fp=841d0d16621dada8 -->
+
+**Date**: 2026-12-12
+**Task**: 设备 Doze：实现测试，root 授权待重启生效
+**Branch**: `antitrust`
+
+### Summary
+
+Doze integration test 已能跑到 root 步骤，但 su 被 Magisk 拒绝；未重启设备，测试标记 skip。
+
+### Main Changes
+
+- 新增 doze_device_test.dart（WIP）；verification 记录根因与未验证状态。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `829322f` | test(ctos): add the doze scenario as wip |
+
+### Testing
+
+- [OK] PARTIAL 连接＋UTF-8步骤通过；FAIL su 权限（exit 13），Doze 未验证。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备无人使用时重启以应用 Magisk 授权，再跑 Doze 测试。

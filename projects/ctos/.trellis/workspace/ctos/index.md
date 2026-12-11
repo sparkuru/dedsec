@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 200
+- **Total Sessions**: 201
 - **Last Active**: 2026-12-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1341 | Active |
+| `journal-4.md` | ~1375 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 201 | 2026-12-12 | 设备 Doze：实现测试，root 授权待重启生效 | `829322f` | `antitrust` |
 | 200 | 2026-12-12 | 设备双跳：停止自动化排查 | `e74d173` | `antitrust` |
 | 199 | 2026-12-12 | 综合验收：剩余设备矩阵 Runbook | `e30cc42` | `antitrust` |
 | 198 | 2026-12-12 | 设备双跳：单会话完整序列结果 | `8f6e00c`, `daa69bb` | `antitrust` |
