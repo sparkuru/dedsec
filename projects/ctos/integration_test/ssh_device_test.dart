@@ -40,11 +40,30 @@ void main() {
       await tester.tap(find.text('使用主口令'));
       await pumpSeconds(tester, 2);
     }
+    if (find.text('创建秘密库').evaluate().isNotEmpty) {
+      await tester.tap(find.text('创建秘密库').last);
+      await pumpSeconds(tester, 2);
+    }
     final field = find.byKey(const ValueKey('password'));
     if (field.evaluate().isEmpty) return;
     await tester.enterText(field, password);
-    await tester.tap(find.widgetWithText(FilledButton, '解锁秘密库').last);
-    await pumpSeconds(tester, 4);
+    final confirmation = find.byKey(const ValueKey('confirmation'));
+    if (confirmation.evaluate().isNotEmpty) {
+      await tester.enterText(confirmation, password);
+    }
+    final submit = find.widgetWithText(FilledButton, '创建秘密库').evaluate().isNotEmpty
+        ? find.widgetWithText(FilledButton, '创建秘密库')
+        : find.widgetWithText(FilledButton, '解锁秘密库');
+    await tester.tap(submit.last);
+    // The PBKDF2 key derivation runs on the board and can take tens of seconds.
+    final after = <String>[];
+    for (var i = 0; i < 120; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+      final screen = visibleTexts(tester);
+      if (after.isEmpty || after.last != screen) after.add(screen);
+      if (find.byKey(const ValueKey('password')).evaluate().isEmpty) break;
+    }
+    debugPrint('UNLOCK_TRAIL: ${after.join(' || ')}');
   }
 
   Future<void> ensureUnlocked(WidgetTester tester, String password) async {
@@ -75,17 +94,23 @@ void main() {
     }
     debugPrint('TRAIL: ${trail.join(' || ')}');
     await ensureUnlocked(tester, vaultPassword);
-    expect(find.byKey(const Key('ssh-select-config-host')), findsOneWidget,
+    if (find.byKey(const Key('ssh-config-manual')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('ssh-config-manual')));
+      await pumpSeconds(tester, 2);
+    }
+    await waitFor(tester, find.byKey(const Key('ssh-host')), seconds: 60);
+    expect(find.byKey(const Key('ssh-host')), findsOneWidget,
         reason: 'screen: ${visibleTexts(tester)}');
-    await tester.tap(find.byKey(const Key('ssh-select-config-host')));
+    await tester.enterText(find.byKey(const Key('ssh-host')), '192.168.9.5');
+    await tester.enterText(find.byKey(const Key('ssh-port')), '22225');
+    await tester.enterText(find.byKey(const Key('ssh-username')), 'ctosdev');
+    await tester.tap(find.byKey(const Key('ssh-other-authentication')));
     await pumpSeconds(tester, 2);
-    expect(find.textContaining('ctosdev@192.168.9.5:22225'), findsWidgets,
-        reason: 'screen: ${visibleTexts(tester)}');
-    await tester.tap(find.textContaining('ctosdev@192.168.9.5:22225').first);
+    await tester.tap(find.text('密码').last);
     await pumpSeconds(tester, 2);
-    await ensureUnlocked(tester, vaultPassword);
-    expect(find.byKey(const Key('ssh-connect')), findsOneWidget,
-        reason: 'screen: ${visibleTexts(tester)}');
+    if (find.byKey(const Key('ssh-password')).evaluate().isNotEmpty) {
+      await tester.enterText(find.byKey(const Key('ssh-password')), sshPassword);
+    }
     await tester.tap(find.byKey(const Key('ssh-connect')));
     await pumpSeconds(tester, 3);
     if (await waitFor(tester, find.byKey(const Key('ssh-secret-input')), seconds: 30)) {
