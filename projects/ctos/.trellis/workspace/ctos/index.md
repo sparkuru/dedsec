@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 157
+- **Total Sessions**: 158
 - **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~1831 | Active |
+| `journal-3.md` | ~1865 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 158 | 2026-12-11 | SSH 设备验收：搜索与复制边界 | `34eadbc` | `antitrust` |
 | 157 | 2026-12-11 | SSH 终端：旋转尺寸修复设备复测通过 | `1dac4fd`, `369b119` | `antitrust` |
 | 156 | 2026-12-11 | SSH 终端：旋转尺寸传播修复 | `a0024f3`, `34fff9f` | `antitrust` |
 | 155 | 2026-12-11 | SSH 设备验收：UTF-8 与尺寸调整 | `980fbee` | `antitrust` |

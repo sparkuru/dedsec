@@ -1829,3 +1829,37 @@
 ### Next Steps
 
 - 继续 AC2／AC6 剩余设备场景（搜索／复制、转发、ProxyJump、SAF、Doze、混合恢复）或回到离线任务。
+
+
+## Session 158: SSH 设备验收：搜索与复制边界
+<!-- trellis-session: v=2 fp=ba69adb8554511bb -->
+
+**Date**: 2026-12-11
+**Task**: SSH 设备验收：搜索与复制边界
+**Branch**: `antitrust`
+
+### Summary
+
+设备上多次尝试终端搜索／复制：搜索未显示过滤，复制按钮可点但剪贴板无法读回。
+
+### Main Changes
+
+- verification 记录实际观察与限制；不记为通过。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `34eadbc` | docs(ctos): record the terminal search and copy limits |
+
+### Testing
+
+- [OK] 未通过／未确认：搜索输入后快照未过滤；KEYCODE_PASTE 读回为空。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 需要人工目视或可读回剪贴板的方式；继续转发／ProxyJump 设备场景需要更可靠的驱动。
