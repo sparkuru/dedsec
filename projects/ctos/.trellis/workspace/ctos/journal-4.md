@@ -691,3 +691,37 @@ run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无�
 ### Next Steps
 
 - 需要诊断表单保存路径或改用显式逐跳凭据；其余待决项不变。
+
+
+## Session 182: 设备 ProxyJump：跳板凭据已保存，双跳仍未开
+<!-- trellis-session: v=2 fp=2a02a1b2b40ad9fa -->
+
+**Date**: 2026-12-12
+**Task**: 设备 ProxyJump：跳板凭据已保存，双跳仍未开
+**Branch**: `antitrust`
+
+### Summary
+
+确认跳板密码已保存（此前为测试假阴性）；双跳终端 6 轮未开，测试保持 skip。
+
+### Main Changes
+
+- verification 更正结论并记录双跳剩余问题；测试标记 WIP。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `16dbd5c` | docs(ctos): confirm the saved jump credential and keep the two-hop wip |
+
+### Testing
+
+- [OK] PASS 相位 1.5：切到密码方式后出现使用已保存密码。FAIL 相位 2：双跳终端未打开（14 分钟）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 定位双跳在跳板成功后的目标认证／路由；其余待决项不变。
