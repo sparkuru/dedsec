@@ -67,7 +67,7 @@
 
 单阶段 integration test（保持目标自动认证，经 `DropdownButton<SshJumpAuth>.onChanged` 把跳板行设为“临时密码”并填入口令）后，轨迹确认跳板行显示“第 1 跳 | 临时密码 | 跳板登录密码 | 保存此跳密码”。修复 `ssh-connect` 的点击命中（此前 tap 在可视区外、从未真正按下，警告 `would not hit test`）后，连接真正发起，但仍返回“跳板或目标缺少已保存密码…”（`SSH_JUMP_PASSWORD_MISSING`，来自 saved-password 分支）。后续在 bridge 记录实际收到的计划：`dart jumps=1 kinds=TEMPORARY_PASSWORD`，证明跳板临时密码**确实**到达 Java。真正缺失的是自动模式为目标 hop 追加的 `savedPassword()` 凭据——本库没有目标已保存密码，因此报 `SSH_JUMP_PASSWORD_MISSING`。即：自动跳板模式按设计要求所有 hop 都有已保存凭据，而保存目标密码又需要先连上目标（循环依赖）。此前的结论保留如下。
 
-后续用 adb 在空库上复现：成功创建秘密库、并在配置编辑器中保存了 `jump`／`target`（target 经 ProxyJump jump）的配置；重新进入 SSH 页选择 `target` 后，跳板行在无障碍树中只是按钮 `ctosdev@192.168.9.5:22225`，点击不展开认证方式控件，连接仍报“跳板或目标缺少已保存密码”。因此 adb 路径同样卡在跳板凭据配置，双跳仍未建立。后续用 adb 直连 `jump`（单跳）尝试建立会话以做 Doze 测试时，密码提示也在自动化点击期间超时（服务器记录 `Connection closed by authenticating user ctosdev … [preauth]`），未建立会话；Doze 场景未验证。双跳终端未打开，标记文件未生成，测试重新标记为 skip 的 WIP。
+后续用 adb 在空库上复现：成功创建秘密库、并在配置编辑器中保存了 `jump`／`target`（target 经 ProxyJump jump）的配置；重新进入 SSH 页选择 `target` 后，跳板行在无障碍树中只是按钮 `ctosdev@192.168.9.5:22225`，点击不展开认证方式控件，连接仍报“跳板或目标缺少已保存密码”。因此 adb 路径同样卡在跳板凭据配置，双跳仍未建立。后续用 adb 直连 `jump`（单跳）尝试建立会话以做 Doze 测试时，密码提示也在自动化点击期间超时（服务器记录 `Connection closed by authenticating user ctosdev … [preauth]`），未建立会话；Doze 场景未验证。后续以设备脚本重试 Doze（force-idle → 命令往返 → unforce → 再次往返，并以服务器侧文件核对）：脚本仍未找到可用的“连接”按钮／终端，`NO_CONNECT`，`/tmp/doze-idle`、`/tmp/doze-after` 均未生成。Doze 仍未验证。双跳终端未打开，标记文件未生成，测试重新标记为 skip 的 WIP。
 - 限制：本轮未验证视觉字形渲染（代理不能目视检查截图）、复制、设备 ProxyJump、SAF 导入、Doze 与混合库恢复。
 - 清理：合成 sshd 容器在记录后停止并删除；设备既有测试信任记录保留（已更新为容器指纹）。
 
