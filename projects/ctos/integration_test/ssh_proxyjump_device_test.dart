@@ -83,6 +83,7 @@ void main() {
   /// Drives one connect attempt chain and returns whether a terminal opened.
   Future<bool> connectLoop(WidgetTester tester,
       {required String jumpPassword, required String targetPassword}) async {
+    final trail = <String>[];
     for (var round = 0; round < 6; round++) {
       if (find.byKey(const Key('terminal-output-view')).evaluate().isNotEmpty
           || find.text('选择输出').evaluate().isNotEmpty) return true;
@@ -91,6 +92,9 @@ void main() {
       await pumpSeconds(tester, 3);
       for (var waited = 0; waited < 180; waited++) {
         final screen = visibleTexts(tester);
+        if (trail.length < 15 && (trail.isEmpty || trail.last != screen)) {
+          trail.add('r$round: ${screen.length > 260 ? screen.substring(0, 260) : screen}');
+        }
         if (find.byKey(const Key('terminal-output-view')).evaluate().isNotEmpty
             || find.text('选择输出').evaluate().isNotEmpty) {
           return true;
@@ -115,10 +119,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
       }
     }
+    debugPrint('CONNECT-TRAIL: ${trail.join(' || ')}');
     return false;
   }
 
-  // WIP: the two-hop terminal does not open yet even with a saved jump credential.
+  // WIP: the two-hop route is rejected with SSH_JUMP_AUTH_UNSUPPORTED.
   testWidgets('connects a two-hop route', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const jumpPassword = String.fromEnvironment('JUMP_PASSWORD');
@@ -149,6 +154,7 @@ void main() {
         '  HostName 192.168.9.5\n'
         '  Port 22225\n'
         '  User ctosdev\n'
+        '  PreferredAuthentications password\n'
         'Host target\n'
         '  HostName 127.0.0.1\n'
         '  Port 22226\n'
@@ -257,6 +263,9 @@ void main() {
       await tester.tap(find.textContaining('ctostarget@127.0.0.1:22226').first);
       await pumpSeconds(tester, 2);
       await ensureVault(tester, vaultPassword);
+    }
+    if (find.byKey(const Key('ssh-password')).evaluate().isNotEmpty) {
+      await tester.enterText(find.byKey(const Key('ssh-password')), targetPassword);
     }
     expect(await connectLoop(tester, jumpPassword: jumpPassword, targetPassword: targetPassword),
         isTrue, reason: 'the two-hop terminal did not open; screen: ${visibleTexts(tester)}');
