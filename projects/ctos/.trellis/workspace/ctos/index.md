@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-3.md`
-- **Total Sessions**: 160
+- **Total Sessions**: 161
 - **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-3.md` | ~1934 | Active |
+| `journal-3.md` | ~1968 | Active |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
 <!-- @@@/auto:active-documents -->
@@ -31,6 +31,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 161 | 2026-12-11 | 设备驱动：失败屏幕诊断 | `82bd365` | `antitrust` |
 | 160 | 2026-12-11 | 设备驱动：instrumentation 无障碍 UiDriver | `796afa0` | `antitrust` |
 | 159 | 2026-12-11 | SSH 设备验收：转发／ProxyJump 未完成 | `8e9afe3` | `antitrust` |
 | 158 | 2026-12-11 | SSH 设备验收：搜索与复制边界 | `34eadbc` | `antitrust` |

@@ -1932,3 +1932,37 @@
 ### Next Steps
 
 - 需要设备独占或明确协调后重跑；之后继续转发／ProxyJump 设备场景。
+
+
+## Session 161: 设备驱动：失败屏幕诊断
+<!-- trellis-session: v=2 fp=c2fb47645da9439e -->
+
+**Date**: 2026-12-11
+**Task**: 设备驱动：失败屏幕诊断
+**Branch**: `antitrust`
+
+### Summary
+
+给 SshDeviceUiTest 的主机选择与终端等待加失败屏幕文本，便于区分并发干扰与逻辑错误；设备被其他应用占用，未重跑。
+
+### Main Changes
+
+- SshDeviceUiTest 的断言包含 driver.text()；:app:assembleReleaseAndroidTest 构建成功。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `82bd365` | test(ctos): report the screen when the device ui step fails |
+
+### Testing
+
+- [OK] BUILD OK；设备运行待独占时重跑。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备前台为 im.majo.mikufans.SettingsActivity，等无人占用后重跑 instrumentation。
