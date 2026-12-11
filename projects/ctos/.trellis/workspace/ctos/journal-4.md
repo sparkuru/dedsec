@@ -244,3 +244,37 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 定位 SshForwardManager.start 在设备上的失败原因（例如通过日志或测试钩子），再测字节传输与 Stop 回收。
+
+
+## Session 169: 设备验收：转发监听未启动原因未定位
+<!-- trellis-session: v=2 fp=c21e6dbcf526882d -->
+
+**Date**: 2026-12-11
+**Task**: 设备验收：转发监听未启动原因未定位
+**Branch**: `antitrust`
+
+### Summary
+
+带临时日志的复现未能稳定进入同一状态；撤销日志，记录未解决。
+
+### Main Changes
+
+- verification 记录库反复锁定、表单清空与脚本停点；不保留产品改动。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0d556d9` | docs(ctos): record the unresolved forwarding listener state |
+
+### Testing
+
+- [OK] 未验证：1080／11080／18080 字节传输与 Stop 回收。已确认：密码保存与 fwd 用已保存密码连接成功（前轮）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备状态受控时先固定认证快照，再连接并读 ctos-forward 日志；其余设备项仍待推进。
