@@ -3,10 +3,10 @@ set -eu
 
 usage() {
 	cat <<'EOF'
-Usage: install.sh [all|10|11|12|13|14|15|16]
+Usage: install.sh [all|8.0|8.1|9|10|11|12|13|14|15|16]
 
 Download and verify the pinned Google Android Emulator, platform-tools and
-AOSP x86_64 system images. The default is all seven Android versions.
+AOSP x86_64 system images. The default is all ten Android versions.
 Already installed packages are left unchanged.
 EOF
 }
@@ -56,6 +56,18 @@ install_package() {
 install_image() {
 	version=$1
 	case "$version" in
+	8.0)
+		archive=x86_64-26_r01.zip
+		checksum=432f149c048bffce7f9de526ec65b336daf7a0a3
+		;;
+	8.1)
+		archive=x86_64-27_r01.zip
+		checksum=2878261011a59ca3de29dc5b457a495fdb268d60
+		;;
+	9)
+		archive=x86_64-28_r04.zip
+		checksum=d47a85c8f4e9fd57df97814ad8884eeb0f3a0ef0
+		;;
 	10)
 		archive=x86_64-29_r08-linux.zip
 		checksum=e4b798d6fcddff90d528d74ef22ce3dd4a2ca798
@@ -102,7 +114,7 @@ main() {
 		usage
 		return 0
 		;;
-	all | 10 | 11 | 12 | 13 | 14 | 15 | 16) ;;
+	all | 8.0 | 8.1 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16) ;;
 	*)
 		usage >&2
 		die "unsupported selection: $selection"
@@ -126,7 +138,7 @@ main() {
 		e1579b288a7ae4e9bc28dedec6a154d78b3c04ed platform-tools "$root_dir/_sdk/platform-tools" adb
 
 	if [ "$selection" = all ]; then
-		for version in 10 11 12 13 14 15 16; do
+		for version in 8.0 8.1 9 10 11 12 13 14 15 16; do
 			install_image "$version"
 		done
 	else

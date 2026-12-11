@@ -1,5 +1,9 @@
 # ctOS Mainline
 
+## 2026-12-11 SSH 设备：当前 APK 连接、远端命令与锁屏断开
+
+AIO-3568J／API30 上安装当前源码 APK `16c6844c…`（保留数据），用设备密码解锁秘密库；对合成 sshd 更新 CHANGED 指纹后 keyboard-interactive 认证成功，终端命令在服务器侧验证（`uid=1000(ctosdev)`、容器主机名）；锁屏结束会话并显示重连入口。UTF-8 显示、转发、设备 ProxyJump、SAF、Doze、混合恢复未验证。[验证](../design/verification.md#20261211-ssh-device-acceptance-current)
+
 ## 2026-12-10 SSH 转发：后台会话只复用已保存凭据
 
 `SshForwardSessionsTest` 2 项：混合计划中的临时密码／私钥被转为仅标记，未保存的临时密码或 KBI 使整个计划不可用，且不保留明文。变异后测试失败，定向 2 项通过。[验证](../design/verification.md#20261210-forward-session-credential-reuse)

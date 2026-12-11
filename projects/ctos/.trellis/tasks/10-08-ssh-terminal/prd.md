@@ -1,5 +1,7 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-11 设备验收：用户当次授权并提供设备解锁密码。当前源码 APK `16c6844c…` 保留数据安装到 AIO-3568J／API30；合成 sshd（192.168.9.5:22225）经 CHANGED 指纹更新后 keyboard-interactive 认证成功；终端执行命令并在服务器侧读到 `uid=1000(ctosdev)` 与容器主机名；锁屏后应用显示“已因锁屏断开／重新连接”。UTF-8 显示、转发、设备 ProxyJump、SAF、Doze 与混合库恢复未验证。[验证](../../../design/verification.md#20261211-ssh-device-acceptance-current)。
+
 2026-12-10 转发回执：`SshForwardSessionsTest` 2 项固定后台转发只复用已保存凭据：临时密码／私钥标记被转为仅标记，未保存的临时密码或 KBI 使整个计划不可用，且不保留明文。变异后测试失败，定向 2 项通过。[验证](../../../design/verification.md#20261210-forward-session-credential-reuse)。
 
 2026-12-10 私钥口令回执：`SshKeyPassphraseTest` 新增“deferred 口令关闭后不得再安装”：关闭使 `needsPhrase()` 为假，后续有效 host／KEX 的 `supplyPhrase` 返回 `SSH_CREDENTIAL_PROVIDER`，且无库写入。移除关闭标志时新测试与既有取消测试均失败；定向 13 项通过。[验证](../../../design/verification.md#20261210-transient-key-close-receipt)。

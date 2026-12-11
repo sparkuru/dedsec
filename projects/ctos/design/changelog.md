@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 SSH 设备验收（部分）
+
+- 当前 APK `16c6844c…` 保留数据安装；秘密库用设备密码解锁。
+- 合成 sshd：CHANGED 指纹更新后 keyboard-interactive 认证成功；终端命令由服务器侧标记文件验证；锁屏后显示“已因锁屏断开／重新连接”。
+- 未验证：UTF-8 显示、搜索复制、转发、设备 ProxyJump、SAF、Doze、混合恢复。[验证](verification.md#20261211-ssh-device-acceptance-current)。
+
 ## 2026-12-10 SSH 转发：后台会话只复用已保存凭据
 
 - `SshForwardSessionsTest` 2 项：临时密码／私钥标记被转为仅标记；未保存的临时密码或 KBI 使计划不可用；不保留明文。

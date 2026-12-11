@@ -29,7 +29,7 @@ main() {
 	version=$2
 	package=$3
 	case "$action" in grant | revoke) ;; *) die 'action must be grant or revoke' ;; esac
-	case "$version" in 10 | 11 | 12 | 13 | 14 | 15 | 16) ;; *) die 'unsupported Android version' ;; esac
+	case "$version" in 8.0 | 8.1 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16) ;; *) die 'unsupported Android version' ;; esac
 	case "$package" in '' | *[!A-Za-z0-9_.]* | .* | *.) die 'invalid package name' ;; esac
 	case "$package" in *.*) ;; *) die 'package name must contain a dot' ;; esac
 

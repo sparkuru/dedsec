@@ -21,6 +21,22 @@
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
 
+<a id="20261211-ssh-device-acceptance-current"></a>
+## 2026-12-11 SSH：当前 APK 设备连接、远端命令与锁屏断开
+
+- 用户当次授权设备操作并提供设备解锁密码；设备为 AIO-3568J／Android 11／API 30／arm64，serial `2ab664ac1bada31e`，adb 为 root。
+- APK：当前源码构建（`./hako current` 的构建步骤；发布步骤因 `dist/release.apk` 已存在而拒绝，未改动 `dist/`），SHA-256 `16c6844c…`，36.7 MB；`adb install -r` 成功，`lastUpdateTime=2026-12-11 09:22:39`，数据保留。
+- 秘密库：用用户提供的设备密码解锁成功。
+- 合成 sshd：本机 Docker 容器发布 `192.168.9.5:22225`，仅容器内临时账号 `ctosdev`，主机密钥重新生成。
+- 主机指纹：设备已保存的旧指纹 `SHA256:C0f9hk…` 与本次新指纹 `SHA256:yrzTvx…` 不同，界面显示 CHANGED；按当前授权更新该测试主机的信任记录后重新连接。这次写入使该记录更新为本次容器指纹。
+- 认证：服务器要求 keyboard-interactive；设备回答后服务器日志出现 `Accepted keyboard-interactive/pam for ctosdev from 192.168.9.14 port 40404 ssh2`。
+- 终端与远端命令：SSH 终端会话建立（界面显示 `ssh` 会话与快捷键）。在终端执行 `id>/tmp/ctos-device-marker;hostname>/tmp/ctos-device-host`，随后在服务器容器内读到：
+  - `/tmp/ctos-device-marker`：`uid=1000(ctosdev) gid=1000(ctosdev) groups=1000(ctosdev)`
+  - `/tmp/ctos-device-host`：`de26859c3566`
+- 锁屏：对设备执行熄屏/唤醒并用设备密码解锁；应用显示 `已因锁屏断开` 与 `重新连接`，说明锁屏结束会话且重连需要重新解锁与核验。服务器日志未显示明确的断开行（只有 logout 错误），因此不断言服务端关闭的精确时间。
+- 限制：本轮未验证 UTF-8 显示、搜索／复制、尺寸调整、转发、设备 ProxyJump、SAF 导入、Doze 与混合库恢复；代理不能目视检查截图，因此不声称终端渲染通过。
+- 清理：合成 sshd 容器在记录后停止并删除；设备既有测试信任记录保留（本轮已更新为容器指纹）。
+
 <a id="20261210-forward-session-credential-reuse"></a>
 ## 2026-12-10 SSH 转发：后台会话只复用已保存凭据
 

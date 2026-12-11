@@ -9,8 +9,8 @@ Usage: lab.sh start|status|stop|logs VERSION
        lab.sh adb VERSION ADB_ARGUMENTS...
 
 Run an Android AVD in an isolated network namespace and control it over SSH.
-VERSION is one of 10, 11, 12, 13, 14, 15, or 16. The guest has no external
-network access. ADB commands run inside the same namespace as the emulator.
+VERSION is one of 8.0, 8.1, 9, 10, 11, 12, 13, 14, 15, or 16. The guest has
+no external network access. ADB commands run inside the emulator's namespace.
 Stopping a booted guest syncs its files first; --force skips that check.
 EOF
 }
@@ -122,6 +122,18 @@ adb_vm() {
 		env ANDROID_ADB_SERVER_PORT=15037 ANDROID_USER_HOME="$runtime_dir/adb-user" \
 		ADB_MDNS=0 ADB_USB=0 ADB_EMU=0 \
 		"$adb" -P 15037 connect 127.0.0.1:5581 >/dev/null
+	if [ "$#" -eq 1 ] && { [ "$1" = root ] || [ "$1" = unroot ]; }; then
+		nsenter --target "$worker_pid" --user --net --preserve-credentials \
+			env ANDROID_ADB_SERVER_PORT=15037 ANDROID_USER_HOME="$runtime_dir/adb-user" \
+			ADB_MDNS=0 ADB_USB=0 ADB_EMU=0 \
+			"$adb" -P 15037 -s 127.0.0.1:5581 "$@"
+		# adbd restarts can leave a transport that reports ready but cannot open a shell.
+		nsenter --target "$worker_pid" --user --net --preserve-credentials \
+			env ANDROID_ADB_SERVER_PORT=15037 ANDROID_USER_HOME="$runtime_dir/adb-user" \
+			ADB_MDNS=0 ADB_USB=0 ADB_EMU=0 \
+			"$adb" -P 15037 disconnect 127.0.0.1:5581 >/dev/null || :
+		return
+	fi
 	exec nsenter --target "$worker_pid" --user --net --preserve-credentials \
 		env ANDROID_ADB_SERVER_PORT=15037 ANDROID_USER_HOME="$runtime_dir/adb-user" \
 		ADB_MDNS=0 ADB_USB=0 ADB_EMU=0 \
@@ -218,7 +230,7 @@ main() {
 	version=$1
 	shift
 	case "$version" in
-	10 | 11 | 12 | 13 | 14 | 15 | 16) ;;
+	8.0 | 8.1 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16) ;;
 	*) die "unsupported Android version: $version" ;;
 	esac
 	force=false
