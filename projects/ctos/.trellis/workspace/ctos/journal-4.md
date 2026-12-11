@@ -414,3 +414,39 @@ fwd Host 的转发声明可见，但转发会话拒绝临时密码；保存密�
 ### Next Steps
 
 - 需要另一种驱动方式或人工操作；设备转发验收仍未完成。
+
+
+## Session 174: 设备 integration：LocalForward 与 Stop 回收通过
+<!-- trellis-session: v=2 fp=381824fe77890826 -->
+
+**Date**: 2026-12-11
+**Task**: 设备 integration：LocalForward 与 Stop 回收通过
+**Branch**: `antitrust`
+
+### Summary
+
+配置驱动 LocalForward 18080 的字节传输与 Stop 回收在设备上通过；SOCKS 1080 greeting 无响应未解决。
+
+### Main Changes
+
+- ssh_forward_device_test.dart 收敛为 LocalForward＋Stop 断言，SOCKS 留 TODO；verification 记录完整结果与修复过程。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `cd94a14` | test(ctos): verify local forwarding and stop cleanup on device |
+| `b0c4bb0` | docs(ctos): record the passing local forward device result |
+
+### Testing
+
+- [OK] OK flutter test integration_test/ssh_forward_device_test.dart -d 192.168.9.14:5555：All tests passed（18080 读到 SSH banner；Stop 后拒绝连接）。
+- [OK] FAIL SOCKS5 1080 greeting 无响应（未定位）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 调查 SshDynamicForwardService 在设备上的 accept／握手；继续 ProxyJump 设备场景。

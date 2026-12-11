@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 173
+- **Total Sessions**: 174
 - **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~416 | Active |
+| `journal-4.md` | ~452 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 174 | 2026-12-11 | 设备 integration：LocalForward 与 Stop 回收通过 | `cd94a14`, `b0c4bb0` | `antitrust` |
 | 173 | 2026-12-11 | 设备 integration：配置库导航死路 | `0956080` | `antitrust` |
 | 172 | 2026-12-11 | 设备 integration：转发测试导航限制 | `5ebfb05` | `antitrust` |
 | 171 | 2026-12-11 | 设备 integration：转发测试 WIP | `7540232` | `antitrust` |
