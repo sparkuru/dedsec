@@ -1793,3 +1793,39 @@
 ### Next Steps
 
 - 需要更可靠的设备端交互方式或人工复测旋转尺寸；其余设备项仍开放。
+
+
+## Session 157: SSH 终端：旋转尺寸修复设备复测通过
+<!-- trellis-session: v=2 fp=8d354c65d9a483cd -->
+
+**Date**: 2026-12-11
+**Task**: SSH 终端：旋转尺寸修复设备复测通过
+**Branch**: `antitrust`
+
+### Summary
+
+修复后的 APK 在 AIO-3568J 上复测：26×68 → 18×116 → 26×68，不再出现 1×116。
+
+### Main Changes
+
+- verification 记录设备复测结果与 APK 身份；AC 矩阵同步。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1dac4fd` | docs(ctos): mark the resize fix pending device retest |
+| `369b119` | docs(ctos): confirm the resize fix on the device |
+
+### Testing
+
+- [OK] OK 设备复测：竖屏 26 68、横屏 18 116、回竖屏 26 68。
+- [OK] OK Flutter analyze 无问题，517 项测试通过（修复提交时）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 继续 AC2／AC6 剩余设备场景（搜索／复制、转发、ProxyJump、SAF、Doze、混合恢复）或回到离线任务。
