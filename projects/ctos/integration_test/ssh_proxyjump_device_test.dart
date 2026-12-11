@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:ctos/main.dart' as app;
+import 'package:ctos/ssh/api.dart' show SshJumpAuth;
 
 /// On-device two-hop test: jump (192.168.9.5:22225) then target
 /// (127.0.0.1:22226 behind ProxyJump jump).
@@ -117,7 +118,7 @@ void main() {
     return false;
   }
 
-  // WIP: the checked save option still does not persist the jump password.
+  // WIP: the two-hop terminal does not open yet even with a saved jump credential.
   testWidgets('connects a two-hop route', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const jumpPassword = String.fromEnvironment('JUMP_PASSWORD');
@@ -206,6 +207,22 @@ void main() {
         isTrue, reason: 'the jump terminal did not open; screen: ${visibleTexts(tester)}');
     await tester.tap(find.byTooltip('关闭会话'));
     await pumpSeconds(tester, 5);
+    // Phase 1a: the jump row itself carries the saved credential plan.
+    if (find.byKey(const ValueKey('ssh-jump-0-method')).evaluate().isNotEmpty) {
+      final dropdown = tester.widget<DropdownButton<SshJumpAuth>>(find.descendant(
+          of: find.byKey(const ValueKey('ssh-jump-0-method')),
+          matching: find.byType(DropdownButton<SshJumpAuth>)));
+      dropdown.onChanged?.call(SshJumpAuth.password);
+      await pumpSeconds(tester, 2);
+      await tester.enterText(find.byKey(const ValueKey('ssh-jump-0-password')), jumpPassword);
+      final jumpSave = find.byKey(const ValueKey('ssh-jump-0-save-password'));
+      if (jumpSave.evaluate().isNotEmpty) {
+        await tester.ensureVisible(jumpSave);
+        await tester.tap(jumpSave);
+        await pumpSeconds(tester, 1);
+      }
+    }
+
     // Phase 1.5: reopening the form must show the saved credential.
     if (find.byKey(const Key('terminal-ssh-entry')).evaluate().isNotEmpty) {
       await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
@@ -219,7 +236,13 @@ void main() {
       await pumpSeconds(tester, 2);
       await ensureVault(tester, vaultPassword);
     }
-    expect(find.byKey(const Key('ssh-use-saved-password')), findsOneWidget,
+    if (find.byKey(const Key('ssh-other-authentication')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('ssh-other-authentication')));
+      await pumpSeconds(tester, 2);
+      await tester.tap(find.text('密码').last);
+      await pumpSeconds(tester, 2);
+    }
+    expect(await waitFor(tester, find.byKey(const Key('ssh-use-saved-password')), seconds: 15), isTrue,
         reason: 'the jump password was not saved; screen: ${visibleTexts(tester)}');
 
     // Phase 2: the two-hop route reuses the saved jump credential.
