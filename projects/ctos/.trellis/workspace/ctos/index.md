@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 177
+- **Total Sessions**: 178
 - **Last Active**: 2026-12-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~557 | Active |
+| `journal-4.md` | ~591 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 178 | 2026-12-11 | 设备 ProxyJump：双跳 WIP | `9d30115` | `antitrust` |
 | 177 | 2026-12-11 | 设备转发：SOCKS 根因为端口占用，改用 11080 后通过 | `f369214` | `antitrust` |
 | 176 | 2026-12-11 | 设备转发：SOCKS 隔离诊断 | `abc63c9` | `antitrust` |
 | 175 | 2026-12-11 | 设备转发：LocalForward/Stop 绿，SOCKS 诊断记录 | `a1a7709`, `87def76` | `antitrust` |

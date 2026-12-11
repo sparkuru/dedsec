@@ -555,3 +555,37 @@ run39 通过（LocalForward 18080、Stop 回收），SOCKS 1080 greeting 仍无�
 ### Next Steps
 
 - 继续设备 ProxyJump、SAF、Doze、混合恢复；trust 投影与 child continue/discovered 待决定。
+
+
+## Session 178: 设备 ProxyJump：双跳 WIP
+<!-- trellis-session: v=2 fp=f85bfa991a7730a4 -->
+
+**Date**: 2026-12-11
+**Task**: 设备 ProxyJump：双跳 WIP
+**Branch**: `antitrust`
+
+### Summary
+
+建立双跳测试与 22226 目标 sshd；跳板凭据下拉交互未成功，测试标记 skip。
+
+### Main Changes
+
+- 新增 ssh_proxyjump_device_test.dart（WIP）；容器 setup 固化 ctostarget/22226；verification 记录阻塞点。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9d30115` | test(ctos): start the two-hop device scenario as wip |
+
+### Testing
+
+- [OK] FAIL 双跳未建立：产品要求跳板显式凭据；下拉菜单项未找到。已通过：设备 LocalForward/SOCKS/Stop。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 先保存跳板密码或修正下拉选择，再完成双跳；其余待决项不变。
