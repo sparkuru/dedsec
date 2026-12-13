@@ -78,7 +78,8 @@ void main() {
   }
 
 
-  // WIP: the app needs a Magisk root grant (pending a daemon restart or reboot).
+  // WIP: needs integration_test/doze_host_driver.sh running alongside the test;
+  // the device is offline, so this scenario has not run yet.
   testWidgets('keeps the ssh session across device doze', skip: true, (tester) async {
     const vaultPassword = String.fromEnvironment('VAULT_PASSWORD');
     const sshPassword = String.fromEnvironment('SSH_PASSWORD');
@@ -159,30 +160,69 @@ void main() {
     expect(copied.contains('中文测试'), isTrue,
         reason: 'utf8 output missing from ${copied.length} copied chars');
 
-    // Doze runs through the app's root access; the SSH session stays open.
-    Future<String> root(String command) async {
-      for (final candidate in ['su', '/system/xbin/su', '/debug_ramdisk/su']) {
-        try {
-          final result = await Process.run(candidate, ['-c', command]);
-          if (result.exitCode == 0) return 'ok: ${result.stdout}';
-          return 'exit ${result.exitCode}: ${result.stderr}';
-        } on ProcessException {
-          continue;
-        }
-      }
-      return 'no su';
+    // The host drives device idle through adb root; the app only exposes a file
+    // handshake in its files directory. Run integration_test/doze_host_driver.sh
+    // in another shell while this test runs. The driver uses the same directory:
+    // pass --dart-define=DOZE_SIGNAL_DIR to pin it, otherwise systemTemp is used.
+    const signalDir = String.fromEnvironment('DOZE_SIGNAL_DIR');
+    final cachePath = signalDir.isEmpty ? Directory.systemTemp.path : signalDir;
+    debugPrint('DOZE-SIGNAL-DIR $cachePath');
+    File signal(String name) => File('$cachePath/$name');
+    const signals = [
+      'doze-ready',
+      'doze-idle-entered',
+      'doze-idle-sent',
+      'doze-unforce-entered',
+      'doze-after-sent',
+    ];
+    for (final name in signals) {
+      if (signal(name).existsSync()) signal(name).deleteSync();
     }
-    final force = await root('dumpsys deviceidle force-idle');
-    debugPrint('DOZE-FORCE $force');
-    await pumpSeconds(tester, 10);
-    await tester.enterText(find.byKey(const Key('terminal-command-input')), 'date>/tmp/doze-idle');
+
+    Future<bool> waitForSignal(WidgetTester tester, String name, int seconds) async {
+      for (var i = 0; i < seconds * 5; i++) {
+        if (signal(name).existsSync()) return true;
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      return signal(name).existsSync();
+    }
+
+    signal('doze-ready').writeAsStringSync('ready');
+    final enteredIdle = await waitForSignal(tester, 'doze-idle-entered', 180);
+    debugPrint('DOZE-IDLE-ENTERED $enteredIdle');
+    expect(enteredIdle, isTrue, reason: 'the host driver did not report device idle');
+
+    // One command inside idle: it only lands if the socket survived the freeze.
+    await tester.enterText(
+        find.byKey(const Key('terminal-command-input')), 'echo idle-marker>/tmp/doze-idle');
     await tester.tap(find.byTooltip('执行命令'));
     await pumpSeconds(tester, 5);
-    final unforce = await root('dumpsys deviceidle unforce');
-    debugPrint('DOZE-UNFORCE $unforce');
-    await pumpSeconds(tester, 10);
-    await tester.enterText(find.byKey(const Key('terminal-command-input')), 'date>/tmp/doze-after');
+    signal('doze-idle-sent').writeAsStringSync('sent');
+
+    final leftIdle = await waitForSignal(tester, 'doze-unforce-entered', 180);
+    debugPrint('DOZE-LEFT-IDLE $leftIdle');
+    expect(leftIdle, isTrue, reason: 'the host driver did not report leaving device idle');
+    await pumpSeconds(tester, 5);
+
+    await tester.enterText(
+        find.byKey(const Key('terminal-command-input')), 'echo after-marker>/tmp/doze-after');
     await tester.tap(find.byTooltip('执行命令'));
-    await pumpSeconds(tester, 3);
+    await pumpSeconds(tester, 5);
+    signal('doze-after-sent').writeAsStringSync('sent');
+
+    await tester.enterText(find.byKey(const Key('terminal-command-input')),
+        'cat /tmp/doze-idle /tmp/doze-after');
+    await tester.tap(find.byTooltip('执行命令'));
+    await pumpSeconds(tester, 5);
+    await tester.tap(find.text('选择输出'));
+    await pumpSeconds(tester, 2);
+    await tester.tap(find.byTooltip('复制全部输出'));
+    await pumpSeconds(tester, 1);
+    final afterDoze = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    debugPrint('DOZE-OUTPUT ${afterDoze.replaceAll('\n', ' <NL> ')}');
+    expect(afterDoze.contains('idle-marker'), isTrue,
+        reason: 'the session did not survive device idle; output: $afterDoze');
+    expect(afterDoze.contains('after-marker'), isTrue,
+        reason: 'the session did not work after device idle; output: $afterDoze');
   });
 }
