@@ -1373,3 +1373,37 @@ Doze integration test 已能跑到 root 步骤，但 su 被 Magisk 拒绝；未�
 ### Next Steps
 
 - 设备无人使用时重启以应用 Magisk 授权，再跑 Doze 测试。
+
+
+## Session 202: Doze 改为宿主驱动，撤销越界的 root 授权
+<!-- trellis-session: v=2 fp=9f7b3cc5a3bb3d0a -->
+
+**Date**: 2026-12-13
+**Task**: Doze 改为宿主驱动，撤销越界的 root 授权
+**Branch**: `antitrust`
+
+### Summary
+
+Doze 测试不再需要应用 root；改由 doze_host_driver.sh 通过 adb root 触发 force-idle/unforce，并以文件信号握手。设备重启后离线，方案未运行。
+
+### Main Changes
+
+- doze_device_test.dart 移除 su 调用，改为信号文件握手；新增 integration_test/doze_host_driver.sh；verification 记录判断错误与 magisk.db 待还原。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `521620d` | test(ctos): drive doze from the host instead of app root |
+
+### Testing
+
+- [OK] analyze 通过；shellcheck/shfmt/sh -n 通过；设备离线，未运行。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 设备上线后先推回 /tmp/opencode/magisk.db.bak，再跑宿主驱动 Doze 测试。
