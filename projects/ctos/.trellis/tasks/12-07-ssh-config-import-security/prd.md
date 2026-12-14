@@ -20,10 +20,10 @@
 - [x] 多个明确 Host、Host *、Include 嵌套／通配／条件引用、相对路径、缺失及资源上限可按合同核对；有效配置与受控 OpenSSH 参考客户端比较。
 - [ ] 源文件更改或 SAF 授权撤销不影响已导入副本；重新导入须用户主动触发，取消／失败不替换有效状态或删除源。
 - [ ] 根／Include／跳板中的执行型与信任绕过声明被定位并阻断；导入、预览和连接不产生夹具标记或额外请求，合法 `none`／`no` 不误报。
-- [ ] 受管配置、私钥及引用持久密文保护；缺失／冲突／来源变化不绕过预览和确认，秘密不进入普通日志或输出。
+- [x] 受管配置、私钥及引用持久密文保护；缺失／冲突／来源变化不绕过预览和确认，秘密不进入普通日志或输出。
 - [x] 依当前快照分别记录 JVM、native、设备和外部源行为；Codex 发起的产品测试按交接协议独立审核，不能用既有局部通过冒充完整矩阵。
 
-2026-12-14 维持 in_progress。AIO-3568J 独立用户 10 的设备矩阵已执行：C1 外部源修改／删除不影响副本且主动重导生效（SAF 撤权未验证）、C2 取消保留旧库、C3 冲突替换、C4 预览层执行／信任绕过拒绝并定位、C5 可观察范围内无标记／网络变化、C6 密文落盘未验证。第 2–4 项仍缺 SAF 撤权、连接观测与密文／临时访问观察；lab-aio 隔离模拟器仅 x86_64／x86，不能运行 ARM64 SSH JNI。验收编号按上表顺序，见[逐项复核](../../../design/verification.md#20261214-ssh-child-review)、[设备证据](../../../design/verification.md#20261214-ssh-config-device)与[设备单](../../../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)。
+2026-12-14 维持 in_progress。AIO-3568J 独立用户 10 的设备矩阵已执行：C1 外部源修改／删除不影响副本且主动重导生效（导入后无持久 URI 授权，原 URI 不可读）、C2 取消保留旧库、C3 冲突替换、C4 预览层执行／信任绕过拒绝并定位、C5 可观察范围内无标记／网络变化、C6 私有目录密文与无明文残留已观测（内存临时访问未验）。第 2、3 项仍缺模拟读取失败隔离与设备连接观测；lab-aio 隔离模拟器仅 x86_64／x86，不能运行 ARM64 SSH JNI。验收编号按上表顺序，见[逐项复核](../../../design/verification.md#20261214-ssh-child-review)、[设备证据](../../../design/verification.md#20261214-ssh-config-device)与[设备单](../../../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)。
 
 ## Out of Scope
 

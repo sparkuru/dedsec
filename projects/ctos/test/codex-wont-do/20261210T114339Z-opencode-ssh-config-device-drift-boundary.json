@@ -162,7 +162,7 @@
           {
             "id": "C1-external-drift",
             "outcome": "partial",
-            "actual": "SAF 导入根配置 v1（Include + alpha/beta）与 include（gamma）；外部源改为 v2 并删除 include 后，主机列表与受管根/Include 回读不变；主动重导 v2 后列表 alpha/delta、根配置 v2。SAF 读取授权撤销未验证（无 root 无法撤销 URI 授权，未以删除文件代替）。"
+            "actual": "SAF 导入根配置 v1（Include + alpha/beta）与 include（gamma）；外部源改为 v2 并删除 include 后，主机列表与受管根/Include 回读不变；主动重导 v2 后列表 alpha/delta、根配置 v2。SAF 读取授权撤销未验证（无 root 无法撤销 URI 授权，未以删除文件代替）。 撤权子项（临时 root 后续观测）：dumpsys activity permissions 无持久 URI 授权，运行进程无外部源 fd/映射，原 URI 在导入后不可读；无长期授权可撤销，未以删除文件代替。锁库重开与受控连接仍未重做。"
           },
           {
             "id": "C2-saf-cancel",
@@ -186,8 +186,8 @@
           },
           {
             "id": "C6-managed-ciphertext",
-            "outcome": "unverified",
-            "actual": "run-as 因不可调试失败；/data/user/10/im.majo.ctos 读取被拒。仅记录界面“已加密保存”声明与日志明文扫描 0 匹配；落盘密文、普通输出中的合成标识、锁定/失败/取消后的临时访问回收未验证。"
+            "outcome": "partial",
+            "actual": "临时 root 后续观测：私有目录只有加密信封 app-secrets.bin（CTS1/CTOSVLT1，3059 字节，SHA-256 5ef4279a…）、两份无秘密 prefs 与 Impeller 缓存；app-secrets.bin、缓存与 logcat 对导入配置、Include、主机名、私钥头、openssh-key-v1 与测试主口令均 0 匹配；无临时明文文件。未验证：进程内存中的临时访问回收。"
           }
         ],
         "outcome": "partial",
@@ -211,12 +211,17 @@
           {
             "path": "build/codex-wont-do/config-device-20261214/helper/",
             "retention": "项目 build/ 内，清理前有效"
+          },
+          {
+            "path": "build/codex-wont-do/config-device-20261214/root-observe/",
+            "retention": "项目 build/ 内，清理前有效"
           }
         ],
         "limitations": [
           "无 root：不能撤销 SAF 授权、读取应用私有目录、或做 uid 级网络观测。",
           "screencap 空白：界面证据为无障碍树 XML，不是像素截图。",
-          "DocumentsUI 列表行触摸不生效，使用 TAB/DPAD/ENTER 并在每次 ENTER 前核对焦点。"
+          "DocumentsUI 列表行触摸不生效，使用 TAB/DPAD/ENTER 并在每次 ENTER 前核对焦点。",
+          "临时 root 仅用于文件级观测；未做进程内存扫描，未改动 Developer options 持久设置，观测后已恢复非 root。"
         ]
       }
     ]
@@ -228,13 +233,14 @@
     "findings": [
       "已核对设备/用户/APK 身份与 5 份关键 UI 快照（C1 主机列表与受管回读、C2 冲突预览、C4 恶意拒绝与合法对照），与 SUMMARY 的结论一致。",
       "C1 的授权撤销与 C6 的密文/临时访问观察受无 root 限制，保留未验证，不据此判定通过。",
-      "C4 的“无直连回退”只由“被拒条目未入库”支持，未做连接观测。"
+      "C4 的“无直连回退”只由“被拒条目未入库”支持，未做连接观测。",
+      "临时 root 后续观测由主代理执行：无持久 URI 授权、无外部源句柄、私有目录只含加密信封且无明文残留；未做内存级回收检查。"
     ],
     "decision_scope": "user 10 上的可观察行为；不覆盖私有数据目录、URI 授权撤销、uid 级网络与设备连接。",
     "decisions": [
       {
         "case_id": "C1-external-drift",
-        "decision": "partial"
+        "decision": "partial (source change and no-persisted-grant observed; lock/reopen and controlled connection remain)"
       },
       {
         "case_id": "C2-saf-cancel",
@@ -254,7 +260,7 @@
       },
       {
         "case_id": "C6-managed-ciphertext",
-        "decision": "unverified"
+        "decision": "partial (file-level ciphertext and no plaintext leftovers; in-memory recovery unverified)"
       }
     ]
   },
@@ -300,6 +306,12 @@
       "actor": "opencode-main",
       "event": "attempt_reviewed",
       "detail": "独立子代理在 user 10 执行 C1–C6；C2/C3/C4 通过，C1/C5 部分，C6 未验证。主代理抽查身份与 UI 快照后接受为当前证据，任务不关闭。"
+    },
+    {
+      "at_utc": "2026-12-14T05:45:00Z",
+      "actor": "opencode-main",
+      "event": "root_observation",
+      "detail": "用户临时授权 adb root。核对无持久 URI 授权与无外部源 fd；核对 app-secrets.bin 为加密信封且无明文标记、无临时明文文件。随后恢复非 root，设备用户保持 user 0。"
     }
   ]
 }
