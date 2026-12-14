@@ -17,11 +17,13 @@
 
 ## Acceptance Criteria
 
-- [ ] 多个明确 Host、Host *、Include 嵌套／通配／条件引用、相对路径、缺失及资源上限可按合同核对；有效配置与受控 OpenSSH 参考客户端比较。
+- [x] 多个明确 Host、Host *、Include 嵌套／通配／条件引用、相对路径、缺失及资源上限可按合同核对；有效配置与受控 OpenSSH 参考客户端比较。
 - [ ] 源文件更改或 SAF 授权撤销不影响已导入副本；重新导入须用户主动触发，取消／失败不替换有效状态或删除源。
 - [ ] 根／Include／跳板中的执行型与信任绕过声明被定位并阻断；导入、预览和连接不产生夹具标记或额外请求，合法 `none`／`no` 不误报。
 - [ ] 受管配置、私钥及引用持久密文保护；缺失／冲突／来源变化不绕过预览和确认，秘密不进入普通日志或输出。
 - [ ] 依当前快照分别记录 JVM、native、设备和外部源行为；Codex 发起的产品测试按交接协议独立审核，不能用既有局部通过冒充完整矩阵。
+
+2026-12-14 维持 in_progress。第 2–4 项的设备观察仍待回填。lab-aio 隔离 Android 模拟器仅支持 x86_64／x86，现有 APK 的 SSH 原生库只有 ARM64，无法安装执行。需兼容 ARM64 的隔离设备环境；AIO-3568J 的隔离用户测试尚未获授权。验收编号按上表顺序，见[逐项复核](../../../design/verification.md#20261214-ssh-child-review)与[设备单](../../../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)。
 
 ## Out of Scope
 

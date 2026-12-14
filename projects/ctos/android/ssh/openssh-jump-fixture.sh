@@ -162,6 +162,35 @@ run_product_jump_case() {
 	fi
 }
 
+check_target_cancel() {
+	jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
+	other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
+	target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+	if ! run_product_jump_case multi-jump-target-cancel; then
+		cat "$FIXTURE_DIR/product-multi-jump-target-cancel.log" >&2 || true
+		die 'multi-jump-target-cancel Java fixture failed'
+	fi
+	grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-target-cancel outcome=multi-jump-target-cancel-reverse-cleanup cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+		"$FIXTURE_DIR/product-multi-jump-target-cancel.log" || die 'target cancellation result missing'
+	cat "$FIXTURE_DIR/product-multi-jump-target-cancel.log"
+	tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
+		die 'target cancellation did not establish the first hop'
+	tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'Accepted password for ctosother' ||
+		die 'target cancellation did not establish the second hop'
+	tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Connection from 127.0.0.1' ||
+		die 'target cancellation did not reach the target server'
+	if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
+		grep -Eq 'Accepted password for ctostarget|Starting session'; then
+		die 'cancelled target prompt still authenticated or started a session'
+	fi
+	tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -Eq 'Disconnected from|Connection closed' ||
+		die 'target cancellation left the first hop connection open'
+	tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -Eq 'Disconnected from|Connection closed' ||
+		die 'target cancellation left the second hop connection open'
+	tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -Eq 'Disconnected from|Connection closed' ||
+		die 'target cancellation left the target connection open'
+}
+
 main() {
 	mode=${1:-stock}
 	[ "$#" -le 1 ] || die 'expected no arguments, --driver, --product-java, or --product-open'
@@ -401,6 +430,36 @@ CONFIG
 		printf 'FIXTURE stale-unknown=rejected fresh-known=accepted fresh-wrong-key=rejected target-password-before-trust=absent\n'
 	fi
 	if [ "$mode" = --product-java ] || [ "$mode" = --product-open ]; then
+		if [ "$mode" = --product-open ] && [ "${CTOS_OWNER_STOP_ONLY:-0}" = 1 ]; then
+			check_target_cancel
+			grep -Fxq 'OWNER_STOP closed=2,1,0 released=1' "$FIXTURE_DIR/product-multi-jump-target-cancel.log" ||
+				die 'owner close evidence missing'
+			if grep -Eqi 'WARNING in native method|WARNING.*JNI|FATAL ERROR in native method|JNI DETECTED ERROR' \
+				"$FIXTURE_DIR/product-multi-jump-target-cancel.log"; then die 'owner JNI warning'; fi
+			CTOS_OWNER_REVOKE_FAULT=not-started check_target_cancel
+			grep -Fxq 'OWNER_REVOKE fault=not-started attempts=2 actual=1' "$FIXTURE_DIR/product-multi-jump-target-cancel.log" ||
+				die 'pre-revoke retry missing'
+			if ! CTOS_OWNER_REVOKE_FAULT=unknown run_product_jump_case multi-jump-target-cancel; then
+				cat "$FIXTURE_DIR/product-multi-jump-target-cancel.log" >&2
+				die 'unknown revoke probe failed'
+			fi
+			grep -Fx 'OWNER_REVOKE fault=unknown attempts=1 released=0 commits=0' "$FIXTURE_DIR/product-multi-jump-target-cancel.log" ||
+				die 'unknown revoke evidence missing'
+			for stage in before after; do
+				target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
+				if ! CTOS_REVOKE_AT="$stage" run_product_jump_case jump-target-first-trust; then
+					cat "$FIXTURE_DIR/product-jump-target-first-trust.log" >&2
+					die "independent revoke $stage failed"
+				fi
+				grep "^OWNER_REVOKE stage=$stage " "$FIXTURE_DIR/product-jump-target-first-trust.log" ||
+					die "independent revoke $stage missing"
+				if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -Eq 'Accepted |Starting session'; then
+					die 'revoked target authenticated'
+				fi
+			done
+			printf 'FIXTURE owner-stop=pass network=none temporary-account=container-only\n'
+			return 0
+		fi
 		timeout 180 /test/jdk/bin/java -Xcheck:jni -Djava.library.path=/test/native \
 			-cp /test/classes:/test/factory:/test/release:/test/bcprov.jar:/test/android.jar:/test/flutter.jar \
 			im.majo.ctos.SshProductProfilesRouteTest >"$FIXTURE_DIR/product-profiles.log" 2>&1
@@ -704,32 +763,7 @@ REFERENCE_INC
 			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Accepted password for ctostarget'; then
 				die 'cancelled middle hop still reached the target'
 			fi
-			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
-			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
-			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))
-			if ! run_product_jump_case multi-jump-target-cancel; then
-				cat "$FIXTURE_DIR/product-multi-jump-target-cancel.log" >&2 || true
-				die 'multi-jump-target-cancel Java fixture failed'
-			fi
-			grep -Fxq 'PRODUCT_DOCKER mode=multi-jump-target-cancel outcome=multi-jump-target-cancel-reverse-cleanup cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
-				"$FIXTURE_DIR/product-multi-jump-target-cancel.log" || die 'target cancellation result missing'
-			cat "$FIXTURE_DIR/product-multi-jump-target-cancel.log"
-			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -q 'Accepted password for ctosjump' ||
-				die 'target cancellation did not establish the first hop'
-			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -q 'Accepted password for ctosother' ||
-				die 'target cancellation did not establish the second hop'
-			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'Connection from 127.0.0.1' ||
-				die 'target cancellation did not reach the target server'
-			if tail -n "+$target_start" "$FIXTURE_DIR/target.log" |
-				grep -Eq 'Accepted password for ctostarget|Starting session'; then
-				die 'cancelled target prompt still authenticated or started a session'
-			fi
-			tail -n "+$jump_start" "$FIXTURE_DIR/jump.log" | grep -Eq 'Disconnected from|Connection closed' ||
-				die 'target cancellation left the first hop connection open'
-			tail -n "+$other_start" "$FIXTURE_DIR/other.log" | grep -Eq 'Disconnected from|Connection closed' ||
-				die 'target cancellation left the second hop connection open'
-			tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -Eq 'Disconnected from|Connection closed' ||
-				die 'target cancellation left the target connection open'
+			check_target_cancel
 			jump_start=$(($(wc -l <"$FIXTURE_DIR/jump.log") + 1))
 			other_start=$(($(wc -l <"$FIXTURE_DIR/other.log") + 1))
 			target_start=$(($(wc -l <"$FIXTURE_DIR/target.log") + 1))

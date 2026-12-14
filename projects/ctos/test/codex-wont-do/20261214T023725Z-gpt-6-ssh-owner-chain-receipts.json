@@ -1,0 +1,444 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "test_task",
+  "worker_instructions": "执行方先读模板和 AGENTS.md，按本测试单完成任务并将证据写回 execution.attempts，交独立 Codex 审核。",
+  "task_id": "20261214T023725Z-gpt-6-ssh-owner-chain-receipts",
+  "state": "approved",
+  "created_at_utc": "2026-12-14T02:37:25Z",
+  "creator": {
+    "agent": "Codex",
+    "model": "gpt-6",
+    "model_precision": "family_only",
+    "start_timestamp_utc": "2026-12-14T02:37:25Z"
+  },
+  "request": {
+    "title": "真实链 owner Stop 与关闭回执",
+    "goal": "补信任任务第 1–3 项剩余证据，按 implement.md 末节执行。",
+    "baseline": {
+      "git_head": "ffea760714a728475862593c77bdd2191aa80d3c",
+      "dirty_worktree": true,
+      "pinned_files": [
+        {
+          "path": ".trellis/tasks/12-07-ssh-trust-stop-ownership/implement.md",
+          "sha256": "50e62e2c7cc8ba779f78d6e4745a4e90e2dc1e9b3988e537f239d23cb4c3241b"
+        },
+        {
+          "path": "android/ssh/host-product-jump-test.sh",
+          "sha256": "f10b585df4b431794ec215240a2f83406f20066a5698e2ec69a06e289120044a"
+        },
+        {
+          "path": "android/ssh/openssh-jump-fixture.sh",
+          "sha256": "e416afaf081406f31576fa3ec91449cf553af28009bf07118a78278f88011b76"
+        },
+        {
+          "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+          "sha256": "db69775d8d07285759c2c719a3b50c5c3f64ccb7a0abda9c9f84e492e88c050e"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java",
+          "sha256": "b371621ac678d84915cd4cb87ff5a839f931b499df8b1a4d27c855f2b2cb3361"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java",
+          "sha256": "16c29b05240f0048fb2384eacdea9515e830671c170c3d75f885ebfe49121099"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshManagedKnownHostsProvider.java",
+          "sha256": "a089bdb584489efee7c800dc0d510eb5a2098ab572d663cf8a3f09725e94ed98"
+        }
+      ],
+      "capture_policy": "保存前后输入、测试增量与产物 SHA-256。"
+    },
+    "resources": {
+      "read": [
+        {
+          "path": ".trellis/tasks/12-07-ssh-trust-stop-ownership/implement.md",
+          "why": "当前合同或夹具输入"
+        },
+        {
+          "path": "android/ssh/host-product-jump-test.sh",
+          "why": "当前合同或夹具输入"
+        },
+        {
+          "path": "android/ssh/openssh-jump-fixture.sh",
+          "why": "当前合同或夹具输入"
+        },
+        {
+          "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+          "why": "当前合同或夹具输入"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshSessionOwner.java",
+          "why": "当前合同或夹具输入"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java",
+          "why": "当前合同或夹具输入"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshManagedKnownHostsProvider.java",
+          "why": "当前合同或夹具输入"
+        }
+      ],
+      "environment": [
+        "lab-aio 独立构建工作区，固定镜像，仅合成 sshd"
+      ],
+      "allowed_writes": [
+        "本单及专属证据目录、隔离构建工作区、jni-product-jump 测试及对应夹具脚本，禁止修改产品"
+      ],
+      "exclusive_locks": [
+        "ssh-test-inputs",
+        "android-release-build"
+      ],
+      "secrets_policy": "仅合成数据，输出脱敏。"
+    },
+    "dependencies": [],
+    "preconditions": [
+      "核对固定输入和可用隔离环境。"
+    ],
+    "cases": [
+      {
+        "id": "owner-stop",
+        "exercise": "目标提示等待时通过真实 owner.stop 停止。",
+        "pass": "倒序关闭后 released 一次，目标未认证、零写入、描述符回收。"
+      },
+      {
+        "id": "receipt",
+        "exercise": "部分创建后观察独立撤销与信任写入竞争。",
+        "pass": "撤销先赢拒绝写入，已写未确认保持不确定。未开始限原 owner 续接，未知不假释放、不重复写入。"
+      }
+    ],
+    "commands": [],
+    "acceptance": [
+      "两项分别记录，缺失证据不得通过。"
+    ],
+    "stop_conditions": [
+      "缺固定依赖且无可验证获取途径、环境冲突或超出授权时停止。"
+    ],
+    "codex_review": [
+      "核对原始事件顺序、故障注入位置、真实 JNI 身份与前后清单。"
+    ]
+  },
+  "blockers": [],
+  "execution": {
+    "claim": null,
+    "attempts": [
+      {
+        "attempt_id": "attempt-1",
+        "worker": {
+          "agent": "Codex",
+          "model": "gpt-6",
+          "session_id": "/root/owner_execution"
+        },
+        "started_at_utc": "2026-12-14T02:38:20Z",
+        "finished_at_utc": "2026-12-14T02:46:19Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "lab-aio x86_64 /opt/android-build/work/ctos/owner-20261214T023725Z，四个固定镜像按 ID 校验，容器 network=none，合成 sshd，真实 JNI，内存加密 Store。",
+        "snapshot_before": {
+          "git_head": "ffea760714a728475862593c77bdd2191aa80d3c",
+          "dirty_status_ref": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/status-before",
+          "manifest_path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/before.sha256",
+          "manifest_sha256": "080f5bc7d2dd8b68767344b5da4d364543bbb756528c43e8b8b99eedaa4d7f06"
+        },
+        "snapshot_after": {
+          "git_head": "ffea760714a728475862593c77bdd2191aa80d3c",
+          "dirty_status_ref": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/status-after",
+          "manifest_path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/after.sha256",
+          "manifest_sha256": "189cfafaf75dc08357e127a78ddf24c392287c6887d41c4fed52977bf8af05de"
+        },
+        "cases": [
+          {
+            "id": "owner-stop",
+            "outcome": "pass",
+            "actual": "当前五组重编关键类，真实工厂 startPublished → 目标提示 → stop(generation)。观察 2/1/0，released 回调时所有 hop 资源引用已清空、socket 已关，回调一次。目标未认证，零提交。run3 同进程测试单后续 receipt 失败，整轮退出 1。",
+            "commands": [
+              {
+                "argv": [
+                  "env",
+                  "CTOS_OWNER_STOP_ONLY=1",
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "/opt/android-build/work/ctos/owner-20261214T023725Z/build/owner1",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0,
+                "cwd": "/opt/android-build/work/ctos/owner-20261214T023725Z"
+              },
+              {
+                "argv": [
+                  "ssh",
+                  "lab-aio",
+                  "bash",
+                  "-s"
+                ],
+                "exit_code": 1,
+                "cwd": "."
+              },
+              {
+                "argv": [
+                  "ssh",
+                  "lab-aio",
+                  "bash",
+                  "-s"
+                ],
+                "exit_code": 0,
+                "cwd": "."
+              },
+              {
+                "argv": [
+                  "bash",
+                  "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/run.sh",
+                  "2"
+                ],
+                "exit_code": 1,
+                "cwd": "."
+              },
+              {
+                "argv": [
+                  "bash",
+                  "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/repeat.sh",
+                  "3"
+                ],
+                "exit_code": 1,
+                "cwd": "."
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/actual-classes.sha256",
+                "sha256": "94b6f7ce4261a895aeac86822c3f720ea257ca7f546436c0f2b71d4d8b4932f2",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/after.sha256",
+                "sha256": "189cfafaf75dc08357e127a78ddf24c392287c6887d41c4fed52977bf8af05de",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/before.sha256",
+                "sha256": "080f5bc7d2dd8b68767344b5da4d364543bbb756528c43e8b8b99eedaa4d7f06",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/files",
+                "sha256": "e73a8ac87812b3c67dc28f854901057fe537818403c523e1e02fc4904253501f",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/fixture.diff",
+                "sha256": "d8e893403c0c345d370b45af4717053b17a2e9dc0366c4fadf3e1684b4811e6a",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/images.checked",
+                "sha256": "7e2dfb120dfa4e91ad094c7ab900781feb4cedc23dfe969d296d2d5f145e1f11",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/images.log",
+                "sha256": "24ec13185baf859a4169100f962eb9073862f9c94877d0b4c1d0f90f26e5c429",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/manifest.py",
+                "sha256": "09fafa9cdce73ccef8f2540f7f3078f3e3cf3fed01aca17dda0be0c74ade2bdd",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/rebuild.log",
+                "sha256": "d559056a9e51e9f6cdcab945718f7692e3062fb743df78765dea44a7ef6c0296",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/rebuild.sh",
+                "sha256": "ad9be2f4566883a7997a594f7c4735cd52aebcfc500b887bad33fe0fbfe4cb52",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/rebuild2.log",
+                "sha256": "85e836cc9e0d432c746d094d447036bceacbeac4eb263f809b1fb79711deb964",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/rebuild2.sh",
+                "sha256": "8295d9b6455b246391b460a8cb70622211f071b954f56d3684b6158120101a9d",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/remote.log",
+                "sha256": "685c6f2b037bef97844966995d1cb060003d05f77fd18e3c294ff0e2cfc50565",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/repeat.sh",
+                "sha256": "fbe6c8f3a643619570e06ad96d8212e3e8b0783596f9db711b93eb7ee9c9aef4",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/run.sh",
+                "sha256": "29a3e1e6735e53aa6e47d354731e93aa9d60c1c47461238f1381691f941526de",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/run1.log",
+                "sha256": "bfb98625ca7c75d08c7b5dc906fe5d7da11a41fd398415c263b7248aac48a9df",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/run2.log",
+                "sha256": "05dc1385aa565626e42d86e8b03212500656766ca45003163ef145275396bdc2",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/run3.log",
+                "sha256": "10d621409663d1b39fe75384739f5c9b9b0b1a244f7fe85810c22104593e146e",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/status-after",
+                "sha256": "a8490b52091ff24b805fa89374648daa289567de5a4076cd98c4a6ef4a8d0bf0",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/status-before",
+                "sha256": "fa98eb7969f742777c549e3042c7f8776e88ca60512d370a9997964717715d39",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/targeted.sh",
+                "sha256": "c6187a36db006e443ea8c2a605699cfda932fbdf873ab50e44e8fb44b71ae817",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/test.sha256",
+                "sha256": "ce93c3848c1b84766cb17801d449756fee02b4b5fdee00e12de4f4eafc3c427b",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/test2.sha256",
+                "sha256": "516b65b81da3105db18edc56f7902c4633edef894bf80c0cfb3d184bc62cdd35",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/test3.sha256",
+                "sha256": "189cfafaf75dc08357e127a78ddf24c392287c6887d41c4fed52977bf8af05de",
+                "retention": "项目 build/ 内，清理前有效"
+              }
+            ]
+          },
+          {
+            "id": "receipt",
+            "outcome": "fail",
+            "actual": "run3 独立撤销先赢为 VAULT_CHANGED、0 写入。写入后确认前 sharedView.cancel() 的结果为 SSH_JUMP_TRUST_SAVED、1 写入、uncertain=false，预期 VAULT_COMMIT_UNCERTAIN，run2/run3 均失败。额外两项实测，未开始时原线程 2 次尝试、真实撤销 1 次；丢失确认时原 owner 保留，1 次撤销、0 释放、0 提交。",
+            "commands": [
+              {
+                "argv": [
+                  "bash",
+                  "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/run.sh",
+                  "2"
+                ],
+                "exit_code": 1,
+                "cwd": "."
+              },
+              {
+                "argv": [
+                  "bash",
+                  "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/repeat.sh",
+                  "3"
+                ],
+                "exit_code": 1,
+                "cwd": "."
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/run2.log",
+                "sha256": "05dc1385aa565626e42d86e8b03212500656766ca45003163ef145275396bdc2",
+                "retention": "项目 build/ 内，清理前有效"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/run3.log",
+                "sha256": "10d621409663d1b39fe75384739f5c9b9b0b1a244f7fe85810c22104593e146e",
+                "retention": "项目 build/ 内，清理前有效"
+              }
+            ]
+          }
+        ],
+        "outcome": "fail",
+        "findings": [
+          "首次 run1 使用本机既有 release 类。重编首次缺 LifecycleOwner，第二次采用夹具 MainActivity 接口通过，分别对应 rebuild.sh 和 rebuild2.sh 作为 SSH 标准输入。",
+          "使用当前源码 javac 重编 SshSessionOwner、SshPasswordConnector、SshManagedKnownHostsProvider、SshSharedPublicView、SshPublicFileLease 及其内部类共 48 个，注入远端专有工作区的受测 class 快照。run2/3 重现确认错误。"
+        ],
+        "limitations": [
+          "其余 448 个类为已有 release 输入，非完整 Android 重编。受测字节码以 actual-classes.sha256 为准。",
+          "故障注入在真实共享视图的撤销委托前及真实撤销后，非替换 JNI 函数；未知结果由隔离 JVM 退出回收，未宣称物理释放。",
+          "只验证宿主定向模式，未覆盖 Android 生命周期。"
+        ],
+        "test_source_changes": [
+          {
+            "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+            "diff_evidence": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/fixture.diff d8e893403c0c345d370b45af4717053b17a2e9dc0366c4fadf3e1684b4811e6a"
+          },
+          {
+            "path": "android/ssh/docker-product-jump-test.sh",
+            "diff_evidence": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/fixture.diff d8e893403c0c345d370b45af4717053b17a2e9dc0366c4fadf3e1684b4811e6a"
+          },
+          {
+            "path": "android/ssh/openssh-jump-fixture.sh",
+            "diff_evidence": "build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/attempt-1/fixture.diff d8e893403c0c345d370b45af4717053b17a2e9dc0366c4fadf3e1684b4811e6a"
+          }
+        ]
+      }
+    ]
+  },
+  "review": {
+    "status": "approved",
+    "reviewer": "opencode-main (reviewer; independent of executor session /root/owner_execution)",
+    "reviewed_at_utc": "2026-12-14T03:13:02Z",
+    "findings": [
+      "owner-stop: production close loop observed 2,1,0; each hop cleared before the next; released once after all hops and socket close; target unauthenticated; zero commits; no JNI warnings.",
+      "not-started: one injected pre-revoke failure retried on the same owner thread; the real revoke ran once.",
+      "unknown: after a real revoke lost its acknowledgement, the owner was retained with one revoke, zero releases and zero commits; no repeat and no released callback.",
+      "receipt (independent revoke before the durable switch): denied with zero commits and no trust receipt.",
+      "receipt (independent revoke after the durable switch): the executor expected VAULT_COMMIT_UNCERTAIN, but the observed SSH_JUMP_TRUST_SAVED is the documented child save-then-stop result after a confirmed durable commit. Review probe review-probe-20261214 reproduced the same SSH_JUMP_TRUST_SAVED and locked vault on the ordinary jump-target-first-trust flow, so the original expectation is corrected rather than treated as a product gap. The raw execution outcome is preserved."
+    ],
+    "decision_scope": "Host JNI against synthetic sshd; 48 current-source product classes injected into the release snapshot; no Android lifecycle. Receipt case adjudicated from logs plus a reviewer probe, not re-executed as a product defect.",
+    "decisions": [
+      {
+        "case_id": "owner-stop",
+        "decision": "pass"
+      },
+      {
+        "case_id": "receipt",
+        "decision": "reviewed-expectation-corrected (durable write confirmed; no false confirmation)"
+      }
+    ]
+  },
+  "history": [
+    {
+      "at_utc": "2026-12-14T02:37:25Z",
+      "actor": "Codex",
+      "event": "created",
+      "detail": "用户授权独立执行，仅隔离宿主合成测试。"
+    },
+    {
+      "at_utc": "2026-12-14T02:38:20Z",
+      "actor": "owner_execution",
+      "event": "claimed",
+      "detail": "七份固定输入匹配，本机四个固定镜像可读，准备独立快照。"
+    },
+    {
+      "at_utc": "2026-12-14T02:46:19Z",
+      "actor": "owner_execution",
+      "event": "submitted",
+      "detail": "owner-stop 通过，receipt 写后撤销失败，交独立审核。"
+    },
+    {
+      "at_utc": "2026-12-14T03:13:02Z",
+      "actor": "opencode-main",
+      "event": "reviewed",
+      "detail": "owner-stop and revocation fault cases accepted; receipt after-stage expectation corrected against the save-then-stop contract and a normal-flow probe."
+    }
+  ]
+}

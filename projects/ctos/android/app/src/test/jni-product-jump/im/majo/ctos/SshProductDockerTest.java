@@ -105,6 +105,20 @@ public final class SshProductDockerTest {
         byte[] encrypted, quick = new byte[0];
         final boolean allowCommit;
         boolean committing;
+        SshPasswordConnector revokeConnector;
+        boolean revoked;
+
+        void revokeView() {
+            try {
+                Field field = SshPasswordConnector.class.getDeclaredField("sharedView");
+                field.setAccessible(true);
+                SshSharedPublicView view = (SshSharedPublicView) field.get(revokeConnector);
+                require(view != null && !revoked, "missing view or repeated write");
+                require(!revokeConnector.trustCancellation().stopRequested(), "unexpected prior Stop");
+                view.cancel();
+                revoked = true;
+            } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+        }
         int commits;
         Store(byte[] encrypted, boolean allowCommit) {
             this.encrypted = encrypted;
@@ -123,11 +137,149 @@ public final class SshProductDockerTest {
             if (!allowCommit) throw new AssertionError("unexpected vault commit");
             committing = true;
             try {
+                if (revokeConnector != null && "before".equals(System.getenv("CTOS_REVOKE_AT"))) revokeView();
                 guard.beforeCommit();
                 encrypted = bytes.clone();
                 quick = wrapper == null ? new byte[0] : wrapper.clone();
                 commits++;
+                if (revokeConnector != null && "after".equals(System.getenv("CTOS_REVOKE_AT"))) revokeView();
             } finally { committing = false; }
+        }
+    }
+
+    // Preserve the actual hop objects and observe the production close loop on its owner thread.
+    private static final class OwnerProbe implements SshSessionOwner.Lifecycle {
+        final java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(1);
+        final List<Integer> order = new ArrayList<>();
+        final SshPasswordConnector connector;
+        final SshSessionOwner owner;
+        List<?> original;
+        int releases;
+        Throwable releaseFailure;
+        final String fault = System.getenv("CTOS_OWNER_REVOKE_FAULT");
+        final java.util.concurrent.CountDownLatch injected = new java.util.concurrent.CountDownLatch(1);
+        volatile int attempts;
+        SshSharedPublicView originalView;
+        Thread creationThread;
+
+        void installFault() throws ReflectiveOperationException {
+            Field shared = SshPasswordConnector.class.getDeclaredField("sharedView");
+            shared.setAccessible(true);
+            originalView = (SshSharedPublicView) shared.get(connector);
+            Field revoke = SshSharedPublicView.class.getDeclaredField("revoke");
+            revoke.setAccessible(true);
+            Runnable realRevoke = (Runnable) revoke.get(originalView);
+            Field lease = SshSharedPublicView.class.getDeclaredField("managedLease");
+            lease.setAccessible(true);
+            Object realLease = lease.get(originalView);
+            creationThread = Thread.currentThread();
+            revoke.set(originalView, (Runnable) () -> {
+                require(Thread.currentThread() == creationThread, "revocation migrated");
+                attempts++;
+                if ("not-started".equals(fault) && attempts == 1)
+                    throw new SshCleanupNotStartedRuntime(realLease, "SSH_FILE_VIEW", "fixture pre-revoke");
+                realRevoke.run();
+                if ("unknown".equals(fault)) {
+                    injected.countDown();
+                    throw new IllegalStateException("fixture lost revoke acknowledgement");
+                }
+            });
+        }
+
+        void requireUnknown() throws Exception {
+            require(injected.await(5, TimeUnit.SECONDS), "missing injected revoke");
+            Field executor = SshSessionOwner.class.getDeclaredField("executor");
+            executor.setAccessible(true);
+            java.util.concurrent.ScheduledExecutorService queue =
+                    (java.util.concurrent.ScheduledExecutorService) executor.get(owner);
+            queue.schedule(() -> {
+                Field shared = SshPasswordConnector.class.getDeclaredField("sharedView");
+                shared.setAccessible(true);
+                require(Thread.currentThread() == creationThread && shared.get(connector) == originalView,
+                        "unknown cleanup lost owner");
+                require(attempts == 1 && releases == 0 && order.isEmpty(), "unknown revoke repeated or released");
+                try { originalView.cancel(); throw new AssertionError("unknown revoke falsely confirmed"); }
+                catch (IllegalStateException expected) {
+                    require(expected.getCause() != null && attempts == 1, "unknown revoke retried");
+                }
+                return null;
+            }, 350, TimeUnit.MILLISECONDS).get(5, TimeUnit.SECONDS);
+        }
+
+        OwnerProbe(SshPasswordConnector connector) {
+            this.connector = connector;
+            owner = new SshSessionOwner(connector, "ssh", 80, 24, new SshTerminalState(),
+                    Runnable::run, this, true);
+        }
+
+        void observe() throws ReflectiveOperationException {
+            if (fault != null) installFault();
+            Field hops = SshPasswordConnector.class.getDeclaredField("jumpHops");
+            hops.setAccessible(true);
+            original = (List<?>) hops.get(connector);
+            require(original.size() == 3, "expected three live hops");
+            hops.set(connector, new java.util.AbstractList<Object>() {
+                @Override public int size() { return original.size(); }
+                @Override public Object get(int index) {
+                    if (StackWalker.getInstance().walk(frames -> frames.anyMatch(frame ->
+                            frame.getClassName().equals(SshPasswordConnector.class.getName())
+                                    && frame.getMethodName().equals("closeJumpConnection")))
+                            && order.size() < 3) {
+                        require(connector.trustCancellation().stopRequested(), "cleanup before Stop");
+                        if (!order.isEmpty()) requireCleared(original.get(order.get(order.size() - 1)));
+                        require(index == 2 - order.size(), "hop close order");
+                        order.add(index);
+                    }
+                    return original.get(index);
+                }
+            });
+        }
+
+        static void requireCleared(Object hop) {
+            try {
+                for (String name : List.of("session", "childOwner", "callback", "handoff", "trust",
+                        "source", "issued", "pending")) {
+                    Field field = hop.getClass().getDeclaredField(name);
+                    field.setAccessible(true);
+                    require(field.get(hop) == null, "uncleared hop resource: " + name);
+                }
+            } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+        }
+
+        @Override public void state(String state) { }
+        @Override public void released() {
+            try {
+                releases++;
+                require(order.equals(List.of(2, 1, 0)), "release before all hops");
+                for (Object hop : original) requireCleared(hop);
+                int fd = HostLinux.transferredSocket();
+                require(fd >= 0 && HostLinux.descriptorClosed(fd), "owner released with a live socket");
+            } catch (Throwable failure) { releaseFailure = failure; }
+            finally { released.countDown(); }
+        }
+
+        VaultException run() throws Exception {
+            owner.startPublished(owner::begin);
+            try {
+                owner.connected.get(45, TimeUnit.SECONDS);
+                throw new AssertionError("unexpected target connection");
+            } catch (java.util.concurrent.ExecutionException failure) {
+                if ("unknown".equals(fault)) {
+                    requireUnknown();
+                    if (!(failure.getCause() instanceof VaultException)) throw failure;
+                    return (VaultException) failure.getCause();
+                }
+                require(released.await(10, TimeUnit.SECONDS), "owner release missing");
+                if ("not-started".equals(fault)) {
+                    require(attempts == 2, "exact pre-revoke retry missing");
+                    System.out.println("OWNER_REVOKE fault=not-started attempts=2 actual=1");
+                }
+                if (releaseFailure != null) throw new AssertionError("early release", releaseFailure);
+                require(releases == 1, "owner released more than once");
+                System.out.println("OWNER_STOP closed=2,1,0 released=1");
+                if (!(failure.getCause() instanceof VaultException)) throw failure;
+                return (VaultException) failure.getCause();
+            }
         }
     }
 
@@ -139,6 +291,7 @@ public final class SshProductDockerTest {
         final long[] elapsed = new long[3];
         volatile SshPasswordConnector connector;
         volatile boolean targetCancelled;
+        volatile OwnerProbe probe;
         volatile byte[] keyboardSecret, targetKeyboardSecret;
         final boolean[] keyboardSeen = new boolean[2];
         int passwordPrompts, keyPhrasePrompts, keyboardPrompts, keyboardRoundsWithPrompts, keyboardNewPasswordPrompts, hostReviews;
@@ -351,6 +504,10 @@ public final class SshProductDockerTest {
             int hop = ticket.hop;
             int sequence = passwordPrompts++;
             boolean targetCancel = "multi-jump-target-cancel".equals(mode);
+            if (targetCancel && probe != null) {
+                try { probe.observe(); }
+                catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+            }
             boolean threeHop = mode.startsWith("multi-jump");
             require(hop < 3 && ticket.savedOnly && ticket.savedAvailable
                     && ticket.purpose == SshPasswordMailbox.Purpose.PASSWORD
@@ -372,7 +529,8 @@ public final class SshProductDockerTest {
                     }
                     elapsed[hop] = System.nanoTime() - start;
                     if (targetCancel || ("jump-cancel".equals(mode) && hop == 1)) {
-                        connector.cancel();
+                        if (probe == null) connector.cancel();
+                        else probe.owner.stop(probe.owner.generation).get(5, TimeUnit.SECONDS);
                         targetCancelled = true;
                     } else {
                         confirmed[hop] = connector.respondPassword(ticket.id, ticket.binding,
@@ -941,6 +1099,7 @@ public final class SshProductDockerTest {
                 connector = new SshPasswordConnector(vault, null, "target", binding, "", deadline, () -> { }, events);
                 events.connector = connector;
                 connector.useServerDrivenAuthentication();
+                if (targetFirstTrust && System.getenv("CTOS_REVOKE_AT") != null) store.revokeConnector = connector;
                 if (transientPassword) connector.setJumpCredentials(Arrays.asList(
                         SshPasswordConnector.JumpCredential.temporaryPassword(jumpSecret),
                         SshPasswordConnector.JumpCredential.temporaryPassword(targetSecret)));
@@ -1003,7 +1162,11 @@ public final class SshProductDockerTest {
                 SshNativeSession target = null;
                 VaultException rejected = null;
                 try {
-                    target = connector.create(() -> false);
+                    if (targetCancel && "1".equals(System.getenv("CTOS_OWNER_STOP_ONLY"))) {
+                        events.probe = new OwnerProbe(connector);
+                        connector = null; // Only the owner thread may close this factory.
+                        rejected = events.probe.run();
+                    } else target = connector.create(() -> false);
                 } catch (VaultException expected) { rejected = expected; }
                 if (target != null) chain = SshNativeSession.terminalChain(target);
                 events.awaitWorkers();
@@ -1087,6 +1250,19 @@ public final class SshProductDockerTest {
                     reconnectEvents.requirePrompts(0, false);
                     chain = SshNativeSession.terminalChain(reconnect);
                     runCommand(reconnect, chain, deadline, true);
+                } else if (store.revokeConnector != null) {
+                    require(store.revoked && target == null && rejected != null, "missing independent revocation");
+                    boolean before = "before".equals(System.getenv("CTOS_REVOKE_AT"));
+                    System.out.println("OWNER_REVOKE stage=" + System.getenv("CTOS_REVOKE_AT")
+                            + " commits=" + store.commits + " code=" + rejected.code
+                            + " written=" + connector.trustWritten()
+                            + " uncertain=" + connector.trustPublicationUncertain());
+                    require(store.commits == (before ? 0 : 1) && connector.trustWritten() == !before
+                            && connector.trustPublicationUncertain() == !before
+                            && (before ? !"SSH_JUMP_TRUST_SAVED".equals(rejected.code)
+                                    : "VAULT_COMMIT_UNCERTAIN".equals(rejected.code)),
+                            "wrong independent revocation receipt");
+                    return;
                 } else if (targetFirstTrust) {
                     require(rejected != null && "SSH_JUMP_TRUST_SAVED".equals(rejected.code),
                             "target first trust did not stop with a saved receipt: "
@@ -1219,6 +1395,11 @@ public final class SshProductDockerTest {
                     events.requireTargetCancel();
                     require(target == null && store.commits == 0,
                             "a cancelled target prompt still returned a session or wrote trust");
+                    if (events.probe != null && "unknown".equals(events.probe.fault)) {
+                        // The product must retain this owner. End only this isolated fixture JVM.
+                        System.out.println("OWNER_REVOKE fault=unknown attempts=1 released=0 commits=0");
+                        System.exit(0);
+                    }
                 } else if (kbiCancel) {
                     require(rejected != null && "SSH_CANCELLED".equals(rejected.code),
                             "jump KBI cancellation did not report SSH_CANCELLED: "

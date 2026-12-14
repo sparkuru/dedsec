@@ -474,10 +474,10 @@ R1–R11 汇总用户已确认的需求与达到这些目标所需的具体交�
 | --- | --- | --- |
 | [配置转发完善](../12-07-ssh-forwarding-completion/prd.md) | SOCKS4/5、三类转发、并发和暴露确认；AC3／AC6 | in_progress |
 | [ProxyJump 多跳完善](../12-07-ssh-proxyjump-completion/prd.md) | 逐跳信任、认证、凭据和失败恢复；AC3／AC5／AC9 | in_progress |
-| [信任、Stop 与资源所有权](../12-07-ssh-trust-stop-ownership/prd.md) | 跨层写入、撤销、未知回执及关闭顺序；AC4／AC5／AC6／AC10 | planning |
-| [配置导入与安全验收](../12-07-ssh-config-import-security/prd.md) | config／Include／密钥导入与执行、信任安全矩阵；AC3／AC7／AC8 | planning |
+| [信任、Stop 与资源所有权](../archive/2026-12/12-07-ssh-trust-stop-ownership/prd.md) | 跨层写入、撤销、未知回执及关闭顺序；AC4／AC5／AC6／AC10 | completed（已归档） |
+| [配置导入与安全验收](../12-07-ssh-config-import-security/prd.md) | config／Include／密钥导入与执行、信任安全矩阵；AC3／AC7／AC8 | in_progress |
 | [App 统一秘密库／公共认证](../10-08-app-authentication/prd.md) | 复用已有子任务，负责公共底座及混合备份恢复；AC9／AC10 | in_progress |
-| [终端设备与综合验收](../12-07-ssh-terminal-final-acceptance/prd.md) | 汇总上述五项，核验终端、Android 生命周期和父 AC1–AC10 | planning |
+| [终端设备与综合验收](../12-07-ssh-terminal-final-acceptance/prd.md) | 汇总上述五项，核验终端、Android 生命周期和父 AC1–AC10 | in_progress |
 
 转发、ProxyJump、信任／Stop、配置导入和公共认证按各自合同推进；涉及共享写入、owner 或受管文件图时先协调边界。综合验收依赖其他五项的可审核证据，父任务仍单独负责最终签收。已归档的 [OpenSSH 前台密码客户端](../archive/2026-10/10-08-ssh-terminal-client/prd.md) 是历史里程碑，不代表完整父任务完成；[Authenticator](../archive/2026-10/10-08-authenticator/prd.md) 为依赖同一底座的独立业务任务。
 

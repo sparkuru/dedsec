@@ -9,3 +9,7 @@
   - 已完成：当前快照的七套 native 配置矩阵与完整 JVM（74 套／1,232 项）重跑通过，见[验证](../../../design/verification.md#20261210-ssh-config-import-baseline)；与 OpenSSH 参考客户端的有界有效配置对照（78 项比较、0 差异），见[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)。未完成：设备侧正反例。
 - [ ] 同公共库与综合验收子任务协调跨设备文件图、真实 SAF 与完整连接证据。
 - [ ] Codex 发起的产品测试按交接约定独立执行／审核；其他 agent 的独立工作按自身授权测试。记录环境和未经验证的边界。
+
+## 2026-12-14 收尾
+
+- [x] 对照综合验收 AC7／AC8 和设备手册第 3 节，关联现有设备单。运行结果、产物身份与独立审核仍待回填，见[逐项复核](../../../design/verification.md#20261214-ssh-child-review)。

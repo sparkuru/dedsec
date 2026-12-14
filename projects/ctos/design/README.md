@@ -2,6 +2,10 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-14：SSH 真实 owner 链回执：[owner Stop 逆序释放、未开始重试与未知保留](verification.md#20261214-ssh-owner-chain)。独立测试原“写后撤权应不确定”的预期经合同核对与正常路径探针修正，不是产品缺口。
+
+2026-12-14：SSH 信任与配置子任务[逐项复核](verification.md#20261214-ssh-child-review)；配置仍待设备，信任已补齐 owner 链证据。
+
 2026-12-10：SSH 转发会话凭据复用补 JVM 测试：后台转发只接受已保存凭据，未保存临时秘密使计划不可用；变异核对证明区分力。[验证](verification.md#20261210-forward-session-credential-reuse)
 
 2026-12-11：SSH 设备验收（部分，含 UTF-8 文本快照验证与旋转尺寸异常）：当前 APK 连接合成 sshd，终端命令服务器侧验证，锁屏断开并显示重连；UTF-8 显示、转发、SAF、Doze、混合恢复未验。[验证](verification.md#20261211-ssh-device-acceptance-current)

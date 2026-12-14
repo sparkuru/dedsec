@@ -58,7 +58,7 @@ main() {
 	printf 'PRODUCT_FIXTURE image=%s id=%s\n' "$IMAGE" "$image_id"
 	sha256sum -- "$native/libctos_ssh_files.so" "$native/libctos_host_compat.so" \
 		"$factory/im/majo/ctos/SshPasswordConnector.class" "$classes/im/majo/ctos/SshProductDockerTest.class"
-	docker run --rm --pull=never --network none \
+	docker run --rm --pull=never --network none --env "CTOS_OWNER_STOP_ONLY=${CTOS_OWNER_STOP_ONLY:-0}" \
 		--label ctos.scope=ssh-product-jump-fixture --label "ctos.fixture.owner=$$" \
 		--cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add CHOWN --cap-add DAC_OVERRIDE \
 		--cap-add FOWNER --cap-add SYS_CHROOT --cap-add KILL --cap-add AUDIT_WRITE \

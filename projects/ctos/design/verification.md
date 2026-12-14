@@ -6,6 +6,8 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| SSH 子任务结项 | [信任与配置逐项复核](#20261214-ssh-child-review) | 配置仍待设备；信任补齐 [owner 链证据](#20261214-ssh-owner-chain) |
+| SSH owner 链 Stop／释放 | [owner 链回执](#20261214-ssh-owner-chain) | 真实 owner Stop 逆序关闭并一次释放；未开始重试、未知保留；写后撤权按保存后停止设计，原不确定预期已审核修正 |
 | AC1 无 Root APK、安装 | [设备安装](#20261209-ssh-device-install)、[设备连接](#20261209-ssh-device-acceptance) | 保留数据安装、启动、无 Root 连接自建 Docker sshd |
 | AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
 | AC3 config、Local／Dynamic／Remote 转发 | [转发凭据复用](#20261210-forward-session-credential-reuse)、[OpenSSH 参考对照](#20261210-ssh-config-reference-compare)、[配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收与单通道失败诊断；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
@@ -20,6 +22,47 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261214-ssh-child-review"></a>
+## 2026-12-14 SSH 信任与配置子任务复核
+
+首轮核对源码、历史记录与交接输入。编号按各 PRD 的验收顺序。充分表示已实现且已有足够证据，缺验证表示已有实现但证据未闭合，综合表示设备或跨模块执行归属。未发现可确定的实现缺口。未重建 APK 或 JNI，也未将历史结果记为本次运行。
+
+源码基线为 `ffea760`。与 Include 对照提交 `e1e6fd8` 比较，Android 主源码仅新增未挂载的 SshManifestRestoreReviewer，配置 C 测试与 android/ssh 无差异。当前参考测试及脚本 SHA-256 前缀为 fa72e8b7、e416afaf，与 78 项记录一致。profiles 测试为 c3b9d361，循环测试当时的脚本为 36038c7a，不能声称整套夹具相同。
+
+| 信任与 Stop | 分类 | 证据与剩余工作 |
+| --- | --- | --- |
+| 1 | 共享 Stop 充分，独立撤销缺验证 | [提交屏障](#20261209-ssh-trust-write-stop-admission)覆盖 NEW／CHANGED。SshManagedKnownHostsProvider 在 beforeCommit 检查共享取消，SshSessionOwner.confirmTrust 限定 owner、scope 和一次确认，SshTrustReceiptsTest 覆盖跨连接拒绝。仍需区分祖先独立失效与共享 Stop 的提交窗口。 |
+| 2 | 缺验证 | [socket](#20261210-ssh-socket-ownership-receipts)、[共享视图](#20261210-shared-view-not-started-owner)和创建失败的 SshSessionOwnerTest 有分层证据。真实 JNI 部分创建后撤销、未开始与未知结果仍需同一 owner 的事件记录。 |
+| 3 | 循环拒绝充分，链释放缺验证 | [循环及跳数](#20261210-ssh-profile-route-cycle)在建链前拒绝循环。[两跳后取消](#20261210-ssh-multi-jump-target-cancel)证明连接关闭。closeJumpConnection 从末跳倒序执行，成功后清引用。SshProductDockerTest 直接 cancel，最终描述符释放不能证明根 owner 停止时每步完成顺序。[旧报告](../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-proxyjump-multihop-route.json)保留 inconclusive。 |
+| 4 | 充分 | [首次保存](#20261207-ssh-first-trust-save-retry)仅在密码已确认且无信任写入时保留普通取消／超时。信任写入、锁库与服务失效仍保守处理。35 秒审批复现未固化，已有即时回归及 bridge 断言。 |
+| 5 | 缺验证＋综合 | 真实 owner 证据与产物待独立审核。Android 服务、屏锁及 Doze 交综合验收，[历史锁屏](#20261211-ssh-device-acceptance-current)未覆盖写入竞争。 |
+
+| 配置导入 | 分类 | 证据与剩余工作 |
+| --- | --- | --- |
+| 1 | 充分 | [七套 native 与 JVM](#20261210-ssh-config-import-baseline)及[参考对照](#20261210-ssh-config-reference-compare)覆盖匹配、Include、资源限制与稳定字段，最终 78 项零差异。 |
+| 2 | 缺验证＋综合 | SshProfilesBridge 对 content URI 有界读取，选择取消返回 SSH_CANCELLED。SshImportProposal 从受管清单及读入字节构造候选，commit 校验原请求、提案身份及一次准入。仍需真实撤权、源变化、主动重导及取消／失败隔离实测。 |
+| 3 | 静态充分，综合待验 | [审计](#20261023-config-audit)和配置基线有定位、合法对照与 effects=0。设备各阶段标记、请求及无直连回退仍待观察。 |
+| 4 | 缺验证＋综合 | [受管视图](#20261023-detached-managed)与[加密私钥](#20261022-ssh-entry-mutation)有历史证据。仍缺冲突确认、配置／私钥／引用落盘、普通输出和临时访问回收的同版设备证据。 |
+| 5 | 缺验证 | [设备单](../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)仍 blocked，隔离模拟器已授权，ABI 不匹配，产品执行与审核未完成。 |
+
+**隔离模拟器前置核验**。独立执行者在 lab-aio 启动空白 Android 11 API 30，实测 `ro.product.cpu.abilist=x86_64,x86`、`ro.dalvik.vm.native.bridge=0`，实例已停止。Android 10、12–16 仅查镜像属性。现有 34 个 APK 均无 x86 系列 SSH JNI。release APK SHA-256 为 `677a77f978535dff4b2a65083d1b7b40f95829e56b6645a00ac02265c5935af7`，未确认其对应当前源码。Gradle 的 abiFilters、生产 OpenSSH 归档及 JNI 编译目标均固定 ARM64。未安装 APK，C1–C6 未执行。审核时核对了 `build/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary/preflight-20261214-abi/SHA256SUMS` 及所列四份文件。需兼容 ARM64 的隔离环境，未扩大产品 ABI 范围。
+
+[综合矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)记录执行归属，结果回填前两项均保留 in_progress。
+
+后续：信任第 2、3 项由 [owner 链回执](#20261214-ssh-owner-chain) 补证；其中写后撤权的原不确定预期经审核修正。配置第 5 项仍待兼容 ARM64 的隔离设备环境。
+
+<a id="20261214-ssh-owner-chain"></a>
+## 2026-12-14 SSH：真实 owner Stop、逆序释放与独立撤销故障
+
+- 测试单：[真实链 owner Stop 与关闭回执](../test/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts.json)；执行方为独立会话 `/root/owner_execution`，主 agent 审核原始日志、清单与前后快照。测试单原 `receipt` 项的预期经审核修正，见下文。
+- 环境：lab-aio 隔离工作区 `/opt/android-build/work/ctos/owner-20261214T023725Z`，四个固定镜像按 ID 校验，容器 `--network none`，仅容器内合成 sshd 临时账号，真实 host JNI，内存加密 Store。源码基线 `ffea760`（工作树含本次夹具改动）。受测产品类以当前源码 javac 重编 48 个（`SshSessionOwner`、`SshPasswordConnector`、`SshManagedKnownHostsProvider`、`SshSharedPublicView`、`SshPublicFileLease` 及内部类），注入 release 类快照；其余 448 个类为已有 release 输入，**不是完整 Android 重编**。受测字节码摘要见 `actual-classes.sha256`，前后清单见 `before.sha256`／`after.sha256`。
+- **owner-stop（通过）**：三跳真实链在目标密码提示等待时由 `SshSessionOwner.stop(generation)` 停止，而非直接 `connector.cancel()`。在生产 `closeJumpConnection` 的逆序循环上观察到 hop `2,1,0`；每个 hop 在关闭后其 session／childOwner／callback／handoff／trust／source／issued／pending 引用均已清空；`Lifecycle.released` 只回调一次且晚于全部 hop 关闭；转交 socket 已关闭。目标服务器未认证，零提交，`-Xcheck:jni` 无 JNI 警告。命令：`env CTOS_OWNER_STOP_ONLY=1 bash android/ssh/host-product-jump-test.sh --output … --expect-jump-open`。
+- **创建期明确未开始（通过）**：在真实撤销委托前注入一次 `SshCleanupNotStartedRuntime`，同一 owner 线程重试，最终撤销实际执行一次（`OWNER_REVOKE fault=not-started attempts=2 actual=1`）。
+- **撤销结果未知（通过）**：真实撤销完成后丢失确认，owner 被保留（1 次撤销、0 释放、0 提交），未重复撤销，也未派发 `released`（`OWNER_REVOKE fault=unknown attempts=1 released=0 commits=0`）。
+- **独立撤销先于持久化切换（通过）**：拒绝写入，0 提交，无信任回执（`VAULT_CHANGED`，`written=false`，`uncertain=false`）。
+- **独立撤销在持久化切换之后（审核修正）**：写入已由存储提交（`commits=1`），回执按 child“保存后停止”设计确认，结果为 `SSH_JUMP_TRUST_SAVED`（`written=true`，`uncertain=false`）。执行方原预期 `VAULT_COMMIT_UNCERTAIN`。审核时按 [信任回执合同](../.trellis/spec/backend/ssh-trust.md)（已确认持久化才报告保存成功）与 [ProxyJump 保存后重连设计](ssh-proxyjump.md) 核对，并做同日探针（`build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/review-probe-20261214/`）：正常 `jump-target-first-trust` 与撤权两种情况下，结果均为 `SSH_JUMP_TRUST_SAVED` 且库 `unlocked=false`。后续原生确认的失效与锁库是旧视图／回调生命周期的已知边界（见 [20261204 保存后重连记录](#20261204-ssh-target-trust-save-reconnect) 的限制），并非撤权特有，也不改变“写入已持久化”的事实。原预期不成立，执行日志保留。
+- 结论与边界：本证据补上信任任务第 2、3 项的真实 owner／逆序释放／可重试／未知结果部分。Android 服务、屏锁、Doze 与通知 Stop 仍由综合验收负责；本轮未重跑设备、未重建 APK、未修改产品源码。
 
 <a id="20261212-ssh-restore-reviewer-c"></a>
 ## 2026-12-12 公共库：生产形态 SSH 恢复 reviewer（选项 C，未挂载）
