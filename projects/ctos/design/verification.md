@@ -6,7 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
-| SSH 子任务结项 | [信任与配置逐项复核](#20261214-ssh-child-review) | 信任已归档；配置已有 [AIO-3568J 设备证据](#20261214-ssh-config-device)，仍缺读取失败隔离与设备连接观测 |
+| SSH 子任务结项 | [信任与配置逐项复核](#20261214-ssh-child-review) | 信任与配置均已归档；配置剩余的实际连接观测、uid 级网络归因、读取失败注入与进程内存观测转入综合验收 D8／D9／AC7 |
 | SSH owner 链 Stop／释放 | [owner 链回执](#20261214-ssh-owner-chain) | 真实 owner Stop 逆序关闭并一次释放；未开始重试、未知保留；写后撤权按保存后停止设计，原不确定预期已审核修正 |
 | AC1 无 Root APK、安装 | [设备安装](#20261209-ssh-device-install)、[设备连接](#20261209-ssh-device-acceptance) | 保留数据安装、启动、无 Root 连接自建 Docker sshd |
 | AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
@@ -15,8 +15,8 @@
 | AC4 状态、取消、重试 | [跳板信任诊断回执](#20261210-jump-trust-diagnostic-receipts)、[共享视图标记归属](#20261210-shared-view-not-started-owner)、[两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
 | AC5 主机信任 | [Deferred key 关闭回执](#20261210-transient-key-close-receipt)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备 CHANGED |
 | AC6 生命周期 | [设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；Doze 未验 |
-| AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；导入后无持久 URI 授权、原 URI 不可读；私有目录为加密信封、无明文残留；读取失败隔离与内存临时访问未验 |
-| AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记 |
+| AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；导入后无持久 URI 授权、原 URI 不可读；私有目录为加密信封、无明文残留；host 文件视图 436 套／1,639 次擦除检查通过。真实 SAF 读取失败注入与设备进程内存观测转入综合验收记录 |
+| AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记，可观察 TCP 表无变化；实际连接路径与 uid 级网络归因待综合验收 D9 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
 | AC10 公共库／认证 | [导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
@@ -41,16 +41,16 @@
 | 配置导入 | 分类 | 证据与剩余工作 |
 | --- | --- | --- |
 | 1 | 充分 | [七套 native 与 JVM](#20261210-ssh-config-import-baseline)及[参考对照](#20261210-ssh-config-reference-compare)覆盖匹配、Include、资源限制与稳定字段，最终 78 项零差异。 |
-| 2 | 缺验证＋综合 | SshProfilesBridge 对 content URI 有界读取，选择取消返回 SSH_CANCELLED。SshImportProposal 从受管清单及读入字节构造候选，commit 校验原请求、提案身份及一次准入。仍需真实撤权、源变化、主动重导及取消／失败隔离实测。 |
-| 3 | 静态充分，综合待验 | [审计](#20261023-config-audit)和配置基线有定位、合法对照与 effects=0。设备各阶段标记、请求及无直连回退仍待观察。 |
-| 4 | 缺验证＋综合 | [受管视图](#20261023-detached-managed)与[加密私钥](#20261022-ssh-entry-mutation)有历史证据。仍缺冲突确认、配置／私钥／引用落盘、普通输出和临时访问回收的同版设备证据。 |
-| 5 | 缺验证 | [设备单](../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)仍 blocked，隔离模拟器已授权，ABI 不匹配，产品执行与审核未完成。 |
+| 2 | 充分（设备可观察范围）＋综合 | [设备矩阵](#20261214-ssh-config-device)：外部源修改／删除不影响副本，主动重导生效；导入后无持久 URI 授权、原 URI 不可读，因此不存在待撤销的长期授权；SAF 与预览取消保留旧库。SshProfilesBridge 读入失败只进入 publishBlocked，SshImportProposal 只从快照构造候选，提交另有入口；2026-12-14 定向 40 项 JVM 与 blocked-preview Dart 用例通过。真实 SAF 读取失败注入留在综合验收 D8。 |
+| 3 | 设备预览充分，连接归综合 | [审计](#20261023-config-audit)和配置基线有定位、合法对照与 effects=0；[设备矩阵](#20261214-ssh-config-device) C4 五项在预览拒绝并定位、合法对照接受，C5 logcat 标记 0、TCP 表无变化。实际连接路径与 uid 级归因按子任务 Requirement 4 由综合验收 D9 记录。 |
+| 4 | 充分（文件级＋native probe）＋综合 | [受管视图](#20261023-detached-managed)与[加密私钥](#20261022-ssh-entry-mutation)有历史证据；设备 C6 观测加密信封、无明文标记、无临时明文文件。2026-12-14 host 文件／IO 436 套／1,639 次擦除检查通过（unmap 前全零，含注入失败），Java lease 无正文通道并在 finally 擦除 wire。设备进程 heap 扫描无稳定判据，作为父 AC7 残余记录。 |
+| 5 | 设备矩阵已执行，综合残余 | [设备单](../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json) 已在 AIO-3568J 独立用户 10 执行并由主代理审核为 partial：C2／C3／C4 通过，C1／C5／C6 部分。隔离模拟器 ABI 限制保留；连接、uid 归因与内存观测移交综合验收。 |
 
-**隔离模拟器前置核验**。独立执行者在 lab-aio 启动空白 Android 11 API 30，实测 `ro.product.cpu.abilist=x86_64,x86`、`ro.dalvik.vm.native.bridge=0`，实例已停止。Android 10、12–16 仅查镜像属性。现有 34 个 APK 均无 x86 系列 SSH JNI。release APK SHA-256 为 `677a77f978535dff4b2a65083d1b7b40f95829e56b6645a00ac02265c5935af7`，未确认其对应当前源码。Gradle 的 abiFilters、生产 OpenSSH 归档及 JNI 编译目标均固定 ARM64。未安装 APK，C1–C6 未执行。审核时核对了 `build/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary/preflight-20261214-abi/SHA256SUMS` 及所列四份文件。需兼容 ARM64 的隔离环境，未扩大产品 ABI 范围。
+**隔离模拟器前置核验**。独立执行者在 lab-aio 启动空白 Android 11 API 30，实测 `ro.product.cpu.abilist=x86_64,x86`、`ro.dalvik.vm.native.bridge=0`，实例已停止。Android 10、12–16 仅查镜像属性。现有 34 个 APK 均无 x86 系列 SSH JNI。release APK SHA-256 为 `677a77f978535dff4b2a65083d1b7b40f95829e56b6645a00ac02265c5935af7`，未确认其对应当前源码。Gradle 的 abiFilters、生产 OpenSSH 归档及 JNI 编译目标均固定 ARM64。当时未安装 APK；随后 C1–C6 改在 AIO-3568J 独立用户 10 执行（见上）。审核时核对了 `build/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary/preflight-20261214-abi/SHA256SUMS` 及所列四份文件。隔离模拟器仍需兼容 ARM64 的环境，未扩大产品 ABI 范围。
 
 [综合矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)记录执行归属，结果回填前两项均保留 in_progress。
 
-后续：信任第 2、3 项由 [owner 链回执](#20261214-ssh-owner-chain) 补证；其中写后撤权的原不确定预期经审核修正。配置第 5 项仍待兼容 ARM64 的隔离设备环境。
+后续：信任第 2、3 项由 [owner 链回执](#20261214-ssh-owner-chain) 补证；其中写后撤权的原不确定预期经审核修正。配置第 5 项的设备矩阵已在 AIO-3568J 用户 10 执行；连接观测、uid 级归因、读取失败注入与进程内存观测转入综合验收矩阵。
 
 <a id="20261214-ssh-owner-chain"></a>
 ## 2026-12-14 SSH：真实 owner Stop、逆序释放与独立撤销故障
@@ -77,6 +77,7 @@
 - **C5（部分）**：导入前后 `/proc/net/tcp`＋`tcp6` 行数均为 4，logcat 无执行标记。无 root 无法按 uid 归因 socket、观察 DNS 或短连接，也不能证明完全无网络。
 - **C6（部分通过，临时 root 观测）**：应用私有目录只有 `no_backup/app-secrets.bin`（3059 字节，`CTS1`＋`CTOSVLT1` 二进制信封）、两份无秘密的 prefs 与 Impeller 缓存。`app-secrets.bin`（SHA-256 `5ef4279a…`）中导入的配置原文、Include、主机名、私钥头、`openssh-key-v1`、测试主口令均 0 匹配；缓存与 logcat 同样 0 匹配；无临时明文文件。**未验证**：进程内存中的临时访问回收（未做 heap dump 或内存扫描）。
 - 证据：`build/codex-wont-do/config-device-20261214/`（`SUMMARY.md`、`ui/01–23-*.xml`、`logs/`、`checks/identity.txt`、`commands.md`、`helper/`）；设备测试单 `test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json`。
+- 2026-12-14 结项补证：host 文件／IO 矩阵重新编译执行，**436 套／1,639 次擦除检查通过**（`ssh_file_view_test`：unmap 前映射全零，含 lock／advise／unlock／unmap／truncate／close／clock 注入失败）；JVM 定向 **190 项**通过（`SshPreviewValidationTest` 21、`SshPreviewHandoffTest` 3、`SshUncertainPreviewTest` 14、`SshPublicFileLeaseTest` 2、`SshNativeSessionTest` 150，0 失败／跳过）；blocked-preview Dart 用例通过。读取失败在候选和提交之前，真实 SAF IO 注入、实际连接观测与 uid 归因、设备进程内存观测保留在综合验收 D8／D9／AC7，见[结项追溯](../../.trellis/tasks/12-07-ssh-config-import-security/research/close-out-20261214.md)。
 
 <a id="20261212-ssh-restore-reviewer-c"></a>
 ## 2026-12-12 公共库：生产形态 SSH 恢复 reviewer（选项 C，未挂载）
