@@ -12,3 +12,4 @@
 - [映射](research/ac-mapping-20261210.md) 把 AC3／AC7／AC8 关注点分到可复用夹具、历史实测与缺口；设备 SAF／外部源变化是主要缺口。
 - 当前快照七套 native 配置矩阵与完整 JVM 重跑通过，未发现需要新实现的行为缺口；详见[验证](../../../design/verification.md#20261210-ssh-config-import-baseline)。
 - 参考对照：同一夹具容器内产品有效计划与 `ssh -G` 首轮比较 42 项，加入 RequestTTY／ServerAlive 后 69 项，加入 Include 后 78 项，均为 0 差异（参考 9.2p1，产品解析器 10.6p1）；只覆盖稳定字段，不代表所有默认值一致。[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)
+- 2026-12-14 设备用户矩阵：AIO-3568J 独立用户 10（无 root）上用当前 APK 实测外部源修改／删除不影响受管副本、主动重导生效、SAF 与预览取消保留旧库、冲突替换；五类执行型／信任绕过声明在预览定位拒绝，合法对照与 ProxyJump 接受；SAF 授权撤销、私有目录密文和 uid 级网络归因未验证。[设备证据](../../../design/verification.md#20261214-ssh-config-device)

@@ -4,6 +4,8 @@
 
 2026-12-14：SSH 真实 owner 链回执：[owner Stop 逆序释放、未开始重试与未知保留](verification.md#20261214-ssh-owner-chain)。独立测试原“写后撤权应不确定”的预期经合同核对与正常路径探针修正，不是产品缺口。
 
+2026-12-14：SSH 配置导入设备用户矩阵（AIO-3568J 用户 10）：外部源修改／删除不影响受管副本、主动重导生效、取消保留旧库、冲突替换、执行／信任绕过在预览定位拒绝均实测；SAF 撤权与密文落盘未验证。[设备证据](verification.md#20261214-ssh-config-device)
+
 2026-12-14：SSH 信任与配置子任务[逐项复核](verification.md#20261214-ssh-child-review)；配置仍待设备，信任已补齐 owner 链证据。
 
 2026-12-10：SSH 转发会话凭据复用补 JVM 测试：后台转发只接受已保存凭据，未保存临时秘密使计划不可用；变异核对证明区分力。[验证](verification.md#20261210-forward-session-credential-reuse)

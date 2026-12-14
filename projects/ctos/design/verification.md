@@ -6,7 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
-| SSH 子任务结项 | [信任与配置逐项复核](#20261214-ssh-child-review) | 配置仍待设备；信任补齐 [owner 链证据](#20261214-ssh-owner-chain) |
+| SSH 子任务结项 | [信任与配置逐项复核](#20261214-ssh-child-review) | 信任已归档；配置已有 [AIO-3568J 设备证据](#20261214-ssh-config-device)，撤权与密文观察仍缺 |
 | SSH owner 链 Stop／释放 | [owner 链回执](#20261214-ssh-owner-chain) | 真实 owner Stop 逆序关闭并一次释放；未开始重试、未知保留；写后撤权按保存后停止设计，原不确定预期已审核修正 |
 | AC1 无 Root APK、安装 | [设备安装](#20261209-ssh-device-install)、[设备连接](#20261209-ssh-device-acceptance) | 保留数据安装、启动、无 Root 连接自建 Docker sshd |
 | AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
@@ -15,8 +15,8 @@
 | AC4 状态、取消、重试 | [跳板信任诊断回执](#20261210-jump-trust-diagnostic-receipts)、[共享视图标记归属](#20261210-shared-view-not-started-owner)、[两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
 | AC5 主机信任 | [Deferred key 关闭回执](#20261210-transient-key-close-receipt)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备 CHANGED |
 | AC6 生命周期 | [设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；Doze 未验 |
-| AC7 配置导入 | [当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；编辑器追加成功；SAF 选择器自动化受阻 |
-| AC8 配置执行边界 | [当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；设备层未重复 |
+| AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；SAF 撤权与密文落盘未验证 |
+| AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
 | AC10 公共库／认证 | [导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
@@ -63,6 +63,20 @@
 - **独立撤销先于持久化切换（通过）**：拒绝写入，0 提交，无信任回执（`VAULT_CHANGED`，`written=false`，`uncertain=false`）。
 - **独立撤销在持久化切换之后（审核修正）**：写入已由存储提交（`commits=1`），回执按 child“保存后停止”设计确认，结果为 `SSH_JUMP_TRUST_SAVED`（`written=true`，`uncertain=false`）。执行方原预期 `VAULT_COMMIT_UNCERTAIN`。审核时按 [信任回执合同](../.trellis/spec/backend/ssh-trust.md)（已确认持久化才报告保存成功）与 [ProxyJump 保存后重连设计](ssh-proxyjump.md) 核对，并做同日探针（`build/codex-wont-do/20261214T023725Z-gpt-6-ssh-owner-chain-receipts/review-probe-20261214/`）：正常 `jump-target-first-trust` 与撤权两种情况下，结果均为 `SSH_JUMP_TRUST_SAVED` 且库 `unlocked=false`。后续原生确认的失效与锁库是旧视图／回调生命周期的已知边界（见 [20261204 保存后重连记录](#20261204-ssh-target-trust-save-reconnect) 的限制），并非撤权特有，也不改变“写入已持久化”的事实。原预期不成立，执行日志保留。
 - 结论与边界：本证据补上信任任务第 2、3 项的真实 owner／逆序释放／可重试／未知结果部分。Android 服务、屏锁、Doze 与通知 Stop 仍由综合验收负责；本轮未重跑设备、未重建 APK、未修改产品源码。
+
+<a id="20261214-ssh-config-device"></a>
+## 2026-12-14 SSH 配置导入与安全：AIO-3568J 独立用户设备证据
+
+- 授权与环境：用户授权在 AIO-3568J（`192.168.9.14:5555`）的独立空白用户 10（`ctos-test`）内执行合成数据测试。只在 user 10 安装测试包并操作 DocumentsUI，未重启、未改 root 设置、未触碰 user 0 的应用与数据；测试结束后已切回 user 0。
+- 身份：AIO-3568J，Android 11／API 30／arm64-v8a，userdebug。ctOS APK `879f20ad873b5a83b1ea30908709c81d24f0508e03c60b54054e7c18716f13b7`（当前源码构建，debug 证书 SHA-256 `8d36c8be418174cb4cda0b897ff3e32b2da6f84032819726e8e5671872df52ef`），已从设备拉取 `base.apk` 复核；seed helper `im.majo.ctos.seed`（`876d8c43…`）只装 user 10。秘密库为仅含合成数据的测试库。
+- 手段：该设备 `screencap` 返回空白图，证据均为 `uiautomator dump` 的无障碍树 XML 加 `input` 注入。DocumentsUI 列表行的触摸点击不生效，文件选择改用键盘 TAB／DPAD／ENTER，并在每次 ENTER 前用 dump 核对焦点。
+- **C1（部分通过）**：经真实 SAF 导入根配置 v1（`Include include.d/work.conf`＋`alpha`／`beta`）与 include（`gamma`），主机列表为 `gamma`／`alpha`／`beta`。helper 把外部源改为 v2 并**删除**外部 include 后，主机列表与受管根／Include 回读均不变。主动重新导入 v2 时预览提示替换，确认后列表变为 `alpha`／`delta`，受管根配置回读为 v2。**未验证**：SAF 读取授权撤销（无 root 无法撤销应用已持有的 URI 授权，也未取得长期授权类型；没有用删除文件代替撤权）。
+- **C2（可观察范围内通过）**：SAF 选择器取消显示“连接已取消。”，私钥与主机列表不变；导入预览取消后主机列表与受管根配置仍为 v1，无私钥变化，无半成品。
+- **C3（通过）**：同路径重导入在预览显示“将替换此路径已有的资料。”；取消保留旧库，确认“替换并保存”后受管配置更新。
+- **C4（通过，预览层）**：组合恶意文件、`StrictHostKeyChecking no`、`Match exec`、`LocalCommand`、`KnownHostsCommand` 均被拒绝并定位到 `文件:行`，无“确认导入”按钮，未写入受管库；合法 none／no 对照被接受，普通 `Include` 与 `ProxyJump` 正常。探测命令的 `CTOS_EVIL` 在 logcat 中出现 0 次。**边界**：被拒条目从未入库，因此“拒绝后无直连回退”只确认了拒绝发生在入库之前，未直接观测连接行为。
+- **C5（部分）**：导入前后 `/proc/net/tcp`＋`tcp6` 行数均为 4，logcat 无执行标记。无 root 无法按 uid 归因 socket、观察 DNS 或短连接，也不能证明完全无网络。
+- **C6（未验证）**：`run-as` 因不可调试失败，直接读 `/data/user/10/im.majo.ctos` 被拒；只能记录界面“已加密保存”的声明与日志明文扫描 0 匹配。落盘密文、普通日志／输出中的合成标识、锁定／失败／取消后的临时访问回收均未验证。
+- 证据：`build/codex-wont-do/config-device-20261214/`（`SUMMARY.md`、`ui/01–23-*.xml`、`logs/`、`checks/identity.txt`、`commands.md`、`helper/`）；设备测试单 `test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json`。
 
 <a id="20261212-ssh-restore-reviewer-c"></a>
 ## 2026-12-12 公共库：生产形态 SSH 恢复 reviewer（选项 C，未挂载）

@@ -3,7 +3,7 @@
   "kind": "test_task",
   "worker_instructions": "执行方先读 AGENTS.md、test/codex-wont-do/template.json 和本任务单；确认依赖、授权及固定输入，按模板领取并执行，将实际命令、结果与证据写回本单，交独立 Codex 审核。不能执行时如实记录原因。",
   "task_id": "20261210T114339Z-opencode-ssh-config-device-drift-boundary",
-  "state": "blocked",
+  "state": "queued",
   "created_at_utc": "2026-12-10T11:43:39Z",
   "creator": {
     "agent": "opencode",
@@ -61,7 +61,7 @@
         }
       ],
       "environment": [
-        "lab-aio 独立空白 Android 10–16 模拟器，优先 11，仅显式指定本次 serial，禁止使用开发板或共享实例。",
+        "AIO-3568J 开发板（192.168.9.14:5555，Android 11／API 30，arm64）的独立空白 Android 用户 10，用户于 2026-12-14 明确授权；只在 user 10 内安装测试 APK、操作 DocumentsUI 与合成配置，不重启、不改 root 设置、不触碰 user 0 的应用与数据。lab-aio 隔离模拟器仅 x86_64／x86，无法运行 ARM64 SSH JNI。",
         "当前构建的 ctOS release APK 与签名身份",
         "可人工操作的 DocumentsUI（SAF 文件选择器）",
         "无外部网络依赖；合成 sshd 如需使用必须是容器内临时账号"
@@ -140,24 +140,123 @@
       "是否误把导入成功当连接成功、把 native 矩阵当设备矩阵。"
     ]
   },
-  "blockers": [
-    {
-      "kind": "environment",
-      "detail": "Android 11 API 30 独立实例仅 x86_64,x86，native.bridge=0。34 份本地 APK 均无匹配 SSH JNI。",
-      "release_condition": "提供获授权且可运行当前 ARM64 APK 的隔离环境，核对 APK 来源、签名和设备身份。"
-    }
-  ],
+  "blockers": [],
   "execution": {
-    "claim": null,
-    "attempts": []
+    "claim": {
+      "worker_agent": "opencode subagent (general)",
+      "session_id": "ses_d8d5b1c80ffed8l9aQ4DUXr1PJ",
+      "claimed_at_utc": "2026-12-14T03:45Z (approx, from session sequence)"
+    },
+    "attempts": [
+      {
+        "attempt_id": "attempt-1",
+        "worker": {
+          "agent": "opencode-subagent",
+          "model": "inherited (SubQ Savant 1.4 Free)",
+          "session_id": "ses_d8d5b1c80ffed8l9aQ4DUXr1PJ"
+        },
+        "started_at_utc": "2026-12-14T03:45Z (approx)",
+        "finished_at_utc": "2026-12-14T04:39Z",
+        "environment": "AIO-3568J 192.168.9.14:5555，Android 11／API 30／arm64-v8a，独立用户 10；无 root；screencap 空白，uiautomator XML + input 驱动；合成秘密库与合成文件。",
+        "cases": [
+          {
+            "id": "C1-external-drift",
+            "outcome": "partial",
+            "actual": "SAF 导入根配置 v1（Include + alpha/beta）与 include（gamma）；外部源改为 v2 并删除 include 后，主机列表与受管根/Include 回读不变；主动重导 v2 后列表 alpha/delta、根配置 v2。SAF 读取授权撤销未验证（无 root 无法撤销 URI 授权，未以删除文件代替）。"
+          },
+          {
+            "id": "C2-saf-cancel",
+            "outcome": "pass",
+            "actual": "选择器取消显示“连接已取消。”，私钥与主机列表不变；预览取消后列表与受管根配置仍为 v1，无私钥变化。"
+          },
+          {
+            "id": "C3-conflict-replace",
+            "outcome": "pass",
+            "actual": "同路径重导预览显示“将替换此路径已有的资料。”；取消保留旧库，确认“替换并保存”后更新。"
+          },
+          {
+            "id": "C4-execution-boundary",
+            "outcome": "pass",
+            "actual": "组合恶意文件、StrictHostKeyChecking no、Match exec、LocalCommand、KnownHostsCommand 均在预览被拒绝并定位文件:行，无确认导入、未入库；合法 none/no 对照与 ProxyJump 被接受；CTOS_EVIL 日志标记 0 次。被拒条目从未入库，未直接观测拒绝后的连接行为。"
+          },
+          {
+            "id": "C5-no-marker-no-extra-network",
+            "outcome": "partial",
+            "actual": "logcat CTOS_EVIL=0；/proc/net/tcp+tcp6 行数导入前后均为 4。无 root 无法按 uid 归因、观察 DNS 或抓包，不能证明完全无网络。"
+          },
+          {
+            "id": "C6-managed-ciphertext",
+            "outcome": "unverified",
+            "actual": "run-as 因不可调试失败；/data/user/10/im.majo.ctos 读取被拒。仅记录界面“已加密保存”声明与日志明文扫描 0 匹配；落盘密文、普通输出中的合成标识、锁定/失败/取消后的临时访问回收未验证。"
+          }
+        ],
+        "outcome": "partial",
+        "evidence": [
+          {
+            "path": "build/codex-wont-do/config-device-20261214/SUMMARY.md",
+            "retention": "项目 build/ 内，清理前有效"
+          },
+          {
+            "path": "build/codex-wont-do/config-device-20261214/ui/01-23-*.xml",
+            "retention": "项目 build/ 内，清理前有效"
+          },
+          {
+            "path": "build/codex-wont-do/config-device-20261214/checks/identity.txt",
+            "retention": "项目 build/ 内，清理前有效"
+          },
+          {
+            "path": "build/codex-wont-do/config-device-20261214/logs/",
+            "retention": "项目 build/ 内，清理前有效"
+          },
+          {
+            "path": "build/codex-wont-do/config-device-20261214/helper/",
+            "retention": "项目 build/ 内，清理前有效"
+          }
+        ],
+        "limitations": [
+          "无 root：不能撤销 SAF 授权、读取应用私有目录、或做 uid 级网络观测。",
+          "screencap 空白：界面证据为无障碍树 XML，不是像素截图。",
+          "DocumentsUI 列表行触摸不生效，使用 TAB/DPAD/ENTER 并在每次 ENTER 前核对焦点。"
+        ]
+      }
+    ]
   },
   "review": {
-    "status": "pending",
-    "reviewer": null,
-    "reviewed_at_utc": null,
-    "findings": [],
-    "decision_scope": null,
-    "decisions": []
+    "status": "partial",
+    "reviewer": "opencode-main (auditor of the independent executor evidence)",
+    "reviewed_at_utc": "2026-12-14T04:42:06Z",
+    "findings": [
+      "已核对设备/用户/APK 身份与 5 份关键 UI 快照（C1 主机列表与受管回读、C2 冲突预览、C4 恶意拒绝与合法对照），与 SUMMARY 的结论一致。",
+      "C1 的授权撤销与 C6 的密文/临时访问观察受无 root 限制，保留未验证，不据此判定通过。",
+      "C4 的“无直连回退”只由“被拒条目未入库”支持，未做连接观测。"
+    ],
+    "decision_scope": "user 10 上的可观察行为；不覆盖私有数据目录、URI 授权撤销、uid 级网络与设备连接。",
+    "decisions": [
+      {
+        "case_id": "C1-external-drift",
+        "decision": "partial"
+      },
+      {
+        "case_id": "C2-saf-cancel",
+        "decision": "pass"
+      },
+      {
+        "case_id": "C3-conflict-replace",
+        "decision": "pass"
+      },
+      {
+        "case_id": "C4-execution-boundary",
+        "decision": "pass (preview level)"
+      },
+      {
+        "case_id": "C5-no-marker-no-extra-network",
+        "decision": "partial"
+      },
+      {
+        "case_id": "C6-managed-ciphertext",
+        "decision": "unverified"
+      }
+    ]
   },
   "history": [
     {
@@ -189,6 +288,18 @@
       "actor": "Codex",
       "event": "preflight_checked",
       "detail": "独立执行者 config_execution 领取前核验，未安装 APK，未执行 C1–C6，实例已停止。四份文件校验通过。证据 build/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary/preflight-20261214-abi/SHA256SUMS，SHA-256 739bb24b3038469f3abfc369d24082bb5c2f0c9b87936a8d35c10d621f2afdbf。"
+    },
+    {
+      "at_utc": "2026-12-14T03:45:00Z",
+      "actor": "opencode-main",
+      "event": "environment_authorized",
+      "detail": "用户授权在 AIO-3568J 的独立用户 10 执行合成数据测试。已核对设备：AIO-3568J／Android 11／API 30／arm64-v8a、userdebug，8 用户上限；创建 user 10 并安装当前 release APK 879f20ad873b5a83b1ea30908709c81d24f0508e03c60b54054e7c18716f13b7（debug 证书 8d36c8be418174cb4cda0b897ff3e32b2da6f84032819726e8e5671872df52ef）。无 root，screencap 空白，UI 自动化改用 uiautomator。"
+    },
+    {
+      "at_utc": "2026-12-14T04:42:06Z",
+      "actor": "opencode-main",
+      "event": "attempt_reviewed",
+      "detail": "独立子代理在 user 10 执行 C1–C6；C2/C3/C4 通过，C1/C5 部分，C6 未验证。主代理抽查身份与 UI 快照后接受为当前证据，任务不关闭。"
     }
   ]
 }

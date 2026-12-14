@@ -52,6 +52,8 @@ docker run -d --name ctos-device-sshd -p 22225:22225 -p 22226:22226 \
 
 ## 3. SAF 导入与外部源变化
 
+2026-12-14 环境更新：用户授权在 AIO-3568J（192.168.9.14:5555，Android 11／API 30，arm64）的独立用户 10 执行，当前 APK 为 `879f20ad…`（debug 证书 `8d36c8be…`）。无 root 时 adb shell 不能写 user 10 的 `/sdcard`（跨用户 FUSE 权限），`content write --user 10` 也被 media provider 拒绝；因此第 1 步的 `adb push` 不适用，文件播种须经安装在 user 10 的 helper 应用或应用自身 SAF 保存。该设备 `screencap` 为空白，UI 驱动改用 `uiautomator dump` 加 `input`。实际执行与证据见设备测试单与 `build/codex-wont-do/config-device-20261214/`。
+
 1. 在设备上准备一个合成 config 文件（可经 `adb push` 到 `/sdcard/Download`）；
 2. 应用内导入配置（SAF 选择器由人工操作）；
 3. 导入成功后修改／删除外部文件，确认主机列表与连接不受影响；
