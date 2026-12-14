@@ -1,0 +1,302 @@
+# BASE-01–15 结项审计证据矩阵（2026-12-14）
+
+本文件是 [10-08-app-authentication](../prd.md) 的结项审计产物，不新建任务、不改变产品语义、不宣布任何未执行验证通过。合同来源为 [PRD BASE-01–15](../prd.md)、[公共权威契约](../../../../design/app-authentication.md)、[宿主规范](../../../../.trellis/spec/backend/app-secrets.md)、[SSH 父任务 AC9/AC10](../../10-08-ssh-terminal/prd.md) 与 [综合验收范围](../../12-07-ssh-terminal-final-acceptance/prd.md)。
+
+2026-12-14 第二轮（P0）只处理 BASE-05／09／10 的混合恢复缺口，结论与 43 行专项验收矩阵见 [mixed-restore-product-convergence-20261214](mixed-restore-product-convergence-20261214.md)。该轮公共库 JVM 为 **193**（SshRestoreTest 21），Flutter 仍为 **92**；D1–D4 当时仍待用户确认，生产 mixed 仍 fail-closed。本文件第 1–4 节的 J0／F0 仍是对应审计轮次的快照，不用第二轮的 193 改写。
+
+2026-12-14 P1：用户已确认 D1–D5（产品语义），metadata coverage 与有界 approval 已实现；生产 reviewer 仍未挂载，设备 SAF 混合恢复留 P2。相关行与第 4／5 节已更新；J0／F0 历史快照保留。
+
+## 1. 基线与快照
+
+| 代号 | 快照 | 说明 |
+| --- | --- | --- |
+| **J0** | 当前源码，测试运行于 HEAD `b427e17` 工作树（2026-12-14）；随后仓库前进到 `5340b11`，只含 SSH 转发、任务归档与 bsp 文档改动，公共库源码未变 | 公共库 10 个 JVM 类 **190 项，0 失败/错误/跳过**：VaultTest 43、VaultSessionTest 21、VaultOperationTest 4、VaultManifestTest 28、VaultManifestLifecycleTest 25、VaultExportTransactionTest 26、VaultExportWriterTest 5、SshRestoreTest 18、SshManifestRestoreReviewerTest 4、SshBundleTest 16。日志 `/tmp/opencode/ctos-appauth-jvm-20261214.log`，XML `build/app/test-results/testReleaseUnitTest/`。 |
+| **J1／F1** | 当前源码，2026-12-14 P1 实跑 | 公共库十类 **198 JVM**（Restore 25、Reviewer 5，其余不变），全 Android 单测 **1269**，0 失败/错误/跳过；Flutter 三份 **92** 通过；lint 0 errors/3 既有 warnings。详见 [混合恢复收敛](mixed-restore-product-convergence-20261214.md)第 10 节。 |
+| **F0** | 当前源码，本轮实跑 | `secrets_ui_test.dart`、`settings_navigation_test.dart`、`authenticator_test.dart` 共 **92 项通过**。日志 `/tmp/opencode/ctos-appauth-flutter-20261214.log`。 |
+| **D-QA** | 设备 AIO-3568J／API30 安全锁屏，主包 `71d00e7c…`（2026-10-12） | 真实快捷认证 1 项 95.811 秒 E2E。`AppAuthentication.java` 当前 SHA-256 仍为 `337c3fde…`，与当轮冻结值一致；诊断测试 `53c1e050…` 也一致。 |
+| **D-UI** | 设备 API30，独立 UID fixture 主 `f3582423…`／测试 `83e6302e…`（2026-10-10） | 空库完整 Flutter/Main/Bridge/真实 SAF UI E2E 1 项 235.79 秒。对应当时的 AppSecrets 快照。 |
+| **D-BR** | 设备 API30，主包 `ca85ec00…`（2026-10-10） | Bridge／Store／prefs／Journal 生命周期 6 项 53.408 秒。 |
+| **D-AUTH** | 设备 API30，主包 `3bc762d9…`（2026-10-13） | Authenticator TOTP 真实 UI／原生集成验收，已归档。 |
+| **D-CFG** | 设备 AIO-3568J 用户 10，APK `879f20ad…`（2026-12-14） | SSH 配置导入设备矩阵；用于 BASE-06/09 的 SAF 与密文落盘边界。 |
+| **H** | 2026-10-10/11/12 的宿主 JVM／lint 记录 | 多数已被 J0 重新覆盖；设备结果不被 JVM 替代。 |
+| **R** | 本任务 `research/` | [base-acceptance-boundary](base-acceptance-boundary.md)、[production-ssh-restore-integration](production-ssh-restore-integration-20261210.md)、[ssh-memory-results](ssh-memory-results.md)、[export-transaction-plan](export-transaction-plan.md)、[device-config-b-validation](device-config-b-validation.md)、[flutter-ui-config-b](flutter-ui-config-b.md)、[bridge-lifecycle-config-b](bridge-lifecycle-config-b.md)。 |
+
+设备证据按记录中的 APK／源码快照解释。J0 在 AppSecrets 后续改动（最后 2026-11-30 `3dd21c8`）之后重新覆盖当前源码，但**不能**替代设备结果；反之，旧设备 APK 也不自动代表当前源码。
+
+## 2. 分类图例
+
+- **1 充分**：该层（JVM／合同／已列明的设备快照）已实现且有足够可审核证据。
+- **2 缺验证**：已实现，但合同要求的验证尚未执行或证据不足。
+- **3 实现缺口**：产品路径本身尚未完成。
+- **4 综合承接**：跨业务／设备联合结果已明确由 SSH 父任务或综合验收汇总。
+- **5 扩展**：原始合同之外的要求（当前无确认项）。
+- **6 待决**：需要用户决定的产品语义或兼容性。
+
+分类针对“子项行”，不是整个 BASE；同一 BASE 可拆成多类。**不**从 PRD checkbox 推断进度。
+
+## 3. 逐项矩阵
+
+### BASE-01 统一初始化、主口令、便携库、快捷与导出
+
+> 原始合同：统一首次设置/导入、主口令派生、认证加密文件、内存库会话、设备快捷开启/关闭、加密导出/确认覆盖；主口令与明文不落盘，源口令可在新设备恢复，不依赖原设备 Keystore。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 01.1 初始化/导入/KDF/AEAD/内存会话/导出与覆盖确认 | 1 | J0 VaultTest 覆盖 Argon2id RFC 向量、AES-GCM NIST 向量、头/密文篡改、错误口令；D-UI 空库真实 UI/SAF 全流程（创建、取消、手动锁、错/对口径、改口令、新导出、同名取消、明确覆盖、双口令导入） | D-UI 是 2026-10-10 AppSecrets 快照；J0 覆盖当前合同 | 无独立代码工作；平台变体见 01.4 |
+| 01.2 设备快捷开启/关闭与主口令回退 | 1 | D-QA：真实登记包装、锁定后快捷解锁、关闭取消/错口令保护、正确关闭锁定并清 alias、主口令回退 | API30 系统凭证分支；源码 `337c3fde…` 未变 | 无；API28/29、生物见 01.4 |
+| 01.3 明文与主口令不落盘 | 1 | 设备私有目录只有 `app-secrets.bin` 加密信封（D-CFG C6 临时 root 观测）；J0 密钥/明文擦除与 loan 合同 | 同 UID/Root 或进程被攻破不保证隔离；设备堆观察未做 | 无独立代码工作；设备内存观测归综合验收 |
+| 01.4 API28/29 与强生物／真实 Keystore 分支 | 2 | 代码有 API<30 的锁定凭证 Cipher 分支；从未在 API28/29 设备或强生物设备实测 | `AppAuthentication` 只在 API30 系统凭证板验证 | 取得 API28/29 与强生物设备授权并执行同一 E2E；不得用 mock/模拟器替代“真实 Keystore” |
+| 01.5 真实第二台设备的源口令恢复 | 4 | J0 独立安装实例恢复；D-UI 同设备不同安装环境导入 | 真实跨设备联合归 [综合验收 AC10](../../12-07-ssh-terminal-final-acceptance/prd.md) | 综合验收按受测 APK 执行并回填 |
+
+### BASE-02 类型化条目与受限 adapter
+
+> 原始合同：保存类型化/分命名空间的 TOTP 种子和用户主动保存的 SSH 密码/私钥口令；adapter 逐次绑定用途/条目/目标；不提供任意秘密枚举或向 Flutter 返回数据密钥。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 02.1 类型化命名空间与 adapter 绑定 | 1 | J0 VaultManifestTest、VaultManifestLifecycleTest；TotpReadValidationTest/TotpMutationValidationTest、SshSecretReadValidationTest、SshSavedPasswordTest；D-AUTH 实际 TOTP 列表/预览/重命名/删除 | 设备为业务快照；当前合同由 J0 覆盖 | 无 |
+| 02.2 无任意秘密枚举、不向 Flutter 返回数据密钥 | 1 | 源码投影为条目标签/代码/opaque token；`SshRestoreTest.publicProjectionNeverExposesCredentialDigestAndTokensCannotReplay` | 同 UID 不是 OS 沙箱边界 | 无 |
+| 02.3 两个业务 adapter 的真实业务流 | 4 | TOTP 已归档；SSH 由 SSH 子任务负责 | 父 AC9 | 综合验收汇总 |
+
+### BASE-03 独立系统认证接口
+
+> 原始合同：统一可用性、用途/目标/请求绑定、并发、取消、生命周期及错误；认证绑定 Keystore 密码操作，不返回全局已认证布尔值。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 03.1 独立接口、无全局布尔、请求/目标绑定；旧系统授权不延长库会话、锁定拒绝新操作 | 1 | `AppAuthentication` 持有单个绑定 `Request`/Cipher；D-QA 实际流程；J0 VaultSessionTest 的 epoch/lease/锁定拒绝；源码审阅 | API30 设备 + JVM | 无 |
+| 03.2 可用性与安全锁屏前置 | 1 | D-QA 安全锁屏板 `isDeviceSecure=true` 成功；无锁屏板在 worker/store/key 前拒绝（2026-10-10 记录） | API30 | 无；其他 API 见 03.6 |
+| 03.3 API30 成功／取消／错口令 | 1 | D-QA 95.811 秒 E2E；取消与错误口令保留原状态 | API30 系统凭证分支 | 无 |
+| 03.4 并发 BUSY、锁定、超时、期限、后台、销毁、迟到回调 | 2 | 代码实现（`BUSY`、120 秒期限、`VAULT_FOREGROUND_REQUIRED`、错误映射、`finished` 幂等）；Flutter 侧有取消/迟到测试；**宿主 `AppAuthentication` 无直接 JVM 测试**，设备未覆盖这些分支 | 需要可控平台夹具或设备 | 增加可注入的宿主夹具测试或设备场景；不改变产品代码前先设计测试接缝 |
+| 03.5 强生物认证 | 2 | 代码允许 `BIOMETRIC_STRONG`；目标板未报告生物 feature | 无设备 | 取得有强生物的设备授权后实测 |
+| 03.6 API28/29 凭证流程 | 2 | `KeyguardManager.createConfirmDeviceCredentialIntent` + 120 秒 key validity 分支 | 从未实机 | 取得 API28/29 设备授权 |
+| 03.7 重复 requestId 语义 | 6 | 设计写“重复 requestId 去重并只完成一次”；实现是 [VaultRequestAdmission](../../../../android/app/src/main/java/im/majo/ctos/VaultRequestAdmission.java) 以 `PARAMETERS` 拒绝复用，`AppAuthentication` 对活动请求一律 `BUSY` | 更严格且不会二次完成 | 用户/合同确认：接受“拒绝复用”并改合同措辞，或实现真正的去重语义 |
+
+### BASE-04 服务复用、前台交接与会话分离
+
+> 原始合同：服务复用同一库与认证；需要新解锁由前台承接，后台返回 `foreground_required`；系统短授权与库会话分别管理；旧库/旧调用方回调不复用。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 04.1 服务与 UI 共用唯一 `AppSecrets`/认证实例 | 1 | [AppSecretsOwner](../../../../android/app/src/main/java/im/majo/ctos/AppSecretsOwner.java) 单实例；SSH 服务测试 | 公开合同 | 无 |
+| 04.2 后台需新解锁返回 foreground_required | 1 | J0 `VaultSessionTest.backgroundOperationRequiresForegroundEvenInsideGrace`；SSH 服务相关拒绝测试 | JVM；真实 Service 生命周期见 04.5 | 无 |
+| 04.3 旧回调/旧库代次/旧请求不复用 | 1 | J0 VaultSessionTest/VaultOperationTest：epoch、late unlock、unknown begin/end、owner 保留 | JVM | 无 |
+| 04.4 Activity/Bridge 前后台、销毁与迟到 picker | 1 | D-BR 6 项；Flutter F0 取消/销毁测试 | `ca85…` 快照；当前源码 J0 不覆盖 Android 生命周期 | 无；其他平台见 04.5 |
+| 04.5 Android Service owner、通知、Doze、锁屏生命周期 | 4 | 由 [综合验收](../../12-07-ssh-terminal-final-acceptance/prd.md) D5/D6 承接 | 需要当前设备授权 | 综合验收执行并回填 |
+
+### BASE-05 导入预览、覆盖与失败保持
+
+> 原始合同：先完整验证/预览，再明确覆盖并原子提交；失败/取消保留旧库及快捷材料；成功后旧会话/快捷材料失效，新设备重新登记；不自动合并，不导出系统/Keystore 解锁材料。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 05.1 预览、校验、明确覆盖、原子提交 | 1 | J0 VaultTest `emptyTargetNeedsOnlySourcePassword`、`previewExpirationAndTargetReplacementRejectCommit`、`mixedManifestRestoresOnIndependentInstallation`；D-UI 导入预览/双口令/确认 | D-UI 旧 AppSecrets 快照 | 无 |
+| 05.2 失败/取消保留旧库与快捷材料 | 1 | J0 `importWrongTargetCancelledAndTrustUnreviewedPreserveEverything`；D-UI 取消后目标密文不变 | 同上 | 无 |
+| 05.3 成功后旧会话/快捷材料失效、新身份 | 1 | `importCommit` 以 `commit(next, null, …)` 清快捷材料并锁库；D-UI 新 UUID/gen1/nonce、旧目标口令拒绝 | 设备未在导入后重新登记快捷 | 无 |
+| 05.4 导入后重新登记快捷 | 2 | `setQuick` 合同已测；导入成功后的实际重登记未在设备执行 | API30 设备 | 在隔离库做一次导入→系统认证→重登记 E2E |
+| 05.5 不自动合并、不导出系统/Keystore 材料 | 1 | manifest 只含库对象；快捷包装不在导出包内（J0 导出/恢复测试） | 合同 | 无 |
+| 05.6 非空混合 SSH/TOTP 恢复 | 3 | P1 已实现 metadata coverage + 有界 approval 的 JVM 编排；生产未挂载，设备未验 | 生产 fail-closed | 设备 SAF 混合恢复（P2）；生产挂载另行决定 |
+| 05.7 跨设备实际恢复 | 4 | 综合验收 AC10 | 设备与库授权 | 综合验收执行 |
+
+### BASE-06 边界、权限与普通页面
+
+> 原始合同：不导出跨 App API，不改 Root 权限；SAF 仅本次明确选取授权，不扩大用途或新增广泛存储权限/持久 grant；不批量给无关功能增加验证；普通页面不被全 App 登录墙阻挡。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 06.1 无跨 App 秘密 API、不改 Root | 1 | 主源码只有本应用 Binder/MethodChannel；设备运行未改 Root 设置 | API30 设备 | 无 |
+| 06.2 SAF 本次授权、无持久 grant／广泛权限 | 1 | D-CFG C1：导入后无持久 URI 授权、原 URI 不可读；导出使用本次 tree grant；manifest 无广泛存储权限 | AIO-3568J 用户 10 | 无；README provider 的撤权边界见 06.4 |
+| 06.3 不批量加验证、无全 App 登录墙 | 1 | 设备普通页面、设置、终端可用；秘密页只在需要时解锁 | API30 | 无 |
+| 06.4 其他平台/ROM 的 SAF 与权限行为 | 2 | 只验证 API30 目标 ROM | 无 API28/29 | 平台授权后分列验证 |
+
+### BASE-07 统一库取代 SSH 设备专用方案
+
+> 原始合同：此前 SSH 的 device-only 凭据加密/不迁移方案由统一主口令库替代；SSH 仍控制用户主动保存、目标绑定、host key 核验及受管 native 通道。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 07.1 统一库与唯一 KDF/Keystore 用途 | 1 | 主源码只有 `VaultEnvelope` 做 Argon2id；只有 `AppAuthentication` 使用 AndroidKeyStore；SSH 凭据经 AppSecrets | 源码审阅 + J0/设备 | 无 |
+| 07.2 旧库 schema 迁移 | 1 | [兼容性](../../../../design/compatibility.md) 明确不迁移旧 schema/旧库；统一库是现行格式 | 产品已记录 | 无 |
+| 07.3 SSH 保存/目标绑定/host key/native 通道；已建立 transport 锁库不断开、新凭据请求仍受限 | 4 | SSH 各子任务与父 AC5/AC6/AC9；公共会话侧拒绝新操作由 J0 覆盖，transport 生命周期归 SSH | 业务范围 | 综合验收汇总 |
+
+### BASE-08 共享会话与后台保留
+
+> 原始合同：前台跨页面/业务共享；锁屏/手动锁立即锁，进程重启锁定；后台保留秒数为非负整数，默认 30，0 即锁；TOTP/SSH 共用设置；业务目标检查仍逐次执行。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 08.1 共享前台会话、单调期限、30/0/正数、持久设置 | 1 | J0 VaultSessionTest 21 项（默认、0、缩短、调大不恢复、边界、重启锁定）；D-BR 6 项；D-AUTH Home 宽限/0 秒 | API30 + JVM | 无 |
+| 08.2 手动锁 | 1 | J0 VaultSessionTest；D-UI 手动锁；D-AUTH | API30 | 无 |
+| 08.3 真实锁屏事件与进程重启/死亡 | 2 | 代码有 onPause/锁库合同；设备未做真实锁屏事件或 kill | 需要设备授权 | 在隔离库执行真实锁屏与 `am kill` 场景 |
+| 08.4 迟到回调、系统时间变化、缩短/调大 | 1 | J0：单调时钟、delayed callback、shortening 以原后台时刻、调大不恢复、超时回调不是唯一判据 | JVM；系统 `elapsedRealtime` 由源码使用 | 无 |
+| 08.5 TOTP/SSH 跨业务共用设置、不重复询问 | 4 | 设置在公共页；真实两业务导航由综合验收 AC10 | 父任务 | 综合验收执行 |
+| 08.6 API28/29 会话与锁屏 | 2 | 只有 API30 | 无设备 | 平台授权后验证 |
+
+### BASE-09 受管 SSH 文件图、备份恢复与审阅
+
+> 原始合同：config/Include/私钥/关联公钥或证书/信任/凭据一起加密保护与备份恢复；公共库持有类型化文件对象/逻辑引用和加密事务，SSH adapter 校验语义/闭包/信任；不能长期留明文私钥；来源必须是用户主动导入；外部原件不自动删除；另一设备恢复引用/身份/凭据/信任；目标路径/FD/SAF 不复用；遍历/越界/重复/缺失/篡改/超限/取消不覆盖旧状态；配置与密钥/信任同代次提交；不执行导入配置、不绕过指纹检查；锁定时持久数据/导出只有密文。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 09.1 加密文件对象、manifest、图事务 | 1 | J0 VaultManifestTest 28、VaultManifestLifecycleTest 25、SshBundleTest 16 | JVM | 无 |
+| 09.2 生产 SSH 语义校验 | 1 | [SshPasswordManifestValidator](../../../../android/app/src/main/java/im/majo/ctos/SshPasswordManifestValidator.java) 已在 owner 挂载：shape、known_hosts/config/public/private、keyBindings/accounts、配置资源审计、detached 求值；D-CFG 设备导入 | 目标板；真实连接见 09.5 | 无 |
+| 09.3 逻辑路径不复用源 FD/SAF；拒绝矩阵 | 1 | J0：manifest 只存逻辑路径/对象；`malformedPathDuplicatesMissingReferencesAndCyclesReject`、摘要尾部/未知 TOTP 拒绝、preview 过期/目标替换、取消/锁定 | JVM | 无 |
+| 09.4 config/密钥/信任同代次提交、不执行配置 | 1 | J0 SshBundleTest 完整图增改删；D-CFG C4 预览拒绝执行型声明且无标记 | 设备预览层；实际连接见 09.5 | 无 |
+| 09.5 恢复后实际可连接/指纹检查 | 4 | SSH 客户端联合验收；父 AC5/AC9 | 设备与真实服务 | 综合验收 |
+| 09.6 生产混合恢复端到端（reviewer 挂载） | 3 | reviewer／approval 已有 JVM 编排与 metadata 投影，但 [AppSecretsOwner](../../../../android/app/src/main/java/im/majo/ctos/AppSecretsOwner.java) 仍没有 `attachSshRestoreReviewer` 调用；生产 mixed 导入保持 fail-closed | 见第 4 节 | 设备 SAF 混合恢复（P2）通过后再决定生产挂载 |
+| 09.7 信任投影保真度（逐主机 vs 文件级） | 1 | 用户已确认 v1 文件级 `TRUST` 冲突；UI 明示不列逐主机、连接仍核验指纹；不扩展解析器 | D2 已确认（产品语义） | 无合同工作；真实设备观感属 P2 |
+| 09.8 含 keyBindings/accounts 的审阅元数据 | 1 | `SshRestoreReview`／`SshManifestRestoreReviewer` 已生成并校验显式 `KEY_BINDING`／`ACCOUNT` coverage，只含非秘密字段；缺行/篡改拒绝 | JVM；设备未验 | 设备混合库恢复（P2）复核实际展示 |
+| 09.9 审批 UI 与 reviewer 注册 | 3 | Flutter 沿用现有预览页并回传 binding；有界 `SshRestoreApproval` 已实现；生产注册点仍不存在 | D4 已确认；生产挂载待 P2 | 设备验收后决定是否挂载 |
+| 09.10 跨设备实际恢复 | 4 | 综合验收 AC10 | 设备与库授权 | 综合验收 |
+| 09.11 Android native 文件视图/擦除（宿主） | 1 | [ssh-memory-results](ssh-memory-results.md) 六组 Linux/glibc 探针；2026-12-14 host 文件/IO 436 套/1,639 次擦除检查通过 | 宿主 JNI，非设备内存 | 无 |
+| 09.12 设备进程内存观测 | 4 | 综合验收 AC7 残余 | 设备 | 综合验收记录方法或明确未执行 |
+| 09.13 锁定时持久数据/导出只有密文 | 1 | D-CFG C6 加密信封；D-UI 私有目录检查 | AIO-3568J 用户 10 / API30 | 无 |
+
+### BASE-10 管理操作真实认证解密与文件导出
+
+> 原始合同：导出/覆盖/改主口令必须重新手动输入主口令并在公共宿主真实认证解密，不能以生物/已解锁会话/字符串比对替代；来源完整认证后仍校验内容/引用/信任并预览；覆盖验证当前目标口令，空目标只验证来源；管理授权一次性绑定并在效果边界复核；失败不改旧库/设备材料；同名确认、失败只清本次创建部分、保护原文件；清理失败明确反馈。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 10.1 管理操作重新输入主口令并真实解密 | 1 | J0：导出/导入/改口令/关闭快捷均以口令派生与 GCM 认证；D-UI 管理操作实测；F0 管理页仍需口令 | API30 + JVM | 无 |
+| 10.2 来源先认证再消费；目标口令；空目标 | 1 | J0 `emptyTargetNeedsOnlySourcePassword`、错误目标口令保留原库、认证前不消费明文 | JVM | 无 |
+| 10.3 授权绑定/复核/失败保持 | 1 | J0 `previewExpirationAndTargetReplacementRejectCommit`、SshRestoreTest 绑定/换代/撤销、VaultTest uncertain 回执 | JVM | 无 |
+| 10.4 文件导出同名确认、精确清理、保护旧文件 | 1 | J0 VaultExportTransactionTest 26、VaultExportWriterTest 5；D-CFG 不涉及导出；D-UI 真实 SAF 导出/同名取消/明确覆盖 | D-UI 旧快照；当前 provider 事务由 J0 覆盖，真实 provider 六阶段为 2026-10-10 | 无 |
+| 10.5 权限撤销、真实进程死亡、云 provider、其他 provider | 2 | 未执行 | 需要设备/外部 provider | 设备授权后分列 |
+| 10.6 改口令：旧备份旧口令、新库新口令 | 1 | J0 `passphraseChangePreservesContentsAndOldBackupUsesOldPassword`、`deliveredTotpPasswordChangeReencodesSameContentAndRetainsEnvelopeRules` | JVM | 无 |
+| 10.7 设备上的非空混合库改口令 | 2 | D-UI 是空库改口令 | API30 | 在隔离非空混合库执行 |
+| 10.8 混合 SSH/TOTP 恢复 | 3 | 同 09.6 | 生产 fail-closed | 同 09.6 |
+
+### BASE-11 首版更换主口令
+
+> 原始合同：旧口令真实解密，设置/确认新口令，对完整混合库及受管文件以新盐/密钥/nonce 重加密、验证、原子提交；提交前失败/取消保留旧库/快捷；成功换代使旧会话/包装失效并允许重登记；提交后登记失败仍用新口令；历史备份用旧口令；TOTP/SSH/私钥自身口令不变。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 11.1 旧口令认证、新口令确认、完整重加密/读回/原子提交 | 1 | J0 VaultTest、VaultManifestLifecycleTest `exportAndPasswordChangePreserveExactCurrentAuthenticatedPlaintext`；D-UI 空库改口令 | JVM 当前；设备空库旧快照 | 无 |
+| 11.2 提交前失败/取消保留旧库与快捷 | 1 | J0 `failedChangeAndMismatchPreserveOldVaultAndQuickMaterial` | JVM | 无 |
+| 11.3 成功后旧会话/包装失效、旧口令拒绝、可重登记 | 1 | J0：`store.quick=null`、session locked、旧口令 AUTH 拒绝；D-UI 新口令成功/旧口令拒绝 | 设备未做重登记 | 无 |
+| 11.4 设备上的快捷重登记 | 2 | 未执行 | API30 | 改口令→系统认证→重登记 E2E |
+| 11.5 旧备份旧口令、业务秘密不变 | 1 | J0 明文内容等同、旧备份以旧口令验证 | JVM | 无 |
+| 11.6 写入/提交中断后的完整旧或新代次 | 1 | J0 uncertain commit / AtomicFile 恢复合同 | JVM；真实 provider 中断见 10.5 | 无 |
+
+### BASE-12 关闭设备快捷解锁
+
+> 原始合同：关闭必须重新输入当前主口令并真实认证解密；错误/取消/提交前失败保留原状态；成功只移除本设备包装/专属密钥并锁定库、拒绝旧快捷请求，保留完整密文与主口令路径；先持久化停用再清理；清理失败仍保持停用。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 12.1 本次主口令真实解密 | 1 | J0 `disableQuickRequiresFreshDecryptionAndCommitsDisabledBeforeCleanup`；D-QA 正确口令关闭 | API30 + JVM | 无 |
+| 12.2 错误/取消保留原状态 | 1 | D-QA 取消/错口令保护；J0 错误口令快捷材料不变 | API30 | 无 |
+| 12.3 成功清包装/alias、锁库、拒绝旧快捷、保留库 | 1 | D-QA 断言包装/自有 alias 消失、锁定、主口令回退；J0 密文保留 | API30 | 无 |
+| 12.4 先持久化停用、清理失败不复活 | 1 | J0 提交顺序与清理失败合同；`cleanupDisabledKeys` 有界重试 | JVM | 无 |
+| 12.5 并发快捷请求、迟到回调、重登记换版、库换代 | 2 | J0 快捷材料绑定/换代的部分覆盖；F0 迟到取消路由；宿主 `AppAuthentication` 并发未直接测试 | 需要宿主夹具/设备 | 同 03.4 |
+| 12.6 强生物与 API28/29 | 2 | 未执行 | 无设备 | 同 03.5/03.6 |
+
+### BASE-13 敏感页面显示保护
+
+> 原始合同：敏感页禁截图/录屏、隐藏最近任务；普通页保留；公共宿主/Flutter 协调生命周期；先保护再呈现、先移除秘密再释放标记；嵌套/迟到回调不误清其他 owner；显示保护不代替解锁或业务授权；后台宽限不允许任务预览泄露。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 13.1 敏感页 FLAG_SECURE/最近任务、普通页恢复 | 1 | 2026-10-10 API30：合成口令页截图无可用 PNG、录屏 App 区黑、最近任务空、picker 返回、普通捕获恢复；D-AUTH 实际 TOTP FLAG_SECURE；2026-10-26 SSH 表单断言 | API30 目标 ROM | 无 |
+| 13.2 嵌套对话框、路由替换、迟到回调、锁库、SAF 返回 | 2 | Window helper 嵌套/继承基线有设备证据；完整逐帧/转场未验 | API30 | 补设备场景 |
+| 13.3 API28/29、其他 ROM、不安全显示、逐帧转场 | 2 | 未执行 | 无设备 | 平台授权后分列 |
+| 13.4 不影响其他窗口 owner 与普通输出复制 | 1 | F0 authenticator 嵌套 owner 测试；源码 helper 合同 | JVM/Flutter | 无 |
+| 13.5 后台宽限不泄露任务预览 | 1 | API30 最近任务空记录 | API30 | 无 |
+
+### BASE-14 验证码主动复制
+
+> 原始合同：用户主动复制时经 TOTP adapter 检查有效条目/会话并生成当前码，写入附敏感标记的 ClipData；不自动更新、不读取/监听/清空/跟踪剪贴板、不设清理时间/复制 ID、不持久化、不改普通复制；清理由用户自理。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 14.1 仅主动复制、当前码、敏感标记、会话/条目检查 | 1 | 设备原生同步专项 1 项 6.616 秒通过（真实 Bridge 写入公开合成当前 TOTP，断言 label/数量/当前码/`IS_SENSITIVE`，不读原内容）；J0 相关 TOTP 读合同 | D-AUTH 快照；未做实际 Flutter 复制按钮 E2E | 无（宿主合同） |
+| 14.2 无清理设置/字段/复制 ID/读取/监听/清空/跟踪/timer | 1 | 源码检索与已撤销的 ClipboardRaceTest；设计已收敛 | 源码审阅 | 无 |
+| 14.3 无效条目/锁定/过期拒绝 | 1 | J0 TOTP read/mutation 校验 | JVM | 无 |
+| 14.4 不延长会话、不影响普通复制 | 1 | J0 会话/发布合同 | JVM | 无 |
+| 14.5 实际 Flutter 复制按钮 E2E | 2 | 已归档 Authenticator 明确未验证；F0 有 widget 测试 | 业务快照 | 设备授权后做一次真实按钮→系统剪贴板读回；或明确接受宿主证据 |
+
+### BASE-15 公共设置与业务入口
+
+> 原始合同：工作台 Authenticator 与 TOTP/SSH 共同的“秘密库设置”入口；唯一管理主口令、快捷、后台秒数、加密导入导出，取消验证码清理时间；首次设置/导入/解锁由公共流程承接并回原业务，取消无半成品；入口/导航不替代授权，不停止已建立 SSH，不给普通页面加登录墙。
+
+| 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
+| --- | --- | --- | --- | --- |
+| 15.1 工作台 Authenticator 与设置/安全入口 | 1 | D-AUTH 真实工作台→初始化→验证器；2026-10-12 概览/设置迁移记录 | API30 设备 | 无 |
+| 15.2 唯一设置页内容与无清理时间 | 1 | 设置页源码；D-AUTH/D-UI 管理页；BASE-14 收敛 | 当前源码 | 无 |
+| 15.3 首次设置/导入/解锁回原业务、取消无半成品 | 1 | D-UI：创建/取消/导入/解锁；D-AUTH：工作台返回 | 设备旧快照 | 无 |
+| 15.4 导航不替代授权、不停止 SSH、无登录墙（源码合同） | 1 | 源码 + 父任务设备记录 | 合同 | 无 |
+| 15.5 TOTP/SSH 同一设置页/同一状态的联合设备场景 | 4 | 综合验收 AC10 | 需要设备与两业务 | 综合验收执行 |
+
+## 4. 专项：生产恢复 reviewer 的五问
+
+1. **是否已生产挂载？** 否。[AppSecretsOwner](../../../../android/app/src/main/java/im/majo/ctos/AppSecretsOwner.java) 只调用 `attachSshValidator(new SshPasswordManifestValidator())`；全仓库没有生产代码调用 `attachSshRestoreReviewer`。mixed 导入因此 fail-closed。
+2. **现有 JVM 覆盖什么、缺什么？** 覆盖公共编排：完整 coverage 校验（文件、非 TOTP 凭据、`KEY_BINDING`、`ACCOUNT`）、credential token 化、双端快照/注册版本/绑定、部分覆盖/重复/错身份/错内容/缺 metadata 行/篡改 metadata 行拒绝、超限/非法 trust 引用、投影不可变、reviewer 替换/撤销、最终 guard、取消/锁定/过期保持旧记录、纯 TOTP legacy 兼容但不得静默丢弃目标 SSH、生产 manifest reviewer 的 preview→commit→内容核对、纯 SSH→空目标、纯 TOTP→SSH 目标移除、纯 SSH→非空 TOTP 目标、metadata→空/非空目标（SshRestoreTest 与 SshManifestRestoreReviewerTest，P1 本轮重跑）。缺：生产注册、审批 UI 到 host 的完整设备链路、真实 SAF/设备混合恢复、恢复后旧快捷/会话失效的实际设备行为、逐主机 trust（D2 已明确不做）。
+3. **信任投影是否已有明确产品决策？** 是。2026-12-14 用户确认 D2：v1 文件级 `TRUST` 冲突，UI 明示粒度，不扩展 known_hosts 解析器。
+4. **距离 BASE-09/10 与父 AC9/AC10 的缺口？** BASE-09/10：生产挂载与设备 SAF 混合恢复（P2）、非空混合库改口令、API28/29/强生物/真实锁屏/进程死亡等平台关卡。父 AC9/AC10：上述完成后的跨设备恢复、两业务设置/会话联合、实际连接与综合设备场景。
+5. **必须由用户决定的兼容性或产品语义？** D1–D4 已确认；只剩 D5 的设备与时机授权（见下节）。
+
+## 5. 需要用户决定的事项
+
+| # | 问题 | 选项 | 推荐 | 影响与不决策的后果 |
+| --- | --- | --- | --- | --- |
+| D1 | 混合 SSH/TOTP 恢复是否现在作为产品目标？ | A 保持 fail-closed；B 先实现但默认关闭的显式开关；C 完整接入默认开启 | **B**（完成合同与 JVM/设备 SAF 验收后再评估 C） | A 则混合备份不能恢复，BASE-09/10 与父 AC9/AC10 的混合部分保持未完成；不决策就是 A。 |
+| D2 | 信任投影保真度 | A 逐主机 TrustChange（需 known_hosts 解析器）；B 文件级 TRUST 冲突（当前 C 形态）；C 调整 TrustChange 合同允许空 host | **B 作为 v1**，并在 UI 明确“文件级、无逐主机指纹” | 选 A 需要新的解析器所有权与安全审阅；不决策则维持当前文件级、不能宣称“信任条目完整投影”。 |
+| D3 | keyBindings/accounts 的审阅投影 | A 新增 coverage kind（KEY_BINDING/ACCOUNT）；B 作为已覆盖对象的派生摘要行；C 继续拒绝 | **A**（显式、可绑定、不泄露秘密） | C 则真实混合库（含已保存密码/密钥绑定）仍无法恢复；不决策就是 C。 |
+| D4 | 审批入口与授权方式 | A 沿用现有公共设置/恢复预览页 + 一次确认；B 新增独立管理页 | **A** | 无 UI 则只能挂载一个无用户确认的 approval，不符合“用户审阅确认”；不决策则不挂载。 |
+| D5 | 剩余平台验收的设备与时机 | API28/29、强生物、真实锁屏/进程死亡、Doze | 按 [综合验收设备计划](../../12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md) 安排并当次授权 | 无设备授权则 BASE-03/08/12/13 的对应行无法关闭，任务不能归档。 |
+
+2026-12-14 用户已确认（产品语义，非生产能力）：
+
+- **D1**：混合 SSH/TOTP 恢复属于本版产品目标；验收完成前生产保持不挂载，不增加用户实验开关；生产启用另行决定。
+- **D2**：v1 文件级 `TRUST` 冲突审阅；UI 明示整个文件粒度，不提供逐主机指纹列表；不扩展 known_hosts 解析器。
+- **D3**：显式 `KEY_BINDING`／`ACCOUNT` coverage；展示字段最小必要，不展示秘密内容。
+- **D4**：沿用现有恢复预览页、显式确认和覆盖确认；保持现有管理认证和授权边界，不增加重复审批页面。
+- **D5**：设备验收本轮不执行，留到 P2。
+
+上表的 D1–D4 选项文字保留为决策过程记录，以本段确认结果为准。生产 reviewer 仍未挂载；真实 SAF、跨设备与实际连接仍由 P2/P3 或综合验收执行。
+
+## 6. 综合验收明确承接的事项
+
+依据 [综合验收 PRD](../../12-07-ssh-terminal-final-acceptance/prd.md) 与 [AC 矩阵](../../12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)：
+
+- 父 AC9/AC10 的混合 SSH/TOTP 备份恢复、跨设备恢复后实际连接、两业务同一设置页/会话联合。
+- Android Service/Activity 重建、锁屏、Doze、通知 Stop 等生命周期场景（与本任务 BASE-08 的真实锁屏/进程死亡证据可共用，但本任务仍需拥有自己适用平台关卡的结论）。
+- 真实 SAF 读取失败注入、实际连接路径观测、uid 级网络归因、设备进程内存观测（AC7/AC8 残余）。
+- 父 AC1–AC10 的最终汇总与人工体验。
+
+综合验收的任务项**不**自动满足本任务 BASE-03/08/12/13 的独立平台验收，也不把混合恢复的产品决定转移出去；本任务不能以“综合验收会做”替代自己的实现与合同缺口。
+
+## 7. 最小归档路径与当前状态
+
+当前**不能归档**。最小路径（不降低标准）：
+
+1. D1–D4 已确认（见第 5 节）；不再需要产品语义决定。
+2. 在隔离 fixture 做设备 SAF 混合恢复（P2），含空/非空目标、纯 SSH/混合、失败/取消/旧库保持、内容读回与快捷重登记；生产挂载保持关闭，验收通过后另行决定。
+3. 取得设备授权，完成 API28/29、强生物（若有设备）、真实锁屏事件与进程死亡；API30 非空混合库改口令/重登记。
+4. 全量 JVM/Flutter/lint 最终检查，更新本矩阵与验证记录，独立 check。
+5. 满足后按标准 Trellis 流程 `task.py archive`。
+
+**当前状态：`in_progress`，未归档。** P1 已实现并验证 metadata coverage 与有界 approval；生产 reviewer 仍未挂载，P2/P3 与平台关卡仍开放。
+
+## 8. 实际执行的验证
+
+- J0：190 项公共库 JVM，0 失败/错误/跳过（命令与分类见第 1 节）。
+- F0：92 项 Flutter，0 失败（`secrets_ui_test`、`settings_navigation_test`、`authenticator_test`）。
+- 复核 `AppAuthentication.java` 与诊断测试 SHA-256 仍等于 D-QA 冻结值。
+- P1（2026-12-14）：定向 JVM、完整 JVM、Flutter 三份测试、analyze 与 Android lint 结果见 [混合恢复收敛](mixed-restore-product-convergence-20261214.md)第 10 节；生产 `AppSecretsOwner` 仍无 `attachSshRestoreReviewer` 调用。
+- 未重跑设备、未重建 APK。
+
+### 分类统计（按行，含交叉引用的重复行）
+
+| 分类 | 行数 |
+| --- | --- |
+| 1 充分 | 57 |
+| 2 缺验证 | 16 |
+| 3 实现缺口 | 4（3 行仍指向生产混合恢复挂载；09.9 注册点待 P2 后决定） |
+| 4 综合承接 | 10 |
+| 5 扩展 | 0 |
+| 6 待决 | 1（03.7 重复 requestId 合同措辞） |
+
+2026-12-14 P1 后按行更新；P1 前快照为 55／16／3／10／0／4。分类针对子项，不代表整个 BASE 通过。

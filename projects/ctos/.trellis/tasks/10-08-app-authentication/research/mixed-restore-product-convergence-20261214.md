@@ -1,0 +1,293 @@
+# 混合 SSH/TOTP 恢复：产品合同确认、P1 实施与验收准备（2026-12-14）
+
+本文件承接 [BASE-01–15 结项审计证据矩阵](base-ac-evidence-matrix-20261214.md)，只处理 BASE-05／09／10 的混合恢复缺口，不重新审计已充分的 55 个子项，也不改变任何现有恢复、信任或覆盖授权语义。所有结论区分「合同依据」「分析」「用户已确认的决定」。
+
+**2026-12-14 P1 更新：用户已正式确认 D1–D5**（原文见第 6 节）。确认的产品决定是：混合恢复保留为本版目标但生产在验收前不挂载（D1，不增加用户实验开关）；v1 采用文件级 `TRUST` 冲突审阅并明确 UI 粒度（D2）；metadata 以显式 `KEY_BINDING`／`ACCOUNT` coverage 行审阅、只展示最小必要非秘密字段（D3）；沿用现有预览页、显式确认和覆盖确认，native approval 只做有界复核（D4）；设备验收留到 P2（D5）。**已确认的是产品语义，不是生产能力**：生产 reviewer／approval 仍未挂载，真实 SAF 混合恢复、跨设备与综合验收仍未执行。
+
+合同来源：
+
+- [本任务 PRD](../prd.md) BASE-05／09／10 及其恢复审阅 AC。
+- [SSH 父任务 PRD](../../10-08-ssh-terminal/prd.md) AC9／AC10。
+- [综合验收 PRD](../../12-07-ssh-terminal-final-acceptance/prd.md) 与 [AC 矩阵](../../12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)。
+- [App 统一秘密库与公共认证](../../../../design/app-authentication.md) 的文件/密钥契约、信任迁移与恢复审阅段落。
+- [本任务 design](../design.md) 的恢复审阅合同（含「不解析 known_hosts 或私钥原文到 UI」）。
+- [AppSecrets 宿主规范](../../../../.trellis/spec/backend/app-secrets.md) 恢复 hook、投影字段与默认拒绝规则。
+
+## 1. 当前能力与原始合同的差距
+
+| 能力 | 当前状态 | 合同依据 | 差距性质 |
+| --- | --- | --- | --- |
+| 生产 reviewer 挂载 | `AppSecretsOwner` 只挂 `SshPasswordManifestValidator`，没有 `attachSshRestoreReviewer` 调用 | BASE-09 AC；design「生产 provider 缺失时拒绝相关恢复」 | 实现缺口（09.6） |
+| Reviewer 投影 | `SshManifestRestoreReviewer` 已实现：来源/目标完整文件与非 TOTP 凭据 coverage，known_hosts 以文件级 `TRUST` 冲突表达 | BASE-09 AC「完整审阅」；design「不解析 known_hosts 到 UI」 | 已实现，未获产品批准 |
+| 逐主机信任变化 | 无 `TrustChange`；只有文件级冲突 | design「信任变化/冲突/删除/无法映射」；`TrustChange` 合同存在 | 待决（09.7） |
+| keyBindings/accounts 审阅 | P1 前 `requireReviewedMetadata` 直接拒绝任何含这些元数据的来源或目标；P1 后改为显式 `KEY_BINDING`／`ACCOUNT` coverage | BASE-09 AC「私钥身份、凭据关联」 | 已实现（09.8，D3 已确认） |
+| 生产审批 | 无 `ExactRestoreApproval` 实现或注册点 | design「一次 host consent receipt 再经审批 gate」；spec「bounded metadata check」 | 待决（09.9） |
+| 预览 UI | 已展示 `restoreReview`、覆盖确认和信任确认，并回传 `reviewBinding` | BASE-05／09／10；F0 测试 | 已有，需可理解性改进 |
+| 设备 SAF 混合恢复 | 未执行 | BASE-05／09／10；父 AC9／AC10 | 缺验证，需设备授权 |
+| 跨设备恢复后实际连接 | 未执行 | 父 AC9／AC10；综合验收 AC5 | 综合验收 |
+
+事实边界：
+
+- JVM 编排能证明「reviewer 返回的投影与双方清单完全一致、绑定不可替换、审批在效果边界复核」，不能证明真实 SSH 信任语义或设备 SAF 路径。
+- 当前 known_hosts 的 Java 侧检查需要先给出 host（`SshHostTrustMaterial.inspect` 依赖 native 逐 host 检查）；没有枚举解析器，且 hashed host 无法反推。这是 D2 的关键技术事实。
+- P1 前 metadata 的拒绝发生在 reviewer 之前，真实含已保存密码/密钥绑定的混合库无法恢复；P1（D3 已确认）改为显式 coverage 行后，缺行或错绑定仍由 core 拒绝，完整投影可进入提交。
+
+## 2. D1–D4 逐项结论
+
+### D1 混合恢复是否为本版产品目标（已确认）
+
+**用户确认（2026-12-14）：保留为本版产品目标；验收完成前生产保持不挂载，不增加用户实验开关；生产启用另行决定。**
+
+**建议：保留为产品目标，但采用「生产不挂载即默认关闭」的候选方案；不新增面向用户的实验开关，验收通过后再一次性挂载。**
+
+- 合同依据：BASE-05／09／10 与父 AC9／AC10 都要求混合备份恢复；[implement](../implement.md) 同时明确「不挂假 parser/空 reviewer，不启用 production mixed」。两者并不矛盾：合同要求最终能力，当前证据只允许候选实现。
+- 「默认关闭」的最简实现是保持 `AppSecretsOwner` 不挂载，在隔离 fixture／JVM 中完成 reviewer + approval 的完整编排；不需要设置项、BuildConfig 开关或用户可见的「实验功能」。
+- 不推荐面向用户的开关：它会把未完成的安全路径交给用户开启，增加支持面和误用风险，也不符合「不以降低安全要求换取归档」。
+- 本轮不挂载：用户尚未确认 D2–D4，且没有设备授权。即使 D1 被确认，挂载仍依赖 D2–D4 与设备 SAF 验收。
+
+### D2 信任投影保真度（已确认）
+
+**用户确认（2026-12-14）：v1 采用文件级 `TRUST` 冲突审阅；UI 必须明确审阅粒度为整个文件，不提供逐主机指纹列表；不扩展 known_hosts 解析器。**
+
+**建议：v1 接受文件级 `TRUST` 冲突（当前选项 C 形态），但 UI 必须明确「文件级、不列逐主机指纹」，连接时仍以实际指纹核验为准。**
+
+- 合同依据：[本任务 design](../design.md) 明确「投影列明来源/目标信任条目、冲突/变化/删除/无法映射，不解析 known_hosts 或私钥原文到 UI」；[公共契约](../../../../design/app-authentication.md) 把实际信任变化语义交给 SSH provider，并要求冲突/删除不得静默。
+- 文件级冲突已经能表达：来源独有（`UNKNOWN_MAPPING`）、内容变化（`CONTENT_CHANGED`）、目标独有（`TARGET_REMOVED`），并以精确 object ID 绑定。它不表达「哪个 host 的哪个指纹被新增/替换/删除」。
+- 逐主机方案需要新的 known_hosts 枚举解析器（Java 或复用 native OpenSSH 代码）、hashed host 的处理策略、通配/否定/`@cert-authority`/`@revoked`/非标准端口的语义，以及独立安全审阅。它是合同扩展，不是 v1 的必要条件。
+- 反向解释：合同中的「信任条目」也可能被读作逐 host 行。本文件不把文件级说成唯一合法解释；若用户持该解释，则当前形态不满足 D2，需要按 A 补解析器。无论哪种粒度，连接时的实际指纹核验始终是权威，审阅不能替代它。
+- 因此：文件级 v1 可以被解释为满足原始合同的「信任覆盖审阅」，但不能宣称「逐主机信任条目完整投影」。若用户要求逐主机，则 D2 改为 A，并把解析器所有权、hashed host 显示限制和测试矩阵纳入实施。
+
+### D3 keyBindings/accounts 的审阅投影（已确认）
+
+**用户确认（2026-12-14）：采用显式 `KEY_BINDING`／`ACCOUNT` coverage；展示字段遵循最小必要原则，不展示秘密内容。**
+
+**建议：采用显式 coverage 行（`KEY_BINDING`／`ACCOUNT`），而不是继续拒绝或仅做 UI 派生摘要。**
+
+- 合同依据：BASE-09 AC 要求恢复「私钥身份、凭据关联」；design 要求来源与已认证目标的完整审阅。当前直接拒绝使含已保存 SSH 密码或密钥绑定的真实混合库无法恢复，属于合同未完成，而不是可选扩展。
+- 为什么放在 coverage：coverage 是核心唯一做「期望集合相等 + 重复拒绝 + 对象绑定核对 + 纳入 reviewBinding」的列表。把元数据放进去可以复用同一完整性和防替换机制。
+- 为什么不选「UI 派生摘要」：摘要不在核心里，容易只显示而不绑定；若另建一条 metadata 绑定路径，等于重复实现 coverage 的完整性和上限检查。
+- 为什么不继续拒绝：这会让 BASE-09／10 的混合部分长期无法闭环，且与「凭据关联一起恢复」的合同直接冲突。
+- 行形状的最小约束（实施时再固定编码）：
+  - `kind=KEY_BINDING`，`objectId=binding.id`，`path=私钥文件逻辑路径`，`identity=私钥身份`，`objectBinding` 为对 private/public/certificate/passphrase 引用 ID 与双方对象绑定的域分隔摘要。
+  - `kind=ACCOUNT`，`objectId=account.id`，`path` 与 `identity` 分别承载受限长度的目标/主机与账号信息，`objectBinding` 为对 targetIdentity/host/port/username/authKind/credentialId 及被引用对象绑定的域分隔摘要。
+  - 不包含任何口令、私钥或种子明文；所有被引用 ID 必须同时出现在 coverage；重复行、缺行、错绑定一律拒绝。
+- 兼容性：mixed 恢复尚未启用，可以改变投影形状；纯 TOTP legacy 路径不受影响。旧的混合 preview/binding 本就不被生产接受，无需兼容。
+
+### D4 审批入口与授权方式（已确认）
+
+**用户确认（2026-12-14）：沿用现有恢复预览页、显式确认和覆盖确认；保持现有管理认证和授权边界，不增加重复审批页面。**
+
+**建议：沿用现有恢复预览页；一次显式「已审阅并批准」确认 + 覆盖确认；提交携带 `reviewBinding`；native `ExactRestoreApproval` 只做有界复核。**
+
+- 合同依据：spec 要求 approval 是 bounded metadata check，不得解析、读写磁盘或拉起系统 UI；design 要求 host consent receipt 再经审批 gate。
+- 现有页面已经展示审阅行、要求覆盖确认和信任确认，并把接受的 `reviewBinding` 传给 `importCommit`；F0 有对应测试。这是 D4=A 的现成形态。
+- native approval 的职责应明确为：`review.requireOpen()`、`consent.reviewBinding == review.binding`、provider/registration 未变、期限/代次有效。它不是第二个用户身份因素，也不能替代用户确认。
+- 若产品要求「恢复前再做一次系统认证」，那是新的授权要求（目前没有可绑定任意同意的系统凭证 receipt），不应在 v1 悄悄加入。
+- UI 需要改进的是可理解性，而不是流程：分组、把 object ID 解析成路径/类型、只在有来源信任记录时显示该列表、明确文件级信任限制。
+
+### 安全审阅汇总
+
+| # | 检查点 | 结论 | 依据／残余风险 |
+| --- | --- | --- | --- |
+| S1 | 投影是否泄露秘密 | 通过 | coverage 只含类型/ID/路径/身份/摘要；凭据摘要经每预览随机 HMAC 替换，F0/J0 断言不显示原始摘要；metadata 行不得含口令或私钥内容。 |
+| S2 | 审阅是否可被替换 | 通过（JVM） | reviewBinding 绑定双方密文摘要、provider 版本/代次、完整投影；consent 与 approval 在提交前后复核；目标换代/来源替换/换版/撤销/过期均拒绝。 |
+| S3 | 信任审阅是否会被误解为连接授权 | 需持续披露 | 审阅只描述覆盖/变化；连接仍以实际目标/端口/指纹核验。文件级投影看不到逐主机变化，UI 必须明说。 |
+| S4 | 不完整/不支持内容 | 默认拒绝 | 缺 validator/reviewer/approval、coverage 不全/重复/超限、metadata 无投影、畸形 SSH 内容均拒绝，保留旧库；不截断风险。 |
+| S5 | reviewer 执行位置与资源 | 有界 | reviewer 在最终请求互斥前运行，只读内存 manifest；不得做磁盘/系统 UI/网络。当前 reviewer 无 I/O。 |
+| S6 | 恢复是否扩大主机信任 | 否 | 恢复只替换库内容；known_hosts 变化仍受连接时指纹检查。来源可解密不等于远端身份可信。 |
+| S7 | 失败保持与原子性 | 通过（JVM） | 提交前失败/取消保留原库与快捷材料；提交后不确定锁库并恢复，不谎报旧库保留。 |
+| S8 | 平台兼容 | 本轮修正一处 | `SshManifestRestoreReviewer` 的 Java 9 集合工厂改为 API28 可用集合；API28/29 整体仍未设备验证。 |
+| S9 | 隐私最小化 | 基本满足 | 投影可含主机名、用户名、逻辑路径等用户自己的元数据，仅在本地审阅页显示；不写日志、不返回任意秘密枚举。 |
+
+残余风险按优先级：文件级信任审阅的表达力（D2）、metadata 投影字段的显示与绑定编码（D3）、approval 不能独立证明用户在场（D4）、真实 SAF/provider 与跨设备行为（设备／综合验收）。
+
+## 3. 推荐的最小产品范围（v1）
+
+在用户确认 D2=B、D3=A、D4=A 的前提下：
+
+1. Reviewer：`SshManifestRestoreReviewer` 扩展 metadata coverage；完整覆盖来源与已认证目标的全部 SSH 文件、非 TOTP 凭据、key binding 与 account；known_hosts 以文件级 `TRUST` 冲突表达。
+2. Approval：实现一个有界的 `ExactRestoreApproval`，只复核 review open、consent binding、provider 注册与期限/代次。
+3. 挂载：在上述合同完成且设备 SAF 混合恢复验收通过后，才在 `AppSecretsOwner` 注册；验收前保持不挂载。
+4. UI：沿用现有预览页；明确来源/现有分组、文件级信任限制、完整确认和取消；失败保持原库。
+5. 保持：纯 TOTP legacy 路径不变；来源或目标任一含 SSH 都必须有 validator + reviewer + approval；目标 SSH 被纯 TOTP 来源覆盖时仍展示目标影响。
+6. 不做：逐主机 trust 解析、用户可见实验开关、自动合并、部分恢复、SSH 转发/ProxyJump 扩展、跨 App 导出。
+
+## 4. 混合恢复专项验收矩阵
+
+状态代码：
+
+- `E`：现有证据可直接复用（注明来源）。
+- `N`：需要新的独立验证（JVM／Flutter／设备）。
+- `FA`：父任务综合验收承接。
+- `D`：依赖用户产品决定。
+- `OK`：本轮范围内已由现有证据闭合（不含综合验收）。
+
+所有者：`BASE` = 公共库自身验收；`FA` = 父任务跨业务设备综合验收；`USER` = 产品决定。
+
+### 4.1 目标状态与内容组合
+
+| ID | 来源 | 目标 | 期望 | 现状 | 所有者 |
+| --- | --- | --- | --- | --- | --- |
+| MR-01 | 纯 TOTP | 空 | legacy 路径，无需 SSH hook | `OK` E：J0 `pureTotpLegacyPathNeedsNoSshHook…`；D-UI 空库真实 UI/SAF | BASE |
+| MR-02 | 纯 SSH | 空 | 需完整审阅；只验证来源口令 | `OK`：`SshRestoreTest.productionManifestReviewerRestoresPureSshIntoEmptyTarget`（JVM）；设备未验 | BASE |
+| MR-03 | 混合 | 空 | 需完整审阅；只验证来源口令 | `E`：J0 production reviewer 编排（混合 fixture） | BASE |
+| MR-04 | 含 metadata | 空 | D3 决定后覆盖 metadata | `OK`（P1 JVM）：metadata coverage 行；`productionReviewerRestoresReviewedMetadataIntoEmptyTarget`；设备未验 | BASE |
+| MR-05 | 纯 TOTP | 非空 TOTP | legacy 路径 | `E`：J0／D-UI | BASE |
+| MR-06 | 纯 TOTP | 非空 SSH | 必须展示目标 SSH 移除影响 | `E`：J0 synthetic；新增 production reviewer 断言 | BASE |
+| MR-07 | 纯 SSH | 非空 TOTP | 展示导入的 SSH 对象 | `OK`（P1 JVM）：`productionReviewerImportsSshOverNonEmptyTotpTarget`；设备未验 | BASE |
+| MR-08 | 混合 | 非空混合 | 双方完整 coverage + 冲突 | `E`：J0 production reviewer；设备未验 | BASE |
+| MR-09 | 含 metadata | 非空含 metadata | D3 决定后覆盖 metadata | `OK`（P1 JVM）：双方 metadata coverage 与冲突；`productionReviewerShowsBothMetadataSidesAndConflicts`；设备未验 | BASE |
+| MR-10 | 同 ID 不同内容 | 同 ID 不同内容 | identity/content 冲突可见且不可静默 | `E`：`SshManifestRestoreReviewerTest` | BASE |
+| MR-11 | 来源/目标口令不同 | 已有库 | 来源与目标分别认证 | `E`：J0 `emptyTargetNeedsOnlySourcePassword` 等；D-UI TOTP | BASE |
+| MR-12 | 错误目标口令 | 已有库 | 拒绝且保留原库 | `E`：J0 `actualFreshTargetPasswordRequired…` | BASE |
+
+### 4.2 正常、取消、失败与不支持输入
+
+| ID | 场景 | 期望 | 现状 | 所有者 |
+| --- | --- | --- | --- | --- |
+| MR-13 | 预览阶段取消 | 不提交，原库/快捷材料不变 | `E`：J0；D-UI TOTP | BASE |
+| MR-14 | 提交 guard 取消 | 不提交，原库不变 | `E`：J0 `cancellationLockExpiryAndSnapshotChange…` | BASE |
+| MR-15 | 提交前 IO 失败 | 原库不变 | `E`：J0 `preclaimIoAndCancellationRetainRecord…` | BASE |
+| MR-16 | 提交后结果不确定 | 锁库并从未确定状态恢复，不谎报旧库保留 | `E`：J0 `preclaimIo…afterClaimNeverReopens` | BASE |
+| MR-17 | 预览过期 | 拒绝 | `E`：J0 | BASE |
+| MR-18 | 预览/提交期间锁库 | 拒绝 | `E`：J0 | BASE |
+| MR-19 | reviewer 换版/撤销 | 旧 preview 失效 | `E`：J0 `providerReplacementRevocation…` | BASE |
+| MR-20 | 错误 binding / 拒绝 consent | 拒绝 | `E`：J0 `oldBooleanWrongBinding…` | BASE |
+| MR-21 | 审批在最终 guard 撤回 | 拒绝 | `E`：J0 `finalGuardRechecksApproval…` | BASE |
+| MR-22 | 缺 SSH validator | 拒绝 | `E`：J0 `missingHooksRejectEitherSshSide…` | BASE |
+| MR-23 | 缺 reviewer | 拒绝 | `E`：J0 同上 | BASE |
+| MR-24 | coverage 缺失/重复/错身份/错内容 | 拒绝 | `E`：J0 `partialDuplicateWrongIdentity…` | BASE |
+| MR-25 | 审阅超限 | 拒绝，不截断 | `E`：J0 `boundsAndInvalidTrustReferences…` | BASE |
+| MR-26 | 非法 trust/coverage 引用 | 拒绝 | `E`：J0 同上 | BASE |
+| MR-27 | 畸形 SSH 文件/引用/闭包 | 拒绝且不覆盖 | `E`：J0 manifest 测试；D-CFG 设备导入边界 | BASE |
+| MR-28 | 含 keyBindings/accounts | D3 决定前拒绝；决定后必须完整审阅 | `OK`（P1 JVM）：缺行/篡改行拒绝；完整行可提交 | BASE |
+| MR-29 | 纯 TOTP legacy 提交却带 mixed review binding | 拒绝 | `E`：J0 | BASE |
+
+### 4.3 用户审阅完整性与可理解性
+
+| ID | 场景 | 期望 | 现状 | 所有者 |
+| --- | --- | --- | --- | --- |
+| MR-30 | 来源 coverage | 全部文件 + 非 TOTP 凭据 | `E`：J0；`SshManifestRestoreReviewerTest` | BASE |
+| MR-31 | 目标 coverage | 已认证目标的全部对应对象 | `E`：J0 | BASE |
+| MR-32 | 纯 TOTP 来源覆盖 SSH 目标 | 目标信任/文件/凭据移除可见 | `E`：J0 synthetic + 新增 production 断言 | BASE |
+| MR-33 | 信任文件导入/变化/删除 | 文件级 TRUST 行可见 | `E`：JVM；F0 fixture 显示 | BASE |
+| MR-34 | metadata 行 | D3 决定后可见且绑定 | `OK`（P1）：Flutter 展示密钥绑定/账号行；JVM 绑定变化与篡改拒绝 | BASE |
+| MR-35 | 凭据摘要泄露 | 不显示原始摘要，只显示 opaque token | `E`：J0 `publicProjectionNeverExposes…`；F0 `bound-key` 不显示 | BASE |
+| MR-36 | 长投影 | 可滚动且不截断 | `E`：F0 `restore projection scrolls…` | BASE |
+| MR-37 | 最终确认 | 必须勾选审阅确认；提交携带接受的 binding | `E`：F0 | BASE |
+| MR-38 | 文件级信任限制说明 | UI 明确不列逐主机、连接仍核验 | `OK`：本轮文案改进 + F0 断言；真实设备观感未验 | BASE |
+
+### 4.4 成功后与跨设备
+
+| ID | 场景 | 期望 | 现状 | 所有者 |
+| --- | --- | --- | --- | --- |
+| MR-39 | 恢复成功 | 新 UUID/gen1、旧快捷材料清空、会话锁定 | `E`：J0；D-UI TOTP | BASE |
+| MR-40 | 恢复后快捷重登记 | 系统认证后重新登记可用 | `N`：设备授权（05.4） | BASE |
+| MR-41 | 恢复后 SSH 实际连接 | 主机指纹核验、凭据可用 | `FA`：综合验收 AC5／AC10 | FA |
+| MR-42 | 真实第二台设备恢复 | 同一格式、不同设备可恢复 | `FA`：综合验收 AC10 | FA |
+| MR-43 | 两业务同一设置/会话 | TOTP/SSH 设置一致、导航不绕过授权 | `FA`：综合验收 AC10 | FA |
+
+### 4.5 矩阵统计
+
+- 已有 JVM／Flutter 证据：MR-01–03/05–06/08/10–27/29–33/35–39；本轮补齐 MR-04/07/09/28/34。
+- 仍需设备验证：MR-40（恢复后快捷重登记）、P2 的真实 SAF 混合恢复；真实设备观感未验的 MR-38 仍只算文案/widget 证据。
+- 父任务综合验收承接：MR-41/42/43。
+- 等待产品决定的 MR：无（D1–D5 已于 2026-12-14 确认）。
+- 明确不能以 JVM 替代的：真实 SAF 混合恢复、恢复后重新登记、实际 SSH 连接、跨设备联合。
+
+## 5. 已有证据可复用的范围
+
+| 证据 | 可复用 | 不可外推到 |
+| --- | --- | --- |
+| J0：190 项公共库 JVM（Vault/Session/Operation/Manifest/ManifestLifecycle/ExportTransaction/ExportWriter/Restore/Reviewer/Bundle）；本轮重跑为 193 项 | 核心编排、绑定、失败保持、reviewer/validator 合同 | 真实 SSH 信任语义、设备 SAF、跨设备连接 |
+| F0：92 项 Flutter（secrets_ui/settings_navigation/authenticator） | 预览展示、确认绑定、取消与错误文案 | 真实 provider、真实设备文件选择 |
+| D-UI：2026-10-10 空库真实 UI/SAF E2E（235.79 秒） | 纯 TOTP／空库的创建、导出、同名覆盖、双方口令、取消与恢复流程 | 非空混合库、SSH 文件恢复、当前 APK |
+| D-CFG：2026-12-14 SSH 配置导入设备矩阵 | SAF 本次授权、受管密文落盘、配置预览拒绝执行 | 恢复审阅、信任迁移、目标覆盖 |
+| D-QA：2026-10-12 快捷认证 E2E（95.811 秒） | 本设备快捷登记/解封/关闭机制 | 恢复后的重登记（未执行） |
+| SshRestoreTest／ReviewerTest | 公共编排与文件级 trust 投影 | 生产挂载、逐主机 trust、metadata 投影 |
+
+任何 D3 合同变更都会改变 reviewBinding 的 canonical 编码，并使现有混合 preview 测试的精确投影断言需要更新；纯 TOTP legacy 证据不受影响。
+
+## 6. 用户已确认的决定（2026-12-14）
+
+1. **D1 已确认**：混合 SSH/TOTP 恢复属于本版产品目标。验收完成前生产保持不挂载，不增加用户实验开关；生产启用另行决定。
+2. **D2 已确认**：v1 采用文件级 `TRUST` 冲突审阅。UI 必须明确告知审阅粒度为整个文件，不提供逐主机指纹列表；不扩展 known_hosts 解析器。
+3. **D3 已确认**：采用显式 `KEY_BINDING`／`ACCOUNT` coverage。展示字段遵循最小必要原则，不展示秘密内容。
+4. **D4 已确认**：沿用现有恢复预览页、显式确认和覆盖确认。保持现有管理认证和授权边界，不增加重复审批页面。
+5. **D5 已确认**：设备验收暂不在本轮执行，留到 P2。
+
+这些是产品语义决定，不等于生产能力已启用：生产 reviewer／approval 仍未挂载，真实 SAF、跨设备与实际连接验收仍未执行。
+
+## 7. 后续实施阶段与依赖
+
+| 阶段 | 内容 | 依赖 | 当前状态 |
+| --- | --- | --- | --- |
+| P0 | 合同收敛、验收矩阵、UI 可理解性与拒绝文案、定向测试 | 无 | 已完成（见第 9 节） |
+| P1 | metadata coverage 合同与 reviewer；ExactRestoreApproval；注册点；JVM 测试；spec/UI 更新 | D2/D3/D4 确认 | **已完成（2026-12-14，见第 9 节）** |
+| P2 | 隔离 fixture 的真实 SAF 混合恢复：空/非空目标、纯 SSH/混合、正常/取消/失败、内容读回、快捷重登记 | P1 + 设备授权（D5） | 待设备授权 |
+| P3 | 跨设备恢复、实际 SSH 连接、指纹核验、两业务设置/会话联合 | P2 + 综合验收设备授权 | 未开始 |
+| P4 | 全量 JVM/Flutter/lint、回填证据矩阵与验证记录、独立 check、归档评估 | P2/P3 适用结果 | 未开始 |
+
+P1 顺序：先扩展 review 合同与测试，再实现 approval，最后保持生产不挂载；每一步保持默认拒绝。生产挂载是 P2 设备验收通过后的单独决定。
+
+P2 的设备验收必须与生产挂载隔离：reviewer/approval 只能由独立 fixture Application 或测试钩子注册，生产 `AppSecretsOwner` 保持不挂载；不得为了取得证据在生产包打开 mixed。fixture 需要同时准备非空混合来源与非空目标（含 known_hosts、已保存密码/密钥绑定），并使用合成数据。
+
+## 8. BASE-05、09、10 距离闭环的剩余工作
+
+| BASE／子项 | 剩余工作 | 依赖 |
+| --- | --- | --- |
+| 05.4 | 导入成功后系统认证并重新登记快捷方式（隔离库设备 E2E） | 设备授权（D5） |
+| 05.6／09.6／10.8 | P1 合同已实现（metadata coverage + 有界 approval）；剩余生产挂载与设备 SAF 混合恢复 | 设备授权；生产挂载另行决定 |
+| 05.7／09.10 | 真实跨设备恢复 | 综合验收 AC10 |
+| 09.7 | 文件级信任审阅已确认并在 UI 明示；逐主机明确不做 | D2 已确认 |
+| 09.8 | metadata coverage 已实现并纳入 binding | D3 已确认；设备未验 |
+| 09.9 | 有界 `ExactRestoreApproval` 已实现；生产注册仍未挂载 | D4 已确认；P2 后决定 |
+| 09.12 | 设备进程内存观测 | 综合验收 AC7 残余 |
+| 10.5 | 权限撤销、真实进程死亡、云/其他 provider | 设备/外部 provider |
+| 10.7 | 设备非空混合库改口令 | 设备授权 |
+
+P1 后任务继续保持 `in_progress`：P2/P3、平台关卡与综合验收未完成，不归档。本轮不操作设备。
+
+## 9. P0 实际完成与验证（2026-12-14 上一轮）
+
+- 新增本收敛文件与专项矩阵（第 1–8 节）。
+- Flutter 恢复审阅展示改为分组、可读的摘要，冲突行解析为类型/路径，明确文件级信任限制；仅在确有来源信任记录时显示该列表。
+- 恢复相关拒绝文案补充 `VAULT_SSH_REVIEW_REQUIRED` 与 `VAULT_TRUST_REVIEW`。
+- 修正 `SshManifestRestoreReviewer` 中 `Map.of()`/`List.of()` 的 API 28 兼容性问题（项目规范要求使用 `VaultCollections`/`Collections`）。
+- `SshRestoreTest` 增加纯 SSH→空目标、生产 reviewer 下纯 TOTP→SSH 目标移除两项编排断言。
+- 未改动恢复/信任/覆盖语义，未挂载 reviewer。
+
+### P0 验证记录
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| Flutter 静态检查 | `./hako flutter analyze --no-pub` | 通过，无问题 |
+| 公共库／UI 定向 Flutter | `./hako flutter test --no-pub test/secrets_ui_test.dart test/settings_navigation_test.dart test/authenticator_test.dart` | **92 项通过**（与 F0 同量；secrets_ui 53 含更新后的恢复审阅断言） |
+| 公共库完整 JVM | `./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain'` | 全 Android 单测 **1264 项，0 失败/错误/跳过**；其中公共库十类 **193 项**（SshRestoreTest 由 18 增至 21） |
+| 定向 JVM | 同一 Gradle 任务加 `--tests im.majo.ctos.SshRestoreTest --tests im.majo.ctos.SshManifestRestoreReviewerTest` | XML `SshRestoreTest tests=21`、`Reviewer tests=4`，均 0 失败/错误/跳过 |
+| Android lint | `./hako bash -lc 'cd android && ./gradlew :app:lintRelease --offline --console=plain'` | 通过，**0 errors / 3 既有 warnings** |
+
+未运行：设备 SAF 混合恢复、真实跨设备恢复、恢复后快捷重登记、API28/29、强生物、真实锁屏/进程死亡、Doze。
+
+## 10. P1 实际完成与验证（2026-12-14 本轮）
+
+产品决定见第 6 节；以下只列实现与证据，不把 JVM/Flutter 当作设备验收。
+
+- **D2／BASE-09.7**：reviewer 继续以文件级 `TRUST` 冲突表达 known_hosts；Flutter 审阅页明确「文件级、不列逐个主机、连接仍核验指纹」，没有新增 known_hosts 解析器或逐主机指纹列表。
+- **D3／BASE-09.8**：`SshRestoreReview` 新增 `KEY_BINDING`／`ACCOUNT` coverage kind；`SshManifestRestoreReviewer` 对来源与已认证目标的全部 key binding／account 生成显式行，并对同 ID 变化和目标独有对象生成冲突行。metadata 行只含类型、对象 ID、逻辑路径／目标、身份和域分隔摘要，不包含口令、私钥或种子明文；对条目的引用只绑定 ID／类型／身份，不嵌入低熵秘密摘要。
+- **D4／BASE-09.9**：新增有界 `SshRestoreApproval`，只复核 review 未关闭、consent 与 review 的 binding／provider／快照摘要一致及 consent 结构；它不是第二个身份因素，不解析文件、不访问磁盘、不拉起系统 UI。生产 `AppSecretsOwner` 仍未调用 `attachSshRestoreReviewer`。
+- **契约与边界**：`AppSecrets.preview` 不再在 reviewer 前笼统拒绝 keyBindings/accounts；完整性由 core 的期望 coverage 相等、重复拒绝、对象绑定核对和 reviewBinding 承担。纯 TOTP legacy 路径不变；来源或目标任一含 SSH 仍要求 validator + reviewer + approval。
+- **MR-04／07／09／28／34**：新增 JVM 场景（metadata→空目标、双方 metadata 冲突、metadata 缺行／篡改拒绝、纯 SSH→非空 TOTP 目标），Flutter 增加 metadata 行展示断言。MR-38 的文案限制说明继续由 widget 断言。
+- **未做**：没有改变生产挂载状态，没有新增用户开关或测试后门，没有设备操作，没有把 P2/P3 记作通过。
+
+### P1 验证记录
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| Flutter 静态检查 | `./hako flutter analyze --no-pub` | 通过，无问题 |
+| 公共库／UI Flutter | `./hako flutter test --no-pub test/secrets_ui_test.dart test/settings_navigation_test.dart test/authenticator_test.dart` | **92 项通过**（secrets_ui 53 含 metadata 行断言） |
+| 定向 JVM | `:app:testReleaseUnitTest --tests im.majo.ctos.SshRestoreTest --tests im.majo.ctos.SshManifestRestoreReviewerTest` | `SshRestoreTest 25`、`SshManifestRestoreReviewerTest 5`，0 失败/错误/跳过 |
+| 定向 JVM（生命周期） | 加 `--tests im.majo.ctos.VaultManifestLifecycleTest` | 55 项通过，0 失败/错误/跳过 |
+| 完整 JVM + lint | `:app:testReleaseUnitTest :app:lintRelease` | 全 Android 单测 **1269 项**，0 失败/错误/跳过；公共库十类 **198 项**（Vault43／Session21／Operation4／Manifest28／ManifestLifecycle25／ExportTransaction26／ExportWriter5／Restore25／Reviewer5／Bundle16）；lint **0 errors / 3 既有 warnings** |
+
+未运行：设备 SAF 混合恢复、真实跨设备恢复、恢复后快捷重登记、API28/29、强生物、真实锁屏/进程死亡、Doze。未进行设备操作，生产 mixed 仍未启用，未归档。

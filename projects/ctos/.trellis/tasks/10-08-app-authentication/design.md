@@ -2,6 +2,10 @@
 
 状态 in_progress / 2026-10-10 最新完整规划已获批准；权威契约见 [App 统一秘密库](../../../design/app-authentication.md)，源需求见 [PRD](prd.md) 及 [SSH 父任务](../10-08-ssh-terminal/prd.md) R11/AC10。技术关卡仍需验证。
 
+2026-12-14 结项审计：BASE 子项的当前证据、快照与剩余工作见 [证据矩阵](research/base-ac-evidence-matrix-20261214.md)。生产混合恢复的 reviewer 未挂载、信任投影与 keyBindings/accounts 审阅仍待产品语义决定；本轮不改变设计语义。API28/29、强生物、真实锁屏/进程死亡等平台关卡仍缺验证，任务保持 in_progress。
+
+2026-12-14 混合恢复收敛：D1–D4 的逐项评估、最小 v1 范围与专项验收矩阵见 [混合恢复产品收敛](research/mixed-restore-product-convergence-20261214.md)。用户已确认：保留混合恢复为本版目标，但验收前生产不挂载且不增加用户可见实验开关；v1 接受文件级 `TRUST` 冲突并在 UI 明示粒度；keyBindings/accounts 以显式 `KEY_BINDING`/`ACCOUNT` coverage 行审阅；沿用现有预览页、显式确认与覆盖确认，`ExactRestoreApproval` 只做有界复核；设备验收留 P2。P1 已实现该合同与 `SshRestoreApproval`，生产挂载仍未启用。
+
 Android AppSecrets 拥有唯一便携库/KDF/加密写入/设备包装/库代次与内存会话；AppAuthentication 继续负责系统 UI、平台兼容、用途/请求绑定及 Keystore 受保护操作。两组件同属公共底座，系统的单流程授权不等于库解锁时长。Flutter 是类型化交互入口，不获得数据密钥。
 
 统一库按 namespace/type/entryId 和资源身份存储条目，TOTP/SSH adapter 只使用各自受限操作。设备快捷材料绑定库材料代次，可经共同系统流程登记/解封/关闭；密码派生是主口令路径，不能被设备 Keystore-only 数据格式替代。v1 格式、AAD/nonce/参数上限已固定，见权威契约及新增 [宿主规范](../../spec/backend/app-secrets.md)；真实平台探针尚待运行。当前实现/实际检查与未完成关卡见 [check](check.md)，下文仍描述批准目标，不代表所有条款已实现验收。

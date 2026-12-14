@@ -1,6 +1,12 @@
 # 统一秘密库与公共认证实施计划初稿
 
-2026-12-07 任务拆分：本任务继续承接 1008 的公共底座、混合 SSH／TOTP 恢复及系统认证剩余验收，原状态与既有范围不变；文件图导入与端到端设备证据分别和 [配置导入](../12-07-ssh-config-import-security/prd.md)、[综合验收](../12-07-ssh-terminal-final-acceptance/prd.md) 协调。
+2026-12-14 结项审计：不新增实现项。当前快照 190 JVM／92 Flutter 通过；剩余工作按 [证据矩阵](research/base-ac-evidence-matrix-20261214.md) 分为平台验证（API28/29、强生物、真实锁屏/进程死亡）、待决产品语义（混合恢复挂载、信任投影、keyBindings/accounts 审阅）和综合验收承接项。未获决定前保持 fail-closed，不改变恢复/覆盖/信任语义。
+
+2026-12-14 混合恢复专项：完成非敏感的验收准备，不推进待决产品路径。已做：恢复审阅 UI 分组与文件级信任说明、冲突行解析为类型/路径、仅在确有来源信任记录时显示该列表；补充 `VAULT_SSH_REVIEW_REQUIRED`/`VAULT_TRUST_REVIEW` 拒绝文案；`SshManifestRestoreReviewer` 改用 API28 兼容集合；`SshRestoreTest` 增加纯 SSH→空目标、生产 reviewer 下 TOTP→SSH 目标移除、metadata 仍拒绝三项。公共库 193 JVM、92 Flutter、全 Android 单测 1264 通过，lint 0 errors/3 既有 warnings。未挂载 reviewer，未改恢复合同。后续 P1–P4 与依赖见[收敛文件](research/mixed-restore-product-convergence-20261214.md)。
+
+2026-12-14 P1（D1–D5 已确认）：实现显式 `KEY_BINDING`／`ACCOUNT` restore coverage 与非秘密展示，metadata 行纳入完整性与 reviewBinding；新增有界 `SshRestoreApproval`，只复核 review／consent 元数据，不解析文件、不访问磁盘、不拉起系统 UI。补齐 metadata→空/非空目标、缺行／篡改、纯 SSH→非空 TOTP 目标 JVM 场景及 Flutter metadata 行断言（MR-04/07/09/28/34）。生产 `AppSecretsOwner` 仍未挂载 reviewer，设备 SAF 混合恢复留 P2；不加用户开关或测试后门。完整检查见 [check](check.md)。
+
+2026-12-07 任务拆分：本任务继续承接 1008 的公共底座、混合 SSH／TOTP 恢复及系统认证剩余验收，原状态与既有范围不变；文件图导入与端到端设备证据分别和 [配置导入](../archive/2026-12/12-07-ssh-config-import-security/prd.md)、[综合验收](../12-07-ssh-terminal-final-acceptance/prd.md) 协调。
 
 2026-10-12当前进度：AAD改为系统认证成功后的受保护效果步骤，API30保持原Cipher；增加独立UID公开能力、精确alias初始化及资源核清诊断。真实空库快捷E2E旧实现失败/修复通过，主包71d00e7c覆盖安装及现有用户库快捷开启/解锁通过。下一步继续API28/29/生物与未完成生命周期/非空/业务验收，禁止初始化探针或单平台结果代替全部底座。范围与证据见 [check](check.md)。
 

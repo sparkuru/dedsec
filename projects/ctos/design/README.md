@@ -2,6 +2,12 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-14：公共秘密库／认证混合恢复 P1：用户确认 D1–D5（保留本版目标但验收前生产不挂载、文件级信任审阅、显式 metadata coverage、沿用现有预览页与有界 approval、设备验收留 P2）。已实现 `KEY_BINDING`／`ACCOUNT` 审阅行与非秘密展示、有界 `SshRestoreApproval`，补齐 MR-04/07/09/28/34 的 JVM/Flutter 定向场景；生产 `AppSecretsOwner` 仍未挂载 reviewer，未做设备操作。任务保持 in_progress。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-mixed-restore-p1)
+
+2026-12-14：公共秘密库／认证 BASE-01–15 结项审计：结项审计快照为 190 JVM／92 Flutter 通过；生产混合恢复 reviewer 未挂载，API28/29、强生物、真实锁屏/进程死亡等原合同关卡仍缺验证，任务保持 in_progress 未归档。后续 P1 已更新混合恢复合同，见上条。[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-app-authentication-audit)
+
+2026-12-14：混合 SSH/TOTP 恢复专项收敛（P0）：D1–D4 评估、最小 v1 范围与 43 行验收矩阵；当时建议验收前不挂载、文件级信任审阅、metadata coverage 行、沿用现有预览页，D1–D4 尚待确认。P1 已按用户确认实施，见本文件上方最新条目。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-convergence)
+
 2026-12-14：SSH ProxyJump 子任务结项审计：按 AC1–AC5 复核现有 H-JVM／H-JNI 证据，未发现新的产品缺口；设备／真实服务／人工层交综合验收 D7／S1／H1；child 方法续接保持不支持（决定 A）。[验证](verification.md#20261214-ssh-proxyjump-closeout)／[矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)。
 
 2026-12-14：SSH 转发子任务结项：Remote 失败隔离／`ExitOnForwardFailure`、旧确认拒绝与 `GatewayPorts` 绑定补齐；定向 JVM 49 项、Flutter 61 项、真实 sshd 七种转发模式通过，独立 attempt 经主 agent 审核批准。AC1–AC4、AC6 闭合，AC5 交综合验收，任务已归档。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)。

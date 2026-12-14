@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-14 公共秘密库：混合恢复 P1（D1–D5 确认）
+
+- 用户确认 D1–D5：混合恢复为本版目标但验收前生产不挂载、无用户实验开关；v1 文件级 `TRUST` 审阅并明示粒度；显式 `KEY_BINDING`／`ACCOUNT` metadata coverage；沿用现有预览页与有界 approval；设备验收留 P2。
+- `SshRestoreReview` 增加 metadata coverage 与非秘密域分隔摘要；`SshManifestRestoreReviewer` 生成完整来源/目标 metadata 行及冲突；新增 `SshRestoreApproval`；移除 reviewer 前的 metadata 笼统拒绝。
+- Flutter 审阅页支持密钥绑定/账号分组并保持文件级信任说明；JVM 与 widget 定向场景覆盖 MR-04/07/09/28/34。
+- 验证：Flutter analyze 通过、三份测试 92 项；完整 Android 单测 1269 项（公共库十类 198）、lint 0 errors/3 既有 warnings。[验证](verification.md#20261214-mixed-restore-p1)。
+- 生产 `AppSecretsOwner` 仍未挂载 reviewer；未做设备操作，未启用生产 mixed。
+
 ## 2026-12-14 SSH 转发：当前快照回归与子任务结项
 
 - 定向 JVM 49 项（8／5／7／2／2／25）、`ssh_key_config_test.dart` 61 项与真实 sshd 转发七模式在固定快照 `486f56b` 通过；同轮 `REFERENCE_COMPARE comparisons=78 differences=0`。

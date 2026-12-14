@@ -1,5 +1,13 @@
 # App 统一秘密库与公共认证规划
 
+## 2026-12-14 混合恢复专项：D1–D5 已确认，P1 合同已实现
+
+[混合恢复收敛研究](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 只处理 BASE-05／09／10。用户已确认：D1 混合恢复为本版目标，但验收完成前生产保持不挂载、不增加用户实验开关，生产启用另行决定；D2 v1 采用文件级 `TRUST` 冲突审阅并在 UI 明示粒度，不扩展 known_hosts 解析器；D3 采用显式 `KEY_BINDING`／`ACCOUNT` coverage，只展示最小必要非秘密字段；D4 沿用现有预览页、显式确认和覆盖确认，有界 native approval 不构成第二个身份因素；D5 设备验收留 P2。P1 已实现 metadata coverage 与 `SshRestoreApproval`，完整 JVM／Flutter 证据见 [验证](verification.md#20261214-mixed-restore-p1)。生产 `AppSecretsOwner` 仍未挂载 reviewer，真实 SAF、跨设备与实际连接仍未验收。
+
+## 2026-12-14 BASE-01–15 结项审计（未归档）
+
+子项证据矩阵见 [app-authentication research](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)，详细记录见 [验证](verification.md#20261214-app-authentication-audit)。当前快照 190 JVM／92 Flutter 通过；生产 SSH 恢复 reviewer 仍未挂载，混合恢复保持 fail-closed；API28/29、强生物、真实锁屏事件/进程死亡及非空混合设备恢复仍缺验证。任务保持 `in_progress`，不改变本契约的任何语义。
+
 ## 2026-11-30 SSH 文件视图与 operation 测试后的待办
 
 当前 `VaultSession`／`SshPublicFileLease` 的合同是在外层失效结果未知时拒绝原视图的新 Java 使用，保留尚未确认的精确 owner／token；checked `-1` 的明确未开始分支可由同一 session 重试。OpenCode 的两个新增 JVM 测试使用 fake invalidation 和 fake lease，能说明该夹具中的局部顺序，不能替代真实 lease 的完整 JNI 结果；`-1` 是测试故障钩子构造，不能推定现有生产 JNI 会返回它。[审核和原始证据](verification.md#20261130-opencode-independent-review)。

@@ -14,3 +14,5 @@
 {"file":"design/app-authentication.md","reason":"统一主口令/KDF/密文库/会话/设备快捷/设置/ctOS 完整备份/隐私配套权威契约；先验收底座，再分别接入 TOTP 和 SSH，最新完整规划已于 2026-10-10 批准，公共底座先行实施。"}
 {"file":".trellis/tasks/10-08-ssh-terminal/prd.md","reason":"SSH R1–R11/AC1–AC10 保留客户端与信任/输入/转发要求，R10/R11 改为统一秘密库，统一模型最新规划已批准。"}
 {"file":".trellis/spec/trellis-plus/index.md","reason":"用户限定的 preview.sh APK 编译入口复用 hako，成功后输出路径/安装命令，不安装或替换 dist。"}
+{"file": ".trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md", "reason": "BASE-01-15 结项审计矩阵：逐项分类、证据快照、剩余工作及待决产品语义。"}
+{"file": ".trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md", "reason": "混合恢复最小 v1 范围、P1–P4 实施阶段与依赖；未决策前保持 fail-closed。"}

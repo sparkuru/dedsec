@@ -1,5 +1,11 @@
 # ctOS 产品与实施规划
 
+2026-12-14：公共秘密库／认证混合恢复 P1：D1–D5 已确认；实现显式 `KEY_BINDING`／`ACCOUNT` 审阅行、非秘密展示与有界 `SshRestoreApproval`，补齐 MR-04/07/09/28/34 定向场景。生产不挂载保持；设备 SAF 混合恢复留 P2。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-p1)
+
+2026-12-14：公共秘密库／认证 BASE-01–15 结项审计：结项审计快照为 190 JVM／92 Flutter 通过；混合恢复生产 reviewer 未挂载、信任投影与 keyBindings/accounts 审阅当时待产品决定；API28/29、强生物、真实锁屏/进程死亡等原合同关卡仍缺验证，任务保持 in_progress 未归档。后续 P1 已确认并实现混合恢复合同，见上条。[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-app-authentication-audit)
+
+2026-12-14：混合 SSH/TOTP 恢复专项收敛（P0）：D1–D4 逐项评估、最小 v1 范围、43 行验收矩阵与 P0–P4 阶段。当时建议 v1 在验收前保持生产不挂载、接受文件级信任审阅、以 coverage 行审阅 metadata、沿用现有预览页；D1–D4 尚待用户确认。P1 已按确认结果实施。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-convergence)
+
 2026-12-14：SSH ProxyJump 子任务结项审计：AC1–AC4 的 H-JVM／H-JNI 合同项证据充分，AC5 的分层与独立报告核对完成；当前快照定向 JVM 115 项与真实 sshd 50 个产品模式通过（后者由转发结项会话整轮执行，本会话审计）。设备／真实服务／人工体验交综合验收 D7／S1／H1；未发现产品缺口。[验证](verification.md#20261214-ssh-proxyjump-closeout)／[矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)
 
 2026-12-14：SSH 转发子任务结项：固定快照 `486f56b` 上定向 JVM 49 项、Flutter 61 项与真实 sshd 转发七模式（含 `REFERENCE_COMPARE 78/0`）通过；Remote 失败隔离／`ExitOnForwardFailure`、旧确认拒绝与 `GatewayPorts` 绑定补齐，独立 attempt 经主 agent 审核批准。AC1–AC4、AC6 闭合，AC5 的 Android 生命周期交综合验收，任务已归档。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)

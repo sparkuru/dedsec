@@ -1,5 +1,28 @@
 # 公共秘密库与认证实施检查
 
+## 2026-12-14 P1：混合恢复 D1–D5 确认与 metadata／approval 实施
+
+- **产品决定**：D1 混合恢复为本版目标但验收前生产不挂载、无用户实验开关；D2 文件级 `TRUST` 审阅并明示粒度；D3 显式 `KEY_BINDING`／`ACCOUNT` coverage、最小必要非秘密字段；D4 沿用现有预览页与确认、有界 native approval；D5 设备验收留 P2。正式记录见 [收敛文件](research/mixed-restore-product-convergence-20261214.md) 第 6 节、[BASE 证据矩阵](research/base-ac-evidence-matrix-20261214.md) 第 5 节及 [公共契约](../../../design/app-authentication.md)。
+- **实现**：`SshRestoreReview` 增加 metadata coverage kind 与域分隔摘要；`SshManifestRestoreReviewer` 生成来源/目标完整 metadata 行及变化/移除冲突；新增有界 `SshRestoreApproval`；`AppSecrets.preview` 不再在 reviewer 前笼统拒绝 metadata，完整性由 core 的期望集合相等、重复/绑定核对和 reviewBinding 承担。metadata 行不含口令、私钥、种子或低熵秘密摘要。
+- **MR 状态**：MR-04、MR-07、MR-09、MR-28、MR-34 从待决/待补变为 JVM/Flutter 定向证据（设备未验）；MR-38 文案限制继续有 widget 断言；MR-40、MR-41–43 仍需设备或综合验收。
+- **实际验证**：`./hako flutter analyze --no-pub` 无问题；三份 Flutter 测试 **92 项通过**；定向 JVM `SshRestoreTest 25`／`SshManifestRestoreReviewerTest 5`／`VaultManifestLifecycleTest 25` 通过；完整 `:app:testReleaseUnitTest` **1269 项，0 失败/错误/跳过**（公共库十类 **198**）；`:app:lintRelease` **0 errors / 3 既有 warnings**。
+- **生产状态**：`AppSecretsOwner` 仍未调用 `attachSshRestoreReviewer`，mixed 导入保持 fail-closed；没有用户开关、测试后门或特殊放行。未运行设备 SAF 混合恢复、跨设备、快捷重登记、API28/29、强生物、真实锁屏/进程死亡或 Doze。任务保持 `in_progress`，未归档。
+
+## 2026-12-14 结项审计：BASE-01–15 证据矩阵
+
+- 逐项审计落入 [research/base-ac-evidence-matrix-20261214.md](research/base-ac-evidence-matrix-20261214.md)：88 个子项行，分类为 55 充分、16 缺验证、3 实现缺口（同一根问题：生产混合恢复未挂载）、10 综合承接、0 扩展、4 待决。分类按子项，不代表整个 BASE 通过。
+- 当前快照实跑：公共库 **190 JVM**（Vault 43／Session 21／Operation 4／Manifest 28／ManifestLifecycle 25／ExportTransaction 26／ExportWriter 5／Restore 18／Reviewer 4／Bundle 16），0 失败/错误/跳过；Flutter **92 项**（secrets_ui／settings_navigation／authenticator），全部通过。`AppAuthentication.java` 与诊断测试 SHA-256 仍等于 2026-10-12 设备冻结值。
+- 生产恢复 reviewer 仍未挂载（`AppSecretsOwner` 只挂 validator）；选项 C 未获用户产品决定；含 keyBindings/accounts 的清单仍被 `requireReviewedMetadata` 拒绝。没有擅自改变恢复、覆盖或信任语义。
+- 未归档：API28/29、强生物、真实锁屏/进程死亡、非空混合设备恢复等原合同关卡仍缺验证。任务保持 `in_progress`；本轮无产品源码变更，未重跑设备或 lint，未提交/归档。
+
+## 2026-12-14 混合恢复专项：合同收敛、安全审阅与验收准备
+
+- 不重新展开 BASE-01–15 审计；专项文件为 [research/mixed-restore-product-convergence-20261214.md](research/mixed-restore-product-convergence-20261214.md)，含 D1–D4 逐项结论、最小 v1 范围、43 行验收矩阵（MR-01–43）、证据复用范围、剩余用户决定、P0–P4 阶段与 BASE-05/09/10 闭环剩余工作。
+- D1–D4 均未获用户确认，因此未挂载 reviewer、未新增 metadata 投影、未实现生产 approval，也未改变恢复/信任/覆盖授权语义。建议为：验收前生产不挂载（默认关闭，无用户可见实验开关）、文件级信任 v1、metadata coverage 行、沿用现有预览页并有界复核 approval。（P1 后续已由用户确认并实现，见本文件顶部。）
+- 非敏感工作已直接完成：恢复审阅展示分组并解析冲突对象为类型/路径，明确文件级信任限制，仅有来源信任记录时才显示该列表；补充 SSH 审阅与信任确认的拒绝文案；`SshManifestRestoreReviewer` 的 `Map.of`/`List.of` 改为 API28 兼容集合。
+- 实际验证：`./hako flutter analyze --no-pub` 无问题；三份 Flutter 测试 **92 项通过**；完整 `:app:testReleaseUnitTest` **1264 项，0 失败/错误/跳过**，其中公共库十类 **193 项**（SshRestoreTest 21、Reviewer 4）；`:app:lintRelease` **0 errors / 3 既有 warnings**。未运行设备 SAF 混合恢复、跨设备、快捷重登记或其他平台关卡。
+- 任务保持 `in_progress`；未归档、未提交、未做设备操作。
+
 ## 2026-10-12 用户确认与阶段成果提交
 
 用户在修复安装与真实快捷认证交付后回复“效果可以；提交所有相关 task 文件”。本轮授权提交公共底座实现/测试/spec/design，以及四个相关task的规划/研究/验收文件；不推送、不改变设备或未完成AC。沿用前轮冻结源码与实际检查结果，提交前补做范围、凭据/产物、JSON/JSONL及diff复核；底座active/in_progress，Authenticator、SSH父/客户端仍planning，不归档。

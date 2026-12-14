@@ -18,10 +18,38 @@
 | AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；导入后无持久 URI 授权、原 URI 不可读；私有目录为加密信封、无明文残留；host 文件视图 436 套／1,639 次擦除检查通过。真实 SAF 读取失败注入与设备进程内存观测转入综合验收记录 |
 | AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记，可观察 TCP 表无变化；实际连接路径与 uid 级网络归因待综合验收 D9 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
-| AC10 公共库／认证 | [导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；SSH/TOTP 混合备份恢复未验 |
+| AC10 公共库／认证 | [混合恢复 P1](#20261214-mixed-restore-p1)、[BASE 结项审计](#20261214-app-authentication-audit)、[混合恢复收敛](#20261214-mixed-restore-convergence)、[导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；P1 后公共库十类 198 JVM、Flutter 92 通过；D1–D5 已确认，metadata coverage 与有界 approval 已实现；生产恢复 reviewer 仍未挂载，真实 SAF 混合恢复／跨设备未验（P2／综合验收） |
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261214-mixed-restore-p1"></a>
+## 2026-12-14 公共库：混合恢复 P1（metadata coverage、有界 approval）
+
+- 产品决定 D1–D5 已确认，正式记录见 [收敛文件](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 第 6 节、[BASE 矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md) 第 5 节与 [公共契约](app-authentication.md)。已确认的是产品语义，不是生产能力：生产 reviewer／approval 未挂载。
+- 实现：`SshRestoreReview` 增加 `KEY_BINDING`／`ACCOUNT` coverage kind 和域分隔摘要；`SshManifestRestoreReviewer` 对来源与目标生成完整 metadata 行及同 ID 变化、目标移除冲突；新增有界 `SshRestoreApproval`（只检查 review open、consent 与 review 的 binding／provider／快照摘要一致及 consent 结构，不解析文件、不访问磁盘、不拉起系统 UI）；`AppSecrets.preview` 不再在 reviewer 前拒绝 metadata。
+- 最小披露：metadata 行只含类型、对象 ID、逻辑路径／目标、身份和摘要；对条目只绑定 ID／类型／身份，不嵌入密码或口令的秘密摘要。Flutter 审阅页显示“密钥绑定／账号”分组并明确 known_hosts 为文件级审阅。
+- MR：MR-04/07/09/28/34 取得 JVM/Flutter 定向证据；真实设备、SAF、快捷重登记与跨设备仍未验。
+- 验证：`./hako flutter analyze --no-pub` 无问题；`secrets_ui`／`settings_navigation`／`authenticator` **92 项通过**；定向 `SshRestoreTest 25`、`SshManifestRestoreReviewerTest 5`、`VaultManifestLifecycleTest 25`；完整 `:app:testReleaseUnitTest` **1269 项，0 失败/错误/跳过**，公共库十类 **198**（Vault43／Session21／Operation4／Manifest28／ManifestLifecycle25／ExportTransaction26／ExportWriter5／Restore25／Reviewer5／Bundle16）；`:app:lintRelease` **0 errors / 3 既有 warnings**。
+- 未运行：设备 SAF 混合恢复、跨设备恢复、恢复后快捷重登记、API28/29、强生物、真实锁屏/进程死亡、Doze。未做设备操作，未启用生产 mixed。
+
+<a id="20261214-app-authentication-audit"></a>
+## 2026-12-14 公共库：BASE-01–15 结项审计（未归档）
+
+- 范围：逐项复核 [app-authentication](../.trellis/tasks/10-08-app-authentication/prd.md) 的 BASE-01–15、父任务 AC9/AC10、已归档 Authenticator、公共契约与最新设备/JVM 记录。完整矩阵见 [research/base-ac-evidence-matrix-20261214.md](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)。
+- 当前快照实跑：公共库 **190 JVM**（Vault43／Session21／Operation4／Manifest28／ManifestLifecycle25／ExportTransaction26／ExportWriter5／Restore18／Reviewer4／Bundle16），0 失败/错误/跳过；Flutter **92 项**（secrets_ui／settings_navigation／authenticator）通过。命令 `./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain --tests …'` 与 `./hako bash -lc 'cd /app && flutter test --no-pub test/secrets_ui_test.dart test/settings_navigation_test.dart test/authenticator_test.dart'`；日志 `/tmp/opencode/ctos-appauth-{jvm,flutter}-20261214.log`。
+- 设备证据快照：快捷认证主包 `71d00e7c…`（2026-10-12），`AppAuthentication.java` SHA-256 `337c3fde…` 与当时冻结值一致；空库 UI/SAF E2E fixture `f3582423…`/`83e6302e…`（2026-10-10）；Authenticator `3bc762d9…`（2026-10-13）。这些设备结果不被本轮 JVM 替代，也不自动代表当前 APK。
+- 生产恢复 reviewer：`SshManifestRestoreReviewer` 已实现并有 JVM 编排证据，但 `AppSecretsOwner` 未挂载；含 keyBindings/accounts 的清单当时仍被 `requireReviewedMetadata` 拒绝（P1 2026-12-14 后续已改为显式 metadata coverage，见[上方 P1 记录](#20261214-mixed-restore-p1)）。mixed 导入保持 fail-closed。
+- 结论：88 个子项行中 55 充分、16 缺验证、3 行指向生产混合恢复缺口、10 综合承接、4 待决。未发现公共核心新的独立实现缺陷。API28/29、强生物、真实锁屏事件/进程死亡、非空混合设备恢复等原合同关卡仍缺验证；任务保持 `in_progress`，未提交/归档。
+
+<a id="20261214-mixed-restore-convergence"></a>
+## 2026-12-14 公共库：混合 SSH/TOTP 恢复合同收敛与专项验收准备
+
+- 范围：只处理 [app-authentication](../.trellis/tasks/10-08-app-authentication/prd.md) BASE-05／09／10 的混合恢复缺口，不重审已充分子项。完整 D1–D4 评估、最小 v1 范围、43 行验收矩阵（MR-01–43）、证据复用、剩余决定与 P0–P4 阶段见 [mixed-restore-product-convergence-20261214](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)。
+- 产品结论（P0 当时）：D1–D4 均**未获用户确认**；建议为：验收前生产不挂载（默认关闭，不增加用户可见实验开关）；v1 接受文件级 `TRUST` 冲突并在 UI 明示「不列逐主机」；keyBindings/accounts 以显式 `KEY_BINDING`／`ACCOUNT` coverage 行审阅；沿用现有预览页与一次确认，native `ExactRestoreApproval` 只做有界复核。合同依据见研究第 2 节。**P1 后续（2026-12-14）：D1–D5 已确认并按此实现，见[上方 P1 记录](#20261214-mixed-restore-p1)。**
+- 非敏感实现：恢复审阅展示按来源/现有分组，冲突行把 object ID 解析为类型/路径，明确文件级信任限制；仅在确有来源信任记录时显示该列表；补充 `VAULT_SSH_REVIEW_REQUIRED`／`VAULT_TRUST_REVIEW` 拒绝文案；`SshManifestRestoreReviewer` 的 `Map.of`/`List.of` 改为 API28 兼容集合。
+- 测试：`SshRestoreTest` 新增纯 SSH→空目标、生产 reviewer 下纯 TOTP→SSH 目标移除、metadata 仍要求审阅投影三项。`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain'` 退出 0，全 Android 单测 **1264 项，0 失败/错误/跳过**；公共库十类 **193 项**（Vault43／Session21／Operation4／Manifest28／ManifestLifecycle25／ExportTransaction26／ExportWriter5／Restore21／Reviewer4／Bundle16）。`./hako flutter analyze --no-pub` 无问题；`./hako flutter test --no-pub test/secrets_ui_test.dart test/settings_navigation_test.dart test/authenticator_test.dart` **92 项通过**；`:app:lintRelease` 通过，**0 errors / 3 既有 warnings**。
+- 边界：未运行设备 SAF 混合恢复、跨设备恢复、恢复后快捷重登记、API28/29、强生物、真实锁屏/进程死亡或 Doze；未挂载 reviewer，未改变恢复/信任/覆盖授权语义，未进行设备操作。任务保持 `in_progress`，未提交/归档。
 
 <a id="20261214-ssh-forward-closeout"></a>
 ## 2026-12-14 SSH 转发：当前快照回归与子任务结项评估
@@ -108,9 +136,9 @@
 ## 2026-12-12 公共库：生产形态 SSH 恢复 reviewer（选项 C，未挂载）
 
 - 新增 `SshManifestRestoreReviewer`：对来源与目标清单给出**完整 coverage**（全部文件与非 TOTP 条目）；known_hosts 以**文件级 `TRUST` 冲突**表达（导入为 `UNKNOWN_MAPPING`、内容变化为 `CONTENT_CHANGED`、目标独有为 `TARGET_REMOVED`），普通文件与凭据分别用 `FILE`／`CREDENTIAL` 冲突；**刻意不产出 `TrustChange`**（逐主机映射需要审查路径不拥有的解析器）。
-- 设计取舍与备选见[生产 SSH 恢复 hook 接入研究](../../.trellis/tasks/10-08-app-authentication/research/production-ssh-restore-integration-20261210.md)。
+- 设计取舍与备选见[生产 SSH 恢复 hook 接入研究](../.trellis/tasks/10-08-app-authentication/research/production-ssh-restore-integration-20261210.md)。
 - JVM：`SshManifestRestoreReviewerTest` 4 项通过（覆盖计数与零 trust 行；trust 冲突三态；凭据冲突三态；`bind` 拒绝其它清单的投影）。`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshManifestRestoreReviewerTest --offline --console=plain'` 退出 0。
-- 边界：**未在生产挂载**（`AppSecretsOwner` 未调用 `attachSshRestoreReviewer`），mixed 导入仍按 fail-closed 处理；挂载与否是待用户确认的产品决定。含 `keyBindings`／`accounts` 的清单仍被 `requireReviewedMetadata` 拒绝。
+- 边界：**未在生产挂载**（`AppSecretsOwner` 未调用 `attachSshRestoreReviewer`），mixed 导入仍按 fail-closed 处理；挂载与否是待 P2 设备验收后另行决定的产品决定。含 `keyBindings`／`accounts` 的清单当时仍被 `requireReviewedMetadata` 拒绝（P1 后续已改为显式 metadata coverage，见[上方 P1 记录](#20261214-mixed-restore-p1)）。
 - 生产 reviewer 的完整编排：`SshRestoreTest.productionManifestReviewerCoversObjectsAndCommits` 用真实 `SshManifestRestoreReviewer` 与一个只复核 `review.requireOpen()` 和 consent binding 的 approval，完成 preview → 校验 review 映射（coverage 非空、零 trust 行、known_hosts 为 trust 冲突）→ commit → 内容与来源一致的恢复。`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshRestoreTest --offline --console=plain'` 退出 0，XML `tests=18 failures=0 errors=0 skipped=0`。这证明挂载所需的 Java 编排可用；仍未挂载。
 
 <a id="20261211-ssh-device-acceptance-current"></a>

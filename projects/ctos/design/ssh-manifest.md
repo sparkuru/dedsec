@@ -71,12 +71,13 @@ import从原authenticated plaintext独立decode/encode，不能因保留的previ
 
 ## 恢复按实际内容审阅
 
-删除按format拒绝的helper与调用。旧review覆盖FILE/CREDENTIAL/TRUST，尚不展示关系/
-账号，因此用 `requireReviewedMetadata` 在每侧认证decode后、该侧validator前检查实际
-keyBindings/accounts非空时拒绝 `VAULT_SSH_REVIEW_REQUIRED`，bind重复防御。
+删除按format拒绝的helper与调用。review覆盖FILE/CREDENTIAL/TRUST，并以显式
+`KEY_BINDING`/`ACCOUNT` coverage展示实际关系/账号metadata（2026-12-14 D3确认）；
+metadata行只含类型、对象ID、逻辑路径/目标、身份和域分隔摘要，不嵌入口令或私钥秘密
+摘要。bind对来源与目标分别重算期望集合，缺行/重复/错身份/错内容/错绑定均拒绝。
 empty/纯TOTP及没有这些metadata的当前数据不因内部tag而拒绝；原SSH validator/reviewer
 注册和内容门继续生效，生产不挂不完整provider。source-first错误序、取消/旧preview/
-cleanup/唯一effect/uncertain保持。后续graph-aware审阅补在这一正式主线上。
+cleanup/唯一effect/uncertain保持。
 
 ## 验证与推进
 
