@@ -34,14 +34,25 @@ public final class SshRestoreTest {
         byte[] bytes;
         byte[] wrapper = {9};
         boolean fail;
+        boolean atomic;
+        boolean pendingNew;
         Runnable afterClaim;
-        @Override public byte[] read() { return bytes == null ? null : bytes.clone(); }
+        @Override public byte[] read() {
+            // API 30 AtomicFile.openRead() deletes a pending .new when the base exists.
+            if (atomic && pendingNew && bytes != null) pendingNew = false;
+            return bytes == null ? null : bytes.clone();
+        }
+        @Override public byte[] guardRead() {
+            return bytes == null ? null : bytes.clone();
+        }
         @Override public byte[] quickMaterial() { return wrapper == null ? null : wrapper.clone(); }
         @Override public void commit(byte[] next, byte[] quick, AppSecrets.EffectGuard guard) throws IOException, VaultException {
             if (fail) throw new IOException("synthetic precommit failure");
+            pendingNew = true;
             guard.beforeCommit();
+            if (atomic && !pendingNew) throw new IOException("synthetic rename failure");
             if (afterClaim != null) afterClaim.run();
-            bytes = next.clone(); wrapper = quick == null ? null : quick.clone();
+            bytes = next.clone(); wrapper = quick == null ? null : quick.clone(); pendingNew = false;
         }
     }
     @BeforeClass public static void fixtures() throws Exception {
@@ -545,6 +556,15 @@ public final class SshRestoreTest {
         assertTrue("the imported known_hosts must be a file-level trust conflict", trustConflict);
         vault.importCommit(preview.id, preview.reviewBinding, true, () -> { });
         assertSourceRestored();
+    }
+
+    @Test public void finalGuardReadKeepsPendingAtomicWrite() throws Exception {
+        attachSyntheticReviewer(vault);
+        store.atomic = true;
+        AppSecrets.ImportPreview preview = preview(mixed);
+        vault.importCommit(preview.id, preview.reviewBinding, true, () -> { });
+        assertSourceRestored();
+        assertFalse("The guard must not consume the pending atomic write", store.pendingNew);
     }
 
     private AppSecrets.ImportPreview preview(byte[] source) throws Exception {

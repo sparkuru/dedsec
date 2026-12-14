@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <application android:name="im.majo.ctos.SecretsFixtureApplication" android:label="ctOS secrets fixture" tools:replace="android:label">
+        <!-- The x86_64 AOSP emulator runs SwiftShader; Impeller/Vulkan there maps
+             host-backed guest memory repeatedly until the host OOMs. This is a
+             fixture-only runtime workaround, not a production setting. -->
+        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />
         <provider android:name="im.majo.ctos.SshImportFixtureProvider"
             android:authorities="im.majo.ctos.secretsfixture.ssh-import"
             android:exported="false" android:grantUriPermissions="false" />

@@ -1,5 +1,15 @@
 # 公共秘密库与认证实施检查
 
+## 2026-12-14 P2：混合恢复隔离设备验收（API30 模拟器）
+
+- **授权与边界**：用户指定 `lab-aio` `/opt/android-qemu/` 的隔离 AVD 与本任务设备验收；只用专用测试实例和合成数据，不操作开发板、个人设备、真实账号。生产 `AppSecretsOwner` 保持不挂载，未改生产启用状态。
+- **环境与产物**：Android 11／API30／x86_64 AOSP userdebug（Emulator 37.3.10.0）；fixture 主 APK `3f6f942f…`、测试 APK `7e834aae…`，`-Ptarget-platform=android-x64 -PctosSecretsUiFixture=true`。设备临时 PIN 仅用于系统身份确认场景。
+- **分层**：x86_64 不能加载 arm64 OpenSSH，fixture validator 为 shape-only；`SshManifestRestoreReviewer`／`SshRestoreApproval` 为真实产品类。AOSP DocumentsUI 无法从 accessibility 点击目录行，故用 `ActivityMonitor` 只替换 picker 启动结果；之后读取、预览、确认、提交、持久化为产品代码。
+- **通过场景**：`mixedRestoreNonEmptyTargetFlow`（错误来源口令保持、预览取消保持、确认后完整内容一致、旧目标口令拒绝、非空混合库改口令）、`mixedRestoreEmptyTargetFlow`、`mixedRestoreTotpOverSshTargetFlow`（目标 SSH 移除行可见、取消保持、确认后仅 TOTP）、`mixedRestoreNonEmptyTargetFlow` + `ctosMixedQuick=true`（导入后真实系统 PIN 快捷重登记，MR-40）。最终 APK 上四项均 `OK (1 test)`。
+- **产品缺陷与修复**：import 最终 guard 在 `AtomicFile` 写事务中通过 `AtomicFile.openRead()` 读库；API30 实现会删除 pending `.new`，导致 rename 失败并返回 `VAULT_IO`。修复：`AppSecrets.Store.guardRead()`（默认 read）＋`VaultStore.guardRead()` 直接读 base；import 使用 `unchangedGuard()`。JVM 回归 `SshRestoreTest.finalGuardReadKeepsPendingAtomicWrite` 在变异回退时失败。该缺陷影响所有恢复导入，不只是混合。
+- **检查**：全 Android JVM **1270 项，0 失败/错误/跳过**（公共库十类 **199**，SshRestore 26）；`:app:lintRelease` 无本轮警告；Flutter 源码未改，不重复 92 项。
+- **未覆盖**：真实 arm64 validator、真实 picker 交互、强生物/真实锁屏事件、跨设备与实际 SSH 连接、API28/29。生产混合仍未启用；任务保持 `in_progress`，未归档。
+
 ## 2026-12-14 P1：混合恢复 D1–D5 确认与 metadata／approval 实施
 
 - **产品决定**：D1 混合恢复为本版目标但验收前生产不挂载、无用户实验开关；D2 文件级 `TRUST` 审阅并明示粒度；D3 显式 `KEY_BINDING`／`ACCOUNT` coverage、最小必要非秘密字段；D4 沿用现有预览页与确认、有界 native approval；D5 设备验收留 P2。正式记录见 [收敛文件](research/mixed-restore-product-convergence-20261214.md) 第 6 节、[BASE 证据矩阵](research/base-ac-evidence-matrix-20261214.md) 第 5 节及 [公共契约](../../../design/app-authentication.md)。

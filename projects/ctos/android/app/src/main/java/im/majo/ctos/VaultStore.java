@@ -22,6 +22,15 @@ final class VaultStore implements AppSecrets.Store {
     VaultStore(File isolatedFile) { file = new AtomicFile(isolatedFile); }
 
     @Override public synchronized byte[] read() throws IOException { return readState()[0]; }
+    @Override public synchronized byte[] guardRead() throws IOException {
+        // Never call AtomicFile.openRead() while a .new file is pending: it deletes
+        // that pending file when the base also exists, which aborts the write.
+        File base = file.getBaseFile();
+        if (!base.exists()) return null;
+        try (DataInputStream in = new DataInputStream(new java.io.FileInputStream(base))) {
+            return readState(in)[0];
+        }
+    }
     @Override public synchronized byte[] quickMaterial() throws IOException { return readState()[1]; }
 
     private byte[][] readState() throws IOException {
@@ -29,18 +38,22 @@ final class VaultStore implements AppSecrets.Store {
             return new byte[][] {null, null};
         }
         try (DataInputStream in = new DataInputStream(file.openRead())) {
-            if (in.readInt() != STATE_MAGIC) throw new IOException("Invalid vault state");
-            int length = in.readInt();
-            if (length < 0 || length > VaultEnvelope.MAX_BYTES) throw new IOException("Invalid vault length");
-            byte[] envelope = new byte[length];
-            in.readFully(envelope);
-            length = in.readInt();
-            if (length < 0 || length > MAX_WRAPPER) throw new IOException("Invalid wrapper length");
-            byte[] quick = new byte[length];
-            in.readFully(quick);
-            if (in.read() != -1) throw new IOException("Invalid trailing data");
-            return new byte[][] {envelope, length == 0 ? null : quick};
+            return readState(in);
         }
+    }
+
+    private static byte[][] readState(DataInputStream in) throws IOException {
+        if (in.readInt() != STATE_MAGIC) throw new IOException("Invalid vault state");
+        int length = in.readInt();
+        if (length < 0 || length > VaultEnvelope.MAX_BYTES) throw new IOException("Invalid vault length");
+        byte[] envelope = new byte[length];
+        in.readFully(envelope);
+        length = in.readInt();
+        if (length < 0 || length > MAX_WRAPPER) throw new IOException("Invalid wrapper length");
+        byte[] quick = new byte[length];
+        in.readFully(quick);
+        if (in.read() != -1) throw new IOException("Invalid trailing data");
+        return new byte[][] {envelope, length == 0 ? null : quick};
     }
 
     @Override public synchronized void commit(byte[] envelope, byte[] quick, AppSecrets.EffectGuard guard)

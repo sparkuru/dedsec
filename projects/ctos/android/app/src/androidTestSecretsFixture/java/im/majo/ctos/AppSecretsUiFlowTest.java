@@ -9,6 +9,7 @@ import android.app.KeyguardManager;
 import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.res.Resources;
 import android.database.Cursor;
@@ -22,11 +23,13 @@ import android.os.storage.StorageVolume;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -55,6 +58,9 @@ public final class AppSecretsUiFlowTest {
     private String runId;
     private String scope = TARGET;
     private boolean manualSecureFlow;
+    private boolean mixedRestoreFlow;
+    private Uri seededImport;
+    private static final String MIXED_PREFIX = "mixedRestore";
     private static final String DOCUMENTS = "com.android.documentsui";
     private static final String FIXTURE_LABEL = "ctOS secrets fixture";
     private final List<AccessibilityNodeInfo> boundEditors = new ArrayList<>();
@@ -62,6 +68,7 @@ public final class AppSecretsUiFlowTest {
 
     @Before public void setup() throws Exception {
         manualSecureFlow = MANUAL_SECURE_TEST.equals(testName.getMethodName());
+        mixedRestoreFlow = testName.getMethodName().startsWith(MIXED_PREFIX);
         runId = UUID.randomUUID().toString();
         if (manualSecureFlow) {
             String optIn = InstrumentationRegistry.getArguments().getString(MANUAL_SECURE_ARGUMENT);
@@ -84,6 +91,11 @@ public final class AppSecretsUiFlowTest {
             assertTrue("An already-secure device is required; this fixture never changes system security", keyguard.isDeviceSecure());
             assertFreshVault();
             assertFalse("A previous fixture marker requires explicit reconciliation", new File(target.getNoBackupFilesDir(), "secrets-ui-flow-owned.marker").exists());
+            assertNoOwnQuickAliases();
+        } else if (mixedRestoreFlow) {
+            // Mixed restore may run on a secure emulator when quick re-enrollment is
+            // included; the test itself decides whether that clause is applicable.
+            assertFreshVault();
             assertNoOwnQuickAliases();
         } else {
             assertFalse("This B fixture only covers the unavailable shortcut path", keyguard.isDeviceSecure());
@@ -363,6 +375,373 @@ public final class AppSecretsUiFlowTest {
         // No production data, aliases, broad file cleanup, or Root command is used by this test.
         stage("end_to_end_pass_fixture_uid_retained_for_reviewer_cleanup");
     }
+    // ---- Isolated mixed SSH/TOTP restore on the emulator fixture ----
+    //
+    // The AOSP x86_64 emulator cannot load ctOS's arm64 OpenSSH libraries, so the
+    // fixture attaches a shape-only SshContentValidator. The production-shaped
+    // SshManifestRestoreReviewer and SshRestoreApproval are the real classes. The
+    // system picker's document rows expose no accessibility CLICK on this AOSP
+    // image, so the exact seeded provider URI is delivered through the Activity
+    // result that the real import request is waiting for; every step after that
+    // (ContentResolver read, preview projection, consent, commit) is product code.
+
+    private static final String SOURCE_PASSWORD_PREFIX = "MixedSource-";
+    private static final String TARGET_PASSWORD_PREFIX = "MixedTarget-";
+
+    @Test public void mixedRestoreNonEmptyTargetFlow() throws Exception {
+        assertFreshVault();
+        char[] source = (SOURCE_PASSWORD_PREFIX + runId).toCharArray();
+        char[] targetPassword = (TARGET_PASSWORD_PREFIX + runId).toCharArray();
+        AppSecrets core = AppSecretsOwner.acquire(target);
+        attachMixedFixtureHooks(core);
+        byte[] backup;
+        try (VaultManifest sourceManifest = mixedManifest("source", "source.example.invalid", "source-key");
+             VaultManifest targetManifest = mixedManifest("target", "target.example.invalid", "target-key")) {
+            writeMixedVault(sourceManifest, source);
+            backup = exportCurrent(core, source);
+            writeMixedVault(targetManifest, targetPassword);
+        }
+        seededImport = SshImportFixtureProvider.seed("mixed-" + runId + ".ctos", backup);
+        try {
+            launchSettings();
+            unlockFixture(targetPassword);
+            byte[] before = cipher();
+            // Wrong source password must not touch the current vault.
+            startImport(("Wrong-" + runId).toCharArray(), targetPassword, seededImport);
+            waitText("口令错误或文件损坏，请重新输入。", 30000);
+            assertArrayEquals("Wrong source password must preserve the target cipher", before, cipher());
+            click("取消"); waitText("安全", 10000);
+            // Cancel at the preview must also preserve it.
+            SshImportFixtureProvider.clear();
+            seededImport = SshImportFixtureProvider.seed("mixed-" + runId + "-cancel.ctos", backup);
+            startImport(source, targetPassword, seededImport);
+            waitText("审阅加密备份", 30000);
+            assertMixedReviewVisible(true);
+            click("取消导入"); waitText("安全", 10000);
+            assertArrayEquals("Preview cancel must preserve the target cipher", before, cipher());
+            // Real import through the preview and commit.
+            SshImportFixtureProvider.clear();
+            seededImport = SshImportFixtureProvider.seed("mixed-" + runId + "-commit.ctos", backup);
+            startImport(source, targetPassword, seededImport);
+            waitText("审阅加密备份", 30000);
+            assertMixedReviewVisible(true);
+            click("确认覆盖全部现有库内容");
+            click("已审阅并批准以上信任记录与恢复范围");
+            click("确认导入");
+            boolean secure = target.getSystemService(KeyguardManager.class).isDeviceSecure();
+            boolean quickOnly = secure && "true".equals(InstrumentationRegistry.getArguments().getString("ctosMixedQuick"));
+            if (secure) {
+                // The real post-import prompt offers quick re-enrollment for this device.
+                waitText("开启本设备快捷解锁？", 30000);
+                if (quickOnly) {
+                    assertNull("Import must clear quick material before re-enrollment", new VaultStore(target).quickMaterial());
+                    click("开启");
+                    // The enable form verifies the master password before system identity.
+                    waitEditors("当前主口令");
+                    setEditor(0, new String(source));
+                    clickSubmit("开启本设备快捷解锁");
+                    confirmEmulatorDeviceCredential();
+                    assertTrue("Device quick wrapper was not registered after restore", waitQuickMaterial(30000));
+                    stage("mixed_quick_reenroll_after_restore_pass");
+                    return;
+                }
+                click("暂不开启");
+            } else {
+                waitText("备份已导入，使用来源备份主口令解锁。", 30000);
+                waitText("已锁定", 10000);
+            }
+            byte[] restored = cipher();
+            assertFalse("Import must lock the session", core.session.unlocked());
+            assertNull("Import must clear device quick material", core.quickMaterial());
+            try (AppSecrets.Verified expected = AppSecrets.verify(backup, source);
+                 AppSecrets.Verified actual = AppSecrets.verify(restored, source)) {
+                assertArrayEquals("The complete authenticated manifest must be preserved",
+                        expected.plaintext, actual.plaintext);
+            }
+            try { AppSecrets.verify(restored, targetPassword); fail("Old target password must not unlock the imported vault"); }
+            catch (VaultException expected) { assertEquals("VAULT_AUTHENTICATION", expected.code); }
+            stage("mixed_nonempty_import_wrong_cancel_commit_content_pass");
+            // Post-import quick re-enrollment and non-empty mixed password change.
+            if (core.session.unlocked()) { click("立即锁定"); waitText("已锁定", 10000); }
+            unlockFixture(source);
+            changeMixedPassword(source, ("MixedChanged-" + runId).toCharArray());
+            stage("mixed_nonempty_rekey_pass");
+            // Quick re-enrollment after rekey (BASE-11.4) is not repeated here; the
+            // post-restore registration above is the MR-40 device evidence.
+        } finally { SshImportFixtureProvider.clear(); }
+    }
+
+    @Test public void mixedRestoreEmptyTargetFlow() throws Exception {
+        assertFreshVault();
+        char[] source = (SOURCE_PASSWORD_PREFIX + runId).toCharArray();
+        AppSecrets core = AppSecretsOwner.acquire(target);
+        attachMixedFixtureHooks(core);
+        byte[] backup;
+        try (VaultManifest sourceManifest = mixedManifest("source", "source.example.invalid", "source-key")) {
+            writeMixedVault(sourceManifest, source);
+            backup = exportCurrent(core, source);
+        }
+        removeVaultFiles();
+        seededImport = SshImportFixtureProvider.seed("mixed-empty-" + runId + ".ctos", backup);
+        try {
+            launchSettings();
+            waitText("尚未创建", 10000);
+            startImport(source, seededImport);
+            waitText("审阅加密备份", 30000);
+            assertMixedReviewVisible(false);
+            click("已审阅并批准以上信任记录与恢复范围");
+            click("确认导入");
+            if (target.getSystemService(KeyguardManager.class).isDeviceSecure()) {
+                waitText("开启本设备快捷解锁？", 30000);
+                click("暂不开启");
+            }
+            waitText("备份已导入，使用来源备份主口令解锁。", 30000);
+            waitText("已锁定", 10000);
+            byte[] restored = cipher();
+            try (AppSecrets.Verified expected = AppSecrets.verify(backup, source);
+                 AppSecrets.Verified actual = AppSecrets.verify(restored, source)) {
+                assertArrayEquals("Empty-target restore must preserve the complete manifest",
+                        expected.plaintext, actual.plaintext);
+            }
+            stage("mixed_empty_target_import_content_pass");
+        } finally { SshImportFixtureProvider.clear(); }
+    }
+
+    @Test public void mixedRestoreTotpOverSshTargetFlow() throws Exception {
+        assertFreshVault();
+        char[] source = (SOURCE_PASSWORD_PREFIX + runId).toCharArray();
+        char[] targetPassword = (TARGET_PASSWORD_PREFIX + runId).toCharArray();
+        AppSecrets core = AppSecretsOwner.acquire(target);
+        attachMixedFixtureHooks(core);
+        byte[] backup;
+        // A pure TOTP source, exported by the product, then an SSH-bearing target.
+        try (VaultManifest totp = totpOnlyManifest()) {
+            writeMixedVault(totp, source);
+            backup = exportCurrent(core, source);
+        }
+        try (VaultManifest sshTarget = mixedManifest("target", "target.example.invalid", "target-key")) {
+            writeMixedVault(sshTarget, targetPassword);
+        }
+        seededImport = SshImportFixtureProvider.seed("totp-over-ssh-" + runId + ".ctos", backup);
+        try {
+            launchSettings();
+            unlockFixture(targetPassword);
+            byte[] before = cipher();
+            startImport(source, targetPassword, seededImport);
+            waitText("审阅加密备份", 30000);
+            waitText("文件 · 移除现有内容", 15000);
+            waitText("主机信任变化：按文件级审阅（见下方冲突）", 15000);
+            click("取消导入"); waitText("安全", 10000);
+            assertArrayEquals("Cancelling a TOTP-over-SSH preview must preserve the target", before, cipher());
+            SshImportFixtureProvider.clear();
+            seededImport = SshImportFixtureProvider.seed("totp-over-ssh-" + runId + "-commit.ctos", backup);
+            startImport(source, targetPassword, seededImport);
+            waitText("审阅加密备份", 30000);
+            click("确认覆盖全部现有库内容");
+            click("已审阅并批准以上信任记录与恢复范围");
+            click("确认导入");
+            if (target.getSystemService(KeyguardManager.class).isDeviceSecure()) {
+                waitText("开启本设备快捷解锁？", 30000);
+                click("暂不开启");
+            }
+            waitText("备份已导入，使用来源备份主口令解锁。", 30000);
+            try (AppSecrets.Verified restored = AppSecrets.verify(cipher(), source)) {
+                assertEquals("TOTP-only source must replace the SSH target", 1, restored.manifest.entries.size());
+                assertEquals(VaultManifest.EntryType.TOTP, restored.manifest.entries.get(0).type);
+                assertEquals(0, restored.manifest.files.size());
+                assertEquals(0, restored.manifest.keyBindings.size());
+                assertEquals(0, restored.manifest.accounts.size());
+            }
+            stage("mixed_totp_over_ssh_target_import_pass");
+        } finally { SshImportFixtureProvider.clear(); }
+    }
+
+    private VaultManifest totpOnlyManifest() throws Exception {
+        List<VaultManifest.Entry> entries = new ArrayList<>();
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.TOTP, "totp", "synthetic:account",
+                "synthetic", "SHA1", 6, 30, new byte[20]));
+        return new VaultManifest(entries, new ArrayList<>());
+    }
+
+    private void attachMixedFixtureHooks(AppSecrets core) throws Exception {
+        // Native SSH semantics stay on the arm64 contract path. This fixture proves
+        // the restore/SAF/UI orchestration, not a second SSH parser.
+        core.attachSshValidator(manifest -> {
+            manifest.validate();
+        });
+        core.attachSshRestoreReviewer("ctos-ssh-fixture", "1",
+                new SshManifestRestoreReviewer(), new SshRestoreApproval());
+    }
+
+    private VaultManifest mixedManifest(String suffix, String host, String identity) throws Exception {
+        String targetIdentity = "target:synthetic@" + host + ":22";
+        List<VaultManifest.Entry> entries = new ArrayList<>();
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_KEY_PASSPHRASE, "phrase",
+                "key:" + identity, "synthetic", "", 0, 0, ("synthetic-passphrase-" + suffix).getBytes(StandardCharsets.UTF_8)));
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, "password",
+                targetIdentity, "synthetic", "", 0, 0, ("synthetic-password-" + suffix).getBytes(StandardCharsets.UTF_8)));
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.TOTP, "totp", "synthetic:account",
+                "synthetic", "SHA1", 6, 30, new byte[20]));
+        List<VaultManifest.FileObject> files = new ArrayList<>();
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.PRIVATE_KEY, "private", "keys/id_" + identity,
+                identity, ("synthetic-private-" + suffix).getBytes(StandardCharsets.UTF_8), List.of()));
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.PUBLIC_KEY, "public", "keys/id_" + identity + ".pub",
+                identity + ".pub", ("synthetic-public-" + suffix).getBytes(StandardCharsets.UTF_8), List.of()));
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.KNOWN_HOSTS, "trust", "ssh/known_hosts",
+                "ctos-trust", ("synthetic-known-hosts-" + suffix).getBytes(StandardCharsets.UTF_8), List.of()));
+        List<VaultSshMetadata.KeyBinding> bindings = List.of(
+                new VaultSshMetadata.KeyBinding("binding", "private", "public", List.of(), "phrase"));
+        List<VaultSshMetadata.Account> accounts = List.of(
+                new VaultSshMetadata.Account("account", targetIdentity, host, 22, "synthetic",
+                        VaultSshMetadata.AuthKind.KEY, "binding"));
+        return new VaultManifest(entries, files, bindings, accounts);
+    }
+
+    private void writeMixedVault(VaultManifest manifest, char[] password) throws Exception {
+        byte[] salt = VaultEnvelope.random(16), key = VaultEnvelope.derive(password, salt), plain = manifest.encode();
+        try {
+            byte[] encoded = VaultEnvelope.encrypt(UUID.randomUUID(), 1, salt, key, plain).encode();
+            removeVaultFiles();
+            // Use the product store framing/atomic write instead of hand-writing the file.
+            new VaultStore(target).commit(encoded, null, () -> { });
+        } finally { VaultCodec.wipe(key); VaultCodec.wipe(plain); }
+    }
+
+    private byte[] exportCurrent(AppSecrets core, char[] password) throws Exception {
+        core.session.foreground(true);
+        try { return core.export(password, () -> { }); }
+        finally { core.lock(); }
+    }
+
+    private void removeVaultFiles() {
+        for (String name : new String[] {"app-secrets.bin", "app-secrets.bin.bak", "app-secrets.bin.new",
+                "vault-export-journal.json", "vault-export-journal.json.bak", "vault-export-journal.json.new"})
+            assertTrue("Fixture-owned vault file removal failed: " + name,
+                    !new File(target.getNoBackupFilesDir(), name).exists() || new File(target.getNoBackupFilesDir(), name).delete());
+    }
+
+    private void unlockFixture(char[] password) throws Exception {
+        click("解锁秘密库"); waitEditors("当前主口令"); setEditor(0, new String(password));
+        clickSubmit("解锁秘密库"); waitText("秘密库已解锁。", 30000); waitText("已解锁", 10000);
+    }
+
+    private void startImport(char[] sourcePassword, char[] targetPassword, Uri uri) throws Exception {
+        click("导入加密备份"); waitEditors("来源备份主口令", "当前秘密库主口令");
+        setEditor(0, new String(sourcePassword)); setEditor(1, new String(targetPassword));
+        submitImportWithPicker(uri);
+    }
+
+    private void startImport(char[] sourcePassword, Uri uri) throws Exception {
+        click("导入加密备份"); waitEditors("来源备份主口令");
+        setEditor(0, new String(sourcePassword));
+        submitImportWithPicker(uri);
+    }
+
+    private void submitImportWithPicker(Uri uri) throws Exception {
+        // The AOSP DocumentsUI rows expose no accessibility CLICK and do not open
+        // on touch in this image. Stub only the picker Activity launch with the
+        // exact seeded provider URI; the product import request then reads that
+        // URI through ContentResolver and runs its normal preview/commit path.
+        Intent data = new Intent().setData(uri);
+        IntentFilter filter = new IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
+        filter.addCategory(Intent.CATEGORY_OPENABLE);
+        filter.addDataType("*/*");
+        Instrumentation.ActivityMonitor monitor = new Instrumentation.ActivityMonitor(
+                filter, new Instrumentation.ActivityResult(Activity.RESULT_OK, data), true);
+        instrumentation.addMonitor(monitor);
+        try {
+            clickSubmit("选择备份并验证");
+            long deadline = SystemClock.elapsedRealtime() + 10000;
+            while (monitor.getHits() == 0 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(50);
+            assertTrue("The import picker launch was not intercepted", monitor.getHits() > 0);
+        } finally { instrumentation.removeMonitor(monitor); }
+    }
+
+    private void assertMixedReviewVisible(boolean targetPresent) throws Exception {
+        waitText("主机信任变化：按文件级审阅（见下方冲突）", 15000);
+        waitText("密钥绑定", 5000);
+        waitText("账号", 5000);
+        waitText("来源库（将导入）", 5000);
+        if (targetPresent) waitText("现有库（将被覆盖）", 5000);
+        waitText("主机信任文件按文件级审阅，不列出逐个主机；导入后连接仍按实际目标与指纹核验，指纹变化会阻止连接。", 5000);
+        waitText("已审阅并批准以上信任记录与恢复范围", 5000);
+    }
+
+    private void changeMixedPassword(char[] current, char[] replacement) throws Exception {
+        click("更换主口令"); waitEditors("当前主口令", "新主口令", "确认新主口令");
+        setEditor(0, new String(current)); setEditor(1, new String(replacement)); setEditor(2, new String(replacement));
+        clickSubmit("更换主口令");
+        if (target.getSystemService(KeyguardManager.class).isDeviceSecure()) dismissQuickPromptIfPresent(5000);
+        long deadline = SystemClock.elapsedRealtime() + 30000;
+        while (true) {
+            try (AppSecrets.Verified ignored = AppSecrets.verify(cipher(), replacement)) { break; }
+            catch (VaultException pending) {
+                if (SystemClock.elapsedRealtime() >= deadline) throw pending;
+                SystemClock.sleep(150);
+            }
+        }
+        byte[] rekeyed = cipher();
+        try { AppSecrets.verify(rekeyed, current); fail("Old password must fail after rekey"); }
+        catch (VaultException expected) { assertEquals("VAULT_AUTHENTICATION", expected.code); }
+        try (AppSecrets.Verified verified = AppSecrets.verify(rekeyed, replacement)) {
+            assertEquals("Rekey must keep the complete mixed manifest", 3, verified.manifest.files.size());
+            assertEquals("Rekey must keep metadata", 1, verified.manifest.keyBindings.size());
+        }
+    }
+
+    private void dismissQuickPromptIfPresent(long milliseconds) {
+        long deadline = SystemClock.elapsedRealtime() + milliseconds;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            AccessibilityNodeInfo node = find(n -> n.getWindowId() == activeScopeWindowId()
+                    && semanticExact(n, "开启本设备快捷解锁？"));
+            if (node != null) {
+                node.recycle();
+                click("暂不开启");
+                return;
+            }
+            SystemClock.sleep(100);
+        }
+    }
+
+    private void confirmEmulatorDeviceCredential() throws Exception {
+        // The emulator has a PIN set by the test driver. Enter it on the real
+        // system credential screen; the fixture never changes device security.
+        // The PIN popup is not exposed in the accessibility hierarchy, so the
+        // deterministic screen is driven with hardware key events.
+        String pin = InstrumentationRegistry.getArguments().getString("ctosEmulatorPin");
+        org.junit.Assume.assumeTrue("No emulator PIN argument; system confirmation cannot be automated", pin != null);
+        SystemClock.sleep(2000);
+        for (char digit : pin.toCharArray()) injectKey(android.view.KeyEvent.KEYCODE_0 + (digit - '0'));
+        injectKey(android.view.KeyEvent.KEYCODE_ENTER);
+        waitForAppWindow(15000);
+    }
+
+    private void injectKey(int code) {
+        long now = SystemClock.uptimeMillis();
+        android.view.KeyEvent down = new android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, code, 0);
+        android.view.KeyEvent up = new android.view.KeyEvent(now, now + 60, android.view.KeyEvent.ACTION_UP, code, 0);
+        assertTrue("System credential key was rejected",
+                automation.injectInputEvent(down, true) && automation.injectInputEvent(up, true));
+    }
+
+    private boolean waitQuickMaterial(long milliseconds) throws Exception {
+        long deadline = SystemClock.elapsedRealtime() + milliseconds;
+        do {
+            if (new VaultStore(target).quickMaterial() != null) return true;
+            SystemClock.sleep(100);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        return false;
+    }
+
+    private void waitForAppWindow(long milliseconds) {
+        long deadline = SystemClock.elapsedRealtime() + milliseconds;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (activeScopeWindowId() >= 0) return;
+            SystemClock.sleep(100);
+        }
+        fail("The fixture window did not return after system confirmation");
+    }
+
     private void assertFreshVault() {
         for (String name : new String[] {"app-secrets.bin", "app-secrets.bin.bak", "app-secrets.bin.new", "vault-export-journal.json", "vault-export-journal.json.bak", "vault-export-journal.json.new"}) {
             assertFalse("Fresh fixture required; no clearing is permitted", new File(target.getNoBackupFilesDir(), name).exists());
@@ -420,7 +799,7 @@ public final class AppSecretsUiFlowTest {
             if (!breadcrumbEquals()) assertTrue("Exact primary breadcrumb root was not actionable", clickPrimaryBreadcrumbRoot(rootTitle, breadcrumb));
         } finally { breadcrumb.recycle(); if (rootTitle != null) rootTitle.recycle(); }
         assertBreadcrumb();
-        clickExact("Download"); assertBreadcrumb("Download");
+        if (!breadcrumbEquals("Download")) { clickExact("Download"); assertBreadcrumb("Download"); }
         clickExact("ctos"); assertBreadcrumb("Download", "ctos");
     }
     private boolean clickPrimaryBreadcrumbRoot(AccessibilityNodeInfo title, AccessibilityNodeInfo breadcrumb) {
@@ -447,9 +826,10 @@ public final class AppSecretsUiFlowTest {
                 clickAny("More options", "更多选项"); clickAny("New folder", "新建文件夹");
             }
             waitEditors(1); setEditor(0, leaf); clickAny("OK", "确定");
-            // The installed PickActivity asynchronously opens its newly created directory.
-            // Its final breadcrumb deliberately has no CLICK action. Wait for that exact
-            // automatic navigation instead of trying to click a stale parent-list entry.
+            // PickActivity on the target ROM opens the new directory automatically. The
+            // AOSP emulator DocumentsUI can stay in the parent, so enter the exact new
+            // row only after a bounded wait for automatic navigation.
+            if (!breadcrumbWithin(3000, "Download", "ctos", leaf)) clickExact(leaf);
             assertBreadcrumbWithin(10000, "Download", "ctos", leaf);
         } else {
             clickExact(leaf);
@@ -517,11 +897,15 @@ public final class AppSecretsUiFlowTest {
                                 || !scope.contentEquals(String.valueOf(row.getPackageName())) || !row.isVisibleToUser() || !row.isEnabled()
                                 || !(scope + ":id/item_root").equals(row.getViewIdResourceName())
                                 || !"android.widget.FrameLayout".contentEquals(String.valueOf(row.getClassName()))
-                                || row.getWindowId() != title.getWindowId()
-                                || !row.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)) break;
+                                || row.getWindowId() != title.getWindowId()) break;
                         title.getBoundsInScreen(titleBounds); row.getBoundsInScreen(rowBounds);
                         if (titleBounds.isEmpty() || rowBounds.isEmpty() || !rowBounds.contains(titleBounds)) break;
-                        assertTrue("Exact owned document row rejected its advertised CLICK", row.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                        if (row.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)) {
+                            assertTrue("Exact owned document row rejected its advertised CLICK", row.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                        } else {
+                            // AOSP DocumentsUI rows are touch targets without an accessibility CLICK.
+                            assertTrue("Exact owned document row rejected its proven touch", tapProven(row));
+                        }
                         return;
                     }
                     AccessibilityNodeInfo parent = row.getParent(); row.recycle(); row = parent;
@@ -554,20 +938,71 @@ public final class AppSecretsUiFlowTest {
         }
     }
     private boolean breadcrumbEquals(String... suffix) {
+        if (breadcrumbMatches(suffix)) return true;
+        // A long trailing directory name can push the leading crumbs out of the
+        // horizontally scrollable breadcrumb. Scroll back once and re-read rather
+        // than accepting a weaker suffix-only proof.
+        scrollBreadcrumbToStart();
+        return breadcrumbMatches(suffix);
+    }
+    private boolean breadcrumbMatches(String... suffix) {
+        List<String> titles = breadcrumbTitles();
+        if (titles == null || titles.size() != suffix.length + 1) return false;
+        try { if (!derivedPrimaryRootLabel().equals(titles.get(0))) return false; }
+        catch (Exception unavailable) { return false; }
+        return titles.subList(1, titles.size()).equals(Arrays.asList(suffix));
+    }
+    private List<String> breadcrumbTitles() {
         AccessibilityNodeInfo breadcrumb = find(n -> (scope + ":id/horizontal_breadcrumb").equals(n.getViewIdResourceName()));
-        if (breadcrumb == null) return false;
+        if (breadcrumb == null) return null;
         List<AccessibilityNodeInfo> queue = new ArrayList<>(); queue.add(breadcrumb); List<String> titles = new ArrayList<>();
         try {
             for (int index = 0; index < queue.size() && index < 100; index++) {
                 AccessibilityNodeInfo node = queue.get(index);
-                if (node.isVisibleToUser() && node.getText() != null && node.getText().length() > 0) titles.add(node.getText().toString());
+                if (node.getText() != null && node.getText().length() > 0) titles.add(node.getText().toString());
                 for (int child = 0; child < node.getChildCount(); child++) { AccessibilityNodeInfo next = node.getChild(child); if (next != null) queue.add(next); }
             }
-            if (queue.size() > 100 || titles.size() != suffix.length + 1) return false;
-            try { if (!derivedPrimaryRootLabel().equals(titles.get(0))) return false; }
-            catch (Exception unavailable) { return false; }
-            return titles.subList(1, titles.size()).equals(Arrays.asList(suffix));
+            return queue.size() > 100 ? null : titles;
         } finally { for (AccessibilityNodeInfo node : queue) node.recycle(); }
+    }
+    private void scrollBreadcrumbToStart() {
+        AccessibilityNodeInfo breadcrumb = find(n -> (scope + ":id/horizontal_breadcrumb").equals(n.getViewIdResourceName()));
+        if (breadcrumb == null) return;
+        try {
+            for (int step = 0; step < 8; step++) {
+                if (!breadcrumb.refresh() || !breadcrumb.isVisibleToUser()
+                        || !breadcrumb.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+                        || !breadcrumb.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) return;
+                SystemClock.sleep(100);
+            }
+        } finally { breadcrumb.recycle(); }
+    }
+    private void breadcrumbDiagnostics() {
+        Log.i(TAG, "run=" + runId + " phase=breadcrumb_diagnostic activeWindow=" + activeScopeWindowId());
+        AccessibilityNodeInfo breadcrumb = find(n -> (scope + ":id/horizontal_breadcrumb").equals(n.getViewIdResourceName()));
+        if (breadcrumb == null) { Log.i(TAG, "breadcrumb=missing"); return; }
+        List<AccessibilityNodeInfo> queue = new ArrayList<>(); queue.add(breadcrumb);
+        try {
+            for (int index = 0; index < queue.size() && index < 100; index++) {
+                AccessibilityNodeInfo node = queue.get(index);
+                if (node.getText() != null && node.getText().length() > 0)
+                    Log.i(TAG, "breadcrumbTitle=" + node.getText() + " visible=" + node.isVisibleToUser());
+                for (int child = 0; child < node.getChildCount(); child++) { AccessibilityNodeInfo next = node.getChild(child); if (next != null) queue.add(next); }
+            }
+        } finally { for (AccessibilityNodeInfo node : queue) node.recycle(); }
+        AccessibilityNodeInfo root = automation.getRootInActiveWindow();
+        if (root == null) { Log.i(TAG, "activeRoot=null"); return; }
+        List<AccessibilityNodeInfo> nodes = new ArrayList<>(); nodes.add(root);
+        try {
+            for (int index = 0; index < nodes.size() && index < 300; index++) {
+                AccessibilityNodeInfo node = nodes.get(index);
+                if (node.isVisibleToUser() && (node.getText() != null || node.getContentDescription() != null))
+                    Log.i(TAG, "visible id=" + node.getViewIdResourceName() + " class=" + node.getClassName()
+                            + " text=" + node.getText() + " desc=" + node.getContentDescription()
+                            + " clickable=" + node.isClickable());
+                for (int child = 0; child < node.getChildCount(); child++) { AccessibilityNodeInfo next = node.getChild(child); if (next != null) nodes.add(next); }
+            }
+        } finally { for (AccessibilityNodeInfo node : nodes) node.recycle(); }
     }
     private String derivedPrimaryRootLabel() throws Exception {
         assertEquals("Primary mapping is confined to the fixed fixture UID", TARGET, target.getPackageName());
@@ -597,9 +1032,14 @@ public final class AppSecretsUiFlowTest {
         assertBreadcrumbWithin(3000, suffix);
     }
     private void assertBreadcrumbWithin(long milliseconds, String... suffix) {
-        long deadline = SystemClock.elapsedRealtime() + milliseconds;
-        do { if (breadcrumbEquals(suffix)) return; SystemClock.sleep(100); } while (SystemClock.elapsedRealtime() < deadline);
+        if (breadcrumbWithin(milliseconds, suffix)) return;
+        breadcrumbDiagnostics();
         fail("Current system directory cannot be proved from its exact bounded breadcrumb; no grant authorized");
+    }
+    private boolean breadcrumbWithin(long milliseconds, String... suffix) {
+        long deadline = SystemClock.elapsedRealtime() + milliseconds;
+        do { if (breadcrumbEquals(suffix)) return true; SystemClock.sleep(100); } while (SystemClock.elapsedRealtime() < deadline);
+        return false;
     }
     private int assertGrantDialog(String leaf) throws Exception {
         Resources resources = target.getPackageManager().getResourcesForApplication(scope);
@@ -722,7 +1162,26 @@ public final class AppSecretsUiFlowTest {
             if (attempts++ % 4 == 0) { if (attempts % 36 == 1) scrollToStart(); else scroll(); }
             SystemClock.sleep(100);
         } while (SystemClock.elapsedRealtime() < deadline);
+        if (mixedRestoreFlow) visibleTextDiagnostics("wait_text_failed");
         fail("Expected fixture phase did not appear: " + value);
+    }
+    private void visibleTextDiagnostics(String event) {
+        Log.i(TAG, "run=" + runId + " diagnostic=" + event + " activeWindow=" + activeScopeWindowId());
+        AccessibilityNodeInfo root = automation.getRootInActiveWindow();
+        if (root == null) return;
+        List<AccessibilityNodeInfo> nodes = new ArrayList<>(); nodes.add(root);
+        try {
+            for (int index = 0; index < nodes.size() && index < 400; index++) {
+                AccessibilityNodeInfo node = nodes.get(index);
+                CharSequence text = node.getText(), description = node.getContentDescription();
+                if (node.isVisibleToUser() && (text != null || description != null)) {
+                    String value = String.valueOf(text != null ? text : description);
+                    Log.i(TAG, "visibleText id=" + node.getViewIdResourceName() + " class=" + node.getClassName()
+                            + " text=" + (value.length() > 300 ? value.substring(0, 300) : value));
+                }
+                for (int child = 0; child < node.getChildCount(); child++) { AccessibilityNodeInfo next = node.getChild(child); if (next != null) nodes.add(next); }
+            }
+        } finally { for (AccessibilityNodeInfo node : nodes) node.recycle(); }
     }
     private static boolean semanticExact(AccessibilityNodeInfo node, String expected) {
         for (CharSequence candidate : new CharSequence[] { node.getText(), node.getContentDescription(), node.getHintText(), node.getTooltipText() }) {
@@ -756,7 +1215,7 @@ public final class AppSecretsUiFlowTest {
         if ("设置".equals(label)) return "android.view.View".contentEquals(String.valueOf(node.getClassName()))
                 || "android.widget.RadioButton".contentEquals(String.valueOf(node.getClassName()));
         if ("安全".equals(label)) return "android.view.View".contentEquals(String.valueOf(node.getClassName()));
-        return Arrays.asList("确认覆盖此同名文件", "确认覆盖全部现有库内容").contains(label)
+        return Arrays.asList("确认覆盖此同名文件", "确认覆盖全部现有库内容", "已审阅并批准以上信任记录与恢复范围").contains(label)
                 && "android.widget.CheckBox".contentEquals(String.valueOf(node.getClassName())) && node.isCheckable();
     }
     private void click(String value) {
@@ -771,14 +1230,34 @@ public final class AppSecretsUiFlowTest {
     private void clickExact(String value) {
         long deadline = SystemClock.elapsedRealtime() + 8000;
         do {
-            AccessibilityNodeInfo node = find(n -> n.isEnabled() && hasClickTarget(n)
+            AccessibilityNodeInfo node = find(n -> n.isEnabled() && n.isVisibleToUser()
                     && (n.getText() != null && value.contentEquals(n.getText()) || n.getContentDescription() != null && value.contentEquals(n.getContentDescription())));
             if (node != null) {
-                try { if (clickTarget(node)) return; } finally { node.recycle(); }
+                try {
+                    if (hasClickTarget(node) && clickTarget(node)) return;
+                    // The AOSP DocumentsUI rows expose no ACTION_CLICK to accessibility even
+                    // though a touch on the proven row opens it. Tap only this exact node's
+                    // own visible bounds; never a guessed coordinate or the surrounding list.
+                    if (tapProven(node)) return;
+                } finally { node.recycle(); }
             }
             SystemClock.sleep(100);
         } while (SystemClock.elapsedRealtime() < deadline);
         fail("Exact owned system document was not actionable");
+    }
+    private boolean tapProven(AccessibilityNodeInfo source) {
+        AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain(source);
+        try {
+            if (!node.refresh() || node.getWindowId() != activeScopeWindowId()
+                    || !scope.contentEquals(String.valueOf(node.getPackageName())) || !node.isVisibleToUser() || !node.isEnabled()) return false;
+            Rect bounds = new Rect(); node.getBoundsInScreen(bounds);
+            if (bounds.isEmpty()) return false;
+            long now = SystemClock.uptimeMillis();
+            MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, bounds.centerX(), bounds.centerY(), 0);
+            MotionEvent up = MotionEvent.obtain(now, now + 60, MotionEvent.ACTION_UP, bounds.centerX(), bounds.centerY(), 0);
+            try { return automation.injectInputEvent(down, true) && automation.injectInputEvent(up, true); }
+            finally { down.recycle(); up.recycle(); }
+        } finally { node.recycle(); }
     }
     private boolean clickTarget(AccessibilityNodeInfo source) {
         AccessibilityNodeInfo node = AccessibilityNodeInfo.obtain(source);

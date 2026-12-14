@@ -18,10 +18,27 @@
 | AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；导入后无持久 URI 授权、原 URI 不可读；私有目录为加密信封、无明文残留；host 文件视图 436 套／1,639 次擦除检查通过。真实 SAF 读取失败注入与设备进程内存观测转入综合验收记录 |
 | AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记，可观察 TCP 表无变化；实际连接路径与 uid 级网络归因待综合验收 D9 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
-| AC10 公共库／认证 | [混合恢复 P1](#20261214-mixed-restore-p1)、[BASE 结项审计](#20261214-app-authentication-audit)、[混合恢复收敛](#20261214-mixed-restore-convergence)、[导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；P1 后公共库十类 198 JVM、Flutter 92 通过；D1–D5 已确认，metadata coverage 与有界 approval 已实现；生产恢复 reviewer 仍未挂载，真实 SAF 混合恢复／跨设备未验（P2／综合验收） |
+| AC10 公共库／认证 | [混合恢复 P2 设备](#20261214-mixed-restore-p2)、[混合恢复 P1](#20261214-mixed-restore-p1)、[BASE 结项审计](#20261214-app-authentication-audit)、[混合恢复收敛](#20261214-mixed-restore-convergence)、[导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；P2 在 API30 x86_64 AOSP 模拟器隔离 fixture 完成混合恢复设备验收（空/非空目标、纯 TOTP 覆盖 SSH 目标、取消/错误口令保持、内容读回、恢复后快捷重登记、非空混合库改口令），并修复 AtomicFile 写中读导致恢复提交失败的宿主缺陷；生产恢复 reviewer 仍未挂载，真实 arm64 validator／真实 picker 交互／跨设备／实际连接未验 |
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261214-mixed-restore-p2"></a>
+## 2026-12-14 公共库：混合恢复 P2 隔离设备验收（API30 模拟器）
+
+- 授权与边界：用户指定 `lab-aio` 的 `/opt/android-qemu/` 隔离 AVD；只使用专用测试实例与合成数据，不操作开发板、个人设备或真实账号，生产 `AppSecretsOwner` 保持不挂载。任务保持 `in_progress`。
+- 环境：`lab-aio` 的 `android-11` AVD，Android 11／API30／x86_64／AOSP userdebug，fingerprint `Android/sdk_phone_x86_64/generic_x86_64:11/RSR1.210722.013.A2/10067904:userdebug/test-keys`，Emulator 37.3.10.0，KVM，headless。设备临时设 PIN `1234` 仅用于真实系统身份确认场景。
+- 受测产物：fixture 主 APK SHA-256 `3f6f942f43dc8e640c7e7438cd5e52e77ded625ccc450edfe6bdf185b90a2eee`，测试 APK `7e834aae7ab7e68841b64233580da65f0b88b52bb97b7117e7c71392551492d2`，均以 `-Ptarget-platform=android-x64 -PctosSecretsUiFixture=true` 构建。源码为该记录时的当前工作树（后续提交）。
+- 层与限制：x86_64 AOSP 镜像不能加载 ctOS 的 arm64 OpenSSH，fixture 因此只挂载 shape-only `SshContentValidator`（`manifest.validate()`）；`SshManifestRestoreReviewer`、`SshRestoreApproval` 与其余 import／预览／提交／持久化为真实产品代码。SwiftShader 上 Impeller/Vulkan 会使 guest 内存映射膨胀到宿主 OOM，fixture manifest 仅在测试构建关闭 Impeller。AOSP DocumentsUI 的目录行不向 accessibility 暴露 CLICK，长 breadcrumb 也会横向裁剪；混合流程用 `Instrumentation.ActivityMonitor` 只替换 picker Activity 的启动结果，把已种子的 fixture provider URI 交给产品 import 请求，之后的 `ContentResolver` 读取、审阅投影、确认和提交不经过 stub。真实 picker 的选择交互仍以目标 ROM 的 D-UI 证据为准，本模拟器不声称通过。
+- 场景（最终 APK，四项均 `OK (1 test)`）：
+  - `mixedRestoreNonEmptyTargetFlow`：错误来源口令拒绝且目标密文不变；预览取消保持；确认后完整 manifest 与来源逐字节一致、旧目标口令拒绝；恢复后的非空混合库改口令保留 3 文件／1 key binding／1 account 并拒绝旧口令。
+  - `mixedRestoreEmptyTargetFlow`：空目标只要求来源口令，恢复后完整 manifest 一致。
+  - `mixedRestoreTotpOverSshTargetFlow`：纯 TOTP 来源覆盖含 SSH 目标时显示“文件 · 移除现有内容”与文件级信任说明；取消保持；确认后目标只剩 1 个 TOTP 条目、0 文件、0 metadata。
+  - `mixedRestoreNonEmptyTargetFlow` 加 `-e ctosMixedQuick true`：导入后真实“开启本设备快捷解锁？”提示、口令表单、系统 PIN 确认，设备 quick wrapper 重新登记（MR-40）。
+- **发现并修复的产品缺陷**：`VaultStore.commit` 在 `AtomicFile.startWrite()` 与 `finishWrite()` 之间执行 import 的最终 guard；guard 的 `unchanged()` 通过 `AtomicFile.openRead()` 读库。API30 `AtomicFile` 在 base 与 `.new` 同时存在时会删除 `.new`，于是 rename 失败并返回 `VAULT_IO`（“Unable to save the vault; previous data retained”）。设备上必现，纯 TOTP 恢复同样受影响；此前的设备恢复证据属于 2026-10-10 的旧 store 快照，当前 state/AtomicFile store 自 2026-10-12 `bb50bc8` 才存在，因此从未被设备覆盖。修复：`AppSecrets.Store.guardRead()`（默认 `read()`）由 `VaultStore` 直接读取 base、不触碰 `.new`；import 的最终 guard 改用 `unchangedGuard()`。JVM 回归 `SshRestoreTest.finalGuardReadKeepsPendingAtomicWrite` 用模拟 AtomicFile 语义的 store；把调用变异回 `unchanged()` 时该测试失败。
+- 最终 JVM 与 lint：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest :app:lintRelease --offline --console=plain'` 退出 0；全 Android 单测 **1270 项，0 失败/错误/跳过**，公共库十类 **199**（SshRestore 26，其余同 P1）；lint 3 个既有警告（Collector、AndroidManifest、SshSessionService），无本轮文件。Flutter 源码本轮未改，不重复已通过的 92 项。
+- 不能替代：真实 arm64 设备上的原生 SSH validator 语义、真实 DocumentsUI 选择交互、强生物／真实锁屏事件、跨设备恢复与实际 SSH 连接（P3／综合验收）、API28/29。生产混合恢复仍未启用。
+
 
 <a id="20261214-mixed-restore-p1"></a>
 ## 2026-12-14 公共库：混合恢复 P1（metadata coverage、有界 approval）

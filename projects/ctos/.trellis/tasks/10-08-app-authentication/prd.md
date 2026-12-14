@@ -6,6 +6,8 @@
 
 2026-12-14 混合恢复专项：围绕 BASE-05／09／10 完成产品合同收敛、安全审阅与验收准备，落在 [research/mixed-restore-product-convergence-20261214.md](research/mixed-restore-product-convergence-20261214.md)。D1–D4 已由用户确认：混合恢复为本版目标但验收前生产不挂载（无用户实验开关）、v1 文件级信任审阅并明示粒度、metadata 以显式 KEY_BINDING／ACCOUNT coverage 审阅、沿用现有预览页与有界 native approval；D5 设备验收留 P2。P1 已实现 metadata coverage 与 `SshRestoreApproval`，生产 `AppSecretsOwner` 仍未挂载 reviewer。公共库 JVM 数字与完整检查见 [check](check.md)；本轮未削弱认证、审阅、授权、失败保持或数据保护要求，不做设备操作，保持 `in_progress`。
 
+2026-12-14 混合恢复 P2：用户授权使用 `lab-aio` 的 `/opt/android-qemu/` 隔离 Android 模拟器，仅以专用 fixture 和合成数据完成设备验收。API30 x86_64 AOSP 上四项 fixture 流程通过（非空/空目标、纯 TOTP 覆盖 SSH 目标、错误口令/取消保持、内容读回、导入后快捷重登记、非空混合库改口令），并修复 import 最终 guard 在 `AtomicFile` 写事务中读库导致恢复提交 `VAULT_IO` 的宿主缺陷。生产 reviewer 仍未挂载；真实 arm64 validator、真实 picker 交互、跨设备与实际连接仍未验。结果与边界见 [research/mixed-restore-product-convergence-20261214.md](research/mixed-restore-product-convergence-20261214.md) 第 11 节及 [check](check.md)。
+
 2026-10-12：按用户授权恢复active；安全锁屏板API30真实凭证快捷登记/解锁/关闭保护/回退通过，主包71d00e7c已安装，用户现有库快捷实测成功。仅补齐该平台分支，不勾选完整跨平台/业务AC；后续边界见 [check](check.md)。
 
 状态：in_progress / 2026-10-10 最新完整规划摘要后用户回复“批准”；公共底座实施及前置 SSH 内存文件访问探针已启动。用户随后指定配置 B，已授权并完成该目标的APK安装、部分隔离平台验收及独立UID实际release UI空库管理/导出/恢复完整E2E，结果见 [check](check.md) 和 [验证记录](../../../design/verification.md)。完整底座验收仍开放；真实账号操作、其他设备及系统安全配置变更未获授权。

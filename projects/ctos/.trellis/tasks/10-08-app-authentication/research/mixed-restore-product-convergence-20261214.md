@@ -130,22 +130,22 @@
 | --- | --- | --- | --- | --- | --- |
 | MR-01 | 纯 TOTP | 空 | legacy 路径，无需 SSH hook | `OK` E：J0 `pureTotpLegacyPathNeedsNoSshHook…`；D-UI 空库真实 UI/SAF | BASE |
 | MR-02 | 纯 SSH | 空 | 需完整审阅；只验证来源口令 | `OK`：`SshRestoreTest.productionManifestReviewerRestoresPureSshIntoEmptyTarget`（JVM）；设备未验 | BASE |
-| MR-03 | 混合 | 空 | 需完整审阅；只验证来源口令 | `E`：J0 production reviewer 编排（混合 fixture） | BASE |
-| MR-04 | 含 metadata | 空 | D3 决定后覆盖 metadata | `OK`（P1 JVM）：metadata coverage 行；`productionReviewerRestoresReviewedMetadataIntoEmptyTarget`；设备未验 | BASE |
+| MR-03 | 混合 | 空 | 需完整审阅；只验证来源口令 | `OK`：J0；P2 设备（API30 模拟器） | BASE |
+| MR-04 | 含 metadata | 空 | D3 决定后覆盖 metadata | `OK`（P1 JVM＋P2 设备）：metadata coverage 行；`productionReviewerRestoresReviewedMetadataIntoEmptyTarget`；API30 fixture 恢复含 metadata 来源通过 | BASE |
 | MR-05 | 纯 TOTP | 非空 TOTP | legacy 路径 | `E`：J0／D-UI | BASE |
-| MR-06 | 纯 TOTP | 非空 SSH | 必须展示目标 SSH 移除影响 | `E`：J0 synthetic；新增 production reviewer 断言 | BASE |
+| MR-06 | 纯 TOTP | 非空 SSH | 必须展示目标 SSH 移除影响 | `OK`：J0；P2 设备显示“文件 · 移除现有内容”并提交覆盖 | BASE |
 | MR-07 | 纯 SSH | 非空 TOTP | 展示导入的 SSH 对象 | `OK`（P1 JVM）：`productionReviewerImportsSshOverNonEmptyTotpTarget`；设备未验 | BASE |
-| MR-08 | 混合 | 非空混合 | 双方完整 coverage + 冲突 | `E`：J0 production reviewer；设备未验 | BASE |
-| MR-09 | 含 metadata | 非空含 metadata | D3 决定后覆盖 metadata | `OK`（P1 JVM）：双方 metadata coverage 与冲突；`productionReviewerShowsBothMetadataSidesAndConflicts`；设备未验 | BASE |
-| MR-10 | 同 ID 不同内容 | 同 ID 不同内容 | identity/content 冲突可见且不可静默 | `E`：`SshManifestRestoreReviewerTest` | BASE |
-| MR-11 | 来源/目标口令不同 | 已有库 | 来源与目标分别认证 | `E`：J0 `emptyTargetNeedsOnlySourcePassword` 等；D-UI TOTP | BASE |
+| MR-08 | 混合 | 非空混合 | 双方完整 coverage + 冲突 | `OK`：J0；P2 设备（API30 fixture） | BASE |
+| MR-09 | 含 metadata | 非空含 metadata | D3 决定后覆盖 metadata | `OK`（P1 JVM＋P2 设备）：双方 metadata coverage 与冲突；`productionReviewerShowsBothMetadataSidesAndConflicts`；API30 fixture 显示双方 metadata 并通过 | BASE |
+| MR-10 | 同 ID 不同内容 | 同 ID 不同内容 | identity/content 冲突可见且不可静默 | `E`：`SshManifestRestoreReviewerTest`；P2 设备显示身份/内容变更冲突 | BASE |
+| MR-11 | 来源/目标口令不同 | 已有库 | 来源与目标分别认证 | `E`：J0 `emptyTargetNeedsOnlySourcePassword` 等；D-UI TOTP；P2 设备来源/目标口令分别使用 | BASE |
 | MR-12 | 错误目标口令 | 已有库 | 拒绝且保留原库 | `E`：J0 `actualFreshTargetPasswordRequired…` | BASE |
 
 ### 4.2 正常、取消、失败与不支持输入
 
 | ID | 场景 | 期望 | 现状 | 所有者 |
 | --- | --- | --- | --- | --- |
-| MR-13 | 预览阶段取消 | 不提交，原库/快捷材料不变 | `E`：J0；D-UI TOTP | BASE |
+| MR-13 | 预览阶段取消 | 不提交，原库/快捷材料不变 | `E`：J0；D-UI TOTP；P2 设备取消后密文逐字节不变 | BASE |
 | MR-14 | 提交 guard 取消 | 不提交，原库不变 | `E`：J0 `cancellationLockExpiryAndSnapshotChange…` | BASE |
 | MR-15 | 提交前 IO 失败 | 原库不变 | `E`：J0 `preclaimIoAndCancellationRetainRecord…` | BASE |
 | MR-16 | 提交后结果不确定 | 锁库并从未确定状态恢复，不谎报旧库保留 | `E`：J0 `preclaimIo…afterClaimNeverReopens` | BASE |
@@ -160,40 +160,40 @@
 | MR-25 | 审阅超限 | 拒绝，不截断 | `E`：J0 `boundsAndInvalidTrustReferences…` | BASE |
 | MR-26 | 非法 trust/coverage 引用 | 拒绝 | `E`：J0 同上 | BASE |
 | MR-27 | 畸形 SSH 文件/引用/闭包 | 拒绝且不覆盖 | `E`：J0 manifest 测试；D-CFG 设备导入边界 | BASE |
-| MR-28 | 含 keyBindings/accounts | D3 决定前拒绝；决定后必须完整审阅 | `OK`（P1 JVM）：缺行/篡改行拒绝；完整行可提交 | BASE |
+| MR-28 | 含 keyBindings/accounts | D3 决定前拒绝；决定后必须完整审阅 | `OK`（P1 JVM＋P2 设备）：缺行/篡改行拒绝；完整行可提交并显示 | BASE |
 | MR-29 | 纯 TOTP legacy 提交却带 mixed review binding | 拒绝 | `E`：J0 | BASE |
 
 ### 4.3 用户审阅完整性与可理解性
 
 | ID | 场景 | 期望 | 现状 | 所有者 |
 | --- | --- | --- | --- | --- |
-| MR-30 | 来源 coverage | 全部文件 + 非 TOTP 凭据 | `E`：J0；`SshManifestRestoreReviewerTest` | BASE |
-| MR-31 | 目标 coverage | 已认证目标的全部对应对象 | `E`：J0 | BASE |
-| MR-32 | 纯 TOTP 来源覆盖 SSH 目标 | 目标信任/文件/凭据移除可见 | `E`：J0 synthetic + 新增 production 断言 | BASE |
-| MR-33 | 信任文件导入/变化/删除 | 文件级 TRUST 行可见 | `E`：JVM；F0 fixture 显示 | BASE |
-| MR-34 | metadata 行 | D3 决定后可见且绑定 | `OK`（P1）：Flutter 展示密钥绑定/账号行；JVM 绑定变化与篡改拒绝 | BASE |
+| MR-30 | 来源 coverage | 全部文件 + 非 TOTP 凭据 | `E`：J0；`SshManifestRestoreReviewerTest`；P2 设备“来源库（将导入）” | BASE |
+| MR-31 | 目标 coverage | 已认证目标的全部对应对象 | `E`：J0；P2 设备“现有库（将被覆盖）” | BASE |
+| MR-32 | 纯 TOTP 来源覆盖 SSH 目标 | 目标信任/文件/凭据移除可见 | `OK`：J0；P2 设备显示移除并提交 | BASE |
+| MR-33 | 信任文件导入/变化/删除 | 文件级 TRUST 行可见 | `E`：JVM；F0 fixture 显示；P2 设备文件级说明 | BASE |
+| MR-34 | metadata 行 | D3 决定后可见且绑定 | `OK`（P1 JVM/Flutter＋P2 设备）：展示密钥绑定/账号行；绑定变化与篡改拒绝 | BASE |
 | MR-35 | 凭据摘要泄露 | 不显示原始摘要，只显示 opaque token | `E`：J0 `publicProjectionNeverExposes…`；F0 `bound-key` 不显示 | BASE |
-| MR-36 | 长投影 | 可滚动且不截断 | `E`：F0 `restore projection scrolls…` | BASE |
-| MR-37 | 最终确认 | 必须勾选审阅确认；提交携带接受的 binding | `E`：F0 | BASE |
-| MR-38 | 文件级信任限制说明 | UI 明确不列逐主机、连接仍核验 | `OK`：本轮文案改进 + F0 断言；真实设备观感未验 | BASE |
+| MR-36 | 长投影 | 可滚动且不截断 | `E`：F0 `restore projection scrolls…`；P2 设备 40 行长投影滚动 | BASE |
+| MR-37 | 最终确认 | 必须勾选审阅确认；提交携带接受的 binding | `E`：F0；P2 设备勾选并提交 reviewBinding | BASE |
+| MR-38 | 文件级信任限制说明 | UI 明确不列逐主机、连接仍核验 | `OK`：文案改进 + F0 断言；P2 API30 设备断言原文；人工观感未评 | BASE |
 
 ### 4.4 成功后与跨设备
 
 | ID | 场景 | 期望 | 现状 | 所有者 |
 | --- | --- | --- | --- | --- |
-| MR-39 | 恢复成功 | 新 UUID/gen1、旧快捷材料清空、会话锁定 | `E`：J0；D-UI TOTP | BASE |
-| MR-40 | 恢复后快捷重登记 | 系统认证后重新登记可用 | `N`：设备授权（05.4） | BASE |
+| MR-39 | 恢复成功 | 新 UUID/gen1、旧快捷材料清空、会话锁定 | `E`：J0；D-UI TOTP；P2 设备快捷材料清空/会话锁定/旧口令拒绝 | BASE |
+| MR-40 | 恢复后快捷重登记 | 系统认证后重新登记可用 | `OK`（P2 设备）：API30 模拟器，导入后提示→口令表单→系统 PIN→quick wrapper 登记 | BASE |
 | MR-41 | 恢复后 SSH 实际连接 | 主机指纹核验、凭据可用 | `FA`：综合验收 AC5／AC10 | FA |
 | MR-42 | 真实第二台设备恢复 | 同一格式、不同设备可恢复 | `FA`：综合验收 AC10 | FA |
 | MR-43 | 两业务同一设置/会话 | TOTP/SSH 设置一致、导航不绕过授权 | `FA`：综合验收 AC10 | FA |
 
 ### 4.5 矩阵统计
 
-- 已有 JVM／Flutter 证据：MR-01–03/05–06/08/10–27/29–33/35–39；本轮补齐 MR-04/07/09/28/34。
-- 仍需设备验证：MR-40（恢复后快捷重登记）、P2 的真实 SAF 混合恢复；真实设备观感未验的 MR-38 仍只算文案/widget 证据。
-- 父任务综合验收承接：MR-41/42/43。
+- 已有 JVM／Flutter 证据：MR-01–03/05–06/08/10–27/29–33/35–39；P1 补齐 MR-04/07/09/28/34。
+- P2 设备证据（API30 x86_64 AOSP 模拟器、隔离 fixture）：MR-03/04/06/08/09/10/11/13/28/30/31/32/33/34/36/37/38/39/40。picker 启动结果为 fixture 注入，真实选择交互与真实 arm64 validator 仍未验。
+- 仍需设备/综合验证：MR-38 人工观感、MR-41/42/43 综合验收；真实 SAF picker、强生物、API28/29 另列。
 - 等待产品决定的 MR：无（D1–D5 已于 2026-12-14 确认）。
-- 明确不能以 JVM 替代的：真实 SAF 混合恢复、恢复后重新登记、实际 SSH 连接、跨设备联合。
+- 明确不能以 JVM 替代的：真实 SAF 混合恢复、恢复后重新登记、实际 SSH 连接、跨设备联合；P2 已覆盖其中隔离设备可覆盖的部分。
 
 ## 5. 已有证据可复用的范围
 
@@ -224,7 +224,7 @@
 | --- | --- | --- | --- |
 | P0 | 合同收敛、验收矩阵、UI 可理解性与拒绝文案、定向测试 | 无 | 已完成（见第 9 节） |
 | P1 | metadata coverage 合同与 reviewer；ExactRestoreApproval；注册点；JVM 测试；spec/UI 更新 | D2/D3/D4 确认 | **已完成（2026-12-14，见第 9 节）** |
-| P2 | 隔离 fixture 的真实 SAF 混合恢复：空/非空目标、纯 SSH/混合、正常/取消/失败、内容读回、快捷重登记 | P1 + 设备授权（D5） | 待设备授权 |
+| P2 | 隔离 fixture 的混合恢复设备验收：空/非空目标、混合/纯 TOTP 覆盖 SSH 目标、正常/取消/失败、内容读回、快捷重登记、非空混合库改口令 | P1 + 设备授权（D5） | **已完成（2026-12-14，API30 模拟器；见第 11 节）** |
 | P3 | 跨设备恢复、实际 SSH 连接、指纹核验、两业务设置/会话联合 | P2 + 综合验收设备授权 | 未开始 |
 | P4 | 全量 JVM/Flutter/lint、回填证据矩阵与验证记录、独立 check、归档评估 | P2/P3 适用结果 | 未开始 |
 
@@ -291,3 +291,14 @@ P1 后任务继续保持 `in_progress`：P2/P3、平台关卡与综合验收未�
 | 完整 JVM + lint | `:app:testReleaseUnitTest :app:lintRelease` | 全 Android 单测 **1269 项**，0 失败/错误/跳过；公共库十类 **198 项**（Vault43／Session21／Operation4／Manifest28／ManifestLifecycle25／ExportTransaction26／ExportWriter5／Restore25／Reviewer5／Bundle16）；lint **0 errors / 3 既有 warnings** |
 
 未运行：设备 SAF 混合恢复、真实跨设备恢复、恢复后快捷重登记、API28/29、强生物、真实锁屏/进程死亡、Doze。未进行设备操作，生产 mixed 仍未启用，未归档。
+
+## 11. P2 实际完成与验证（2026-12-14 本轮）
+
+完整设备记录见 [verification.md 的 P2 条目](../../../../design/verification.md#20261214-mixed-restore-p2)。本节只记录结论。
+
+- **环境**：`lab-aio` 的 `android-11` AVD（Android 11／API30／x86_64／AOSP userdebug，Emulator 37.3.10.0，KVM，headless）。受测 fixture 主 APK `3f6f942f…`、测试 APK `7e834aae…`，以 `-Ptarget-platform=android-x64 -PctosSecretsUiFixture=true` 构建。设备临时 PIN 仅用于系统身份确认场景。
+- **隔离与真实性**：fixture UID 与合成库；生产 `AppSecretsOwner` 未挂载 reviewer。x86_64 不能加载 arm64 OpenSSH，因此 validator 是 shape-only fixture，`SshManifestRestoreReviewer` 和 `SshRestoreApproval` 为真实产品类。AOSP DocumentsUI 的目录行不暴露 accessibility CLICK，故只用 `ActivityMonitor` 替换 picker 启动结果；URI 读取、预览、确认、提交与持久化均为产品代码。
+- **通过场景**（最终 APK，各 `OK (1 test)`）：非空目标混合恢复（错误来源口令保持、预览取消保持、确认后完整内容一致、旧目标口令拒绝、恢复后改口令）；空目标恢复；纯 TOTP 来源覆盖 SSH 目标（移除行可见、取消保持、确认后 1 TOTP／0 文件）；导入后快捷重登记（真实系统 PIN，MR-40）。
+- **产品缺陷与修复**：import 最终 guard 在 `AtomicFile` 写事务中读取 base，API30 实现会删除 pending `.new`，使恢复提交以 `VAULT_IO` 失败。修复为 `Store.guardRead()`／`VaultStore.guardRead()`（直接读 base，不触碰 `.new`）加 import 使用 `unchangedGuard()`；JVM 回归 `SshRestoreTest.finalGuardReadKeepsPendingAtomicWrite`，变异回退时失败。该缺陷影响所有恢复导入，不只是混合。
+- **最终检查**：全 Android JVM **1270 项**通过（公共库十类 199，SshRestore 26），lint 无本轮警告；Flutter 源码未改，不重复 92 项。
+- **仍未覆盖**：真实 arm64 原生 SSH validator、真实 picker 交互、强生物／真实锁屏事件、跨设备与实际 SSH 连接（P3／综合验收）、API28/29。生产混合恢复仍未启用，任务保持 `in_progress`。

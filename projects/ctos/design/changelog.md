@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-14 公共秘密库：混合恢复 P2 隔离设备验收
+
+- 在 `lab-aio` Android 11／API30／x86_64 AOSP 模拟器的隔离 fixture 完成混合恢复设备验收：非空/空目标、纯 TOTP 覆盖 SSH 目标、错误来源口令与预览取消保持、提交后完整内容一致、旧目标口令拒绝、导入后快捷重登记（真实系统 PIN）及非空混合库改口令。
+- 修复产品缺陷：import 最终 guard 在 `AtomicFile.startWrite()`／`finishWrite()` 之间通过 `AtomicFile.openRead()` 读库；API30 实现会删除 pending `.new`，使提交以 `VAULT_IO` 失败。新增 `Store.guardRead()`（`VaultStore` 直接读 base），import guard 使用 `unchangedGuard()`；JVM 回归 `SshRestoreTest.finalGuardReadKeepsPendingAtomicWrite`，变异回退时失败。
+- 验证：全 Android JVM **1270 项**通过（公共库十类 **199**，SshRestore 26）；lint 无本轮警告；Flutter 源码未改。[验证](verification.md#20261214-mixed-restore-p2)。
+- 生产 `AppSecretsOwner` 仍未挂载 reviewer；真实 arm64 validator、真实 picker、跨设备与实际连接未验，任务未归档。
+
 ## 2026-12-14 公共秘密库：混合恢复 P1（D1–D5 确认）
 
 - 用户确认 D1–D5：混合恢复为本版目标但验收前生产不挂载、无用户实验开关；v1 文件级 `TRUST` 审阅并明示粒度；显式 `KEY_BINDING`／`ACCOUNT` metadata coverage；沿用现有预览页与有界 approval；设备验收留 P2。

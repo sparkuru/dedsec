@@ -1,5 +1,7 @@
 # 统一秘密库与公共认证实施计划初稿
 
+2026-12-14 P2（设备验收）：在 `lab-aio` API30 x86_64 AOSP 模拟器的隔离 fixture 完成混合恢复设备验收，并修复 import 最终 guard 在 `AtomicFile` 写事务中读库导致 `VAULT_IO` 的宿主缺陷（`Store.guardRead()`／`VaultStore.guardRead()`＋`unchangedGuard()`）；新增 JVM 回归。生产 `AppSecretsOwner` 仍未挂载，真实 arm64 validator／picker／跨设备未验。结果见 [check](check.md) 与 [verification](../../../design/verification.md#20261214-mixed-restore-p2)。
+
 2026-12-14 结项审计：不新增实现项。当前快照 190 JVM／92 Flutter 通过；剩余工作按 [证据矩阵](research/base-ac-evidence-matrix-20261214.md) 分为平台验证（API28/29、强生物、真实锁屏/进程死亡）、待决产品语义（混合恢复挂载、信任投影、keyBindings/accounts 审阅）和综合验收承接项。未获决定前保持 fail-closed，不改变恢复/覆盖/信任语义。
 
 2026-12-14 混合恢复专项：完成非敏感的验收准备，不推进待决产品路径。已做：恢复审阅 UI 分组与文件级信任说明、冲突行解析为类型/路径、仅在确有来源信任记录时显示该列表；补充 `VAULT_SSH_REVIEW_REQUIRED`/`VAULT_TRUST_REVIEW` 拒绝文案；`SshManifestRestoreReviewer` 改用 API28 兼容集合；`SshRestoreTest` 增加纯 SSH→空目标、生产 reviewer 下 TOTP→SSH 目标移除、metadata 仍拒绝三项。公共库 193 JVM、92 Flutter、全 Android 单测 1264 通过，lint 0 errors/3 既有 warnings。未挂载 reviewer，未改恢复合同。后续 P1–P4 与依赖见[收敛文件](research/mixed-restore-product-convergence-20261214.md)。

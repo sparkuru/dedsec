@@ -2,6 +2,8 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-14：公共秘密库／认证混合恢复 P2 隔离设备验收：在 `lab-aio` API30 x86_64 AOSP 模拟器 fixture 完成非空/空目标混合恢复、纯 TOTP 覆盖 SSH 目标、取消/错误口令保持、内容读回、导入后快捷重登记（系统 PIN）与非空混合库改口令，并修复 import 最终 guard 在 AtomicFile 写事务中读库导致 `VAULT_IO` 的宿主缺陷。全 Android JVM 1270 项通过（公共库十类 199）。生产 `AppSecretsOwner` 仍未挂载 reviewer，真实 arm64 validator／picker、跨设备与实际连接未验；任务保持 in_progress。[验证](verification.md#20261214-mixed-restore-p2)／[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
+
 2026-12-14：公共秘密库／认证混合恢复 P1：用户确认 D1–D5（保留本版目标但验收前生产不挂载、文件级信任审阅、显式 metadata coverage、沿用现有预览页与有界 approval、设备验收留 P2）。已实现 `KEY_BINDING`／`ACCOUNT` 审阅行与非秘密展示、有界 `SshRestoreApproval`，补齐 MR-04/07/09/28/34 的 JVM/Flutter 定向场景；生产 `AppSecretsOwner` 仍未挂载 reviewer，未做设备操作。任务保持 in_progress。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-mixed-restore-p1)
 
 2026-12-14：公共秘密库／认证 BASE-01–15 结项审计：结项审计快照为 190 JVM／92 Flutter 通过；生产混合恢复 reviewer 未挂载，API28/29、强生物、真实锁屏/进程死亡等原合同关卡仍缺验证，任务保持 in_progress 未归档。后续 P1 已更新混合恢复合同，见上条。[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-app-authentication-audit)

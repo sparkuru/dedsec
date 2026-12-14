@@ -18,6 +18,13 @@ import java.util.UUID;
 final class AppSecrets {
     interface Store {
         byte[] read() throws IOException;
+        /**
+         * Reads the committed generation without touching a pending {@code .new}
+         * file. {@link android.util.AtomicFile#openRead()} deletes that pending
+         * file when both names exist, so a guard that runs between
+         * {@code startWrite()} and {@code finishWrite()} must use this instead.
+         */
+        default byte[] guardRead() throws IOException { return read(); }
         void commit(byte[] envelope, byte[] quickMaterial, EffectGuard guard) throws IOException, VaultException;
         byte[] quickMaterial() throws IOException;
     }
@@ -1026,7 +1033,7 @@ final class AppSecrets {
                 verifyReadback(next, pending.source.key, encoded);
                 guard.check();
                 commit(next, null, boundGuard(guard, () -> {
-                    unchanged(pending.targetBinding);
+                    unchangedGuard(pending.targetBinding);
                     guard.check();
                     session.assertEpoch(pending.epoch);
                     foreground();
@@ -3423,6 +3430,18 @@ final class AppSecrets {
 
     private void unchanged(byte[] binding) throws VaultException {
         VaultEnvelope current = current();
+        if (binding == null ? current != null : current == null || !MessageDigest.isEqual(binding, current.binding())) {
+            throw new VaultException("VAULT_CHANGED", "The vault changed; try again");
+        }
+    }
+
+    /** Effect-boundary variant that must not disturb an in-progress atomic write. */
+    private void unchangedGuard(byte[] binding) throws VaultException {
+        VaultEnvelope current;
+        try {
+            byte[] bytes = store.guardRead();
+            current = bytes == null ? null : VaultEnvelope.parse(bytes);
+        } catch (IOException error) { throw new VaultException("VAULT_IO", "Unable to read the vault"); }
         if (binding == null ? current != null : current == null || !MessageDigest.isEqual(binding, current.binding())) {
             throw new VaultException("VAULT_CHANGED", "The vault changed; try again");
         }
