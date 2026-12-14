@@ -77,7 +77,7 @@
 - **C5（部分）**：导入前后 `/proc/net/tcp`＋`tcp6` 行数均为 4，logcat 无执行标记。无 root 无法按 uid 归因 socket、观察 DNS 或短连接，也不能证明完全无网络。
 - **C6（部分通过，临时 root 观测）**：应用私有目录只有 `no_backup/app-secrets.bin`（3059 字节，`CTS1`＋`CTOSVLT1` 二进制信封）、两份无秘密的 prefs 与 Impeller 缓存。`app-secrets.bin`（SHA-256 `5ef4279a…`）中导入的配置原文、Include、主机名、私钥头、`openssh-key-v1`、测试主口令均 0 匹配；缓存与 logcat 同样 0 匹配；无临时明文文件。**未验证**：进程内存中的临时访问回收（未做 heap dump 或内存扫描）。
 - 证据：`build/codex-wont-do/config-device-20261214/`（`SUMMARY.md`、`ui/01–23-*.xml`、`logs/`、`checks/identity.txt`、`commands.md`、`helper/`）；设备测试单 `test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json`。
-- 2026-12-14 结项补证：host 文件／IO 矩阵重新编译执行，**436 套／1,639 次擦除检查通过**（`ssh_file_view_test`：unmap 前映射全零，含 lock／advise／unlock／unmap／truncate／close／clock 注入失败）；JVM 定向 **190 项**通过（`SshPreviewValidationTest` 21、`SshPreviewHandoffTest` 3、`SshUncertainPreviewTest` 14、`SshPublicFileLeaseTest` 2、`SshNativeSessionTest` 150，0 失败／跳过）；blocked-preview Dart 用例通过。读取失败在候选和提交之前，真实 SAF IO 注入、实际连接观测与 uid 归因、设备进程内存观测保留在综合验收 D8／D9／AC7，见[结项追溯](../../.trellis/tasks/12-07-ssh-config-import-security/research/close-out-20261214.md)。
+- 2026-12-14 结项补证：host 文件／IO 矩阵重新编译执行，**436 套／1,639 次擦除检查通过**（`ssh_file_view_test`：unmap 前映射全零，含 lock／advise／unlock／unmap／truncate／close／clock 注入失败）；JVM 定向 **190 项**通过（`SshPreviewValidationTest` 21、`SshPreviewHandoffTest` 3、`SshUncertainPreviewTest` 14、`SshPublicFileLeaseTest` 2、`SshNativeSessionTest` 150，0 失败／跳过）；blocked-preview Dart 用例通过。读取失败在候选和提交之前，真实 SAF IO 注入、实际连接观测与 uid 归因、设备进程内存观测保留在综合验收 D8／D9／AC7，见[结项追溯](../.trellis/tasks/archive/2026-12/12-07-ssh-config-import-security/research/close-out-20261214.md)。
 
 <a id="20261212-ssh-restore-reviewer-c"></a>
 ## 2026-12-12 公共库：生产形态 SSH 恢复 reviewer（选项 C，未挂载）
@@ -395,7 +395,7 @@
 <a id="20261210-ssh-config-import-baseline"></a>
 ## 2026-12-10 SSH 配置导入／安全：当前快照基线重跑
 
-- 范围：12-07 配置导入安全子任务启动后的第一步（[证据映射](../.trellis/tasks/12-07-ssh-config-import-security/research/ac-mapping-20261210.md)）。重跑现有 native 配置矩阵与完整 JVM，核对当前源码快照；不新增实现，也不代表设备／SAF 验收。
+- 范围：12-07 配置导入安全子任务启动后的第一步（[证据映射](../.trellis/tasks/archive/2026-12/12-07-ssh-config-import-security/research/ac-mapping-20261210.md)）。重跑现有 native 配置矩阵与完整 JVM，核对当前源码快照；不新增实现，也不代表设备／SAF 验收。
 - 命令与结果：`./hako bash -lc 'cd android && ./gradlew :app:testSshConfigEvaluatorStaticHost :app:testSshConfigHandleStaticHost :app:testSshConfigCatalogStaticHost :app:testSshConfigDetachedStaticHost :app:testSshConfigManagedDetachedStaticHost :app:testSshConfigAuditStaticHost :app:testSshConfigResourceStaticHost :app:testReleaseUnitTest --offline --console=plain'` 退出 0（`BUILD SUCCESSFUL`）。
 - 宿主以 `prlimit --core=0:0 -- qemu-aarch64 build/app/verification/<suite>/<binary>` 运行七套静态二进制，全部 `EXIT=0`：
   - evaluator **4,506** checks，`effects=0`，含 64 KiB detached 多跳子进程；
