@@ -1,6 +1,6 @@
 # ctOS 产品与实施规划
 
-2026-12-14：SSH ProxyJump 子任务结项审计：AC1–AC4 的 H-JVM／H-JNI 合同项证据充分，AC5 的分层与独立报告核对完成；当前快照定向 JVM 115 项与真实 sshd 50 个产品模式通过（后者由转发结项会话整轮执行，本会话审计）。设备／真实服务／人工体验交综合验收 D7／S1／H1；未发现产品缺口。[验证](verification.md#20261214-ssh-proxyjump-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)
+2026-12-14：SSH ProxyJump 子任务结项审计：AC1–AC4 的 H-JVM／H-JNI 合同项证据充分，AC5 的分层与独立报告核对完成；当前快照定向 JVM 115 项与真实 sshd 50 个产品模式通过（后者由转发结项会话整轮执行，本会话审计）。设备／真实服务／人工体验交综合验收 D7／S1／H1；未发现产品缺口。[验证](verification.md#20261214-ssh-proxyjump-closeout)／[矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)
 
 2026-12-14：SSH 转发子任务结项评估：当前快照定向 JVM 48 项、Flutter 61 项与真实 sshd 转发七模式（含 `REFERENCE_COMPARE 78/0`）通过；AC1／AC4 证据充分，AC2 的 Remote 真实分支、AC3 旧确认隔离与 AC6 当前快照独立审核仍缺，AC5 的 Android 生命周期交综合验收。未发现产品缺口，任务保持 `in_progress`。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)
 

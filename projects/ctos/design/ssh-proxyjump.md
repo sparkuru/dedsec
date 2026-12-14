@@ -4,7 +4,7 @@
 
 ## 2026-12-14 子任务结项审计
 
-- [AC 证据矩阵](../.trellis/tasks/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)：AC1–AC4 的 H-JVM／H-JNI 合同项均有可审查证据，AC5 的分层与独立报告核对完成；未发现新的产品实现缺口。
+- [AC 证据矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)：AC1–AC4 的 H-JVM／H-JNI 合同项均有可审查证据，AC5 的分层与独立报告核对完成；未发现新的产品实现缺口。
 - 当前产品源码摘要与 12-10／12-14 证据一致；当前快照定向 JVM 115 项通过；12-14 整轮真实 sshd 夹具的 50 个产品模式全部通过（由转发结项会话执行，ProxyJump 子任务审计其输出与产物身份）。
 - 设备／真实服务／人工体验仍由[综合验收](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/prd.md) D7／S1／H1 负责，需当次授权；双跳设备历史尝试未建立终端，不记为通过。
 - 既有测试单中 ancestor-stop／cleanup-and-cycle 的 `inconclusive` 保留原文；后续 owner 链与目标取消证据另列。方法续接保持不支持（决定 A）。

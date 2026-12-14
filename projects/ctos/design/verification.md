@@ -78,7 +78,7 @@
 <a id="20261214-ssh-proxyjump-closeout"></a>
 ## 2026-12-14 SSH ProxyJump 子任务结项审计
 
-- 范围：按子任务的 AC1–AC5 逐项复核，并特别复核 child continue／discovered 决定、child 非密码效果研究、12-10 以来的逐跳认证记录、设备双跳线停止原因、已归档信任／Stop 任务对 AC4 的覆盖，以及综合验收对 ProxyJump 的承接。完整表格见 [AC 证据矩阵](../.trellis/tasks/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)。
+- 范围：按子任务的 AC1–AC5 逐项复核，并特别复核 child continue／discovered 决定、child 非密码效果研究、12-10 以来的逐跳认证记录、设备双跳线停止原因、已归档信任／Stop 任务对 AC4 的覆盖，以及综合验收对 ProxyJump 的承接。完整表格见 [AC 证据矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)。
 - 快照与身份：HEAD `8bfe637`（工作树含其他 agent 未提交的 forwarding 修改）。ProxyJump 产品源码与 12-10／12-14 记录一致：`SshPasswordConnector.java` `16c29b05…`、`SshNativeSession.java` `5d222cfc…`、`SshNativeCallbackAdapter.java` `e4d2e4bc…`、`SshSessionOwner.java` `b371621a…`、`SshManagedKnownHostsProvider.java` `a089bdb5…`、`ssh_native_client.c` `de2a469e…`、`ssh_session_jni.c` `41893a41…`。
 - 当前快照定向 JVM：`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain --tests …'` 覆盖十个 ProxyJump／Stop／信任相关测试类，**115 项，0 失败／错误／跳过**（`SshJumpAuthenticationOrderTest` 2、`SshJumpDeadlineTest` 6、`SshJumpFailurePriorityTest` 7、`SshJumpTrustDiagnosticTest` 8、`SshTransientPasswordTest` 7、`SshTrustReceiptsTest` 26、`SshSessionOwnerTest` 31、`SshAuthenticationArgumentsTest` 8、`SshSavedPasswordTest` 14、`SshPasswordMailboxTest` 8）。
 - 当前产品二进制的真实 sshd 整轮矩阵：`build/product-jump-20261214-forwarding/`（HEAD `8734e10`＋转发工作树改动，由转发结项会话执行，本会话审计 ProxyJump 部分）。`fixture.log` 中 **50 个 `PRODUCT_DOCKER mode=` 全部 `cleanup=pass`／`peer=real-sshd`／`platform=host-jni`**，无 FAIL／ERROR；`PRODUCT_PROFILES … cycle=rejected over-limit=closed sockets=0`；`FIXTURE checks=pass network=none temporary-account=container-only`。前后输入清单一致；`libctos_ssh_files.so` `4c2d64d9…`、`libctos_host_compat.so` `8f6e51ef…`、`SshPasswordConnector.class` `03fce801…`、`SshNativeSession.class` `b2da3541…`、`SshNativeCallbackAdapter.class` `d99cae0a…` 与 12-10 记录一致。该运行不是 ProxyJump 的独立验收。
@@ -367,7 +367,7 @@
   - 两者夹具均断言 `other` 未被 `Accepted`、target 服务器零连接。
   - 受测身份：`SshProductDockerTest.java` `f3d49720…`、`openssh-jump-fixture.sh` `7c6b2443…`（前后清单一致）；native `4c2d64d9…` 与 release class `b2da3541…` 未变；fixture class `SshProductDockerTest.class` `0827934a…`。只改测试夹具。
 - 未覆盖：设备与真实账号；child hop 的 `continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard`（当前跳板循环每 hop 只携带一个凭据且不允许续接，产品路径不可达）；真实 UI 呈现。
-- child hop 私钥探测：临时模式（跳板临时密码、目标已保存私钥）在精简真实夹具中仍于 `beginUserauthService` 失败为 `SSH_SESSION_SERVICE`。源码显示除 `enter_jump_effect` 外，私钥正文复制 frame 仍要求 PASSWORD 选择，且私钥发包路径没有 guarded 效果获取；扩展方案与所需测试见[研究](../.trellis/tasks/12-07-ssh-proxyjump-completion/research/child-nonpassword-effect-20261210.md#7-私钥-child-hop-探测2026-12-10)。探测改动当时已回退；后续已实现并验证，见[目标 hop 私钥](#20261210-ssh-target-hop-key)。
+- child hop 私钥探测：临时模式（跳板临时密码、目标已保存私钥）在精简真实夹具中仍于 `beginUserauthService` 失败为 `SSH_SESSION_SERVICE`。源码显示除 `enter_jump_effect` 外，私钥正文复制 frame 仍要求 PASSWORD 选择，且私钥发包路径没有 guarded 效果获取；扩展方案与所需测试见[研究](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/child-nonpassword-effect-20261210.md#7-私钥-child-hop-探测2026-12-10)。探测改动当时已回退；后续已实现并验证，见[目标 hop 私钥](#20261210-ssh-target-hop-key)。
 
 <a id="20261210-flutter-baseline"></a>
 ## 2026-12-10 Flutter 与 Android lint 当前快照基线

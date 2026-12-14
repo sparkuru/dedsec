@@ -473,7 +473,7 @@ R1–R11 汇总用户已确认的需求与达到这些目标所需的具体交�
 | 子任务 | 主要责任与父验收映射 | 状态 |
 | --- | --- | --- |
 | [配置转发完善](../12-07-ssh-forwarding-completion/prd.md) | SOCKS4/5、三类转发、并发和暴露确认；AC3／AC6 | in_progress |
-| [ProxyJump 多跳完善](../12-07-ssh-proxyjump-completion/prd.md) | 逐跳信任、认证、凭据和失败恢复；AC3／AC5／AC9 | completed（已归档） |
+| [ProxyJump 多跳完善](../archive/2026-12/12-07-ssh-proxyjump-completion/prd.md) | 逐跳信任、认证、凭据和失败恢复；AC3／AC5／AC9 | completed（已归档） |
 | [信任、Stop 与资源所有权](../archive/2026-12/12-07-ssh-trust-stop-ownership/prd.md) | 跨层写入、撤销、未知回执及关闭顺序；AC4／AC5／AC6／AC10 | completed（已归档） |
 | [配置导入与安全验收](../12-07-ssh-config-import-security/prd.md) | config／Include／密钥导入与执行、信任安全矩阵；AC3／AC7／AC8 | in_progress |
 | [App 统一秘密库／公共认证](../10-08-app-authentication/prd.md) | 复用已有子任务，负责公共底座及混合备份恢复；AC9／AC10 | in_progress |
