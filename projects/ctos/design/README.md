@@ -2,6 +2,8 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-14：SSH 转发子任务结项评估：当前快照定向 JVM／Flutter 与真实 sshd 七种转发模式通过；AC1／AC4 证据充分，AC2 的 Remote 真实分支、AC3 旧确认隔离与 AC6 当前快照独立审核仍缺，AC5 交综合验收；未发现产品缺口，保持 in_progress。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)。
+
 2026-12-14：SSH 真实 owner 链回执：[owner Stop 逆序释放、未开始重试与未知保留](verification.md#20261214-ssh-owner-chain)。独立测试原“写后撤权应不确定”的预期经合同核对与正常路径探针修正，不是产品缺口。
 
 2026-12-14：SSH 配置导入设备用户矩阵（AIO-3568J 用户 10）：外部源修改／删除不影响受管副本、主动重导生效、取消保留旧库、冲突替换、执行／信任绕过在预览定位拒绝均实测；SAF 撤权与密文落盘未验证。[设备证据](verification.md#20261214-ssh-config-device)

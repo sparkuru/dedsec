@@ -123,5 +123,6 @@ classification and confirmation are separate from this metadata.
   `RemoteForward` is requested through the product manager after the exposure
   digest is approved; the remote listener relays the target banner and Stop
   cancels it. The zero-port path remains covered by `remote-forward`.
-- Host JVM: `SshForwardManagerTest` covers external-listener confirmation,
-  `ExitOnForwardFailure`, partial failure retention and dynamic stop.
+- Host JVM: `SshForwardManagerTest` covers external-listener and remote-listener
+  confirmation, `ExitOnForwardFailure`, partial failure retention, remote start
+  failure with a stable code/detail, and dynamic stop.

@@ -1,5 +1,9 @@
 # SSH 终端规划入口
 
+## 2026-12-14 转发子任务：当前快照回归与结项评估
+
+当前快照（HEAD `8734e10`＋本轮转发改动）重新通过真实 sshd 七种转发模式（local／dynamic／remote／config／duplicate／failures／固定端口 remote）、`REFERENCE_COMPARE 78/0`、定向 JVM 48 项与 `ssh_key_config_test.dart` 61 项。新增 Local／Dynamic 并发 Stop 与 Remote 启动失败回归；后者使 `SshForwardManager` 解包 `ExecutionException`，保留稳定错误码。逐项矩阵：AC1／AC4 证据充分，AC2 的 Remote 真实分支、AC3 旧确认隔离／`GatewayPorts` 分类与 AC6 当前快照独立审核仍缺，AC5 的 Android 生命周期交综合验收；未发现产品缺口，任务保持 `in_progress`。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)
+
 ## 2026-12-09 信任／Stop：写入准入与三跳中间 hop 取消
 
 信任回执确认原本已与共享 STOP 原子排序，但写入本身在提交前只检查角色存活；Stop 发布后角色尚未释放的窗口里仍可能启动写入。现由逐回执 `TrustCommitObserver.admitTrustWrite()` 在存储暂存完成、原子切换前判定：Stop 先赢拒绝写入（`SSH_CANCELLED`，无提交、无不确定），写入先赢仍按确认规则收敛。JVM 新增提交屏障与祖先 Stop 两项（74 套／1232 项）；真实 sshd 新增 `multi-jump-middle-cancel` 三跳中间 hop 审阅处 Stop（28 模式通过）。Android 生命周期、真实屏锁／服务器与已建立两跳后的完整逆序清理仍开放。[验证](verification.md#20261209-ssh-trust-write-stop-admission)

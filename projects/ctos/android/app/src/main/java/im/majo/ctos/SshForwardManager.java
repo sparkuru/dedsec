@@ -76,7 +76,7 @@ final class SshForwardManager implements AutoCloseable {
             throw new IllegalArgumentException("Forwarding exposure was not confirmed");
         switch (plan.type) {
             case SshConfigEvaluator.Forward.LOCAL -> {
-                String bind = localBind(plan);
+                String bind = localBind(plan, gatewayPorts);
                 requireExposure(plan, bind);
                 SshLocalForward spec = new SshLocalForward(bind, plan.listenPort,
                         plan.connectHost, plan.connectPort);
@@ -88,7 +88,7 @@ final class SshForwardManager implements AutoCloseable {
                         "port", service.localPort(), "state", "listening"));
             }
             case SshConfigEvaluator.Forward.DYNAMIC -> {
-                String bind = localBind(plan);
+                String bind = localBind(plan, gatewayPorts);
                 requireExposure(plan, bind);
                 SshDynamicForwardService service = new SshDynamicForwardService(
                         bind, plan.listenPort, channels(), allowExternal);
@@ -110,10 +110,10 @@ final class SshForwardManager implements AutoCloseable {
                 // thread; the native session rejects cross-thread I/O.
                 session = sessions.open();
                 SshRemoteForwardService service = new SshRemoteForwardService(session.nativeSession(),
-                        remoteBind(plan), plan.listenPort, plan.connectHost, plan.connectPort);
+                        remoteBind(plan, gatewayPorts), plan.listenPort, plan.connectHost, plan.connectPort);
                 int assigned = service.start();
                 resources.add(service);
-                states.add(VaultCollections.map("type", "remote", "bind", remoteBind(plan),
+                states.add(VaultCollections.map("type", "remote", "bind", remoteBind(plan, gatewayPorts),
                         "port", assigned, "state", "listening"));
                 ready.complete(assigned);
                 while (!closed && !Thread.currentThread().isInterrupted()) {
@@ -130,9 +130,16 @@ final class SshForwardManager implements AutoCloseable {
         pump.start();
         try {
             ready.get(60, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException failure) {
+            pump.interrupt();
+            // Keep the listener's own failure code instead of wrapping it in ExecutionException.
+            Throwable cause = failure.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            if (cause instanceof Error) throw (Error) cause;
+            throw new IllegalStateException(cause);
         } catch (Exception failure) {
             pump.interrupt();
-            throw failure instanceof Exception ? (Exception) failure : new IllegalStateException(failure);
+            throw failure;
         }
     }
 
@@ -156,15 +163,19 @@ final class SshForwardManager implements AutoCloseable {
             throw new IllegalArgumentException("Forwarding exposure was not confirmed");
     }
 
-    /** OpenSSH's default local listener is loopback; an explicit wildcard maps to IPv4 any. */
-    private String localBind(SshForwardPlan plan) {
+    /**
+     * OpenSSH's default local listener is loopback, but GatewayPorts widens a
+     * missing listen host to the wildcard address. An explicit wildcard maps to
+     * IPv4 any because the planner has already required confirmation for it.
+     */
+    static String localBind(SshForwardPlan plan, int gatewayPorts) {
         String host = plan.listenHost;
-        if (host == null || host.isEmpty()) return "127.0.0.1";
+        if (host == null || host.isEmpty()) return gatewayPorts > 0 ? "0.0.0.0" : "127.0.0.1";
         if (host.equals("*")) return "0.0.0.0";
         return host;
     }
 
-    private String remoteBind(SshForwardPlan plan) {
+    static String remoteBind(SshForwardPlan plan, int gatewayPorts) {
         if (plan.listenHost != null && !plan.listenHost.isEmpty()) return plan.listenHost;
         return gatewayPorts > 0 ? "*" : "localhost";
     }

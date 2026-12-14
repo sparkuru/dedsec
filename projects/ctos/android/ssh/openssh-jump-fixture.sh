@@ -678,7 +678,7 @@ REFERENCE_INC
 			die 'config-remote-forward Java fixture failed'
 		fi
 		cat "$FIXTURE_DIR/product-config-remote-forward.log"
-		grep -Fxq 'PRODUCT_DOCKER mode=config-remote-forward outcome=config-remote-forward-banner-stop cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
+		grep -Fxq 'PRODUCT_DOCKER mode=config-remote-forward outcome=config-remote-forward-banner-failure-stop cleanup=pass commits=0 peer=real-sshd platform=host-jni' \
 			"$FIXTURE_DIR/product-config-remote-forward.log" || die 'config-driven RemoteForward result missing'
 		tail -n "+$target_start" "$FIXTURE_DIR/target.log" | grep -q 'tcpip-forward listen 127.0.0.1 port 15086' ||
 			die 'target sshd did not receive the tcpip-forward request'

@@ -43,6 +43,23 @@ public final class SshForwardManagerTest {
         approved.close();
     }
 
+    @Test public void gatewayPortsWidensTheDefaultLocalListenerOnlyAfterConfirmation() throws Exception {
+        SshForwardPlan loopbackDefault = new SshForwardPlan(
+                forward(SshConfigEvaluator.Forward.LOCAL, null, freePort(), "dest.internal", 80), 0);
+        SshForwardPlan widenedDefault = new SshForwardPlan(
+                forward(SshConfigEvaluator.Forward.LOCAL, null, freePort(), "dest.internal", 80), 1);
+        assertEquals(SshForwardPlan.Exposure.LOOPBACK, loopbackDefault.exposure);
+        assertEquals(SshForwardPlan.Exposure.WILDCARD, widenedDefault.exposure);
+        assertTrue(widenedDefault.requiresConfirmation());
+        assertEquals("127.0.0.1", SshForwardManager.localBind(loopbackDefault, 0));
+        assertEquals("0.0.0.0", SshForwardManager.localBind(widenedDefault, 1));
+        SshForwardPlan remote = new SshForwardPlan(
+                forward(SshConfigEvaluator.Forward.REMOTE, null, 0, "dest.internal", 80), 0);
+        assertEquals(SshForwardPlan.Exposure.REMOTE, remote.exposure);
+        assertTrue(remote.serverDecided);
+        assertTrue(remote.requiresConfirmation());
+    }
+
     @Test public void exitOnForwardFailureStopsTheWholeSetAndReleasesPorts() throws Exception {
         int busy;
         try (ServerSocket blocker = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
@@ -81,6 +98,48 @@ public final class SshForwardManagerTest {
             try (Socket ignored = new Socket("127.0.0.1", open)) { fail("listener remained open"); }
             catch (IOException expected) { }
         }
+    }
+
+    @Test public void remoteListenerRequiresTheExactExposureApproval() throws Exception {
+        SshForwardPlan remote = plan(SshConfigEvaluator.Forward.REMOTE, "127.0.0.1", 0,
+                "127.0.0.1", 22);
+        SshForwardManager.Sessions sessions = () -> {
+            throw new AssertionError("no session expected before exposure approval");
+        };
+        SshForwardManager manager = new SshForwardManager(List.of(remote), sessions, true, false, 0);
+        try { manager.start(); fail(); } catch (IllegalArgumentException expected) { }
+        finally { manager.close(); }
+    }
+
+    @Test public void remoteStartFailureIsReportedWithoutExitPolicy() throws Exception {
+        SshForwardPlan remote = plan(SshConfigEvaluator.Forward.REMOTE, "127.0.0.1", 0,
+                "127.0.0.1", 22);
+        SshForwardManager.Sessions sessions = () -> {
+            throw new VaultException("SSH_FORWARD_OPEN", "server denied the remote listener");
+        };
+        SshForwardManager manager = new SshForwardManager(List.of(remote), sessions, false, true, 0);
+        try {
+            manager.start();
+            assertEquals("SSH_FORWARD_OPEN", manager.failureCode());
+            assertEquals("failed", manager.status().get(0).get("state"));
+            assertEquals("SSH_FORWARD_OPEN: server denied the remote listener",
+                    manager.failureDetail());
+        } finally { manager.close(); }
+    }
+
+    @Test public void remoteStartFailureStopsWhenExitPolicyIsSet() throws Exception {
+        SshForwardPlan remote = plan(SshConfigEvaluator.Forward.REMOTE, "127.0.0.1", 0,
+                "127.0.0.1", 22);
+        SshForwardManager.Sessions sessions = () -> {
+            throw new VaultException("SSH_FORWARD_OPEN", "server denied the remote listener");
+        };
+        SshForwardManager manager = new SshForwardManager(List.of(remote), sessions, true, true, 0);
+        try {
+            manager.start();
+            fail("ExitOnForwardFailure must fail the whole start");
+        } catch (VaultException expected) {
+            assertEquals("SSH_FORWARD_OPEN", expected.code);
+        } finally { manager.close(); }
     }
 
     @Test public void dynamicListenerBindsLoopbackAndStops() throws Exception {

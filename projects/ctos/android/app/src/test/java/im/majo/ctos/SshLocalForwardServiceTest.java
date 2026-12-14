@@ -75,6 +75,48 @@ public final class SshLocalForwardServiceTest {
         assertTrue(factory.channel.cancelled);
     }
 
+    @Test public void stopClosesEverySimultaneousConnection() throws Exception {
+        java.util.List<EchoChannel> channels =
+                java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        SshLocalForwardService service = new SshLocalForwardService(
+                new SshLocalForward("127.0.0.1", 0, "target.invalid", 80), (host, port) -> {
+                    EchoChannel channel = new EchoChannel();
+                    channels.add(channel);
+                    return channel;
+                });
+        Socket first = null, second = null;
+        try {
+            service.start();
+            int port = service.localPort();
+            first = new Socket(InetAddress.getByName("127.0.0.1"), port);
+            second = new Socket(InetAddress.getByName("127.0.0.1"), port);
+            assertEcho(first, "first-connection");
+            assertEcho(second, "second-connection");
+            assertEquals(2, channels.size());
+        } finally {
+            service.close();
+            service.awaitStopped(2000);
+            if (first != null) first.close();
+            if (second != null) second.close();
+        }
+        for (EchoChannel channel : channels) assertTrue(channel.cancelled);
+    }
+
+    private static void assertEcho(Socket socket, String text) throws Exception {
+        socket.setSoTimeout(5000);
+        byte[] payload = text.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        socket.getOutputStream().write(payload);
+        socket.getOutputStream().flush();
+        byte[] received = new byte[payload.length];
+        int offset = 0;
+        while (offset < received.length) {
+            int count = socket.getInputStream().read(received, offset, received.length - offset);
+            if (count < 0) break;
+            offset += count;
+        }
+        assertArrayEquals(payload, Arrays.copyOf(received, offset));
+    }
+
     @Test public void nonLoopbackBindIsRejected() {
         try {
             new SshLocalForwardService(new SshLocalForward("0.0.0.0", 1234, "target.invalid", 80),

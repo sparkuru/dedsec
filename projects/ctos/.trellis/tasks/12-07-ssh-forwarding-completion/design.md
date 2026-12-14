@@ -26,6 +26,12 @@
 - 首轮夹具的关闭后 socket 残留检查失败，定位为 `SshLocalForwardService`／`SshDynamicForwardService` 在 `ServerSocket.bind` 失败时未关闭未绑定的 socket；两处已修复。证据见 [验证](../../../design/verification.md#20261209-ssh-forward-config-duplicate-ipv6)。
 - 仍开放：非 loopback 外部可达（夹具容器仅 loopback）、服务器拒绝／目的地不可达、RemoteForward 设备路径、Android 生命周期。
 
+## 2026-12-14 结项评估
+
+- 当前快照定向回归通过：转发相关 JVM（7／5／7／2／2／25 项）、`ssh_key_config_test.dart` 61 项，以及真实 sshd 产品夹具七种转发模式（local／dynamic／remote／config／duplicate／failures／remote fixed-port）全部 `cleanup=pass`；同轮 `REFERENCE_COMPARE 78/0`。证据目录 `build/product-jump-20261214-forwarding/`。
+- 逐项矩阵见 [AC 证据矩阵](research/ac-evidence-matrix-20261214.md)。分类结果：AC1／AC4 已完成且证据充分，AC2 的 Local／Dynamic 分支充分、Remote 真实分支待补；AC3（旧确认隔离、GatewayPorts 分类）与 AC6（当前快照独立执行／审核）缺验证；AC5 的 Android 生命周期已由[综合验收计划](../12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md) D5／D6 承接；非 loopback 外部可达与真实服务器转发属额外／综合边界。未发现需扩大产品范围的缺口。
+- 本轮补了并发 Stop 与 Remote 启动失败两项 JVM 回归；后者暴露 `ExecutionException` 包装丢失原错误码，`SshForwardManager` 现解包 listener 自己的失败。任务保持 `in_progress`，不归档。
+
 ## 2026-12-09 进展
 
 - `SshDynamicForwardService` 在同一 loopback 监听器按首字节分派 SOCKS4/4a/5；SOCKS4 支持 IPv4 CONNECT、4a 域名、USERID 丢弃、BIND 拒绝（`0x5B`）与 30 秒握手超时。

@@ -156,6 +156,54 @@ public final class SshDynamicForwardServiceTest {
         assertTrue(factory.channels.isEmpty());
     }
 
+    @Test public void stopClosesEverySimultaneousSocksSession() throws Exception {
+        java.util.List<EchoChannel> channels =
+                java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        SshDynamicForwardService service = new SshDynamicForwardService("127.0.0.1", 0,
+                (host, port) -> {
+                    assertEquals("target.invalid", host);
+                    assertEquals(443, port);
+                    EchoChannel channel = new EchoChannel();
+                    channels.add(channel);
+                    return channel;
+                });
+        Socket first = null, second = null;
+        try {
+            service.start();
+            first = new Socket(InetAddress.getByName("127.0.0.1"), service.localPort());
+            second = new Socket(InetAddress.getByName("127.0.0.1"), service.localPort());
+            socks5Echo(first, "first-socks");
+            socks5Echo(second, "second-socks");
+            assertEquals(2, channels.size());
+        } finally {
+            service.close();
+            if (first != null) first.close();
+            if (second != null) second.close();
+        }
+        for (EchoChannel channel : channels) assertTrue(channel.cancelled);
+    }
+
+    private static void socks5Echo(Socket socket, String text) throws Exception {
+        socket.setSoTimeout(5000);
+        OutputStream output = socket.getOutputStream();
+        DataInputStream input = new DataInputStream(socket.getInputStream());
+        output.write(new byte[] {5, 1, 0});
+        output.flush();
+        assertEquals(5, input.readUnsignedByte());
+        assertEquals(0, input.readUnsignedByte());
+        byte[] host = "target.invalid".getBytes(StandardCharsets.US_ASCII);
+        byte[] request = new byte[7 + host.length];
+        request[0] = 5; request[1] = 1; request[2] = 0; request[3] = 3;
+        request[4] = (byte)host.length;
+        System.arraycopy(host, 0, request, 5, host.length);
+        request[5 + host.length] = 1;
+        request[6 + host.length] = (byte)187;
+        output.write(request);
+        output.flush();
+        for (int index = 0; index < 10; index++) input.readUnsignedByte();
+        assertEcho(input, output, text);
+    }
+
     @Test public void nonLoopbackDynamicBindIsRejected() {
         try {
             new SshDynamicForwardService("0.0.0.0", 1080,

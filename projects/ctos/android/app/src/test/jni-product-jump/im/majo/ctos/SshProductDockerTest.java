@@ -42,6 +42,7 @@ public final class SshProductDockerTest {
     private static final int CONFIG_FORWARD_DENIED_PORT = 15084;
     private static final int CONFIG_FORWARD_UNREACHABLE_PORT = 15085;
     private static final int CONFIG_REMOTE_FORWARD_PORT = 15086;
+    private static final int CONFIG_REMOTE_FORWARD_DENIED_PORT = 15087;
     private static final String JUMP_USER = "ctosjump", OTHER_USER = "ctosother", TARGET_USER = "ctostarget";
     private static final String OTHER_KBI_USER = "ctosotherkbi",
             OTHER_KBI_MULTI_USER = "ctosothermultikbi", OTHER_KBI_PARTIAL_USER = "ctosotherpartial";
@@ -619,12 +620,6 @@ public final class SshProductDockerTest {
         } finally { vault.cancelBundleContext(context); }
     }
 
-    private static String remoteListeningState(SshForwardManager manager) {
-        for (Map<String, Object> state : manager.status())
-            if ("remote".equals(state.get("type"))) return state.toString();
-        return null;
-    }
-
     private static void requireRefusedEventually(String host, int port, String label, long deadline)
             throws Exception {
         long until = Math.min(deadline, SystemClock.elapsedRealtime() + 5_000);
@@ -685,7 +680,8 @@ public final class SshProductDockerTest {
                                 ? " LocalForward 127.0.0.1:" + CONFIG_FORWARD_DENIED_PORT + " 127.0.0.1:22227"
                                   + "\n LocalForward 127.0.0.1:" + CONFIG_FORWARD_UNREACHABLE_PORT + " 127.0.0.1:22228\n"
                         : "config-remote-forward".equals(mode)
-                                ? " RemoteForward 127.0.0.1:" + CONFIG_REMOTE_FORWARD_PORT + " 127.0.0.1:" + TARGET_PORT + "\n"
+                                ? " RemoteForward 127.0.0.1:" + CONFIG_REMOTE_FORWARD_PORT + " 127.0.0.1:" + TARGET_PORT
+                                  + "\n RemoteForward 127.0.0.1:" + CONFIG_REMOTE_FORWARD_DENIED_PORT + " 127.0.0.1:" + TARGET_PORT + "\n"
                                 : "")
                 + ("jump-unknown".equals(mode) || "jump-target-first-trust".equals(mode)
                         || "jump-changed".equals(mode) || "direct-first-trust-save".equals(mode)
@@ -1705,32 +1701,75 @@ public final class SshProductDockerTest {
                 chain = SshNativeSession.terminalChain(terminal);
             } else if (configRemoteForward) {
                 String forwardBinding = configBinding(vault, deadline, "target");
+                String exposure = forwardExposureDigest(vault, deadline, "target");
+                for (String stale : List.of("", "f".repeat(64))) {
+                    SshPasswordConnector rejected = new SshPasswordConnector(vault, "target",
+                            forwardBinding, "", new byte[0], true, false, deadline, () -> { }, events);
+                    try {
+                        if (!stale.isEmpty()) rejected.setForwardExposure(stale);
+                        rejected.create(() -> false);
+                        throw new AssertionError("stale forward exposure was accepted: " + stale);
+                    } catch (VaultException expected) {
+                        require("SSH_FORWARD_EXPOSURE".equals(expected.code),
+                                "stale exposure failed with an unexpected code: " + expected.code);
+                    } finally { rejected.close(); }
+                }
                 connector = new SshPasswordConnector(vault, "target", forwardBinding, "", new byte[0],
                         true, false, deadline, () -> { }, events);
-                connector.setForwardExposure(forwardExposureDigest(vault, deadline, "target"));
+                connector.setForwardExposure(exposure);
                 SshNativeSession terminal = connector.create(() -> false);
                 terminal.beginShell(80, 24);
-                require(connector.forwardPlans().size() == 1,
-                        "remote forward plan was not evaluated: " + connector.forwardPlans().size());
-                SshForwardPlan remotePlan = connector.forwardPlans().get(0);
-                require(remotePlan.type == SshConfigEvaluator.Forward.REMOTE && remotePlan.serverDecided,
-                        "remote forward was not classified as server-decided");
+                require(connector.forwardPlans().size() == 2,
+                        "remote forward plans were not evaluated: " + connector.forwardPlans().size());
+                for (SshForwardPlan remotePlan : connector.forwardPlans())
+                    require(remotePlan.type == SshConfigEvaluator.Forward.REMOTE && remotePlan.serverDecided,
+                            "remote forward was not classified as server-decided");
                 require(connector.forwardExposureConfirmed(),
                         "remote forward exposure was not confirmed for this request");
                 SshForwardSessions sessions = SshForwardSessions.password(vault, "target", forwardBinding, "", null);
-                SshForwardManager manager = new SshForwardManager(connector.forwardPlans(), sessions,
-                        false, connector.forwardExposureConfirmed(), connector.forwardGatewayPorts());
-                try {
-                    manager.start();
-                    String state = remoteListeningState(manager);
-                    require(state != null && state.contains("listening"),
-                            "remote forward did not report a listener: " + manager.status()
-                                    + " " + manager.failureDetail());
-                    requireForwardBanner(new Socket(ADDRESS, CONFIG_REMOTE_FORWARD_PORT),
-                            "config-driven RemoteForward");
-                } finally { manager.close(); }
-                requireRefusedEventually(ADDRESS, CONFIG_REMOTE_FORWARD_PORT,
-                        "closed remote forward", deadline);
+                try (java.net.ServerSocket occupied = new java.net.ServerSocket()) {
+                    occupied.setReuseAddress(false);
+                    occupied.bind(new java.net.InetSocketAddress(
+                            InetAddress.getByName(ADDRESS), CONFIG_REMOTE_FORWARD_DENIED_PORT));
+                    SshForwardManager manager = new SshForwardManager(connector.forwardPlans(), sessions,
+                            false, connector.forwardExposureConfirmed(), connector.forwardGatewayPorts());
+                    try {
+                        manager.start();
+                        int listening = 0, failed = 0;
+                        String failure = null;
+                        for (Map<String, Object> state : manager.status()) {
+                            if ("listening".equals(state.get("state"))) listening++;
+                            else if ("failed".equals(state.get("state"))) {
+                                failed++;
+                                failure = (String) state.get("error");
+                            }
+                        }
+                        require(listening == 1 && failed == 1,
+                                "remote forward failure was not isolated: " + manager.status());
+                        // A refused tcpip-forward may surface as the dedicated remote
+                        // code or as a session-step failure after sshd tears the
+                        // request down; both must remain visible with a stable code.
+                        require("SSH_REMOTE_FORWARD".equals(failure) || "SSH_SESSION_STEP".equals(failure),
+                                "remote forward failed without a stable code: " + failure
+                                        + " " + manager.failureDetail());
+                        require(!manager.failureDetail().isEmpty(),
+                                "remote forward failure detail was lost");
+                        requireForwardBanner(new Socket(ADDRESS, CONFIG_REMOTE_FORWARD_PORT),
+                                "config-driven RemoteForward");
+                    } finally { manager.close(); }
+                    requireRefusedEventually(ADDRESS, CONFIG_REMOTE_FORWARD_PORT,
+                            "closed remote forward", deadline);
+
+                    SshForwardManager strict = new SshForwardManager(connector.forwardPlans(), sessions,
+                            true, connector.forwardExposureConfirmed(), connector.forwardGatewayPorts());
+                    boolean stopped = false;
+                    try { strict.start(); }
+                    catch (Exception expected) { stopped = true; }
+                    finally { strict.close(); }
+                    require(stopped, "ExitOnForwardFailure did not stop the remote forward set");
+                    requireRefusedEventually(ADDRESS, CONFIG_REMOTE_FORWARD_PORT,
+                            "strict remote forward", deadline);
+                }
                 chain = SshNativeSession.terminalChain(terminal);
             } else if (directFirstTrustSave) {
                 connector = new SshPasswordConnector(vault, "target", binding, "", targetSecret,
@@ -1824,7 +1863,7 @@ public final class SshProductDockerTest {
                         : configForward ? "config-forward-local-dynamic-banner"
                         : configForwardDuplicate ? "config-forward-duplicate-ipv6-stop"
                         : configForwardFailures ? "config-forward-denied-unreachable-stop"
-                        : configRemoteForward ? "config-remote-forward-banner-stop"
+                        : configRemoteForward ? "config-remote-forward-banner-failure-stop"
                         : remoteForward ? "remote-forward-tcpip-banner"
                         : directFirstTrustSave ? "direct-first-trust-save-target-pty-command"
                         : jump ? "jump-target-pty-command" : "direct-target-command")
