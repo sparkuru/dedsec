@@ -1548,3 +1548,72 @@ AIO-3568J 用户 10 设备矩阵与定向补证核对后归档 12-07-ssh-config-
 ### Next Steps
 
 - 父任务与综合验收继续负责设备生命周期、真实服务器和父 AC1–AC10 签收。
+
+
+## Session 207: 公共库：BASE-01–15 结项审计
+<!-- trellis-session: v=2 fp=a2e4e101f97c29c7 -->
+
+**Date**: 2026-12-14
+**Task**: 公共库：BASE-01–15 结项审计
+**Branch**: `antitrust`
+
+### Summary
+
+逐项复核公共底座、父 AC9/AC10、已归档 Authenticator 与最新证据；当前快照 190 JVM／92 Flutter 通过。生产混合恢复 reviewer 未挂载、信任投影与 keyBindings/accounts 审阅待产品决定；API28/29、强生物、真实锁屏/进程死亡仍缺验证，任务保持 in_progress 未归档。
+
+### Main Changes
+
+- 新增 research/base-ac-evidence-matrix-20261214.md：88 子项行，55 充分／16 缺验证／3 指向混合恢复缺口／10 综合承接／4 待决。
+- 同步 check、PRD、design、implement 与 design 的 README/plan/verification/app-authentication 索引；不改变恢复/覆盖/信任语义。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] 190 项公共库 JVM 通过（Vault/Session/Operation/Manifest/ManifestLifecycle/ExportTransaction/ExportWriter/Restore/Reviewer/Bundle），0 失败/错误/跳过。
+- [OK] 92 项 Flutter 通过（secrets_ui/settings_navigation/authenticator）。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 用户决定混合恢复挂载、信任投影与 keyBindings/accounts 审阅语义；取得 API28/29、强生物与真实锁屏/进程死亡设备授权。
+
+
+## Session 208: 公共库：混合恢复合同收敛与验收准备
+<!-- trellis-session: v=2 fp=7178c2ed506d4a26 -->
+
+**Date**: 2026-12-14
+**Task**: 公共库：混合恢复合同收敛与验收准备
+**Branch**: `antitrust`
+
+### Summary
+
+围绕 BASE-05/09/10 收敛 D1–D4，建立 43 行混合恢复验收矩阵；未获用户决定前保持生产 fail-closed。
+
+### Main Changes
+
+- 新增 research/mixed-restore-product-convergence-20261214.md：D1–D4 逐项结论、最小 v1 范围、MR-01–43 矩阵、证据复用、剩余决定、P0–P4 与 BASE 闭环工作。
+- 恢复审阅 UI 分组并把冲突对象解析为类型/路径；明确文件级信任限制；仅在确有来源信任记录时显示列表；补充拒绝文案。
+- SshManifestRestoreReviewer 改用 API28 兼容集合；SshRestoreTest 增加纯 SSH→空目标、生产 reviewer 下 TOTP→SSH 目标移除、metadata 仍需投影三项。
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] Flutter analyze 无问题；三份 Flutter 测试 92 项通过。
+- [OK] 全 Android 单测 1264 项通过（公共库十类 193：SshRestoreTest 21、Reviewer 4）；lint 0 errors/3 既有 warnings。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 用户确认 D1–D4（挂载策略、信任粒度、metadata 投影、审批方式）及设备授权后进入 P1/P2。
