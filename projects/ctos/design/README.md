@@ -4,7 +4,7 @@
 
 2026-12-14：SSH ProxyJump 子任务结项审计：按 AC1–AC5 复核现有 H-JVM／H-JNI 证据，未发现新的产品缺口；设备／真实服务／人工层交综合验收 D7／S1／H1；child 方法续接保持不支持（决定 A）。[验证](verification.md#20261214-ssh-proxyjump-closeout)／[矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)。
 
-2026-12-14：SSH 转发子任务结项评估：当前快照定向 JVM／Flutter 与真实 sshd 七种转发模式通过；AC1／AC4 证据充分，AC2 的 Remote 真实分支、AC3 旧确认隔离与 AC6 当前快照独立审核仍缺，AC5 交综合验收；未发现产品缺口，保持 in_progress。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)。
+2026-12-14：SSH 转发子任务结项：Remote 失败隔离／`ExitOnForwardFailure`、旧确认拒绝与 `GatewayPorts` 绑定补齐；定向 JVM 49 项、Flutter 61 项、真实 sshd 七种转发模式通过，独立 attempt 经主 agent 审核批准。AC1–AC4、AC6 闭合，AC5 交综合验收，任务已归档。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)。
 
 2026-12-14：SSH 真实 owner 链回执：[owner Stop 逆序释放、未开始重试与未知保留](verification.md#20261214-ssh-owner-chain)。独立测试原“写后撤权应不确定”的预期经合同核对与正常路径探针修正，不是产品缺口。
 

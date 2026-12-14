@@ -4,9 +4,9 @@
 
 ## 快照与身份
 
-- 仓库 HEAD：`8734e10`（工作树另有本轮转发改动，见文末“本轮定向回归”）。
-- 本轮改动只涉及转发：`SshForwardManager.java`、`SshForwardManagerTest.java`、`SshLocalForwardServiceTest.java`、`SshDynamicForwardServiceTest.java`；未修改 ProxyJump、配置导入／安全、公共秘密库或已归档任务。
-- 真实 sshd 产物：`build/product-jump-20261214-forwarding/`；`libctos_ssh_files.so` `4c2d64d9…`，`libctos_host_compat.so` `8f6e51ef…`，release `SshPasswordConnector.class` `03fce801…`，夹具 `SshProductDockerTest.class` `659b8acb…`。
+- 受测快照：`486f56b`（独立 attempt 开始时的 HEAD；测试期间 HEAD 因并发归档 ProxyJump 移到 `e062c26`，23 个 pinned 文件无差异、350 文件输入清单前后一致）。
+- 本轮改动只涉及转发：`SshForwardManager.java`、转发 JVM 测试、`SshProductDockerTest.java` 与 `openssh-jump-fixture.sh`；未修改 ProxyJump、配置导入／安全、公共秘密库或已归档任务。
+- 真实 sshd 产物：主 agent 自测 `build/product-jump-20261214-forwarding-ac23b/`，独立 attempt `build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/product-jump/`；两者 `libctos_ssh_files.so` `4c2d64d9…`、`libctos_host_compat.so` `8f6e51ef…`、release `SshPasswordConnector.class` `03fce801…`。
 - 历史证据按 [verification.md](../../../../design/verification.md) 的锚点引用；历史条目只证明其记录的旧快照。
 
 ## 分类
@@ -39,10 +39,11 @@
 | --- | --- |
 | [20261209-ssh-forward-denied-unreachable](../../../../design/verification.md#20261209-ssh-forward-denied-unreachable) | `PermitOpen` 拒绝与目的地无监听均关闭该连接、不产生 banner；listener 保留；`failureDetail` 保留 `SSH_FORWARD_OPEN` |
 | [20261209-ssh-forward-config-duplicate-ipv6](../../../../design/verification.md#20261209-ssh-forward-config-duplicate-ipv6) | 端口冲突在 no 时记 `failed` 并保留其他监听；yes 时 `start()` 抛错并关闭全部监听；Stop 后拒连 |
-| 本轮 `SshForwardManagerTest` 新增 2 项 | Remote 启动失败在 no 时记录 `SSH_FORWARD_OPEN`／failed 状态与稳定 detail；yes 时整次 `start()` 抛出原码 |
-| 本轮真实 sshd | `config-forward-failures` 与 `config-forward-duplicate` 在当前快照再次通过 |
+| 本轮 `SshForwardManagerTest` 新增 3 项 | Remote 启动失败在 no 时记录稳定失败码／failed 状态与 detail；yes 时整次 `start()` 抛出原错误；Remote 未确认暴露被拒绝 |
+| 本轮真实 sshd `config-remote-forward` | 远端端口被占用时一条监听成功、一条失败隔离；`ExitOnForwardFailure` yes 时整组停止并回收 15086；`cleanup=pass` |
+| 独立 attempt `attempt-20261214T070700Z-subq-savant` | 同一快照复跑通过；测试单 `approved` |
 
-**分类：Local／Dynamic 为 1（已完成且证据充分）；Remote 为 2（已实现但缺少验证）**。真实 sshd 的“服务器拒绝 RemoteForward／远端监听冲突／远端 ExitOnForwardFailure”没有单独模式；本轮 JVM 只用合成会话失败固定了 manager 语义。真实服务器策略列在 [20261209-ssh-config-remote-forward](../../../../design/verification.md#20261209-ssh-config-remote-forward) 的未覆盖项。最小剩余工作：在真实 sshd 上请求一个被拒绝的远端端口，分别断言 no（记录失败、其他监听保留）与 yes（整次失败并回收会话）。
+**分类：1（已完成且证据充分，分层）**。边界：真实服务器策略拒绝以“远端端口被占用”表示，而不是 `PermitListen` 策略拒绝；两种都走服务器拒绝 `tcpip-forward` 的产品失败路径。Local／Dynamic 的 `PermitOpen` 拒绝与目的地不可达另见 12-09 证据。
 
 ### AC3 暴露范围展示、确认、拒绝、取消、配置变化与旧确认隔离
 
@@ -53,11 +54,11 @@
 | `SshForwardManagerTest.externalListenerRequiresTheExactExposureApproval` 与新增 `remoteListenerRequiresTheExactExposureApproval` | 未确认的 Local／Remote 监听在 manager 层被拒绝 |
 | `SshPasswordConnector.captureForwards`（源码） | 连接时重新求值，确认必需但 digest 不符、或旧 digest 与当前配置不符，均返回 `SSH_FORWARD_EXPOSURE` |
 | `SshForwardSessions.refresh`（源码） | 启动监听前重读受管配置，digest 变化返回 `VAULT_CHANGED`，并刷新 binding |
+| 本轮真实 sshd `config-remote-forward` | 空 digest 与旧 digest 均在创建连接时被 `SSH_FORWARD_EXPOSURE` 拒绝；正确 digest 后才建立监听 |
+| `SshForwardManagerTest.gatewayPortsWidensTheDefaultLocalListenerOnlyAfterConfirmation`（新增） | `GatewayPorts` 非零时默认本地监听分类为 wildcard 且实际绑定 `0.0.0.0`；为 0 时 loopback；Remote 始终 server-decided 并要求确认 |
 | 对话框（源码） | 展示方向、端点、暴露文字；Remote 明确“实际可达范围由服务器决定”；确认只对本次连接有效 |
 
-**分类：2（已实现但缺少验证）**。UI 的取消／确认和 manager 的未确认拒绝已实测；“旧确认不能复用于变化后的配置”只有源码路径与 digest 单测，没有一次运行断言 `SSH_FORWARD_EXPOSURE`／`VAULT_CHANGED`。`GatewayPorts` 改变暴露分类也只在计划层读取，没有专门用例。非 loopback 的真实外部可达性不在本 AC 文字内，且综合验收计划 §8 明确排除（分类 5）。
-
-最小剩余工作：在现有真实夹具中加一个负例（不带 digest、或带旧 digest 创建转发连接，断言在任何 listener 前失败），并补一个 `GatewayPorts` 非零的 `SshForwardPlan` 分类断言。
+**分类：1（已完成且证据充分，分层）**。边界：`VAULT_CHANGED`（启动前配置重读）仍只有源码路径；真实外部可达性不在本 AC 文字内，且综合验收计划 §8 明确排除（分类 5）。
 
 ### AC4 并发握手、活动通道、Stop 与关闭竞态、资源回收
 
@@ -88,29 +89,29 @@
 | --- | --- |
 | verification 与本轮输出 | 源码／native／夹具／APK 身份均有记录；未覆盖项逐条保留 |
 | [20261127T062718Z-gpt-6-ssh-tcp-forwarding](../../../../test/codex-wont-do/20261127T062718Z-gpt-6-ssh-tcp-forwarding.json) | 已 approved；独立执行方覆盖当时的真实三类转发与 6 项 JVM 服务测试 |
-| 12-09 与 12-14 的产品夹具 | 由实现 agent 自己运行，按项目约定不冒充独立 attempt；新模式（重复／冲突／拒绝／不可达／固定端口 Remote／SOCKS4）不在旧测试单范围 |
+| [20261214T070252Z-subq-savant-ssh-forwarding-closeout](../../../../test/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout.json) | 独立 attempt `attempt-20261214T070700Z-subq-savant` 在固定快照复验当前转发：JVM 49、Flutter 61、真实夹具七模式；主 agent 复核 pinned 输入、350 文件前后清单与证据后 `approved` |
+| 12-09 与主 agent 的 12-14 自测 | 由实现 agent 自己运行，按项目约定不冒充独立 attempt；仅作开发证据 |
 
-**分类：2（已实现但缺少验证）**。身份与边界记录充分；当前快照新增模式仍缺独立执行／审核。
-
-最小剩余工作：由独立执行方按现有测试单模板补跑当前转发模式（或明确接受旧测试单只覆盖旧快照，并把新结果保留为开发证据）。
+**分类：1（已完成且证据充分）**。边界：独立 attempt 只覆盖 H-JVM＋H-JNI；设备、真实服务器与外部网络暴露不在此范围。证据清单中 `evidence-sha256.txt` 的自引用行无法自校验，其余条目均通过（见测试单 review findings）。
 
 ## 汇总
 
 | 分类 | AC |
 | --- | --- |
-| 1 已完成且证据充分 | AC1；AC2 的 Local／Dynamic 分支；AC4 |
-| 2 已实现但缺少验证 | AC2 的 Remote 真实分支；AC3（旧确认隔离／`GatewayPorts` 分类）；AC6（当前快照独立审核） |
+| 1 已完成且证据充分 | AC1、AC2、AC3、AC4、AC6 |
+| 2 已实现但缺少验证 | 无 |
 | 3 产品实现缺口 | 无 |
 | 4 综合验收承接 | AC5（Android 生命周期；设备 Remote 与页面重建） |
 | 5 额外验证 | 非 loopback 真实外部可达性、真实服务器转发（综合验收 §8／S2 边界） |
 
-**结论：保持 `in_progress`，不归档。** 阻塞归档的是 AC2 的 Remote 真实分支、AC3 与 AC6；AC5 已明确转交综合验收。本轮没有发现需要扩大产品范围的缺口。
+**结论：AC1–AC4、AC6 已闭合；AC5 按子任务 PRD 明确转交综合验收。可以归档。**
 
-## 本轮定向回归（2026-12-14）
+## 定向回归与独立复验（2026-12-14）
 
 命令均在项目 `./hako` 内执行，未运行全量测试。
 
-- `:app:testReleaseUnitTest --tests SshForwardManagerTest --tests SshLocalForwardServiceTest --tests SshDynamicForwardServiceTest --tests SshForwardSessionsTest --tests SshLocalForwardTest --tests SshDirectConfigPlanTest`：`BUILD SUCCESSFUL`；XML 分别 7／5／7／2／2／25 项，0 失败／错误／跳过。三套并发／失败测试随后以 `--rerun` 再跑一次，结果相同。
-- `flutter test --no-pub test/ssh_key_config_test.dart`：61 项全部通过。
-- `bash android/ssh/host-product-jump-test.sh --output build/product-jump-20261214-forwarding --expect-jump-open`：退出 0；转发七模式、`REFERENCE_COMPARE comparisons=78 differences=0`、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。该轮也重跑了同夹具的 ProxyJump 模式，但那些结果不属于本子任务结论。
-- 新增测试先暴露 Remote 失败被包装成 `ExecutionException`；`SshForwardManager` 现解包并抛出 listener 自己的失败，保留稳定错误码。两处并发 Stop 测试用于固定“全部活动连接”而非“最后一个连接”的行为。
+- 主 agent 自测：`:app:testReleaseUnitTest --tests SshForwardManagerTest --tests SshLocalForwardServiceTest --tests SshDynamicForwardServiceTest --tests SshForwardSessionsTest --tests SshLocalForwardTest --tests SshDirectConfigPlanTest`：`BUILD SUCCESSFUL`；XML 分别 8／5／7／2／2／25 项（合计 49），0 失败／错误／跳过；并发／失败三套以 `--rerun` 复跑结果相同。
+- 主 agent 自测：`flutter test --no-pub test/ssh_key_config_test.dart`：61 项全部通过。
+- 主 agent 自测：`bash android/ssh/host-product-jump-test.sh --output build/product-jump-20261214-forwarding-ac23b --expect-jump-open`：退出 0；转发七模式、`REFERENCE_COMPARE comparisons=78 differences=0`、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。同夹具的 ProxyJump 模式不属于本子任务结论。
+- 独立复验：测试单 `20261214T070252Z-subq-savant-ssh-forwarding-closeout` 的 `attempt-20261214T070700Z-subq-savant` 在同一固定快照重跑三项，全部 pass；主 agent 核对 23 个 pinned 文件与 350 文件前后清单一致、证据摘要与日志后批准。证据在 `build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/`。
+- 新增测试先暴露 Remote 失败被包装成 `ExecutionException`；`SshForwardManager` 现解包并抛出 listener 自己的失败，保留稳定错误码。并发 Stop 测试用于固定“全部活动连接”而非“最后一个连接”的行为；`GatewayPorts` 测试固定默认本地监听的分类与绑定一致。

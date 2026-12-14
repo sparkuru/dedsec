@@ -2,7 +2,7 @@
 
 ## 2026-12-14 转发子任务：当前快照回归与结项评估
 
-当前快照（HEAD `8734e10`＋本轮转发改动）重新通过真实 sshd 七种转发模式（local／dynamic／remote／config／duplicate／failures／固定端口 remote）、`REFERENCE_COMPARE 78/0`、定向 JVM 48 项与 `ssh_key_config_test.dart` 61 项。新增 Local／Dynamic 并发 Stop 与 Remote 启动失败回归；后者使 `SshForwardManager` 解包 `ExecutionException`，保留稳定错误码。逐项矩阵：AC1／AC4 证据充分，AC2 的 Remote 真实分支、AC3 旧确认隔离／`GatewayPorts` 分类与 AC6 当前快照独立审核仍缺，AC5 的 Android 生命周期交综合验收；未发现产品缺口，任务保持 `in_progress`。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)
+固定快照 `486f56b` 重新通过真实 sshd 七种转发模式（local／dynamic／remote／config／duplicate／failures／固定端口 remote）、`REFERENCE_COMPARE 78/0`、定向 JVM 49 项与 `ssh_key_config_test.dart` 61 项。新增 Local／Dynamic 并发 Stop、Remote 失败隔离／`ExitOnForwardFailure`、旧确认拒绝与 `GatewayPorts` 绑定回归；`SshForwardManager` 解包 `ExecutionException`，保留稳定错误码。独立 attempt `attempt-20261214T070700Z-subq-savant` 经主 agent 复核批准。AC1–AC4、AC6 闭合，AC5 的 Android 生命周期交综合验收，任务已归档。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)
 
 ## 2026-12-09 信任／Stop：写入准入与三跳中间 hop 取消
 

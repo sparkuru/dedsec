@@ -1,10 +1,10 @@
 # Changelog
 
-## 2026-12-14 SSH 转发：当前快照回归与子任务结项评估
+## 2026-12-14 SSH 转发：当前快照回归与子任务结项
 
-- 定向 JVM 48 项（7／5／7／2／2／25）、`ssh_key_config_test.dart` 61 项与真实 sshd 转发七模式在当前快照通过；同轮 `REFERENCE_COMPARE comparisons=78 differences=0`。
-- 新增 Local／Dynamic 并发 Stop 与 Remote 启动失败回归；Remote 失败不再被 `ExecutionException` 包装，保留稳定错误码。
-- 结项矩阵：AC1／AC4 证据充分，AC2 的 Remote 真实分支、AC3（旧确认隔离／`GatewayPorts` 分类）与 AC6（当前快照独立审核）待补，AC5 交综合验收；未发现产品缺口，任务保持 `in_progress`。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)。
+- 定向 JVM 49 项（8／5／7／2／2／25）、`ssh_key_config_test.dart` 61 项与真实 sshd 转发七模式在固定快照 `486f56b` 通过；同轮 `REFERENCE_COMPARE comparisons=78 differences=0`。
+- 新增 Local／Dynamic 并发 Stop、Remote 启动失败、`GatewayPorts` 分类回归；真实夹具新增旧／空暴露 digest 拒绝与 Remote 失败隔离／`ExitOnForwardFailure` 回收。Remote 失败不再被 `ExecutionException` 包装，保留稳定错误码。
+- 独立 attempt `attempt-20261214T070700Z-subq-savant` 复验通过，主 agent 复核后批准。AC1–AC4、AC6 闭合，AC5 交综合验收，任务已归档。[验证](verification.md#20261214-ssh-forward-closeout)／[矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)。
 
 ## 2026-12-11 SSH 设备验收（部分）
 

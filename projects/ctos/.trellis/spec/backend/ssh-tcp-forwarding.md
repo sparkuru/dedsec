@@ -121,8 +121,13 @@ classification and confirmation are separate from this metadata.
   destination are distinguished from a successful transfer.
 - Real Docker sshd `config-remote-forward`: a configured fixed-port
   `RemoteForward` is requested through the product manager after the exposure
-  digest is approved; the remote listener relays the target banner and Stop
-  cancels it. The zero-port path remains covered by `remote-forward`.
+  digest is approved; an absent or stale digest is refused before any listener,
+  a second remote listener whose port is occupied fails without killing the
+  first, and `ExitOnForwardFailure yes` stops and releases the whole set. The
+  remote listener relays the target banner and Stop cancels it. The zero-port
+  path remains covered by `remote-forward`.
 - Host JVM: `SshForwardManagerTest` covers external-listener and remote-listener
-  confirmation, `ExitOnForwardFailure`, partial failure retention, remote start
-  failure with a stable code/detail, and dynamic stop.
+  confirmation, `GatewayPorts` exposure classification and bind agreement,
+  `ExitOnForwardFailure`, partial failure retention, remote start failure with a
+  stable code/detail, and dynamic stop. The service tests also stop two
+  simultaneous local/SOCKS connections.

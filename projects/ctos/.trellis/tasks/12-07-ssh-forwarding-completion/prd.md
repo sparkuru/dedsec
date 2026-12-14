@@ -17,12 +17,14 @@
 
 ## Acceptance Criteria
 
-- [ ] 配置声明的 LocalForward、固定目标 RemoteForward 与 SOCKS4/5 DynamicForward 能在隔离真实 sshd 上双向传输；覆盖多条／重复声明及适用 IPv4/IPv6。
-- [ ] 监听冲突、服务器拒绝、目的地不可达和 `ExitOnForwardFailure` yes/no 的结果与资源回收符合父任务合同。
-- [ ] 非 loopback／通配和远端服务器决定范围的展示、确认、拒绝、取消、配置变化与旧确认隔离可验证；不虚报远端监听范围。
-- [ ] 确定性核对并发未完成 SOCKS 握手、活动通道、Stop 和关闭竞态；所有属于本会话的 listener、socket、channel 与 worker 按合同回收。先验证静态疑点，失败时再修复，不预断为已复现缺陷。
-- [ ] 页面重建、后台和 Stop 不重复监听；相关 Android 生命周期结果交由 [综合验收](../12-07-ssh-terminal-final-acceptance/prd.md) 汇总。
-- [ ] 保留受测源码、设备／夹具与产物身份；Codex 发起的产品测试按交接约定独立执行及审核，未覆盖项和历史证据边界如实记录。
+- [x] 配置声明的 LocalForward、固定目标 RemoteForward 与 SOCKS4/5 DynamicForward 能在隔离真实 sshd 上双向传输；覆盖多条／重复声明及适用 IPv4/IPv6。
+- [x] 监听冲突、服务器拒绝、目的地不可达和 `ExitOnForwardFailure` yes/no 的结果与资源回收符合父任务合同。
+- [x] 非 loopback／通配和远端服务器决定范围的展示、确认、拒绝、取消、配置变化与旧确认隔离可验证；不虚报远端监听范围。
+- [x] 确定性核对并发未完成 SOCKS 握手、活动通道、Stop 和关闭竞态；所有属于本会话的 listener、socket、channel 与 worker 按合同回收。先验证静态疑点，失败时再修复，不预断为已复现缺陷。
+- [x] 页面重建、后台和 Stop 不重复监听；相关 Android 生命周期结果交由 [综合验收](../12-07-ssh-terminal-final-acceptance/prd.md) 汇总。
+- [x] 保留受测源码、设备／夹具与产物身份；Codex 发起的产品测试按交接约定独立执行及审核，未覆盖项和历史证据边界如实记录。
+
+2026-12-14 结项：AC1–AC4、AC6 已由定向回归与独立 attempt 闭合；AC5 由[综合验收设备计划](../12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md) D5／D6／S2 承接。逐项证据见 [AC 证据矩阵](research/ac-evidence-matrix-20261214.md)。
 
 ## Out of Scope
 

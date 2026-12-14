@@ -1,0 +1,408 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "test_task",
+  "task_id": "20261214T070252Z-subq-savant-ssh-forwarding-closeout",
+  "state": "approved",
+  "creator": {
+    "agent": "opencode",
+    "model": "subq-savant-1.4-free",
+    "model_precision": "exact",
+    "start_timestamp_utc": "2026-12-14T07:02:52Z"
+  },
+  "created_at_utc": "2026-12-14T07:02:52Z",
+  "blockers": [],
+  "request": {
+    "title": "SSH 转发 AC2／AC3 当前候选独立复验",
+    "goal": "在固定快照 486f56b 上独立复验 SSH 转发的当前候选：JVM 并发／失败语义、Flutter 暴露确认，以及真实 sshd 的三类转发、RemoteForward 失败隔离与旧确认拒绝。",
+    "baseline": {
+      "git_head": "486f56bc5b53fb8f51b5f62e9e5429a814147a69",
+      "dirty_worktree": true,
+      "pinned_files": [
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshForwardManager.java",
+          "sha256": "49de9e51a58dbc4dc331311690fea8795a8cb5663cdb0fc131979c96c8b6a343"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshForwardPlan.java",
+          "sha256": "f0436148b556a87c02c72e0deb98e01eac6b2b0e846c9207e651a7dcc117a2e1"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshForwardSessions.java",
+          "sha256": "628557659851cf6adf7a47282c9cd163809e17a50d06495bc33119ed8a5c40ad"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshLocalForwardService.java",
+          "sha256": "4b6638e03653951ec4d740de04522b2a8edd19fa856d5c9cccd5eba462961062"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshDynamicForwardService.java",
+          "sha256": "ed578121a6a3f7591181ecbbd3de346cfc6c76d4bbe200e686a2a0f97b7f313e"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshRemoteForwardService.java",
+          "sha256": "731bc636341d10b102a9b6596f362acaa19e4c3a5a71f0747d5487e855db9b50"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeForwardChannel.java",
+          "sha256": "164be278a0c60302853d077f64aef876ca6a1edf762d9c8ed212f7b9340a4b3a"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshNativeForwardChannels.java",
+          "sha256": "f97c38bca4c7ebbdda73b7f8f329f26bf6031e33236833367f65b2831967a72e"
+        },
+        {
+          "path": "android/app/src/main/java/im/majo/ctos/SshPasswordConnector.java",
+          "sha256": "16c29b05240f0048fb2384eacdea9515e830671c170c3d75f885ebfe49121099"
+        },
+        {
+          "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+          "sha256": "e69c400d90e695e94ce7261fd142c7cedb38c73621c8130a9ab7c8fbd83fd640"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/SshForwardManagerTest.java",
+          "sha256": "46d2dbd65e93f4e31cf338fe42e47d95f63e766a66ea66ebc6764bf2614fc0a3"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/SshLocalForwardServiceTest.java",
+          "sha256": "1a00c7430186f9345c41433c61e50d3e49e46c3f868da54f69d98d8ebfc0ab38"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/SshDynamicForwardServiceTest.java",
+          "sha256": "86003ac811561016e398b2bd53031c133c733928c6986b2e8713ac8cd9b058d3"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/SshForwardSessionsTest.java",
+          "sha256": "6539a8c1d441f2a970a664391f551b1fe62dc5c7709e54814b2701d8806c9846"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/SshLocalForwardTest.java",
+          "sha256": "b361f836492dd34b8bc6f61ccc32ae5cfa9054c4f35d60313c4ffc3034da1b98"
+        },
+        {
+          "path": "android/app/src/test/java/im/majo/ctos/SshDirectConfigPlanTest.java",
+          "sha256": "0c63cca42eae85e0773eafdf6345a2a0671727e701597092a73c1140f6e5017b"
+        },
+        {
+          "path": "android/ssh/openssh-jump-fixture.sh",
+          "sha256": "49b6981a3346cfb528bfc20e27696f2d2b5f486fe8ef70d6869d7b684ce6b9e8"
+        },
+        {
+          "path": "android/ssh/host-product-jump-test.sh",
+          "sha256": "f10b585df4b431794ec215240a2f83406f20066a5698e2ec69a06e289120044a"
+        },
+        {
+          "path": "android/ssh/docker-product-jump-test.sh",
+          "sha256": "ecc8ad66c329f948c084c8f05247e1809a74c58af9b2178d7ce1f138c8f0e39f"
+        },
+        {
+          "path": "android/ssh/container-host-product-jump-build.sh",
+          "sha256": "fdfb4f8320a8340f2d7ef9501242bbe40145130003e5e3337708e28c96b5485c"
+        },
+        {
+          "path": "lib/ssh/library_api.dart",
+          "sha256": "524ca04927edf0a161e82caec2a481765096d796d9fbaba679d51796bec6664a"
+        },
+        {
+          "path": "lib/ssh/password_connect_page.dart",
+          "sha256": "567fc199a83e05f594b656f611cf5b1565e3acfa2b43d8d9ee65edcaed3dde77"
+        },
+        {
+          "path": "test/ssh_key_config_test.dart",
+          "sha256": "0efee6042cec46df7b92ab46da838f6fbc70053a9c16ec45f2ea887911ea9f33"
+        }
+      ],
+      "capture_policy": "快照固定于 486f56b；工作树中 bsp/rk3568/readme.md 的非本任务修改不属于受测输入。执行方须在测试前后对相关输入重算 SHA-256 并记录实际 HEAD／dirty 状态；HEAD 不代表未提交修改。"
+    },
+    "cases": [
+      {
+        "id": "forward-jvm",
+        "exercise": "运行 SshForwardManagerTest、SshLocalForwardServiceTest、SshDynamicForwardServiceTest、SshForwardSessionsTest、SshLocalForwardTest、SshDirectConfigPlanTest。",
+        "pass": "六套全部退出 0；SshForwardManagerTest 至少 8 项、Local/Dynamic 服务分别至少 5／7 项，其余至少 2／2／25 项；0 失败、0 错误、0 跳过。"
+      },
+      {
+        "id": "forward-ui",
+        "exercise": "运行 test/ssh_key_config_test.dart。",
+        "pass": "退出 0，61 项全部通过；其中暴露取消不发请求、确认发送精确 digest。"
+      },
+      {
+        "id": "forward-real-sshd",
+        "exercise": "运行整轮 host-product-jump-test.sh（没有模式过滤），只以转发相关模式为验收范围；核对 config-remote-forward 的新负例与失败隔离。",
+        "pass": "退出 0；local-forward、dynamic-forward、remote-forward、config-forward、config-forward-duplicate、config-forward-failures、config-remote-forward 全部 cleanup=pass peer=real-sshd；config-remote-forward outcome=config-remote-forward-banner-failure-stop；REFERENCE_COMPARE comparisons=78 differences=0；FIXTURE checks=pass；PRODUCT_HOST_INPUTS unchanged=pass。"
+      }
+    ],
+    "commands": [
+      "./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain --rerun --tests im.majo.ctos.SshForwardManagerTest --tests im.majo.ctos.SshLocalForwardServiceTest --tests im.majo.ctos.SshDynamicForwardServiceTest --tests im.majo.ctos.SshForwardSessionsTest --tests im.majo.ctos.SshLocalForwardTest --tests im.majo.ctos.SshDirectConfigPlanTest'",
+      "./hako bash -lc 'cd /app && flutter test --no-pub test/ssh_key_config_test.dart --reporter compact'",
+      "bash android/ssh/host-product-jump-test.sh --output build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/<attempt_id>/product-jump --expect-jump-open"
+    ],
+    "acceptance": [
+      "三个案例都有原始命令、退出码和可访问证据；JVM 以 XML 计数核对，Flutter 以输出计数核对，真实夹具以日志原文核对。",
+      "测试前后固定输入与相关源码清单一致；任何无法解释的漂移都记为 inconclusive。",
+      "失败、阻塞、跳过和未覆盖部分如实保留，不把报告被接受等同产品通过。"
+    ],
+    "stop_conditions": [
+      "固定输入 SHA-256 不匹配或受测源码在测试期间发生无法解释的变化。",
+      "所需 Docker 固定镜像、构建缓存或资源锁不可用；不得联网补齐或抢占他人资源。",
+      "需要未授权的设备、真实账号、外部网络或修改产品源码；执行方只报告，不修复产品。",
+      "任一案例实际失败：保留失败证据并交审核，不降低断言。"
+    ],
+    "preconditions": [
+      "当前工作区可运行 ./hako；四个固定 Docker 镜像已存在。",
+      "没有其他 Gradle／真实 sshd 夹具并发运行；执行方取得 android-release-build 与 ssh-test-inputs 资源锁。",
+      "只使用合成夹具账号和本机回环，不连接 AIO-3568J 或真实服务器。"
+    ],
+    "dependencies": [],
+    "resources": {
+      "read": [
+        {
+          "path": "AGENTS.md",
+          "why": "项目工作约定"
+        },
+        {
+          "path": "test/codex-wont-do/template.json",
+          "why": "测试交接格式与锁规则"
+        },
+        {
+          "path": "design/codex-test-management.md",
+          "why": "测试分发、证据与审核规则"
+        },
+        {
+          "path": ".trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md",
+          "why": "本轮 AC 基线与缺口"
+        },
+        {
+          "path": "design/verification.md",
+          "why": "历史转发证据与边界"
+        },
+        {
+          "path": ".trellis/spec/backend/ssh-tcp-forwarding.md",
+          "why": "转发合同"
+        },
+        {
+          "path": "android/ssh/host-product-jump-test.sh",
+          "why": "真实 sshd 夹具入口"
+        },
+        {
+          "path": "android/ssh/openssh-jump-fixture.sh",
+          "why": "夹具模式与断言"
+        },
+        {
+          "path": "android/app/src/test/jni-product-jump/im/majo/ctos/SshProductDockerTest.java",
+          "why": "产品级转发断言"
+        }
+      ],
+      "environment": [
+        "本机 Linux x86_64＋Docker；./hako 内运行 Gradle／Flutter。",
+        "真实 sshd 夹具为 --network none 容器、仅容器内合成账号。",
+        "不使用设备、真实账号、生产库或外部网络。"
+      ],
+      "allowed_writes": [
+        "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/<attempt_id>/ 下的报告、清单和无秘密日志",
+        "test/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout.json（仅在持有任务锁时更新 execution／state）",
+        "test/codex-wont-do/.locks/task-20261214T070252Z-subq-savant-ssh-forwarding-closeout.lock 与资源锁目录"
+      ],
+      "exclusive_locks": [
+        "android-release-build",
+        "ssh-test-inputs"
+      ],
+      "secrets_policy": "只用夹具内合成口令与临时密钥；报告和日志不得包含真实凭据、私钥或用户数据。"
+    }
+  },
+  "worker_instructions": "执行方先读 AGENTS.md、template.json、本任务和所列资源；按模板获取任务锁及资源锁，记录领取。在固定快照上执行三个案例，保留原始命令、退出码、XML／输出计数和证据路径，测试前后核对固定输入。完成后向 execution.attempts 追加尝试、清空 claim、把 state 设为 review_pending 并释放锁；不要修改产品源码或验收标准。失败、阻塞或不确定都如实交审核。",
+  "execution": {
+    "claim": null,
+    "attempts": [
+      {
+        "attempt_id": "attempt-20261214T070700Z-subq-savant",
+        "worker": {
+          "agent": "opencode",
+          "model": "subq-savant-1.4-free",
+          "session_id": "ses_d8ca1c60dffeWyjJBMbcZWHyDC"
+        },
+        "started_at_utc": "2026-12-14T07:05:51Z",
+        "finished_at_utc": "2026-12-14T07:17:16Z",
+        "worktree": "/home/wkyuu/cargo/repo/06-dedsec/projects/ctos",
+        "environment": "Linux x86_64 host apne3-ops-bastion-04, Docker 26.1.5, ./hako pinned flutter 3.35.7 image; real-sshd fixture in --network none container with synthetic accounts only; no device, real account or external network.",
+        "snapshot_before": {
+          "git_head": "486f56bc5b53fb8f51b5f62e9e5429a814147a69",
+          "dirty_status_ref": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/git-status-before.txt",
+          "manifest_path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/inputs-before.sha256",
+          "manifest_sha256": "e884f5b50a1afab4d5ed722674279c585a10bba684352a7310cd8b5272254e3f"
+        },
+        "snapshot_after": {
+          "git_head": "e062c267bc188b0e164e7675db833f7069884431",
+          "dirty_status_ref": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/git-status-after.txt",
+          "manifest_path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/inputs-after.sha256",
+          "manifest_sha256": "e884f5b50a1afab4d5ed722674279c585a10bba684352a7310cd8b5272254e3f"
+        },
+        "cases": [
+          {
+            "id": "forward-jvm",
+            "outcome": "pass",
+            "actual": "exit 0; XML 49 tests across the six suites: SshForwardManagerTest 8, SshLocalForwardServiceTest 5, SshDynamicForwardServiceTest 7, SshForwardSessionsTest 2, SshLocalForwardTest 2, SshDirectConfigPlanTest 25; 0 failures, 0 errors, 0 skipped. All minimum counts met.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain --rerun --tests im.majo.ctos.SshForwardManagerTest --tests im.majo.ctos.SshLocalForwardServiceTest --tests im.majo.ctos.SshDynamicForwardServiceTest --tests im.majo.ctos.SshForwardSessionsTest --tests im.majo.ctos.SshLocalForwardTest --tests im.majo.ctos.SshDirectConfigPlanTest"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/case1-jvm/command.log",
+                "sha256": "017ddb958cb11a4d6e9ba42eb6bdc9fdcbecf663c67e33ad0a2fd7d2eaceda62",
+                "retention": "project build/ (git-ignored); reproducible from the recorded command on the same snapshot"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/case1-jvm/xml-summary.txt",
+                "sha256": "bc4574df0257389966d75f8114fab7320f04dda033aa9466f64f9af8b6f462f6",
+                "retention": "project build/ (git-ignored); XML copies in case1-jvm/xml/"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/case1-jvm/exit-code.txt",
+                "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+                "retention": "project build/ (git-ignored)"
+              }
+            ]
+          },
+          {
+            "id": "forward-ui",
+            "outcome": "pass",
+            "actual": "exit 0; 61 tests all passed ('+61: All tests passed!'), including 'config forward exposure cancellation sends no request' and 'config forward exposure approval sends its exact digest'.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "./hako",
+                  "bash",
+                  "-lc",
+                  "cd /app && flutter test --no-pub test/ssh_key_config_test.dart --reporter compact"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/case2-flutter/command.log",
+                "sha256": "ed2b71578ce49a70ede0fc47b20eb3ed009e0932d8a00b87e6ef8452f17ba6c3",
+                "retention": "project build/ (git-ignored); reproducible from the recorded command on the same snapshot"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/case2-flutter/exit-code.txt",
+                "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+                "retention": "project build/ (git-ignored)"
+              }
+            ]
+          },
+          {
+            "id": "forward-real-sshd",
+            "outcome": "pass",
+            "actual": "exit 0 for the full unfiltered fixture round. Forwarding-scope acceptance: local-forward, dynamic-forward, remote-forward, config-forward, config-forward-duplicate, config-forward-failures and config-remote-forward all cleanup=pass peer=real-sshd platform=host-jni; config-remote-forward outcome=config-remote-forward-banner-failure-stop; REFERENCE_COMPARE comparisons=78 differences=0; FIXTURE checks=pass network=none temporary-account=container-only; PRODUCT_HOST_INPUTS unchanged=pass.",
+            "commands": [
+              {
+                "cwd": ".",
+                "argv": [
+                  "bash",
+                  "android/ssh/host-product-jump-test.sh",
+                  "--output",
+                  "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/product-jump",
+                  "--expect-jump-open"
+                ],
+                "exit_code": 0
+              }
+            ],
+            "evidence": [
+              {
+                "path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/case3-sshd/command.log",
+                "sha256": "f3403025cb0ca61e538367f27f4f0fbf67e475b15a146e7386b094d019c75f9d",
+                "retention": "project build/ (git-ignored); reproducible from the recorded command with the four pinned Docker images"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/product-jump/fixture.log",
+                "sha256": "02bda499d33baa21ef0e3652a964a0a23967e9f044a806627358df37b74b7477",
+                "retention": "project build/ (git-ignored); fixture-internal inputs/release manifests alongside"
+              },
+              {
+                "path": "build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/case3-sshd/acceptance-lines.txt",
+                "sha256": "4587761b27d8695c3b726977cb527078efb9de449030c7a184ecd2b302323c02",
+                "retention": "project build/ (git-ignored)"
+              }
+            ]
+          }
+        ],
+        "outcome": "pass",
+        "findings": [
+          "All 23 pinned files matched their declared SHA-256 before and after the run; the extended 350-file input manifest is byte-identical before/after.",
+          "HEAD moved during the run from 486f56b to e062c26 because the parent session archived and committed unrelated ProxyJump work concurrently (commits 9820787, 7c28df7, e062c26). None of the pinned files differ between the two HEADs and the input manifest is unchanged, so this is not tested-input drift; the dirty status changed correspondingly.",
+          "config-remote-forward also exercises stale/absent exposure digests (rejected with SSH_FORWARD_EXPOSURE), remote-listener failure isolation on an occupied remote port, and ExitOnForwardFailure; these are enforced inside the fixture by a nonzero exit, and the outer log shows the aggregate outcome line."
+        ],
+        "limitations": [
+          "The full fixture round also runs non-forwarding ProxyJump modes; per the test order only forwarding-related modes are within acceptance scope (the remaining modes also passed in this run but are not claimed here).",
+          "Host JVM and host-JNI fixture only: no Android device, no real server, no production vault; RemoteForward server-policy refusal is represented by an occupied remote port, not a server policy denial.",
+          "The target-side 'tcpip-forward listen 127.0.0.1 port 15086' assertion and per-negative-case messages are fixture-internal; the outer log exposes only the aggregate outcome.",
+          "Evidence is kept under project build/ (git-ignored) and can be regenerated from the recorded commands against the same snapshot and pinned images."
+        ],
+        "test_source_changes": []
+      }
+    ]
+  },
+  "review": {
+    "status": "approved",
+    "reviewer": "opencode-main (SubQ Savant 1.4 Free)",
+    "reviewed_at_utc": "2026-12-14T07:20:47Z",
+    "findings": [
+      "attempt-20261214T070700Z-subq-savant 的三个案例均为 pass：六套 JVM XML 合计 49 项（8/5/7/2/2/25，0 失败/错误/跳过）、Flutter 61 项、真实夹具转发七模式 cleanup=pass 且 REFERENCE_COMPARE comparisons=78 differences=0。",
+      "证据目录的 evidence-sha256.txt 含一行自引用摘要，该行与实际文件摘要不符；除这个自引用条目外，全部条目经 sha256sum -c 验证通过，且该文件不被任何结论引用。",
+      "测试期间 HEAD 由 486f56b 移到 e062c26（并发归档 ProxyJump）；23 个 pinned 文件在两个 HEAD 间无差异，350 文件输入清单前后完全一致，不构成受测输入漂移。"
+    ],
+    "decisions": [
+      {
+        "attempt_id": "attempt-20261214T070700Z-subq-savant",
+        "case_id": "forward-jvm",
+        "decision": "pass"
+      },
+      {
+        "attempt_id": "attempt-20261214T070700Z-subq-savant",
+        "case_id": "forward-ui",
+        "decision": "pass"
+      },
+      {
+        "attempt_id": "attempt-20261214T070700Z-subq-savant",
+        "case_id": "forward-real-sshd",
+        "decision": "pass"
+      }
+    ],
+    "decision_scope": "H-JVM + H-JNI 的 SSH 转发范围（固定快照 486f56b 的 pinned 输入）；不覆盖 Android 设备、真实服务器、外部网络暴露或父任务签收。"
+  },
+  "history": [
+    {
+      "at_utc": "2026-12-14T07:02:52Z",
+      "actor": "opencode",
+      "event": "created",
+      "detail": "转发子任务 AC2／AC3 已在本轮补齐；固定快照 486f56b，交独立执行方复验，主 agent 审核。"
+    },
+    {
+      "at_utc": "2026-12-14T07:07:19Z",
+      "actor": "opencode/subq-savant-1.4-free",
+      "event": "claimed",
+      "detail": "独立执行方取得任务锁及两个资源锁，开始执行（attempt=attempt-20261214T070700Z-subq-savant）。"
+    },
+    {
+      "at_utc": "2026-12-14T07:18:15Z",
+      "actor": "opencode/subq-savant-1.4-free",
+      "event": "attempt_submitted",
+      "detail": "attempt-20261214T070700Z-subq-savant：forward-jvm／forward-ui／forward-real-sshd 均 pass；证据在 build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/；交独立 Codex 审核。"
+    },
+    {
+      "at_utc": "2026-12-14T07:20:47Z",
+      "actor": "opencode-main",
+      "event": "review_approved",
+      "detail": "独立 attempt 复核通过；HEAD 漂移为无关并发提交，pinned 输入未变。"
+    }
+  ]
+}
