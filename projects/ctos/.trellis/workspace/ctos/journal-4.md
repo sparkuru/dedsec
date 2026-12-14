@@ -1407,3 +1407,41 @@ Doze 测试不再需要应用 root；改由 doze_host_driver.sh 通过 adb root 
 ### Next Steps
 
 - 设备上线后先推回 /tmp/opencode/magisk.db.bak，再跑宿主驱动 Doze 测试。
+
+
+## Session 203: SSH trust archive and config device matrix
+<!-- trellis-session: v=2 fp=6a7420980f4bb364 -->
+
+**Date**: 2026-12-14
+**Task**: SSH trust archive and config device matrix
+**Branch**: `antitrust`
+
+### Summary
+
+Archived the trust/Stop subtask after real owner-chain receipts; ran the config import/security matrix on the AIO-3568J isolated user 10.
+
+### Main Changes
+
+- 信任／Stop：真实 SshSessionOwner.stop 逆序 2,1,0、一次释放、未开始重试、未知保留；写后撤权预期按保存后停止合同修正；全部 AC 满足并归档。
+- 配置导入／安全：AIO-3568J 用户 10 实测外部源变化、取消、冲突替换、执行边界预览拒绝；临时 root 观测无持久 URI 授权、私有库为加密信封。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c673bfd` | docs(ctos): record SSH child review and owner-chain receipts |
+| `aaaea28` | chore(task): archive ssh-trust-stop-ownership |
+| `cdaf553` | docs(ctos): record the SSH config device matrix |
+| `722be55` | docs(ctos): add the board root observations for the config matrix |
+
+### Testing
+
+- [OK] owner 链 docker 夹具（独立执行）；AIO-3568J uiautomator 矩阵；app-secrets.bin 明文扫描 0 匹配。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 配置子任务剩余：模拟读取失败隔离、设备连接观测、内存临时访问回收。
