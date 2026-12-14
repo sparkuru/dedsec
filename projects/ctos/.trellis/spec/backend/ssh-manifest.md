@@ -34,9 +34,9 @@ Decode failures wipe provisional owned arrays; encode never wipes caller/source 
 ## 4. Validation & Error Matrix
 
 Fixed invalid-content errors for malformed counts/text/IDs/enums/refs/duplicates/trailing data.
-Restore checks actual nonempty keyBindings/accounts, not format. `requireReviewedMetadata`
-runs after each side authentication and before its validator, plus bind defense; throws fixed
-VAULT_SSH_REVIEW_REQUIRED until graph-aware projection exists. Empty/pureTOTP latest data
+Restore checks the actual coverage of files, non-TOTP entries, keyBindings and accounts, not
+format. Since 2026-12-14 (D3 confirmed), `KEY_BINDING`/`ACCOUNT` coverage rows carry only
+non-secret metadata; missing, duplicated or mismatched rows reject. Empty/pureTOTP latest data
 works normally. Keep source-first errors, original validator/reviewer requirements, guarded
 effects/cancellation/old preview/uncertain handling. Do not register incomplete providers.
 

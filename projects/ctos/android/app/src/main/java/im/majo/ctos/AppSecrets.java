@@ -866,14 +866,12 @@ final class AppSecrets {
             checkPreviewWork(work, guard);
             verified = verify(source, sourcePassword);
             checkPreviewWork(work, guard);
-            SshRestoreReview.requireReviewedMetadata(verified.manifest);
             validatePreviewLoan(work, guard, verified);
             if (target != null) {
                 checkPreviewWork(work, guard);
                 if (targetPassword == null) throw new VaultException("PARAMETERS", "Enter the current vault password");
                 verifiedTarget = verify(target.encode(), targetPassword);
                 checkPreviewWork(work, guard);
-                SshRestoreReview.requireReviewedMetadata(verifiedTarget.manifest);
                 validatePreviewLoan(work, guard, verifiedTarget);
             }
             byte[] binding = target == null ? null : target.binding();

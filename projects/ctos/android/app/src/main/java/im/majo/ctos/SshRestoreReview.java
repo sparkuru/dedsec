@@ -14,11 +14,12 @@ import javax.crypto.spec.SecretKeySpec;
 
 /** Bounded metadata projection from a real SSH reviewer, not an SSH parser or secret transport. */
 final class SshRestoreReview implements AutoCloseable {
-    static final int MAX_COVERAGE = 2 * (VaultManifest.MAX_ENTRIES + VaultManifest.MAX_FILES);
+    static final int MAX_COVERAGE = 2 * (VaultManifest.MAX_ENTRIES + VaultManifest.MAX_FILES
+            + VaultManifest.MAX_KEY_BINDINGS + VaultManifest.MAX_ACCOUNTS);
     static final int MAX_ROWS = 4096;
     static final int MAX_BYTES = 1024 * 1024;
     enum Side { SOURCE, TARGET }
-    enum Kind { FILE, CREDENTIAL, TRUST }
+    enum Kind { FILE, CREDENTIAL, TRUST, KEY_BINDING, ACCOUNT }
     enum TrustStatus { IMPORTED, SAME, CHANGED, TARGET_REMOVED, UNKNOWN_MAPPING }
     enum ConflictStatus { IDENTITY_CHANGED, CONTENT_CHANGED, TARGET_REMOVED, UNKNOWN_MAPPING }
 
@@ -48,6 +49,68 @@ final class SshRestoreReview implements AutoCloseable {
         static Coverage credential(Side side, VaultManifest.Entry entry) throws VaultException {
             if (entry.type == VaultManifest.EntryType.TOTP) throw VaultException.invalid();
             return new Coverage(side, Kind.CREDENTIAL, entry.type.name(), entry.id, "", entry.identity, entryBinding(entry));
+        }
+        static Coverage keyBinding(Side side, VaultManifest manifest, VaultSshMetadata.KeyBinding binding)
+                throws VaultException {
+            if (side == null || manifest == null || binding == null) throw VaultException.invalid();
+            Map<String, VaultManifest.FileObject> files = manifestFiles(manifest);
+            Map<String, VaultManifest.Entry> entries = manifestEntries(manifest);
+            VaultManifest.FileObject privateFile = requireFile(files, binding.privateFileId);
+            try (VaultCodec.SecretBuffer buffer = new VaultCodec.SecretBuffer();
+                    DataOutputStream out = new DataOutputStream(buffer)) {
+                VaultCodec.writeText(out, "ctos-ssh-restore-key-binding-v1");
+                out.writeInt(side.ordinal());
+                VaultCodec.writeText(out, binding.id);
+                writeFile(out, files, binding.privateFileId);
+                writeOptionalFile(out, files, binding.publicFileId);
+                out.writeInt(binding.certificateFileIds.size());
+                for (String certificateId : binding.certificateFileIds) writeFile(out, files, certificateId);
+                if (binding.passphraseEntryId == null) VaultCodec.writeText(out, "");
+                else writeEntryReference(out, entries, binding.passphraseEntryId,
+                        VaultManifest.EntryType.SSH_KEY_PASSPHRASE);
+                byte[] encoded = buffer.toByteArray();
+                try {
+                    return new Coverage(side, Kind.KEY_BINDING, "KEY_BINDING", binding.id,
+                            privateFile.path, privateFile.identity, hex(VaultCodec.digest(encoded)));
+                } finally { VaultCodec.wipe(encoded); }
+            } catch (IOException error) { throw new AssertionError(error); }
+        }
+        static Coverage account(Side side, VaultManifest manifest, VaultSshMetadata.Account account)
+                throws VaultException {
+            if (side == null || manifest == null || account == null) throw VaultException.invalid();
+            Map<String, VaultManifest.Entry> entries = manifestEntries(manifest);
+            Map<String, VaultSshMetadata.KeyBinding> bindings = manifestBindings(manifest);
+            // Bind only object identity here. The separate credential row owns the
+            // opaque, HMAC-protected binding to an actual password or passphrase.
+            String credentialBinding;
+            if (account.authKind == VaultSshMetadata.AuthKind.PASSWORD) {
+                VaultManifest.Entry password = entries.get(account.credentialId);
+                if (password == null || password.type != VaultManifest.EntryType.SSH_PASSWORD)
+                    throw VaultException.invalid();
+                credentialBinding = entryReference(password);
+            } else {
+                VaultSshMetadata.KeyBinding key = bindings.get(account.credentialId);
+                if (key == null) throw VaultException.invalid();
+                credentialBinding = keyBinding(side, manifest, key).objectBinding;
+            }
+            try (VaultCodec.SecretBuffer buffer = new VaultCodec.SecretBuffer();
+                    DataOutputStream out = new DataOutputStream(buffer)) {
+                VaultCodec.writeText(out, "ctos-ssh-restore-account-v1");
+                out.writeInt(side.ordinal());
+                VaultCodec.writeText(out, account.id);
+                VaultCodec.writeText(out, account.targetIdentity);
+                VaultCodec.writeText(out, account.host);
+                out.writeInt(account.port);
+                VaultCodec.writeText(out, account.username);
+                out.writeInt(account.authKind.ordinal());
+                VaultCodec.writeText(out, account.credentialId);
+                VaultCodec.writeText(out, credentialBinding);
+                byte[] encoded = buffer.toByteArray();
+                try {
+                    return new Coverage(side, Kind.ACCOUNT, "ACCOUNT", account.id,
+                            account.targetIdentity, account.username, hex(VaultCodec.digest(encoded)));
+                } finally { VaultCodec.wipe(encoded); }
+            } catch (IOException error) { throw new AssertionError(error); }
         }
         private String key() { return side.name() + ':' + objectId; }
         private Map<String, Object> map() {
@@ -168,8 +231,6 @@ final class SshRestoreReview implements AutoCloseable {
     synchronized SshRestoreReview bind(VaultManifest source, VaultManifest target, String providerId,
             String version, long revision, byte[] sourceDigest, byte[] targetDigest) throws VaultException {
         requireOpen();
-        requireReviewedMetadata(source);
-        requireReviewedMetadata(target);
         Map<String, Coverage> expected = new HashMap<>();
         expectedCoverage(expected, Side.SOURCE, source);
         if (target != null) expectedCoverage(expected, Side.TARGET, target);
@@ -217,16 +278,16 @@ final class SshRestoreReview implements AutoCloseable {
     }
     @Override public synchronized void close() { closed = true; }
 
-    static void requireReviewedMetadata(VaultManifest manifest) throws VaultException {
-        // The current projection has no key-binding/account rows to review.
-        if (manifest != null && (!manifest.keyBindings.isEmpty() || !manifest.accounts.isEmpty()))
-            throw new VaultException("VAULT_SSH_REVIEW_REQUIRED", "SSH restore review is not available yet");
-    }
-
     private static void expectedCoverage(Map<String, Coverage> result, Side side, VaultManifest manifest) throws VaultException {
         for (VaultManifest.FileObject file : manifest.files) { Coverage object = Coverage.file(side, file); result.put(object.key(), object); }
         for (VaultManifest.Entry entry : manifest.entries) if (entry.type != VaultManifest.EntryType.TOTP) {
             Coverage object = Coverage.credential(side, entry); result.put(object.key(), object);
+        }
+        for (VaultSshMetadata.KeyBinding binding : manifest.keyBindings) {
+            Coverage object = Coverage.keyBinding(side, manifest, binding); result.put(object.key(), object);
+        }
+        for (VaultSshMetadata.Account account : manifest.accounts) {
+            Coverage object = Coverage.account(side, manifest, account); result.put(object.key(), object);
         }
     }
 
@@ -274,6 +335,61 @@ final class SshRestoreReview implements AutoCloseable {
             byte[] encoded = buffer.toByteArray();
             try { return hex(VaultCodec.digest(encoded)); } finally { VaultCodec.wipe(encoded); }
         } catch (IOException error) { throw new AssertionError(error); }
+    }
+
+    /** Identity-only entry reference for metadata rows; never a digest of the secret. */
+    private static String entryReference(VaultManifest.Entry entry) {
+        try (VaultCodec.SecretBuffer buffer = new VaultCodec.SecretBuffer(); DataOutputStream out = new DataOutputStream(buffer)) {
+            out.writeInt(entry.type.ordinal()); VaultCodec.writeText(out, entry.id); VaultCodec.writeText(out, entry.identity);
+            byte[] encoded = buffer.toByteArray();
+            try { return hex(VaultCodec.digest(encoded)); } finally { VaultCodec.wipe(encoded); }
+        } catch (IOException error) { throw new AssertionError(error); }
+    }
+
+    private static void writeEntryReference(DataOutputStream out, Map<String, VaultManifest.Entry> entries,
+            String id, VaultManifest.EntryType type) throws IOException, VaultException {
+        VaultManifest.Entry entry = entries.get(id);
+        if (entry == null || entry.type != type) throw VaultException.invalid();
+        VaultCodec.writeText(out, entry.id);
+        VaultCodec.writeText(out, entryReference(entry));
+    }
+
+    private static void writeFile(DataOutputStream out, Map<String, VaultManifest.FileObject> files, String id)
+            throws IOException, VaultException {
+        VaultManifest.FileObject file = requireFile(files, id);
+        VaultCodec.writeText(out, file.id);
+        VaultCodec.writeText(out, SshBundleProposal.objectBinding(file));
+    }
+
+    private static void writeOptionalFile(DataOutputStream out, Map<String, VaultManifest.FileObject> files,
+            String id) throws IOException, VaultException {
+        if (id == null) { VaultCodec.writeText(out, ""); return; }
+        writeFile(out, files, id);
+    }
+
+    private static VaultManifest.FileObject requireFile(Map<String, VaultManifest.FileObject> files, String id)
+            throws VaultException {
+        VaultManifest.FileObject file = files.get(id);
+        if (file == null) throw VaultException.invalid();
+        return file;
+    }
+
+    private static Map<String, VaultManifest.FileObject> manifestFiles(VaultManifest manifest) {
+        Map<String, VaultManifest.FileObject> result = new HashMap<>();
+        for (VaultManifest.FileObject file : manifest.files) result.put(file.id, file);
+        return result;
+    }
+
+    private static Map<String, VaultManifest.Entry> manifestEntries(VaultManifest manifest) {
+        Map<String, VaultManifest.Entry> result = new HashMap<>();
+        for (VaultManifest.Entry entry : manifest.entries) result.put(entry.id, entry);
+        return result;
+    }
+
+    private static Map<String, VaultSshMetadata.KeyBinding> manifestBindings(VaultManifest manifest) {
+        Map<String, VaultSshMetadata.KeyBinding> result = new HashMap<>();
+        for (VaultSshMetadata.KeyBinding binding : manifest.keyBindings) result.put(binding.id, binding);
+        return result;
     }
     private static String text(String value, int maximum) throws VaultException {
         if (value == null || value.getBytes(StandardCharsets.UTF_8).length > maximum

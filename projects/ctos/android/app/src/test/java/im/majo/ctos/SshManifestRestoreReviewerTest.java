@@ -108,4 +108,44 @@ public final class SshManifestRestoreReviewerTest {
         } catch (VaultException expected) { }
         review.close();
     }
+
+    @Test public void metadataHasExplicitNonSecretRowsAndChangesBinding() throws Exception {
+        VaultManifest source = metadataManifest("source", true, TARGET);
+        VaultManifest target = metadataManifest("target", false, "target:other.invalid:22:user");
+        SshManifestRestoreReviewer reviewer = new SshManifestRestoreReviewer();
+        SshRestoreReview review = reviewer.review(source, target);
+        Map<String, Object> map = review.toMap();
+        assertEquals(12, size(map, "coverage"));
+        List<?> conflicts = (List<?>) map.get("conflicts");
+        assertTrue(has(conflicts, "key_binding", "content_changed", "binding", "binding"));
+        assertTrue(has(conflicts, "account", "identity_changed", "account", "account"));
+        assertFalse(map.toString().contains("passphrase-secret"));
+        assertFalse(map.toString().contains("password-secret"));
+        review.bind(source, target, "reviewer", "1", 1, new byte[32], new byte[32]);
+        String bound = review.binding;
+        review.close();
+
+        VaultManifest otherTarget = metadataManifest("target", true, TARGET);
+        SshRestoreReview other = reviewer.review(source, otherTarget);
+        other.bind(source, otherTarget, "reviewer", "1", 1, new byte[32], new byte[32]);
+        assertNotEquals(bound, other.binding);
+        other.close();
+    }
+
+    private static VaultManifest metadataManifest(String suffix, boolean passphrase, String accountTarget)
+            throws Exception {
+        List<VaultManifest.Entry> entries = List.of(
+                entry(VaultManifest.EntryType.SSH_KEY_PASSPHRASE, "phrase", KEY, "passphrase-secret"),
+                entry(VaultManifest.EntryType.SSH_PASSWORD, "password", accountTarget, "password-secret"));
+        List<VaultManifest.FileObject> files = List.of(
+                file(VaultManifest.FileType.PRIVATE_KEY, "private", "keys/id", "ctos-key-abc", "private-" + suffix),
+                file(VaultManifest.FileType.PUBLIC_KEY, "public", "keys/id.pub", "ctos-key-abc.pub", "public-" + suffix));
+        List<VaultSshMetadata.KeyBinding> bindings = List.of(
+                new VaultSshMetadata.KeyBinding("binding", "private", "public", List.of(),
+                        passphrase ? "phrase" : null));
+        List<VaultSshMetadata.Account> accounts = List.of(
+                new VaultSshMetadata.Account("account", accountTarget, "example.invalid", 22, "user",
+                        VaultSshMetadata.AuthKind.KEY, "binding"));
+        return new VaultManifest(entries, files, bindings, accounts);
+    }
 }

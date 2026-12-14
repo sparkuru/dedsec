@@ -514,15 +514,22 @@ confirmTrust, EffectGuard)` rechecks the same binding at storage boundaries.
   `SshRestoreReview`; a separate default-deny `ExactRestoreApproval` checks
   exact native consent at admission/effect/final guard. Source or authenticated
   target SSH requires both hooks and the validator, including pure TOTP source
-  overwriting an SSH target. Core verifies full SSH file/credential coverage
-  and computes binding from both ciphertext digests, provider version/revision
-  and whole projection. Re-registration/revocation invalidates old previews.
-  Do not expose raw private keys/config/known_hosts contents in this projection.
+  overwriting an SSH target. Core verifies full SSH coverage of files, non-TOTP
+  entries, key bindings and accounts, and computes binding from both ciphertext
+  digests, provider version/revision and whole projection.
+  Re-registration/revocation invalidates old previews. Approval is a bounded
+  metadata check, not a second identity factor or system-UI request. Do not
+  expose raw private keys/config/known_hosts contents in this projection.
 - `restoreReview` includes provider ID/version/revision, source/target cipher
   digests, `coverage` (side/kind/type/objectId/path/identity/objectBinding),
   `trustChanges` (status/sourceObjectId/targetObjectId/host/port/keyType/
   sourceFingerprint/targetFingerprint/marker) and `conflicts`
-  (kind/status/sourceObjectId/targetObjectId). Unknown mappings remain visible;
+  (kind/status/sourceObjectId/targetObjectId). Coverage kinds are `FILE`,
+  `CREDENTIAL`, `KEY_BINDING` and `ACCOUNT`; known_hosts trust is represented by
+  `FILE` coverage plus `TRUST` conflicts, reviewed at whole-file granularity
+  (2026-12-14 D2). Metadata rows carry only type, object ID, logical path or
+  target, identity and a domain-separated digest; they never embed a password,
+  passphrase, private key or seed digest. Unknown mappings remain visible;
   incomplete/oversized reviews reject instead of silently truncating risk.
   Legacy Boolean-only import commit is allowed only for pure TOTP on both sides.
   Never publish a direct digest of SSH password/passphrase content: after core
@@ -533,9 +540,11 @@ confirmTrust, EffectGuard)` rechecks the same binding at storage boundaries.
 - Production SSH semantic validation is currently absent: mixed SSH imports
   and semantic mutations fail closed, `sshBackupImportAvailable=false`. Future
   consumers must use the common typed bundle transaction and real SSH validator,
-  preserving unrelated entries. Real restore review/approval providers and
-  trust semantics remain required before enabling mixed import.
-  Do not implement a reduced OpenSSH parser or separate KDF/persistence.
+  preserving unrelated entries. `SshManifestRestoreReviewer` and
+  `SshRestoreApproval` exist and are exercised in JVM tests, but production
+  `AppSecretsOwner` intentionally does not register them until device SAF mixed
+  restore acceptance (P2) and a separate enable decision. Do not implement a
+  reduced OpenSSH parser or separate KDF/persistence.
 - `SensitiveClipboard.copyCode(code)` is an internal effect helper invoked only
   by explicit `secrets.totpCopy`: detached worker generation/current snapshot then
   `AppSecrets.publishTotpRead` checks its opaque read receipt/request/epoch/revision/deadline and the current

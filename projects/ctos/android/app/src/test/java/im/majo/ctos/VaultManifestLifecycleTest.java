@@ -410,7 +410,7 @@ public final class VaultManifestLifecycleTest {
 
     private static void callbacks(AppSecrets vault, AtomicInteger validators, AtomicInteger reviewers) throws VaultException {
         vault.attachSshValidator(loan -> {
-            currentEncoding(loan); assertTrue(loan.keyBindings.isEmpty()); assertTrue(loan.accounts.isEmpty());
+            currentEncoding(loan);
             validators.incrementAndGet();
         });
         vault.attachSshRestoreReviewer("synthetic-content-gate", "1", (source, target) -> {
@@ -418,32 +418,36 @@ public final class VaultManifestLifecycleTest {
         }, (review, consent) -> { });
     }
 
-    @Test public void sourceWithUnreviewedMetadataRejectsBeforeCallbacksAndTargetAuthentication() throws Exception {
+    @Test public void sourceMetadataNeedsFullReviewInsteadOfBlanketRejection() throws Exception {
         for (byte[] source : UNREVIEWED) for (boolean hooks : new boolean[] {false, true}) {
             MemoryStore store = new MemoryStore(); store.bytes = CURRENT[2].clone();
             AppSecrets vault = vault(store, new Clock()); AtomicInteger validators = new AtomicInteger(), reviewers = new AtomicInteger();
             if (hooks) callbacks(vault, validators, reviewers);
-            rejects("VAULT_SSH_REVIEW_REQUIRED", () -> vault.preview(source, PASSWORD, null, "metadata-source", OPEN));
-            assertEquals(0, validators.get()); assertEquals(0, reviewers.get());
+            // The synthetic reviewer emits no metadata rows, so core rejects the incomplete
+            // projection after both sides were authenticated and validated.
+            rejects(hooks ? "VAULT_CONTENT" : "VAULT_SSH_VALIDATION_REQUIRED",
+                    () -> vault.preview(source, PASSWORD, PASSWORD, "metadata-source", OPEN));
+            assertEquals(hooks ? 2 : 0, validators.get()); assertEquals(hooks ? 1 : 0, reviewers.get());
             assertEquals(0, store.writes); assertEquals(0, store.claims); assertArrayEquals(CURRENT[2], store.bytes);
         }
         for (byte[] source : UNREVIEWED) {
             MemoryStore store = new MemoryStore(); AppSecrets vault = vault(store, new Clock());
-            rejects("VAULT_SSH_REVIEW_REQUIRED", () -> vault.preview(source, PASSWORD, null, "missing-target", OPEN));
+            rejects("VAULT_SSH_VALIDATION_REQUIRED", () -> vault.preview(source, PASSWORD, null, "missing-target", OPEN));
             assertNull(store.bytes); assertEquals(0, store.writes);
         }
     }
 
-    @Test public void targetWithUnreviewedMetadataPreservesSourceFirstCallbackPrecedence() throws Exception {
+    @Test public void targetMetadataNeedsFullReviewAndKeepsSourceFirstPrecedence() throws Exception {
         for (byte[] target : UNREVIEWED) for (int sourceKind = 0; sourceKind < 3; sourceKind++)
                 for (boolean hooks : new boolean[] {false, true}) {
             MemoryStore store = new MemoryStore(); store.bytes = target.clone();
             AppSecrets vault = vault(store, new Clock()); AtomicInteger validators = new AtomicInteger(), reviewers = new AtomicInteger();
             if (hooks) callbacks(vault, validators, reviewers);
             final byte[] source = CURRENT[sourceKind];
-            String expected = sourceKind == 2 && !hooks ? "VAULT_SSH_VALIDATION_REQUIRED" : "VAULT_SSH_REVIEW_REQUIRED";
-            rejects(expected, () -> vault.preview(source, PASSWORD, PASSWORD, "metadata-target", OPEN));
-            assertEquals(sourceKind == 2 && hooks ? 1 : 0, validators.get()); assertEquals(0, reviewers.get());
+            rejects(hooks ? "VAULT_CONTENT" : "VAULT_SSH_VALIDATION_REQUIRED",
+                    () -> vault.preview(source, PASSWORD, PASSWORD, "metadata-target", OPEN));
+            assertEquals(hooks ? (sourceKind == 2 ? 2 : 1) : 0, validators.get());
+            assertEquals(hooks ? 1 : 0, reviewers.get());
             assertEquals(0, store.writes); assertEquals(0, store.claims); assertArrayEquals(target, store.bytes);
         }
     }
@@ -495,25 +499,28 @@ public final class VaultManifestLifecycleTest {
     @Test public void failedMetadataPreviewDoesNotRetireEarlierPreviewOrLeaveBusySlot() throws Exception {
         MemoryStore store = new MemoryStore(); store.bytes = CURRENT[1].clone();
         AppSecrets vault = vault(store, new Clock());
+        vault.attachSshValidator(loan -> currentEncoding(loan));
+        vault.attachSshRestoreReviewer("metadata-gate", "1", SshRestoreTest::syntheticReview,
+                (review, consent) -> { });
         AppSecrets.ImportPreview old = vault.preview(CURRENT[1], PASSWORD, PASSWORD, "old-preview", OPEN);
-        rejects("VAULT_SSH_REVIEW_REQUIRED", () -> vault.preview(GRAPH, PASSWORD, PASSWORD, "new-metadata", OPEN));
-        rejects("VAULT_SSH_REVIEW_REQUIRED", () -> vault.preview(GRAPH, PASSWORD, PASSWORD, "retry-metadata", OPEN));
+        rejects("VAULT_CONTENT", () -> vault.preview(GRAPH, PASSWORD, PASSWORD, "new-metadata", OPEN));
+        rejects("VAULT_CONTENT", () -> vault.preview(GRAPH, PASSWORD, PASSWORD, "retry-metadata", OPEN));
         assertEquals(0, store.writes); assertArrayEquals(CURRENT[1], store.bytes);
         store.permitRestoreRead(); vault.importCommit(old.id, true, OPEN);
         assertTrue(store.restoreReads > 0); assertEquals(1, store.writes); assertEquals(1, store.claims);
         try (AppSecrets.Verified restored = AppSecrets.verify(store.bytes, PASSWORD)) { currentEncoding(restored.manifest); }
     }
 
-    @Test public void directReviewBindRejectsActualMetadataOnEitherSideAndAcceptsEmptyMetadata() throws Exception {
+    @Test public void directReviewBindRequiresMetadataRowsAndAcceptsEmptyMetadata() throws Exception {
         for (int metadata = 1; metadata <= 3; metadata++)
                 try (VaultManifest pure = fixture(false, 1); VaultManifest graph = fixture(metadata, 2)) {
             assertEquals((metadata & 1) == 0, graph.keyBindings.isEmpty());
             assertEquals((metadata & 2) == 0, graph.accounts.isEmpty());
             try (SshRestoreReview supplied = SshRestoreTest.syntheticReview(graph, null)) {
-                rejects("VAULT_SSH_REVIEW_REQUIRED", () -> supplied.bind(graph, null, "synthetic", "1", 1, new byte[32], null));
+                rejects("VAULT_CONTENT", () -> supplied.bind(graph, null, "synthetic", "1", 1, new byte[32], null));
             }
             try (SshRestoreReview supplied = SshRestoreTest.syntheticReview(pure, graph)) {
-                rejects("VAULT_SSH_REVIEW_REQUIRED", () -> supplied.bind(pure, graph, "synthetic", "1", 1, new byte[32], new byte[32]));
+                rejects("VAULT_CONTENT", () -> supplied.bind(pure, graph, "synthetic", "1", 1, new byte[32], new byte[32]));
             }
             try (SshRestoreReview supplied = SshRestoreTest.syntheticReview(pure, null);
                     SshRestoreReview bound = supplied.bind(pure, null, "synthetic", "1", 1, new byte[32], null)) {
