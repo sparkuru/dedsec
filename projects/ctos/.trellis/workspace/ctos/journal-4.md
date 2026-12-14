@@ -1495,6 +1495,7 @@ AIO-3568J 用户 10 设备矩阵与定向补证核对后归档 12-07-ssh-config-
 | `360972f` | docs(ctos): close out SSH ProxyJump acceptance |
 | `9820787` | chore(task): archive ssh-proxyjump-completion |
 | `7c28df7` | docs(ctos): point ProxyJump references at the archive |
+| `d235828` | docs(ctos): clarify the ProxyJump audit snapshot |
 
 ### Testing
 
