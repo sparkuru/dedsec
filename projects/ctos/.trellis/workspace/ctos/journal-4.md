@@ -1445,3 +1445,26 @@ Archived the trust/Stop subtask after real owner-chain receipts; ran the config 
 ### Next Steps
 
 - 配置子任务剩余：模拟读取失败隔离、设备连接观测、内存临时访问回收。
+
+
+## Session 204: SSH 配置导入与安全验收结项
+<!-- trellis-session: v=2 fp=fa3aba2b967d518e -->
+
+**Date**: 2026-12-14
+**Task**: SSH 配置导入与安全验收结项
+**Branch**: `antitrust`
+
+### Summary
+
+AIO-3568J 用户 10 设备矩阵与定向补证核对后归档 12-07-ssh-config-import-security：host 文件/IO 436 套/1,639 次擦除检查、JVM 190 项、blocked-preview Dart 用例通过。读取失败隔离由 no-write 路径与失败夹具证明；连接观测、uid 归因、读取失败注入与设备内存观测保留为综合验收 D8/D9/AC7 的明确残余，父 AC7/AC8 未签收。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `df1b603` | docs(ctos): close out SSH config import acceptance |
+| `da255fc` | docs(ctos): point archived SSH config evidence at archive paths |
+
+### Status
+
+[OK] **Completed**
