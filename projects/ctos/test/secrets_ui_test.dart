@@ -65,6 +65,24 @@ const restoreReview = {
       'identity': 'fixture identity',
       'objectBinding': 'bound-key',
     },
+    {
+      'side': 'source',
+      'kind': 'key_binding',
+      'type': 'KEY_BINDING',
+      'objectId': 'source-binding',
+      'path': 'keys/example',
+      'identity': 'fixture identity',
+      'objectBinding': 'bound-metadata',
+    },
+    {
+      'side': 'target',
+      'kind': 'account',
+      'type': 'ACCOUNT',
+      'objectId': 'target-account',
+      'path': 'target:example.test:22:user',
+      'identity': 'user',
+      'objectBinding': 'bound-account',
+    },
   ],
   'trustChanges': [
     {
@@ -439,8 +457,8 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, '选择备份并验证'));
         await frames(tester);
         await tester.tap(find.text('确认覆盖全部现有库内容'));
-        await reveal(tester, find.text('已审阅并批准来源信任记录及覆盖范围'));
-        await tester.tap(find.text('已审阅并批准来源信任记录及覆盖范围'));
+        await reveal(tester, find.text('已审阅并批准以上信任记录与恢复范围'));
+        await tester.tap(find.text('已审阅并批准以上信任记录与恢复范围'));
         await reveal(tester, find.widgetWithText(FilledButton, '确认导入'));
         await tester.tap(find.widgetWithText(FilledButton, '确认导入'));
         await tester.pump();
@@ -1593,8 +1611,8 @@ void main() {
         isNull,
       );
       await tester.tap(find.text('确认覆盖全部现有库内容'));
-      await reveal(tester, find.text('已审阅并批准来源信任记录及覆盖范围'));
-      await tester.tap(find.text('已审阅并批准来源信任记录及覆盖范围'));
+      await reveal(tester, find.text('已审阅并批准以上信任记录与恢复范围'));
+      await tester.tap(find.text('已审阅并批准以上信任记录与恢复范围'));
       await reveal(tester, find.widgetWithText(FilledButton, '确认导入'));
       await tester.tap(find.widgetWithText(FilledButton, '确认导入'));
       await frames(tester);
@@ -2050,8 +2068,17 @@ void main() {
       expect(find.textContaining('SHA256:target'), findsOneWidget);
       expect(find.textContaining('变更 · example.test:22'), findsOneWidget);
       expect(find.textContaining('bound-key'), findsNothing);
-      await reveal(tester, find.text('已审阅并批准来源信任记录及覆盖范围'));
-      await tester.tap(find.text('已审阅并批准来源信任记录及覆盖范围'));
+      expect(find.textContaining('路径：keys/example'), findsWidgets);
+      await reveal(tester, find.textContaining('密钥绑定'));
+      expect(find.textContaining('密钥绑定'), findsWidgets);
+      await reveal(tester, find.textContaining('target:example.test:22:user'));
+      expect(find.textContaining('账号'), findsWidgets);
+      await reveal(tester, find.textContaining('主机信任文件按文件级审阅'));
+      expect(find.textContaining('主机信任文件按文件级审阅'), findsOneWidget);
+      await reveal(tester, find.textContaining('不代表远端主机身份仍可信'));
+      expect(find.textContaining('不代表远端主机身份仍可信'), findsOneWidget);
+      await reveal(tester, find.text('已审阅并批准以上信任记录与恢复范围'));
+      await tester.tap(find.text('已审阅并批准以上信任记录与恢复范围'));
       await tester.pump();
       await reveal(tester, find.text('确认导入'));
       await tester.tap(find.text('确认导入'));

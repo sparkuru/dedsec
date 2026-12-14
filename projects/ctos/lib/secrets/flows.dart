@@ -913,7 +913,7 @@ class _SecretImportPageState extends State<_SecretImportPage> {
                   padding: workbenchPadding(constraints.maxWidth),
                   children: [
                     Text(
-                      '验证码：${preview.totpEntries}\nSSH 凭据：${preview.sshEntries}\n受管文件：${preview.files}\n主机信任记录：${preview.trustRecords}',
+                      '验证码：${preview.totpEntries}\nSSH 凭据：${preview.sshEntries}\n受管文件：${preview.files}\n逐主机信任变化：${preview.trustRecords}',
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -940,21 +940,24 @@ class _SecretImportPageState extends State<_SecretImportPage> {
                         ),
                     ],
                     if (preview.trustRecords > 0 ||
+                        preview.trustSources.isNotEmpty ||
                         preview.restoreReview != null) ...[
                       const Divider(),
-                      const Text('来源主机信任记录'),
-                      const SizedBox(height: 8),
-                      for (final source in preview.trustSources)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: SelectableText(source),
-                        ),
+                      if (preview.trustSources.isNotEmpty) ...[
+                        const Text('来源主机信任记录'),
+                        const SizedBox(height: 8),
+                        for (final source in preview.trustSources)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: SelectableText(source),
+                          ),
+                      ],
                       const Text(
-                        '备份可解密不代表远端身份仍可信。导入会采用这些信任记录，连接时仍核验实际指纹；发生变化将阻止连接。',
+                        '备份可解密不代表远端身份仍可信。导入会采用备份中的信任记录；连接时仍核验实际指纹，发生变化将阻止连接。',
                       ),
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('已审阅并批准来源信任记录及覆盖范围'),
+                        title: const Text('已审阅并批准以上信任记录与恢复范围'),
                         value: _trust,
                         onChanged: _busy
                             ? null
@@ -975,10 +978,9 @@ class _SecretImportPageState extends State<_SecretImportPage> {
                                   _request.cancelled ||
                                   (preview.overwrite && !_overwrite) ||
                                   ((preview.trustRecords > 0 ||
+                                          preview.trustSources.isNotEmpty ||
                                           preview.restoreReview != null) &&
-                                      (!_trust ||
-                                          (preview.restoreReview == null &&
-                                              preview.trustSources.isEmpty)))
+                                      !_trust)
                               ? null
                               : _commit,
                           child: const Text('确认导入'),

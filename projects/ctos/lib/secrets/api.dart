@@ -301,6 +301,9 @@ String secretVaultError(Object error) => switch (error) {
     '备份格式或内容不符合要求，原库未被覆盖。',
   PlatformException(code: 'VAULT_SSH_VALIDATION_REQUIRED') =>
     '无法验证此备份的 SSH 内容，原库未被覆盖。',
+  PlatformException(code: 'VAULT_SSH_REVIEW_REQUIRED') =>
+    '此备份包含 SSH 内容，当前无法完成完整审阅，原库未被覆盖。',
+  PlatformException(code: 'VAULT_TRUST_REVIEW') => '恢复审阅未确认或已失效，请重新审阅后再导入。',
   PlatformException(code: 'VAULT_EXPORT_CAPABILITY') =>
     '此目录无法安全完成替换，请使用其他文件名或目录。',
   PlatformException(code: 'VAULT_EXPORT_DIRECTORY') => '无法完整核验所选目录，请选择其他目录重试。',
@@ -464,24 +467,83 @@ class SecretRestoreReview {
       }),
     ),
   );
-  List<String> get display => [
-    '审阅器：$providerId $providerVersion（$providerRevision）',
-    '覆盖范围',
-    for (final row in coverage)
-      '${_label(row['side'])} · ${_label(row['kind'])} · ${_label(row['type'])}\n标识：${row['objectId']}\n路径：${row['path']}\n身份：${row['identity']}',
-    '主机信任变化',
-    for (final row in trustChanges)
-      '${_label(row['status'])} · ${row['host']}:${row['port']} · ${row['keyType']}\n来源：${row['sourceObjectId']} ${row['sourceFingerprint']}\n现有：${row['targetObjectId']} ${row['targetFingerprint']}\n标记：${row['marker']}',
-    '冲突',
-    for (final row in conflicts)
-      '${_label(row['kind'])} · ${_label(row['status'])}\n来源：${row['sourceObjectId']}\n现有：${row['targetObjectId']}',
-  ];
+  List<String> get display {
+    final objects = <String, Map<String, dynamic>>{
+      for (final row in coverage) '${row['side']}:${row['objectId']}': row,
+    };
+    String describe(String side, String objectId) {
+      if (objectId.isEmpty) return '无';
+      final row = objects['$side:$objectId'];
+      if (row == null) return objectId;
+      return [
+        '${_label(row['kind'])} · ${_label(row['type'])}',
+        if ((row['path'] as String).isNotEmpty) '路径：${row['path']}',
+        if ((row['identity'] as String).isNotEmpty) '身份：${row['identity']}',
+      ].join('\n');
+    }
+
+    final source = coverage.where((row) => row['side'] == 'source');
+    final target = coverage.where((row) => row['side'] == 'target');
+    final trustConflicts = conflicts
+        .where((row) => row['kind'] == 'trust')
+        .length;
+    return [
+      '审阅器：$providerId $providerVersion（第 $providerRevision 版）',
+      '覆盖范围：来源 ${source.length} 项；现有库 ${target.isEmpty ? '无' : '${target.length} 项'}',
+      if (source.isNotEmpty) ...[
+        '来源库（将导入）',
+        for (final row in source) _coverageLine(row),
+      ],
+      if (target.isNotEmpty) ...[
+        '现有库（将被覆盖）',
+        for (final row in target) _coverageLine(row),
+      ],
+      if (trustChanges.isEmpty)
+        trustConflicts > 0
+            ? '主机信任变化：按文件级审阅（见下方冲突）'
+            : '主机信任变化：无'
+      else ...[
+        '主机信任变化（逐主机）',
+        for (final row in trustChanges) _trustLine(row),
+      ],
+      '冲突与覆盖变化：${conflicts.isEmpty ? '无' : '${conflicts.length} 项'}',
+      for (final row in conflicts)
+        '${_label(row['kind'])} · ${_label(row['status'])}\n'
+            '来源：${describe('source', row['sourceObjectId'] as String)}\n'
+            '现有：${describe('target', row['targetObjectId'] as String)}',
+      if (trustConflicts > 0 || trustChanges.isNotEmpty)
+        '主机信任文件按文件级审阅，不列出逐个主机；导入后连接仍按实际目标与指纹核验，指纹变化会阻止连接。',
+      '审阅只说明本次覆盖与变化，不代表远端主机身份仍可信。',
+    ];
+  }
+
+  static String _coverageLine(Map<String, dynamic> row) {
+    final kind = _label(row['kind']);
+    final type = _label(row['type']);
+    return [
+      type == kind ? kind : '$kind · $type',
+      if ((row['path'] as String).isNotEmpty) '路径：${row['path']}',
+      if ((row['identity'] as String).isNotEmpty) '身份：${row['identity']}',
+      '对象：${row['objectId']}',
+    ].join('\n');
+  }
+
+  static String _trustLine(Map<String, dynamic> row) => [
+    '${_label(row['status'])} · ${row['host']}:${row['port']} · ${row['keyType']}',
+    '来源：${row['sourceObjectId']} ${row['sourceFingerprint']}',
+    '现有：${row['targetObjectId']} ${row['targetFingerprint']}',
+    if ((row['marker'] as String).isNotEmpty) '标记：${row['marker']}',
+  ].join('\n');
   static String _label(Object? value) => switch (value) {
     'source' => '来源',
     'target' => '现有',
     'file' => '文件',
     'credential' => '凭据',
     'trust' => '主机信任',
+    'key_binding' => '密钥绑定',
+    'account' => '账号',
+    'KEY_BINDING' => '密钥绑定',
+    'ACCOUNT' => '账号',
     'TOTP' => '验证码',
     'SSH_PASSWORD' => 'SSH 密码',
     'SSH_KEY_PASSPHRASE' => 'SSH 密钥口令',
