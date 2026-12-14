@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 204
+- **Total Sessions**: 205
 - **Last Active**: 2026-12-14
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1470 | Active |
+| `journal-4.md` | ~1510 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 205 | 2026-12-14 | SSH ProxyJump 子任务结项审计与归档 | `360972f`, `9820787`, `7c28df7` | `antitrust` |
 | 204 | 2026-12-14 | SSH 配置导入与安全验收结项 | `df1b603`, `da255fc` | `antitrust` |
 | 203 | 2026-12-14 | SSH trust archive and config device matrix | `c673bfd`, `aaaea28`, `cdaf553`, `722be55` | `antitrust` |
 | 202 | 2026-12-13 | Doze 改为宿主驱动，撤销越界的 root 授权 | `521620d` | `antitrust` |

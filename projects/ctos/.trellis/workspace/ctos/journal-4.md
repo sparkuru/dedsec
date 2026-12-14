@@ -1468,3 +1468,43 @@ AIO-3568J 用户 10 设备矩阵与定向补证核对后归档 12-07-ssh-config-
 ### Status
 
 [OK] **Completed**
+
+
+## Session 205: SSH ProxyJump 子任务结项审计与归档
+<!-- trellis-session: v=2 fp=824271eaba0883e0 -->
+
+**Date**: 2026-12-14
+**Task**: SSH ProxyJump 子任务结项审计与归档
+**Branch**: `antitrust`
+
+### Summary
+
+按 AC1–AC5 复核 ProxyJump 证据，未发现产品缺口；设备／真实服务／人工层交综合验收 D7／S1／H1；任务已归档。
+
+### Main Changes
+
+- 新增 AC 证据矩阵并逐项分类（AC1–AC5，0 项实现缺口）
+- 当前快照定向 JVM 十个相关测试类 115 项通过
+- 审计 12-14 整轮真实 sshd 输出：50 个产品模式全部通过，产物与 12-10 记录一致
+- 关闭信任／Stop 交接项；记录设备双跳停止原因与 D7 承接
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `360972f` | docs(ctos): close out SSH ProxyJump acceptance |
+| `9820787` | chore(task): archive ssh-proxyjump-completion |
+| `7c28df7` | docs(ctos): point ProxyJump references at the archive |
+
+### Testing
+
+- [OK] SshJump*／SshTransientPassword／SshTrustReceipts／SshSessionOwner／SshAuthenticationArguments／SshSavedPassword／SshPasswordMailbox 共 115 项，0 失败
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 综合验收获得设备授权后执行 D7 三跳设备场景
+- 如需逐 host 超限诊断或 child 方法续接 B/C，由用户确认产品语义
