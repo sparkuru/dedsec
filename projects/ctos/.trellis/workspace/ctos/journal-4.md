@@ -1509,3 +1509,42 @@ AIO-3568J 用户 10 设备矩阵与定向补证核对后归档 12-07-ssh-config-
 
 - 综合验收获得设备授权后执行 D7 三跳设备场景
 - 如需逐 host 超限诊断或 child 方法续接 B/C，由用户确认产品语义
+
+
+## Session 206: SSH 转发子任务收尾与归档
+<!-- trellis-session: v=2 fp=728c2cb87782aebf -->
+
+**Date**: 2026-12-14
+**Task**: SSH 转发子任务收尾与归档
+**Branch**: `antitrust`
+
+### Summary
+
+补齐 AC2 Remote 失败、AC3 旧确认拒绝与 GatewayPorts 绑定，独立复验通过后归档。
+
+### Main Changes
+
+- 真实 sshd config-remote-forward 增加旧／空暴露 digest 拒绝、占用远端端口的失败隔离与 ExitOnForwardFailure 回收。
+- SshForwardManager 按 GatewayPorts 绑定默认本地监听并解包 Remote 启动失败；新增并发 Stop 与分类 JVM 回归。
+- 独立测试单 20261214T070252Z-subq-savant-ssh-forwarding-closeout 的 attempt-20261214T070700Z-subq-savant 经主 agent 复核批准；AC5 由综合验收 D5／D6／S2 承接。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `486f56b` | fix(ctos): bind GatewayPorts local forwards and verify remote failures |
+| `a6fb8ce` | docs(ctos): close out SSH forwarding acceptance |
+| `69c67dd` | chore(task): archive ssh-forwarding-completion |
+
+### Testing
+
+- [OK] 定向 JVM 49 项（8／5／7／2／2／25）、Flutter 61 项、真实 sshd 转发七模式 + REFERENCE_COMPARE 78/0 通过。
+- [OK] 独立 attempt 同快照复跑三项全部 pass；23 个 pinned 文件与 350 文件输入清单前后一致。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 父任务与综合验收继续负责设备生命周期、真实服务器和父 AC1–AC10 签收。
