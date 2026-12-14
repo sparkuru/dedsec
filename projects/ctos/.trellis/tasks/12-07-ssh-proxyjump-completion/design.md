@@ -81,3 +81,10 @@
 ## 2026-12-09 进展：逐跳 KBI 取消
 
 - KBI 回答按父任务不保存；取消/停止映射为 `SSH_CANCELLED`，`PARTIAL` 失败关闭。真实 sshd `jump-kbi-cancel` 通过，目标未被连接；多轮虽由 `CHALLENGE` 循环支持，但标准 PAM 夹具只产生单轮。[验证](../../../design/verification.md#20261209-ssh-jump-kbi-cancel)。
+
+## 2026-12-14 结项审计
+
+- [AC 证据矩阵](research/ac-evidence-matrix-20261214.md) 逐项核对 AC1–AC5：未发现新的产品实现缺口；设备／真实服务层由综合验收 D7／S1／H1 承接，需当次授权。
+- 当前 `SshPasswordConnector`、`SshNativeSession`、`SshNativeCallbackAdapter`、`SshSessionOwner`、`SshManagedKnownHostsProvider`、`ssh_native_client.c`、`ssh_session_jni.c` 的摘要与 12-10／12-14 证据记录一致；当前快照定向 JVM 115 项通过，12-14 整轮真实 sshd 夹具的 50 个产品模式全部通过（由转发结项会话执行，本会话审计）。
+- 信任／Stop 交接已由已归档的 [12-07-ssh-trust-stop-ownership](../archive/2026-12/12-07-ssh-trust-stop-ownership/prd.md) 关闭：写入在持久化切换前有共享 Stop 准入，真实 owner Stop 逆序释放、未开始重试与未知保留均已独立执行审核。其不覆盖的 Android 服务／屏锁／Doze 属综合验收。
+- 9 跳整表 `SSH_CONFIG_LIMIT` 已被断言固定（fail closed、不截断）；是否改为逐 host 诊断仍是产品语义问题，不是当前合同缺口。

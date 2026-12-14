@@ -1,6 +1,14 @@
 # SSH 受管 ProxyJump
 
-状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop 与中间 child hop 的 NEW/CHANGED 均支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连、target-hop NEW/CHANGED 保存后重连以及中间 hop NEW/CHANGED 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI 取消、多轮改密、KBI 后 PARTIAL 失败关闭、错误回答与期限均已由真实夹具覆盖；目标 hop 的 guarded KBI 与私钥已接通并验证；两跳已建立后的目标取消与逆序清理已由真实夹具覆盖，服务 owner 释放仍未；跨跳写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证。
+状态：ProxyJump 产品已支持配置列表完整多跳路线和按跳凭据 UI：已保存密码、临时密码、私钥／一次性或已保存口令、键盘交互；临时跳板密码可由用户显式保存并复用。跳板首次信任写入已可在 jump-hop 使用；target-hop 与中间 child hop 的 NEW/CHANGED 均支持“审阅并保存主机密钥 → 停止当前连接 → 重新连接”的闭环。本机隔离真实 sshd 已验证单跳三方法、真实三跳路由、产品多跳列表、跳板密码保存/重连、jump-hop NEW 重连、target-hop NEW/CHANGED 保存后重连以及中间 hop NEW/CHANGED 保存后重连。关键产品边界仍为：逐跳 KBI 凭据不保存（私钥口令现已可显式保存）；KBI 取消、多轮改密、KBI 后 PARTIAL 失败关闭、错误回答与期限均已由真实夹具覆盖；目标 hop 的 guarded KBI 与私钥已接通并验证；两跳已建立后的目标取消与逆序清理已由真实夹具覆盖，服务 owner 释放已由信任子任务的真实 owner 链补齐；跨跳写入与祖先撤销的原子排序仍未完全统一；Android 设备与真实账号尚未验证（设备场景由综合验收 D7 承接）。
+
+## 2026-12-14 子任务结项审计
+
+- [AC 证据矩阵](../.trellis/tasks/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)：AC1–AC4 的 H-JVM／H-JNI 合同项均有可审查证据，AC5 的分层与独立报告核对完成；未发现新的产品实现缺口。
+- 当前产品源码摘要与 12-10／12-14 证据一致；当前快照定向 JVM 115 项通过；12-14 整轮真实 sshd 夹具的 50 个产品模式全部通过（由转发结项会话执行，ProxyJump 子任务审计其输出与产物身份）。
+- 设备／真实服务／人工体验仍由[综合验收](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/prd.md) D7／S1／H1 负责，需当次授权；双跳设备历史尝试未建立终端，不记为通过。
+- 既有测试单中 ancestor-stop／cleanup-and-cycle 的 `inconclusive` 保留原文；后续 owner 链与目标取消证据另列。方法续接保持不支持（决定 A）。
+
 
 ## 2026-12-10 child hop 私钥口令提示
 

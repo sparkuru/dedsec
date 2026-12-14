@@ -11,7 +11,9 @@
 - [x] KBI 错误回答与期限：逐轮错误后 `SSH_JUMP_KEYBOARD_INTERACTIVE`；20 秒期限且不回答得到 `SSH_ROLE_EXPIRED`；两者目标零连接。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-errors)
 - [x] 中间 hop KBI：三跳中 `other` 用 KBI 成功后继续建立目标并执行目标 PTY；真实夹具断言三台服务器行为。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)
   - 已补：中间 hop 的多轮改密成功路径、PARTIAL 失败关闭（partial 时 target 零连接）、提示处取消（`SSH_CANCELLED`）、错误回答与 20 秒期限；中间 hop 的已保存私钥认证。[验证](../../../design/verification.md#20261210-ssh-target-hop-key)
-- [ ] 与信任／Stop 子任务确定跨跳写入、祖先撤销、结果不确定及资源 owner 的交接。
+- [x] 与信任／Stop 子任务确定跨跳写入、祖先撤销、结果不确定及资源 owner 的交接。
+  - 已归档的 [信任／Stop 子任务](../archive/2026-12/12-07-ssh-trust-stop-ownership/prd.md) 定义了共享 Stop 准入、回执确认与 owner 保留；真实 owner Stop、逆序释放及未开始／未知撤销已独立执行审核。[owner 链回执](../../../design/verification.md#20261214-ssh-owner-chain)
+  - 剩余边界：准入是非阻塞快照，不排空原生失效；Android 服务／屏锁／Doze 下的同一竞争由综合验收负责。
 - [x] 为逐跳私钥口令保存补加密跳板密钥夹具（`jump-save-passphrase`），验证保存→已保存口令重连→目标 PTY；其余多跳认证组合、拒绝／取消、循环超限和逆序清理仍待补证。
 - [x] 目标（child）hop 的 KBI 显式凭据：扩展效果准入并新增 guarded KBI begin／respond；真实 sshd 目标 KBI、native 10,198,805 checks 与 JVM 74 套／1,232 项通过。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)／[方案研究](research/child-nonpassword-effect-20261210.md)
   - 已补：目标 hop 多轮改密、PARTIAL、取消三个真实夹具，整轮通过。
@@ -21,4 +23,6 @@
   - 仍开放：提示中的保存（受管视图已打开，只能经计划保存）；`continuePrivateKeyAuth` 是方法续接，跳板每 hop 单凭据不续接；`continueKeyboardInteractiveAuth`／`beginDiscoveredKeyboard` 同样不在跳板循环，设计选项见[决定文档](research/child-continue-discovered-decision-20261210.md)；2026-12-11 自主决定保持 A（不支持续接），用户可改为 B／C。
 - [x] 多跳配置循环／超限：产品 profiles 对精确元组循环逐 host 拒绝（`SSH_CONFIG_UNSUPPORTED`），8 跳接受，9 跳整表 `SSH_CONFIG_LIMIT` 且已被断言固定（fail closed、不截断、`sockets=0`）；把 9 跳改为 8 跳时断言失败。[验证](../../../design/verification.md#20261210-ssh-profile-route-cycle)
   - 仍开放：是否把超限改为逐 host 诊断（当前为整表拒绝）。
-- [ ] 将 Android 与获授权真实服务器场景交综合验收。
+- [x] 将 Android 与获授权真实服务器场景交综合验收。
+  - 已交接：[综合验收设备计划](../12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md) D7（三跳合成环境）与 [runbook §1](../12-07-ssh-terminal-final-acceptance/research/device-manual-runbook-20261212.md)；真实服务器 S1／人工 H1 仍需当次授权。
+  - 设备双跳历史尝试约 75 轮后在表单状态间摆动（显式密码模式 `serverDriven=false`；自动模式跳板已保存凭据未被选中），未证明产品缺陷，也未建立终端；保留为未验证，不改写为通过。
