@@ -8,7 +8,7 @@
 
 2026-12-14 P2：在 `lab-aio` API30 x86_64 AOSP 模拟器的隔离 fixture 完成混合恢复设备验收，并修复 import 最终 guard 在 AtomicFile 写事务中读库导致 `VAULT_IO` 的宿主缺陷。05.4、10.7 转为充分；05.6／09.6／10.8 的设备部分已取得隔离证据，生产挂载仍未决定。详见 [verification](../../../../design/verification.md#20261214-mixed-restore-p2) 与[混合恢复收敛](mixed-restore-product-convergence-20261214.md)第 11 节。
 
-2026-12-15 平台补齐：API30 实例空闲，实际执行生命周期／平台套件 13 项、TOTP UI 流程、带真实 `BiometricPrompt` 的手动快捷认证（虚拟指纹）与真实进程死亡场景。03.6、08.3、08.6 转为充分；03.4、12.5 的剩余分支收窄。模拟器软件 Keystore／虚拟指纹不代替强生物与硬件安全能力。详见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)。
+2026-12-15 平台补齐：API30 实例空闲，实际执行生命周期／平台套件 13 项、TOTP UI 流程、带真实 `BiometricPrompt` 的手动快捷认证（虚拟指纹）与真实进程死亡场景。03.6、08.3、08.6 转为充分；03.4、12.5 的剩余分支收窄。随后用户确认 BASE-03.7 方案 B（活动期 `BUSY`、终态后 `PARAMETERS`、至多一次终态、无去重缓存），03.7 转为充分；API34 补充前台延迟执行、错误映射与窗口转场矩阵后 03.4 转为充分。模拟器软件 Keystore／虚拟指纹不代替强生物与硬件安全能力。详见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)。
 
 2026-12-15 P2b（arm64 补充）：在 AIO-3568J／API30／arm64 的隔离用户 10 上，以真实 `SshPasswordManifestValidator` 完成核心混合恢复（预览、错误口令/取消保持、提交、内容读回、旧目标口令拒绝、改口令），并完成真实 DocumentsUI 端到端与混合恢复 UI 空/非空目标、TOTP 覆盖 SSH 目标（UI validator 仍为 shape-only）。BASE-11.4 的快捷重登记因测试用户无锁屏凭据阻塞。详见 [verification P2b](../../../../design/verification.md#20261215-mixed-restore-arm64)。
 
@@ -76,10 +76,10 @@
 | 03.1 独立接口、无全局布尔、请求/目标绑定；旧系统授权不延长库会话、锁定拒绝新操作 | 1 | `AppAuthentication` 持有单个绑定 `Request`/Cipher；D-QA 实际流程；J0 VaultSessionTest 的 epoch/lease/锁定拒绝；源码审阅 | API30 设备 + JVM | 无 |
 | 03.2 可用性与安全锁屏前置 | 1 | D-QA 安全锁屏板 `isDeviceSecure=true` 成功；无锁屏板在 worker/store/key 前拒绝（2026-10-10 记录） | API30 | 无；其他 API 见 03.6 |
 | 03.3 API30 成功／取消／错口令 | 1 | D-QA 95.811 秒 E2E；取消与错误口令保留原状态 | API30 系统凭证分支 | 无 |
-| 03.4 并发 BUSY、锁定、超时、期限、后台、销毁、迟到回调 | 2 | 代码实现（`BUSY`、120 秒期限、`VAULT_FOREGROUND_REQUIRED`、错误映射、`finished` 幂等）；2026-12-15 API30 宿主测试实际覆盖并发 `BUSY`、终态后恢复受理、取消、120 秒超时回调、迟到 `onActivityResult`、重复取消、Activity 销毁与单次完成；Bridge 级重复 ID 并发为 `BUSY` | API30 模拟器 + 源码 | 剩余：`BIOMETRIC_ERROR_LOCKOUT` 映射、成功后的前台延迟执行、认证进行中关闭 Bridge |
+| 03.4 并发 BUSY、锁定、超时、期限、后台、销毁、迟到回调 | 1 | 2026-12-15 API30 宿主测试覆盖并发 `BUSY`、终态后恢复、取消、120 秒超时回调、迟到结果、重复取消、销毁与单次完成；Bridge 级重复 ID 并发 `BUSY`；Activity 销毁/关闭 Bridge 期间终态一次；API34 外部驱动实测成功后待前台 `awaitingSuccess` 不执行、`onResume` 后一次完成；错误码映射由纯函数测试固定。框架实际 lockout 后被 `DEVICE_CREDENTIAL` 回退到 PIN，未向应用投递 lockout 错误（已记录日志） | API30／34 模拟器 + 源码 | `perform` 的期限二次检查仅源码；锁定错误投递受框架回退限制 |
 | 03.5 强生物认证 | 2 | 代码允许 `BIOMETRIC_STRONG`；目标板未报告生物 feature | 无设备 | 取得有强生物的设备授权后实测 |
 | 03.6 API28/29 凭证流程 | 1 | `KeyguardManager.createConfirmDeviceCredentialIntent` + 120 秒 key validity 分支；2026-12-14 API28／29 模拟器实际执行开启／解锁／关闭，2026-12-15 API30 `BiometricPrompt` 实际执行 | 模拟器软件 Keystore | 硬件支持的 Keystore 与强生物归 03.5／01.4 |
-| 03.7 重复 requestId 语义 | 6 | 设计写“重复 requestId 去重并只完成一次”；实现是 [VaultRequestAdmission](../../../../android/app/src/main/java/im/majo/ctos/VaultRequestAdmission.java) 以 `PARAMETERS` 拒绝复用，`AppAuthentication` 对活动请求一律 `BUSY`；2026-12-15 实测活动期间 `BUSY`、终态后 `PARAMETERS` | 更严格且不会二次完成 | 用户/合同确认：接受“拒绝复用”并改合同措辞（推荐），或实现真正的去重语义；见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)第 6 节 |
+| 03.7 重复 requestId 语义 | 1 | 2026-12-15 用户确认方案 B：活动期间重复提交 `BUSY`，终态后复用 `PARAMETERS`，原请求至多一次终态完成，无结果复用/合并/缓存。实现 [VaultRequestAdmission](../../../../android/app/src/main/java/im/majo/ctos/VaultRequestAdmission.java)＋`AppAuthentication` 与该合同一致；实测活动期间 `BUSY`、终态后 `PARAMETERS`。设计已同步 | 合同已定 | 无；不实现去重 |
 
 ### BASE-04 服务复用、前台交接与会话分离
 
@@ -209,7 +209,7 @@
 | 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
 | --- | --- | --- | --- | --- |
 | 13.1 敏感页 FLAG_SECURE/最近任务、普通页恢复 | 1 | 2026-10-10 API30：合成口令页截图无可用 PNG、录屏 App 区黑、最近任务空、picker 返回、普通捕获恢复；D-AUTH 实际 TOTP FLAG_SECURE；2026-10-26 SSH 表单断言 | API30 目标 ROM | 无 |
-| 13.2 嵌套对话框、路由替换、迟到回调、锁库、SAF 返回 | 2 | Window helper 嵌套/继承/后台 owner 在 API30 与 API28／29／34 实测；TOTP UI 流程覆盖对话框与路由切换；完整逐帧/转场/SAF 返回矩阵未验 | API28／29／30／34 模拟器 | 补完整设备场景 |
+| 13.2 嵌套对话框、路由替换、迟到回调、锁库、SAF 返回 | 2 | Window helper 嵌套/继承/后台 owner 在 API30 与 API28／29／34 实测；2026-12-15 新增“路由替换后对话框仍持有保护、SAF 后台期间保护保持、返回后清除、迟到/未知 owner 无影响”实测；TOTP UI 流程覆盖对话框与路由切换 | API28／29／30／34 模拟器 | 当前源码上的 SAF 返回与逐帧转场矩阵仍缺；见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md) |
 | 13.3 API28/29、其他 ROM、不安全显示、逐帧转场 | 2 | 未执行 | 无设备 | 平台授权后分列 |
 | 13.4 不影响其他窗口 owner 与普通输出复制 | 1 | F0 authenticator 嵌套 owner 测试；源码 helper 合同 | JVM/Flutter | 无 |
 | 13.5 后台宽限不泄露任务预览 | 1 | API30 最近任务空记录 | API30 | 无 |
@@ -263,6 +263,7 @@
 - **D3**：显式 `KEY_BINDING`／`ACCOUNT` coverage；展示字段最小必要，不展示秘密内容。
 - **D4**：沿用现有恢复预览页、显式确认和覆盖确认；保持现有管理认证和授权边界，不增加重复审批页面。
 - **D5**：设备验收本轮不执行，留到 P2。
+- **BASE-03.7**（2026-12-15）：用户确认方案 B。活动请求期间重复提交 `BUSY`；已终态 requestId 再次提交 `PARAMETERS`；原请求至多一次终态完成；不实现结果复用、请求合并或额外缓存。
 
 上表的 D1–D4 选项文字保留为决策过程记录，以本段确认结果为准。生产 reviewer 仍未挂载；真实 SAF、跨设备与实际连接仍由 P2/P3 或综合验收执行。
 
@@ -303,11 +304,11 @@
 
 | 分类 | 行数 |
 | --- | --- |
-| 1 充分 | 62 |
-| 2 缺验证 | 11 |
+| 1 充分 | 64 |
+| 2 缺验证 | 10 |
 | 3 实现缺口 | 4（3 行仍指向生产混合恢复挂载；09.9 注册点待另行决定） |
 | 4 综合承接 | 10 |
 | 5 扩展 | 0 |
-| 6 待决 | 1（03.7 重复 requestId 合同措辞） |
+| 6 待决 | 0 |
 
-2026-12-15 平台补齐后按行更新（03.6、08.3、08.6 由 2 转 1）；2026-12-14 P2 后为 59／14／4／10／0／1，P1 后为 57／16／4／10／0／1，P1 前快照为 55／16／3／10／0／4。分类针对子项，不代表整个 BASE 通过。
+2026-12-15 第二轮平台项（03.4 由 2 转 1）后为 64／10／4／10／0／0；同日 BASE-03.7 由 6 转 1（用户确认方案 B）后为 63／11／4／10／0／0；同日第一轮平台补齐后、03.7 决定前为 62／11／4／10／0／1；2026-12-14 P2 后为 59／14／4／10／0／1，P1 后为 57／16／4／10／0／1，P1 前快照为 55／16／3／10／0／4。分类针对子项，不代表整个 BASE 通过。

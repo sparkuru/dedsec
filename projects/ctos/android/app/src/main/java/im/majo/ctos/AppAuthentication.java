@@ -166,11 +166,8 @@ final class AppAuthentication {
                                 } else success(request);
                             }
                             @Override public void onAuthenticationError(int code, CharSequence message) {
-                                String error = code == BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT
-                                        || code == BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT
-                                        ? "VAULT_LOCKED_OUT" : code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED
-                                        || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED ? "VAULT_CANCELLED" : "VAULT_UNAVAILABLE";
-                                finish(request, new VaultException(error, "System authentication did not complete"));
+                                finish(request, new VaultException(authenticationError(code),
+                                        "System authentication did not complete"));
                             }
                         });
             } else {
@@ -200,6 +197,15 @@ final class AppAuthentication {
         foreground = true;
         if (active != null && active.awaitingSuccess) perform(active);
     }
+    /** Pure mapping of the platform prompt error to the public vault error. */
+    static String authenticationError(int code) {
+        if (code == BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT
+                || code == BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT) return "VAULT_LOCKED_OUT";
+        if (code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED
+                || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED) return "VAULT_CANCELLED";
+        return "VAULT_UNAVAILABLE";
+    }
+
     private void success(Request request) {
         if (active != request || request.finished) return;
         request.awaitingSuccess = true;

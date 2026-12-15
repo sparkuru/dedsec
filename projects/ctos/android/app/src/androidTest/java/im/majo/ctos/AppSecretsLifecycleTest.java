@@ -152,6 +152,7 @@ public final class AppSecretsLifecycleTest {
         volatile Activity host;
         volatile AppSecretsBridge bridge;
         volatile Throwable callbackFailure;
+        volatile boolean suppressResume;
         SharedPreferences preferences;
         GatedStore store;
         AppSecrets vault;
@@ -195,7 +196,7 @@ public final class AppSecretsLifecycleTest {
             } catch (Throwable failure) { callbackFailure = failure; }
         }
         @Override public void onActivityResumed(Activity activity) {
-            if (activity == host) { try { bridge.onResume(); } catch (Throwable failure) { callbackFailure = failure; } resumes.incrementAndGet(); }
+            if (activity == host) { try { if (!suppressResume) bridge.onResume(); } catch (Throwable failure) { callbackFailure = failure; } resumes.incrementAndGet(); }
         }
         @Override public void onActivityPaused(Activity activity) {
             if (activity == host) { try { bridge.onPause(); } catch (Throwable failure) { callbackFailure = failure; } pauses.incrementAndGet(); }
@@ -435,6 +436,34 @@ public final class AppSecretsLifecycleTest {
         Receipt disabled = f.call("secrets.quickUnlock", arguments("requestId", UUID.randomUUID().toString(),
                 "action", "disable", "password", PASSWORD));
         disabled.success();
+        assertFalse(f.vault.session.unlocked());
+    }
+    @Test public void closingBridgeDuringSystemAuthenticationDeliversOneTerminal() throws Exception {
+        Fixture f = fixture; f.unlock();
+        Receipt enable = f.call("secrets.quickUnlock", arguments("requestId", UUID.randomUUID().toString(),
+                "action", "enable", "password", PASSWORD));
+        AppAuthentication authentication = (AppAuthentication) field(f.bridge, "authentication");
+        await(() -> authentication.managedUi() || enable.done.getCount() == 0);
+        if (enable.done.getCount() != 0) f.instrumentation.runOnMainSync(() -> f.bridge.close());
+        enable.await();
+        assertEquals("VAULT_CANCELLED", enable.error);
+        assertEquals(1, enable.calls.get());
+        assertFalse(f.vault.session.unlocked());
+    }
+    @Test public void destroyingActivityDuringSystemAuthenticationDeliversOneTerminal() throws Exception {
+        Fixture f = fixture; f.unlock();
+        Receipt enable = f.call("secrets.quickUnlock", arguments("requestId", UUID.randomUUID().toString(),
+                "action", "enable", "password", PASSWORD));
+        AppAuthentication authentication = (AppAuthentication) field(f.bridge, "authentication");
+        await(() -> authentication.managedUi() || enable.done.getCount() == 0);
+        f.instrumentation.runOnMainSync(() -> f.host.finish()); // onPause/onStop/onDestroy -> bridge.close()
+        await(f.host::isDestroyed); f.instrumentation.waitForIdleSync();
+        enable.await();
+        assertEquals(1, enable.calls.get());
+        // Pausing may interrupt the pending prompt before close(), but exactly one
+        // documented interruption terminal must be delivered and the vault must lock.
+        assertTrue(String.valueOf(enable.error), VaultCollections.set(
+                "VAULT_CANCELLED", "VAULT_FOREGROUND_REQUIRED").contains(enable.error));
         assertFalse(f.vault.session.unlocked());
     }
     @Test public void freshScopedCoreRestoresOnlyOwnTimeoutSetting() throws Exception {

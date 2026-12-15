@@ -83,7 +83,7 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 | 03.4 并发 BUSY、锁定、超时、期限、后台、销毁、迟到回调 | 2 | 2 | 本轮补齐 BUSY、终态恢复、取消、超时回调、迟到回调、销毁、单次完成；生物锁定映射、成功后的后台延迟执行、认证进行中关闭 Bridge 仍未直接测试 |
 | 03.5 强生物认证 | 2 | 2 | 虚拟指纹不是强生物硬件；未执行 |
 | 03.6 API28/29 凭证流程 | 2 | 1 | API28／29 `ConfirmDeviceCredentialIntent` 流程上一轮实际执行通过；API30 `BiometricPrompt` 本轮通过。软件 Keystore 边界，硬件能力仍归 03.5／01.4 |
-| 03.7 重复 requestId 语义 | 6 | 6 | 实际行为已测：活动期间 `BUSY`，终态后 `PARAMETERS`；与设计“去重并只完成一次”的措辞不一致，见第 6 节 |
+| 03.7 重复 requestId 语义 | 6 | 1 | 2026-12-15 用户确认方案 B；实际行为已测：活动期间 `BUSY`，终态后 `PARAMETERS`，至多一次终态完成；设计合同已同步 |
 | 08.1／08.2 共享会话、30/0/正数、手动锁 | 1 | 1 | API30 TOTP 流程复验 Home 宽限、零秒、手动锁；JVM 不变 |
 | 08.3 真实锁屏事件与进程重启／死亡 | 2 | 1 | API28 真实 `ACTION_SCREEN_OFF` 锁定（上一轮）；API30 `am kill` 后重启为锁定、设置恢复（本轮） |
 | 08.6 API28/29 会话与锁屏 | 2 | 1 | API28／29 会话、零秒、Home、手动锁实测（上一轮）＋API30 本轮；真实熄屏实测在 API28，API29 未单独执行 |
@@ -96,7 +96,7 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 | 13.5 后台宽限不泄露任务预览 | 1 | 1 | 未新增最近任务图像证据；流程断言验证后台宽限期间不发布验证码 |
 | 14.1／14.5 主动复制、当前码、敏感标记、实际 Flutter 按钮 E2E | 1／1 | 1／1 | API30 TOTP 流程含真实复制按钮；API28／29／34 上一轮已验，目标板未重跑 |
 
-未列出的子项没有重新审计或改判。本轮按行分类统计变化：2→1 共 3 行（03.6、08.3、08.6），其余不变；矩阵全局统计同步为 **62 充分／11 缺验证／4 实现缺口／10 综合承接／0 扩展／1 待决**。
+未列出的子项没有重新审计或改判。本轮按行分类统计变化：2→1 共 3 行（03.6、08.3、08.6），6→1 共 1 行（03.7，用户确认方案 B）；矩阵全局统计同步为 **63 充分／11 缺验证／4 实现缺口／10 综合承接／0 扩展／0 待决**。
 
 ## 5. 仍需真实硬件／真实设备
 
@@ -107,7 +107,7 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 
 ## 6. 需要用户决定的产品问题
 
-### 03.7 重复 requestId
+### 03.7 重复 requestId（2026-12-15 用户已确认方案 B）
 
 现状：
 
@@ -120,7 +120,7 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 | A 实现真正去重 | 同 ID 重放返回同一待决回执或明确“已受理”，只完成一次 | 需要维护 ID→待决请求映射、跨 Bridge 关闭的清理；可掩盖客户端重复提交错误；增加状态面 |
 | B 接受“拒绝复用”并改合同措辞（推荐） | 设计改为“活动期间 `BUSY`；终态后拒绝复用（不静默去重）” | 已实现、已实测，保证至多一次效果，不新增状态；只需改文档措辞 |
 
-推荐 B：当前行为更严格且不会二次完成，符合“不返回全局已认证布尔值”的安全方向；去重没有用户可见收益。
+用户已确认 **B**：当前行为更严格且不会二次完成，符合“不返回全局已认证布尔值”的安全方向；去重没有用户可见收益。合同已同步到 [PRD](../prd.md)、[design](../../../../design/app-authentication.md) 与[矩阵](base-ac-evidence-matrix-20261214.md)，产品代码不变。
 
 ## 7. 剩余模拟器可验证项
 
@@ -134,8 +134,7 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 
 1. 03.5／01.4／12.6：强生物与硬件支持的 Keystore（真实设备）。
 2. 13.2／13.3：完整嵌套／转场矩阵与其他 ROM／不安全显示。
-3. 03.7：用户确认重复 requestId 合同措辞（推荐 B）。
-4. 03.4／12.5：第 7 节第 1–4 项的剩余平台分支。
+3. 03.4／12.5：第 7 节第 1–4 项的剩余平台分支。
 5. 综合验收承接项（04.5、05.7、08.5、09.5／09.6／09.10、15.5 等）按原矩阵执行。
 
 ## 9. 复现命令
@@ -173,3 +172,82 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 
 - 上一轮收尾：`c5ceecb fix(secrets): keep late bridge callbacks from crashing after close`（产品修复＋测试适配＋研究文件）。
 - 本轮：测试改动、本文件与矩阵增量更新随任务提交；无产品代码变更。
+
+## 12. 2026-12-15 第二轮：剩余平台项与硬件边界
+
+### 12.1 实例协调
+
+- 开始时全部实例 stopped，启动 `android-11`（API30）。
+- 运行中发现另一 agent 会话正在同一 API30 实例上执行手动快捷认证（其驱动脚本与 `am instrument` 进程可见）。按“避免抢占”立即停止操作该实例，不停止、不清理、不改动其运行；随后改用空闲的 `android-14`（API34）。API30 上此前的安装包留在原处，未再触碰。
+- 本轮的驱动类测试全部在 API34 完成；API30 只用于其空闲期间的宿主生命周期套件。
+
+### 12.2 新增测试与产品改动
+
+| 文件 | 测试／改动 | 覆盖 |
+| --- | --- | --- |
+| `androidTest/.../SecretsPlatformTest.java` | `actualWindowNestedTransitionsKeepOwnersUntilLastRelease` | 路由替换后对话框仍持有保护；SAF 后台期间保护保持、返回后清除；迟到/重复/未知 owner 释放无副作用 |
+| 同上 | `actualAuthenticationDefersSuccessfulEffectUntilForeground`（外部驱动 opt-in） | 真实提示成功后，在“产品认为 Activity 不在前台”时不执行效果、不回执；显式回前台后恰好一次 `ok` 并持久化快捷材料 |
+| 同上 | `authenticationErrorCodesMapToDocumentedVaultErrors` | `LOCKOUT`／`LOCKOUT_PERMANENT`→`VAULT_LOCKED_OUT`；`USER_CANCELED`／`CANCELED`→`VAULT_CANCELLED`；其他→`VAULT_UNAVAILABLE` |
+| `androidTest/.../AppSecretsLifecycleTest.java` | `closingBridgeDuringSystemAuthenticationDeliversOneTerminal` | 系统认证提示活动期间关闭 Bridge：恰好一次 `VAULT_CANCELLED`，库锁定，不崩溃 |
+| 同上 | `destroyingActivityDuringSystemAuthenticationDeliversOneTerminal` | 认证期间真实销毁 Activity：恰好一次中断终态（`VAULT_CANCELLED` 或 `VAULT_FOREGROUND_REQUIRED`），库锁定 |
+| 同上 | fixture 增加 `suppressResume` 测试开关 | 仅用于观察延迟执行分支，不改变产品 |
+| `main/.../AppAuthentication.java` | 提取 `static String authenticationError(int)` | 纯函数提取，无行为变化；让错误映射可测试 |
+
+### 12.3 实际结果
+
+| 场景 | 结果 | 时间 | 证据 |
+| --- | --- | ---: | --- |
+| API30 `AppSecretsLifecycleTest`（最终测试包） | **OK (11 tests)**，1 项跳过 | 34.981 秒 | `/tmp/opencode/api30-lifecycle-5.txt` |
+| API34 `SecretsPlatformTest`＋`AppSecretsLifecycleTest` | **OK (18 tests)**，3 项按条件跳过 | 48.478 秒 | `/tmp/opencode/api34-normal-2.txt` |
+| API34 前台延迟执行（虚拟指纹驱动） | **OK (1 test)** | 3.381 秒 | `/tmp/opencode/api34-auth-deferral.txt` |
+
+锁定实验（未作为通过项）：
+
+- 连续以未登记手指 ID 触摸，框架在固定次数后确实进入 lockout（`onBiometricError, lockout`，`onAuthenticationFailed: enrollmentId=2`）。
+- 但产品允许 `DEVICE_CREDENTIAL`，`BiometricPrompt` 随即回退到 PIN 输入（`onDeviceCredentialPressed`），没有把 lockout 错误投递给应用，因此产品回调不会收到锁定错误。
+- 结论：错误映射已由纯函数测试固定；真实框架下“生物锁定后回退设备凭证”的行为已记录（`/tmp/opencode/api34-auth-lockout.txt`）。这不等同于强生物认证验收。
+
+### 12.4 BASE-13.2 适用矩阵
+
+| 转场／场景 | 证据 | 状态 |
+| --- | --- | --- |
+| 敏感页→普通页（路由替换） | 窗口 helper 实测＋TOTP UI 流程阶段断言 | 已覆盖 |
+| 敏感页上的嵌套对话框 | helper 实测＋TOTP 删除确认／权限对话框 | 已覆盖 |
+| 对话框未关时旧路由释放 | 本轮 helper 实测 | 已覆盖 |
+| 迟到／重复／未知 owner 回调 | 本轮 helper 实测 | 已覆盖 |
+| SAF／外部选择器打开期间后台 | helper `background(true)`＋TOTP 相机选择器 | helper 层已覆盖 |
+| SAF 返回并恢复敏感页 | 开发板 D-UI 旧快照；当前源码未在模拟器执行 | **未覆盖** |
+| 对话框期间锁库 | 生命周期手动锁＋TOTP 锁定阶段 | 已覆盖 |
+| 最近任务预览 | API30／34 任务预览为空（13.5） | 已覆盖 |
+| 截图／录屏 | API34 敏感页 0 字节、普通页正常；API30 流程断言 | 已覆盖 |
+| 继承其他 owner 的 `FLAG_SECURE` | helper 实测 | 已覆盖 |
+| 逐帧转场视觉分析 | 未执行 | **未覆盖**（模拟器可做） |
+| 其他 ROM／不安全显示 | 未执行 | 超出合同保证，见 12.5 |
+
+### 12.5 硬件与平台边界分类
+
+分类：A 本任务原始验收；B 已由模拟器证明的框架行为；C 必须真实硬件；D 父任务综合验收承接；E 超出原始合同的兼容性扩展。
+
+| 项目 | 原始合同溯源 | 分类 | 现有证据 | 结论 |
+| --- | --- | --- | --- | --- |
+| `BIOMETRIC_STRONG` | BASE-03 可用性／系统认证；PRD AC“API 28/29 与 30+ 系统认证及真实 Keystore 行为分开验证” | **C**（框架流程为 B） | API30／34 真实 `BiometricPrompt`＋虚拟指纹成功；强生物硬件未验 | 归档前需真实强生物设备，或用户明确接受边界 |
+| 硬件支持的 Keystore | 同上 AC；design“不能以 mock 声称实机通过” | **A＋C** | 模拟器为软件 Keystore（真实框架、非硬件）；开发板 API30 2026-10-12 已有真实 Keystore 快捷认证证据 | 目标设备上的硬件密钥行为需真机确认 |
+| TEE／StrongBox | PRD／design 未把它们列为必须能力 | **E** | 无 | 不要求 key attestation；硬件密钥保护归上一行 |
+| 其他厂商 ROM | 合同只要求目标平台；[兼容性](../../../../design/compatibility.md)记录实际设备 | **E** | AOSP 28/29/30/34 | 不作为归档门槛 |
+| 不安全显示环境 | design 明确 Root／被攻破进程不保证隔离 | **E**（超出保证） | 无 | 不作为归档门槛 |
+| 敏感页逐帧转场 | BASE-13 AC“保护切换无秘密帧泄露” | **A**（模拟器可验） | helper 顺序／widget 测试；无逐帧录制 | 仍需逐帧录制分析 |
+| 目标板真实锁屏与进程死亡 | 本任务合同未指定板卡；设备运行由父验收安排 | **D** | API28／30 模拟器框架证据 | 由综合验收在目标板执行 |
+| Doze | BASE-04.5 已明确由综合验收承接 | **D** | 无 | 由综合验收执行 |
+
+### 12.6 分类变化与剩余阻塞
+
+- 本轮分类变化：03.4 由 2 转 1（成功／取消／不可用／锁定映射／并发／后台／销毁／迟到回调均有实测或固定映射）；03.7 由 6 转 1（用户确认方案 B）。矩阵总计 **64 充分／10 缺验证／4 实现缺口／10 综合承接／0 扩展／0 待决**。
+- 仍需要真实硬件的最小清单：强生物传感器（03.5、12.6、01.4）、硬件支持的 Keystore／TEE 级别的密钥保护（01.4）、目标板真实锁屏与进程死亡（综合验收）。
+- 已明确由综合验收承接：04.5 Service／通知／Doze／锁屏生命周期、05.7 跨设备恢复、08.5 两业务联合、09.5／09.10 连接与跨设备、15.5 两业务设置，以及目标板上的 BASE-13／14 重跑。
+- 当前仍阻止 app-authentication 归档的具体 AC：
+  1. BASE-03 / BASE-12 的强生物与硬件 Keystore 分支（PRD AC“API 28/29 与 30+ 系统认证及真实 Keystore 行为分开验证”；03.5、12.6、01.4）。
+  2. BASE-13 的逐帧转场与当前源码 SAF 返回矩阵（PRD AC BASE-13）。
+  3. 生产混合恢复挂载决定与 05.6／09.6／09.9／10.8（实现缺口，非本轮范围）。
+  4. 12.5 的重登记换版／库换代（恢复 agent 主责）。
+  5. 综合验收承接项（04.5、05.7、08.5、09.5、09.10、15.5）。
+- 其他厂商 ROM、不安全显示、TEE／StrongBox attestation 不作为归档门槛：原合同没有要求所有 Android 厂商或所有硬件实现均验证通过。

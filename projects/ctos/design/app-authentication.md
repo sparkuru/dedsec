@@ -167,7 +167,7 @@ AppAuthentication 负责系统验证；原有技术约束继续适用：
 | 请求 | host-owned requestId、consumer、operation、resource/target、generation；提示来自受管业务。 |
 | 结果 | verified / cancelled / unavailable / locked_out / foreground_required / busy / timed_out / expired / failed，不含系统锁屏密码、生物数据或业务密钥。 |
 | 系统上下文 | 不透明、用途/目标/请求绑定，仅完成当前设备包装登记/解封；最长等待 120 秒，成功上下文最长 120 秒且完成/失败/取消即失效。它不等于库使用会话，也不决定库会话总时长。 |
-| 并发 | 一个系统验证，新独立请求 BUSY，重复 requestId 去重并只完成一次；取消/迟到回调不能开新库或满足新请求。 |
+| 并发 | 一个系统验证；活动请求期间重复提交（含同一 requestId）返回 BUSY，已终态 requestId 再次提交返回 PARAMETERS；原请求至多一次终态完成，不复用结果、不合并请求、不额外缓存。取消/迟到回调不能开新库或满足新请求。 |
 | 效果检查 | 库会话、consumer、操作、条目与目标逐次匹配；数据密钥不返回 Flutter 或其他任意调用方。 |
 | 服务 | 需要新解锁时返回 foreground_required，不后台自动拉起系统 UI；普通后台、系统自有认证/文件选择器切换分别处理。 |
 

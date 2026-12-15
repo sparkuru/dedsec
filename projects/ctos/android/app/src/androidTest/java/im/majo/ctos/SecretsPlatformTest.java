@@ -56,6 +56,46 @@ public final class SecretsPlatformTest {
         while (!condition.getAsBoolean() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20);
         assertTrue("Expected asynchronous state was not reached", condition.getAsBoolean());
     }
+    private static final class AuthRun {
+        final MemoryStore store = new MemoryStore();
+        final java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+        final java.util.concurrent.atomic.AtomicInteger completions = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.ConcurrentLinkedQueue<String> codes = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        final byte[] material = new byte[32];
+        AppSecrets own;
+        AppAuthentication auth;
+        VaultEnvelope envelope;
+        void close() {
+            // Mirror production close order: cancel the bound prompt before terminating work,
+            // so a late platform callback cannot reach a terminated executor.
+            if (auth != null) auth.cancel(null);
+            if (own != null) own.lock();
+            worker.shutdownNow();
+            store.close();
+        }
+    }
+    private AuthRun authRun(Activity host) throws Exception {
+        AuthRun run = new AuthRun();
+        run.own = new AppSecrets(run.store, SystemClock::elapsedRealtime);
+        run.own.session.foreground(true);
+        char[] password = "isolated-auth-fixture".toCharArray();
+        try { run.own.create(password, password, () -> { }); }
+        finally { Arrays.fill(password, '\0'); }
+        run.envelope = run.own.current();
+        run.auth = new AppAuthentication(host, new Handler(Looper.getMainLooper()), run.worker, run.own);
+        return run;
+    }
+    private void startAuth(AuthRun run, String id) throws Exception {
+        main(() -> run.auth.start(id, "enable", run.envelope, null, run.material.clone(), () -> { },
+                failure -> { run.codes.add(failure == null ? "ok" : failure.code); run.completions.incrementAndGet(); }));
+    }
+    private static boolean managedUi(AppAuthentication auth) { return auth.managedUi(); }
+    private static boolean awaitingSuccess(AppAuthentication auth) {
+        try {
+            Object request = field(auth, "active");
+            return request != null && (boolean) field(request, "awaitingSuccess");
+        } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+    }
     @After public void finishActivity() {
         if (activity != null) instrumentation.runOnMainSync(() -> activity.finish());
     }
@@ -150,6 +190,71 @@ public final class SecretsPlatformTest {
             Arrays.fill(password, '\0');
             own.lock(); worker.shutdownNow(); store.close();
         }
+    }
+
+    @Test public void actualWindowNestedTransitionsKeepOwnersUntilLastRelease() {
+        Activity host = launch();
+        instrumentation.runOnMainSync(() -> {
+            int original = host.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE;
+            try {
+                host.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                SensitiveWindow window = new SensitiveWindow(host);
+                String page = window.acquire(), dialog = window.acquire();
+                window.release(page); // route replaced while a dialog still owns protection
+                assertSecure(host, true);
+                window.background(true); // SAF picker covers the app
+                window.release(dialog);
+                assertSecure(host, true);
+                window.background(false); // SAF returns
+                assertSecure(host, false);
+                String late = window.acquire();
+                window.release(late); window.release(late);
+                assertSecure(host, false);
+                window.background(true); window.release("unknown-owner"); window.background(false);
+                assertSecure(host, false);
+            } finally { host.getWindow().setFlags(original, WindowManager.LayoutParams.FLAG_SECURE); }
+        });
+    }
+    @Test public void actualAuthenticationDefersSuccessfulEffectUntilForeground() throws Exception {
+        org.junit.Assume.assumeTrue("Externally driven fingerprint fixture was not requested",
+                "true".equals(InstrumentationRegistry.getArguments().getString("ctosAuthForegroundDeferral")));
+        Activity host = launch();
+        KeyguardManager keyguard = host.getSystemService(KeyguardManager.class);
+        org.junit.Assume.assumeTrue("Requires a secure device lock", keyguard != null && keyguard.isDeviceSecure());
+        org.junit.Assume.assumeTrue("API30+ prompt fixture", android.os.Build.VERSION.SDK_INT >= 30);
+        AuthRun run = authRun(host);
+        try {
+            startAuth(run, "fixture-deferral");
+            await(() -> managedUi(run.auth));
+            main(() -> run.auth.onPause());
+            // The external driver touches the enrolled fingerprint. The success callback must
+            // park until the product is foreground again.
+            long deadline = SystemClock.elapsedRealtime() + 15000;
+            while (!awaitingSuccess(run.auth) && run.completions.get() == 0
+                    && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(20);
+            assertEquals("A successful prompt while backgrounded must not execute or complete; terminal="
+                    + run.codes.peek(), 0, run.completions.get());
+            assertTrue("The success callback must be pending foreground execution", awaitingSuccess(run.auth));
+            main(() -> run.auth.onResume());
+            await(() -> run.completions.get() == 1);
+            assertEquals("ok", run.codes.poll());
+            assertNotNull("The bound key operation must have persisted quick material", run.store.wrapper);
+        } finally { run.close(); }
+    }
+    @Test public void authenticationErrorCodesMapToDocumentedVaultErrors() {
+        // A real fingerprint lockout on API34 was observed to fall back to device credential
+        // inside BiometricPrompt, so the app callback never receives the lockout code there.
+        // This pins the product mapping for the codes the framework can still deliver.
+        assertEquals("VAULT_LOCKED_OUT", AppAuthentication.authenticationError(
+                android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT));
+        assertEquals("VAULT_LOCKED_OUT", AppAuthentication.authenticationError(
+                android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT));
+        assertEquals("VAULT_CANCELLED", AppAuthentication.authenticationError(
+                android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED));
+        assertEquals("VAULT_CANCELLED", AppAuthentication.authenticationError(
+                android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_CANCELED));
+        assertEquals("VAULT_UNAVAILABLE", AppAuthentication.authenticationError(
+                android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE));
     }
 
     @Test public void actualAndroidKdfCipherManagementAndPortableRestoreUseOnlyOwnMemoryStore() throws Exception {
