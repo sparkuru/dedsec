@@ -6,7 +6,7 @@
 
 ## 2026-12-14 BASE-01–15 结项审计（未归档）
 
-子项证据矩阵见 [app-authentication research](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)，详细记录见 [验证](verification.md#20261214-app-authentication-audit)。当前快照公共库 199 JVM／92 Flutter 通过；API28/29/30/34 模拟器的会话、锁屏、进程死亡与系统认证框架流程已执行（[平台验收 20261215](../.trellis/tasks/10-08-app-authentication/research/platform-compat-lifecycle-acceptance-20261215.md)）；生产 SSH 恢复 reviewer 仍未挂载，混合恢复保持 fail-closed；强生物、硬件支持的 Keystore 与目标板真实设备行为仍缺验证。任务保持 `in_progress`，不改变本契约的任何语义。
+子项证据矩阵见 [app-authentication research](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)，详细记录见 [验证](verification.md#20261214-app-authentication-audit)。当前快照公共库 200 JVM／92 Flutter 通过；API28/29/30/34 模拟器的会话、锁屏、进程死亡与系统认证框架流程已执行（[平台验收 20261215](../.trellis/tasks/10-08-app-authentication/research/platform-compat-lifecycle-acceptance-20261215.md)）；BASE-13.2／13.3 已于 2026-12-15 收尾（真实 SAF 返回、逐帧转场、分平台记录），13.3 的其他 ROM／不安全显示仍为合同外扩展项；生产 SSH 恢复 reviewer 仍未挂载，混合恢复保持 fail-closed；强生物、硬件支持的 Keystore 与目标板真实设备行为仍缺验证，最小真机清单见平台验收第 13.6 节。任务保持 `in_progress`，不改变本契约的任何语义。
 
 ## 2026-11-30 SSH 文件视图与 operation 测试后的待办
 

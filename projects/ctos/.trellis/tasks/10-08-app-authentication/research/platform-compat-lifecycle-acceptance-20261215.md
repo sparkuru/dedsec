@@ -251,3 +251,95 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
   4. 12.5 的重登记换版／库换代（恢复 agent 主责）。
   5. 综合验收承接项（04.5、05.7、08.5、09.5、09.10、15.5）。
 - 其他厂商 ROM、不安全显示、TEE／StrongBox attestation 不作为归档门槛：原合同没有要求所有 Android 厂商或所有硬件实现均验证通过。
+
+## 13. 2026-12-15 第三轮：BASE-13 收尾与真实硬件验收范围
+
+### 13.1 授权、实例与快照
+
+- 只使用 `lab-aio` 的专用 Android 模拟器、合成 PIN／口令与测试标记；未操作开发板、个人设备或真实用户数据。
+- API30（`android-11`）本轮由另一 agent 会话占用（可见其 `AppSecretsUiFlowTest#mixedRestoreProductionOwnerFlow` 运行），**未启动、未触碰**。按“不同实例”的要求使用 API34（`android-14`），随后依次使用 API28（`android-9`）与 API29（`android-10`）；API28 完成后先停止，再启动 API29。
+- API29／API30 的锁屏需要合成 PIN `1234`；API28 由 `wm dismiss-keyguard` 解锁。初始一次 incomplete run 因设备仍在锁屏而挂起，解锁后重跑；该次不计入结果。
+- 测试构图为 x86_64 专用 `-Ptarget-platform=android-x64`（普通 flavor 与 `ctosSecretsUiFixture=true` fixture flavor），产品 ABI、发布产物与 `abiFilters` 未改。
+- 开始时工作树包含另一会话的未提交混合恢复候选接入改动（`AppSecretsOwner`、`VaultStore`、`build.gradle`、`AppSecretsUiFlowTest` 及新增测试）。本轮只按当前工作树构建、不修改也不提交这些文件；被验证的窗口／SAF／TOTP 路径不启用其候选属性。
+
+### 13.2 本轮测试改动（仅测试）
+
+| 文件 | 测试 | 覆盖 |
+| --- | --- | --- |
+| `androidTest/.../SecretsPlatformTest.java` | `actualWindowKeepsProtectionAcrossRealDocumentPickerRoundTrip` | 真实 `ACTION_OPEN_DOCUMENT` 打开 AOSP DocumentsUI `PickActivity`；应用退到后台时 `SensitiveWindow.background(true)` 保持 `FLAG_SECURE`；真实 BACK 返回后恢复敏感页保护，最后释放才清除。`-e ctosFrameStages true` 时同时保存具名截图。 |
+| 同上 | `actualWindowTransitionFrameStages` | 以真实 `UiAutomation.takeScreenshot()` 在具名阶段逐帧取证：普通页 → 敏感页 → 嵌套对话框 → 路由替换 → 后台保持 → 最后 owner 释放 → 返回普通页 → 重新获取／释放；并在普通／保护状态分别打开最近任务取证。 |
+
+产品代码本轮未改。
+
+### 13.3 实际结果
+
+| 设备 | 场景 | 结果 | 时间 | 证据 |
+| --- | --- | --- | ---: | --- |
+| API34 | `actualWindowKeepsProtectionAcrossRealDocumentPickerRoundTrip`（真实 DocumentsUI） | **OK (1 test)** | 4.757 秒 | `/tmp/opencode/api34-frames-all/window-frames-1797318131332/`；picker 打开期间应用窗口保持保护，返回后仍保护，释放后恢复可截图 |
+| API34 | `actualWindowTransitionFrameStages` | **OK (1 test)** | 14.802 秒 | `/tmp/opencode/api34-frames-all/window-frames-1797317867707/`；保护阶段逐帧全黑（仅系统栏采样点非黑），普通阶段完整内容 |
+| API34 | `TotpUiFlowTest#freshFixtureTotpUiFlow`＋设备侧连续 `screencap` | **OK (1 test)**，205 帧 | 40.021 秒 | `/tmp/opencode/totp-api34-frames/`、`/tmp/opencode/totp-api34-logcat.txt` |
+| API28 | 同上 TOTP UI 流程＋连续 `screencap` | **OK (1 test)**，376 帧 | 41.058 秒 | `/tmp/opencode/totp-api28-frames/`、`/tmp/opencode/totp-api28-logcat.txt` |
+| API29 | `actualWindowTransitionFrameStages` | **OK (1 test)** | 9.436 秒 | `/tmp/opencode/frames29/` |
+| API29 | TOTP UI 流程＋连续 `screencap` | 失败：测试输入断言 `Bound editor did not retain the expected input`（`TotpFixtureUi.setText`） | 40.037 秒 | 同配置去掉截图循环后重跑 **OK (1 test)** 33.109 秒；判定为截图负载造成的时序波动，不是产品缺陷 |
+
+### 13.4 逐帧观察与边界
+
+- 以阶段日志（同一设备时钟）对齐帧时间，并把 0 字节或近全黑的 PNG 归为“不可捕获”：
+  - API34 TOTP：`real_bootstrap_create_skip_quick_return_to_totp_pass` 到 `real_zero_timeout_return_and_final_empty_locked_cleanup_pass` 之间 **0 个可用内容帧**；只有保护建立前的启动器／工作台和保护释放后的工作台可见。
+  - API28 TOTP：所有保护中的应用阶段均为黑帧；非黑帧对应启动器／主页、系统相机权限对话框和首尾普通工作台（用 ActivityManager 的 HOME／START 记录与帧内容核对，不把阶段名边界误当敏感页）。
+  - API34／API29 阶段矩阵：`sensitive-page`、`nested-dialog`、`route-replaced-dialog-remains`、`backgrounded`、`last-owner-released-while-background` 全部黑帧；`normal-before`、`returned-normal`、`final-normal` 为完整内容。
+- 转场边界：`acquire()` 后第一帧仍可能返回获取前已合成的普通页，`release()` 后第一帧仍可能为黑；这是截图管线的单帧延迟，方向安全（可见内容是获取前的普通页，从不是新呈现的秘密）。产品先取得保护再呈现秘密，UI 流程断言与帧结果一致。
+- 最近任务：API34 保护状态下卡片为空白，普通状态卡片含应用内容；API29 两次截图几乎相同，无法区分（卡片在两种状态下都为空），记为**不可观测**而非通过；API30 目标板此前记录为空卡片。
+- 平台截图行为：API28 敏感窗口 `screencap` 返回全黑 PNG；API34 `UiAutomation` 截图为全黑（此前一轮 `screencap` 为 0 字节）；API30 目标板敏感页无可用的 PNG／录屏 App 区黑／最近任务空。普通页在三个平台都可正常截图。
+- 这些证据证明的是“受保护窗口在截图中不出现应用内容”，不是对窗口背后像素的人工观感审阅；系统栏与系统对话框仍是独立窗口，不属本模块 owner。
+
+### 13.5 BASE-13.2／13.3 最新状态
+
+- **BASE-13.2 → 1 充分**：路由替换、嵌套对话框、迟到／重复／未知 owner、后台保持、owner 继承、锁库、最近任务、截图保护、**当前源码真实 SAF 返回**（真实 DocumentsUI 往返）与**逐帧转场**均已取得可审核证据。
+- **BASE-13.3 → 1 充分（原始合同内）**：API28、API29、API30 目标 ROM、API34 分别记录实测与限制；其他厂商 ROM、不安全显示（Root／被攻破进程）仍按原合同为合同外兼容性扩展（E），不作为归档门槛。
+- 分类只针对这些子项；不表示整个 BASE-13 或整个任务自动通过。
+
+### 13.6 真实硬件验收最小清单（BASE-01.4、03.5、12.6）
+
+分类含义：A 原合同必须；B 已由模拟器证明的框架行为；C 必须真实硬件；D 综合验收承接；E 合同外扩展。
+
+#### BASE-01.4 API28/29 与强生物／真实 Keystore 分支
+
+1. **原始 AC**：BASE-01 的快捷开启／关闭与主口令回退；PRD AC“API 28/29 与 30+ 系统认证及真实 Keystore 行为分开验证，不用 mock 声称实机通过”；design“强生物/系统锁屏凭证…分开验证，弱生物成功不保证 Keystore 密钥可用”。
+2. **现有设备／模拟器证据**：API28／29 模拟器（真实框架、软件 Keystore）完整凭证流程；API30 AIO-3568J 安全锁屏真实快捷登记／解锁／关闭 E2E 95.811 秒；API30／34 `BiometricPrompt`＋虚拟指纹；JVM 覆盖错误、取消、并发、生命周期。
+3. **仍需的真实硬件能力**：具备安全锁屏且硬件支持 Keystore（TEE）的物理设备；覆盖 `BIOMETRIC_STRONG` 还需要真实强生物传感器。若坚持“每个 API 版本的硬件 Keystore 分别实测”，还需一台 API28／29 物理设备；否则 API28／29 的框架分支证据与 API30 板卡的硬件 Keystore 证据分开记录即可。
+4. **最小实际验收场景**：在一台有强生物的真机上开启快捷（绑定 Cipher 的系统提示）→ 锁定 → 快捷解锁 → 用主口令关闭 → 核对包装／alias 清理与主口令回退；只读取 `KeyInfo` 的安全级别作为记录，不要求 attestation。可选：一台 API28／29 物理设备重跑同一流程。
+5. **可复用证据**：全部框架分支／错误／生命周期测试、API30 板卡真实 Keystore 证据、JVM。
+6. **必须等待用户提供或授权设备**：强生物真机；可选的 API28／29 物理设备。
+
+#### BASE-03.5 强生物认证
+
+1. **原始 AC**：BASE-03 独立认证接口，认证绑定 Keystore 密码操作；PRD AC 真实 Keystore 行为；design 强生物与系统凭证分开验证。
+2. **现有设备／模拟器证据**：代码允许 `BIOMETRIC_STRONG`；API30／34 真实 `BiometricPrompt`＋虚拟指纹成功；目标板无生物 feature；框架 lockout 后回退设备凭证的行为已记录；错误码映射由纯函数测试固定。
+3. **仍需的真实硬件能力**：Class 3（`BIOMETRIC_STRONG`）真实传感器。
+4. **最小实际验收场景**：强生物成功 → 绑定的 Keystore Cipher 操作成功 → 快捷材料持久化；取消／失败／锁定 → 无副作用、不回执成功；确认只接受强生物或明确回退策略。
+5. **可复用证据**：并发 `BUSY`、取消、120 秒超时、迟到回调、Activity 销毁、Bridge 关闭、前台延迟执行与错误映射。
+6. **必须等待用户提供或授权设备**：有强生物的真机。
+
+#### BASE-12.6 强生物与 API28/29
+
+1. **原始 AC**：BASE-12 关闭本设备快捷方式必须重新输入当前主口令并真实认证解密；错误／取消保留原状态；成功后两个业务回主口令、数据关联与 Android 登记／其他设备不变；并发、迟到回调、重登记换版／库换代不能错用关闭授权；先持久化停用，清理失败仍保持停用。
+2. **现有设备／模拟器证据**：API28／29 模拟器完整手动流程（开启、快捷解锁、取消、错口令、正确关闭、alias 清理、锁定、主口令回退）；API30 板卡真实流程；JVM 覆盖提交顺序、清理失败与换代；API30 模拟器 Keymaster `getAuthToken -3` 阻塞设备重登记换版。
+3. **仍需的真实硬件能力**：有强生物与安全锁屏的物理设备；API28／29 只在要求逐 API 硬件证据时另需物理设备。
+4. **最小实际验收场景**：在强生物真机开启快捷 → 用主口令（不是生物）关闭 → 验证生物单独不能关闭、错误／取消保持、正确关闭后锁定／清 alias／两业务回主口令 → 改口令后重新登记 → 核对清理失败不复活旧快捷。
+5. **可复用证据**：API28／29 模拟器流程、API30 板卡、JVM；Keymaster `-3` 记为环境限制，待有设备时重跑。
+6. **必须等待用户提供或授权设备**：强生物真机（含安全锁屏）。
+
+**不作为默认归档门槛**（E）：StrongBox／TEE attestation、所有厂商 ROM、所有“认证硬件”型号。原合同只要求在目标平台与真实设备上不被 mock 替代；没有要求覆盖全部 Android 厂商或全部硬件实现。
+
+### 13.7 剩余必须阻塞归档的原始 AC
+
+1. **BASE-01.4／03.5／12.6**：强生物与硬件支持的 Keystore 真机分支（见 13.6）。
+2. **BASE-12.5**：快捷材料重登记换版／库换代的设备行为（恢复 agent 主责；模拟器 Keymaster 限制）。
+3. **生产混合恢复挂载决定与 05.6／09.6／09.9／10.8**：实现／产品决定缺口，不在本轮范围。
+4. **综合验收承接项**：04.5、05.7、08.5、09.5、09.10、15.5。
+5. BASE-13 的 13.2／13.3 本轮已收尾；13.1／13.4／13.5 此前已充分。任务保持 `in_progress`，未归档。
+
+### 13.8 本轮提交
+
+- 测试改动、本文件与 BASE 证据矩阵增量随任务提交；无产品代码变更。提交哈希在完成后记录。

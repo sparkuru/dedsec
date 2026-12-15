@@ -12,6 +12,8 @@
 
 2026-12-15 BASE-03.7：用户确认方案 B。重复 requestId 的正式合同为：活动请求期间重复提交返回 `BUSY`；已终态 requestId 再次提交返回 `PARAMETERS`；原请求保持至多一次终态完成；不实现结果复用、请求合并或额外缓存语义。现有 `VaultRequestAdmission`／`AppAuthentication` 实现及已执行测试符合该合同，不改产品代码；详见 [平台验收](research/platform-compat-lifecycle-acceptance-20261215.md)。
 
+2026-12-15 BASE-13 收尾：在 API34 完成当前源码真实 DocumentsUI SAF 往返与具名阶段逐帧截图，并在 API34／API28 TOTP UI 流程中做连续帧取证；API29 阶段矩阵通过。BASE-13.2／13.3 转充分（13.3 限原合同内，其他 ROM／不安全显示仍为扩展项）。同日收敛 01.4／03.5／12.6 的真实硬件最小验收清单；强生物与硬件支持的 Keystore 真机分支仍开放，任务保持 `in_progress`。详见 [平台验收](research/platform-compat-lifecycle-acceptance-20261215.md)第 13 节。
+
 2026-10-12：按用户授权恢复active；安全锁屏板API30真实凭证快捷登记/解锁/关闭保护/回退通过，主包71d00e7c已安装，用户现有库快捷实测成功。仅补齐该平台分支，不勾选完整跨平台/业务AC；后续边界见 [check](check.md)。
 
 状态：in_progress / 2026-10-10 最新完整规划摘要后用户回复“批准”；公共底座实施及前置 SSH 内存文件访问探针已启动。用户随后指定配置 B，已授权并完成该目标的APK安装、部分隔离平台验收及独立UID实际release UI空库管理/导出/恢复完整E2E，结果见 [check](check.md) 和 [验证记录](../../../design/verification.md)。完整底座验收仍开放；真实账号操作、其他设备及系统安全配置变更未获授权。

@@ -18,10 +18,21 @@
 | AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；导入后无持久 URI 授权、原 URI 不可读；私有目录为加密信封、无明文残留；host 文件视图 436 套／1,639 次擦除检查通过。真实 SAF 读取失败注入与设备进程内存观测转入综合验收记录 |
 | AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记，可观察 TCP 表无变化；实际连接路径与 uid 级网络归因待综合验收 D9 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
-| AC10 公共库／认证 | [混合恢复 P2 收尾](#20261215-mixed-restore-p2-closeout)、[混合恢复 P2b arm64](#20261215-mixed-restore-arm64)、[混合恢复 P2 设备](#20261214-mixed-restore-p2)、[混合恢复 P1](#20261214-mixed-restore-p1)、[BASE 结项审计](#20261214-app-authentication-audit)、[混合恢复收敛](#20261214-mixed-restore-convergence)、[导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；P2 在 API30 x86_64 AOSP 模拟器隔离 fixture 完成混合恢复设备验收（空/非空目标、纯 TOTP 覆盖 SSH 目标、取消/错误口令保持、内容读回、恢复后快捷重登记、非空混合库改口令），并修复 AtomicFile 写中读导致恢复提交失败的宿主缺陷；P2b 在 arm64 开发板用户 10 以真实生产 validator 补核心恢复、真实 DocumentsUI 端到端及混合 UI 场景，BASE-11.4 快捷重登记因无测试用户锁屏凭据阻塞；P2 收尾确认 JVM 1271 项通过、模拟器 Keymaster 阻塞设备重登记、候选构建挂载 Go／生产发布 No-Go；生产恢复 reviewer 仍未挂载，跨设备／实际连接未验 |
+| AC10 公共库／认证 | [BASE-13 收尾](#20261215-app-auth-base13-closeout)、[混合恢复 P2 收尾](#20261215-mixed-restore-p2-closeout)、[混合恢复 P2b arm64](#20261215-mixed-restore-arm64)、[混合恢复 P2 设备](#20261214-mixed-restore-p2)、[混合恢复 P1](#20261214-mixed-restore-p1)、[BASE 结项审计](#20261214-app-authentication-audit)、[混合恢复收敛](#20261214-mixed-restore-convergence)、[导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；P2 在 API30 x86_64 AOSP 模拟器隔离 fixture 完成混合恢复设备验收（空/非空目标、纯 TOTP 覆盖 SSH 目标、取消/错误口令保持、内容读回、恢复后快捷重登记、非空混合库改口令），并修复 AtomicFile 写中读导致恢复提交失败的宿主缺陷；P2b 在 arm64 开发板用户 10 以真实生产 validator 补核心恢复、真实 DocumentsUI 端到端及混合 UI 场景，BASE-11.4 快捷重登记因无测试用户锁屏凭据阻塞；P2 收尾确认 JVM 1271 项通过、模拟器 Keymaster 阻塞设备重登记、候选构建挂载 Go／生产发布 No-Go；生产恢复 reviewer 仍未挂载，跨设备／实际连接未验 |
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261215-app-auth-base13-closeout"></a>
+## 2026-12-15 公共库：BASE-13 收尾与真实硬件验收范围
+
+- 授权与边界：`lab-aio` 专用模拟器，API34 为主，随后 API28、API29；API30 由另一会话占用，未触碰。合成 PIN／口令与测试标记，不操作开发板、个人设备或真实用户数据。x86_64 专用测试构建；产品 ABI 与发布产物未改。
+- 仅测试改动：`SecretsPlatformTest` 新增真实 DocumentsUI `ACTION_OPEN_DOCUMENT` 往返（picker 覆盖期间保持 `FLAG_SECURE`、BACK 返回后仍保护、释放后清除）和具名阶段逐帧截图矩阵（含最近任务）。无产品代码变更。
+- 实际结果：API34 SAF 往返 `OK (1 test)` 4.757 秒；API34 阶段矩阵 `OK` 14.802 秒；API34 TOTP UI 流程＋连续截图 `OK`，205 帧，40.021 秒；API28 同流程 `OK`，376 帧，41.058 秒；API29 阶段矩阵 `OK` 9.436 秒。API29 TOTP 在截图负载下因测试输入断言失败，去掉截图循环重跑 `OK` 33.109 秒，属时序波动而非产品缺陷。
+- 逐帧结论：所有受保护阶段截图均为黑帧，无应用内容；只有保护建立前的启动器／工作台、系统权限对话框和保护释放后的工作台可见。API34 最近任务保护卡空白；API29 对比不可区分，记不可观测；API30 目标板此前为空卡。转场首帧存在截图管线单帧延迟，方向安全。
+- 平台截图行为：API28 敏感窗口为全黑 PNG；API34 全黑位图（此前 `screencap` 0 字节）；API30 目标板无可用 PNG、录屏 App 区黑。普通页均可正常截图。其他厂商 ROM 与不安全显示仍为原合同外扩展项。
+- BASE-13.2、13.3 转充分；01.4／03.5／12.6 真实硬件最小验收清单已收敛（强生物与硬件支持的 Keystore 真机仍阻塞）。StrongBox attestation、所有厂商 ROM、所有认证硬件型号不作为默认归档门槛。任务保持 `in_progress`。
+- 详见 [平台验收 20261215](../.trellis/tasks/10-08-app-authentication/research/platform-compat-lifecycle-acceptance-20261215.md) 第 13 节与 [BASE 矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)。
 
 <a id="20261214-mixed-restore-p2"></a>
 ## 2026-12-14 公共库：混合恢复 P2 隔离设备验收（API30 模拟器）

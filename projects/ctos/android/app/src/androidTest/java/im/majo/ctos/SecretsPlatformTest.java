@@ -215,6 +215,137 @@ public final class SecretsPlatformTest {
             } finally { host.getWindow().setFlags(original, WindowManager.LayoutParams.FLAG_SECURE); }
         });
     }
+    private boolean secure(Activity host) throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean value = new java.util.concurrent.atomic.AtomicBoolean();
+        main(() -> value.set((host.getWindow().getAttributes().flags
+                & WindowManager.LayoutParams.FLAG_SECURE) != 0));
+        return value.get();
+    }
+    private String acquire(SensitiveWindow window) throws Exception {
+        java.util.concurrent.atomic.AtomicReference<String> token = new java.util.concurrent.atomic.AtomicReference<>();
+        main(() -> token.set(window.acquire()));
+        return token.get();
+    }
+    private boolean hasFocus(Activity host) {
+        java.util.concurrent.atomic.AtomicBoolean value = new java.util.concurrent.atomic.AtomicBoolean();
+        instrumentation.runOnMainSync(() -> value.set(host.hasWindowFocus()));
+        return value.get();
+    }
+    private java.io.File frameDir() {
+        java.io.File dir = new java.io.File(instrumentation.getTargetContext().getExternalFilesDir(null),
+                "window-frames-" + System.currentTimeMillis());
+        assertTrue("Frame directory must be creatable", dir.mkdirs() || dir.isDirectory());
+        return dir;
+    }
+    private void frame(java.io.File dir, String name) {
+        android.graphics.Bitmap shot = instrumentation.getUiAutomation().takeScreenshot();
+        if (shot == null) { android.util.Log.i("CtosWindowFrames", "frame=" + name + " result=null"); return; }
+        try {
+            java.io.File out = new java.io.File(dir, name + ".png");
+            try (java.io.FileOutputStream stream = new java.io.FileOutputStream(out)) {
+                assertTrue("Frame must encode", shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream));
+            }
+            long nonBlack = 0;
+            for (int y = 0; y < shot.getHeight(); y += 8) for (int x = 0; x < shot.getWidth(); x += 8)
+                if ((shot.getPixel(x, y) & 0x00ffffff) != 0) nonBlack++;
+            android.util.Log.i("CtosWindowFrames", "frame=" + name + " size=" + shot.getWidth() + "x" + shot.getHeight()
+                    + " sampledNonBlack=" + nonBlack + " path=" + out.getAbsolutePath());
+        } catch (java.io.IOException error) { throw new AssertionError(error); }
+        finally { shot.recycle(); }
+    }
+    private void stage(java.io.File dir, String name, int frames) {
+        android.util.Log.i("CtosWindowFrames", "stage=" + name + " at=" + SystemClock.elapsedRealtime());
+        for (int index = 0; index < frames; index++) {
+            frame(dir, String.format(java.util.Locale.ROOT, "%02d-%s", index, name));
+            SystemClock.sleep(120);
+        }
+    }
+    private void recents(java.io.File dir, String name, Activity host) throws Exception {
+        instrumentation.getUiAutomation().performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS);
+        SystemClock.sleep(1000);
+        frame(dir, name);
+        instrumentation.getUiAutomation().performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+        long deadline = SystemClock.elapsedRealtime() + 5000;
+        while (!hasFocus(host) && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100);
+        if (!hasFocus(host)) {
+            instrumentation.runOnMainSync(() -> host.startActivity(new Intent(host, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)));
+            await(() -> hasFocus(host));
+        }
+    }
+    @Test public void actualWindowTransitionFrameStages() throws Exception {
+        org.junit.Assume.assumeTrue("Frame stage capture was not requested",
+                "true".equals(InstrumentationRegistry.getArguments().getString("ctosFrameStages")));
+        Activity host = launch();
+        java.io.File frames = frameDir();
+        int original = host.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE;
+        try {
+            main(() -> host.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE));
+            SensitiveWindow window = new SensitiveWindow(host);
+            stage(frames, "normal-before", 3); assertFalse(secure(host));
+            recents(frames, "recents-normal", host);
+            String page = acquire(window);
+            stage(frames, "sensitive-page", 4); assertTrue(secure(host));
+            recents(frames, "recents-sensitive", host);
+            assertTrue(secure(host));
+            String dialog = acquire(window);
+            stage(frames, "nested-dialog", 4); assertTrue(secure(host));
+            main(() -> window.release(page));
+            stage(frames, "route-replaced-dialog-remains", 4); assertTrue(secure(host));
+            main(() -> window.background(true));
+            stage(frames, "backgrounded", 4); assertTrue(secure(host));
+            main(() -> window.release(dialog));
+            stage(frames, "last-owner-released-while-background", 4); assertTrue(secure(host));
+            main(() -> window.background(false));
+            stage(frames, "returned-normal", 4); assertFalse(secure(host));
+            String again = acquire(window);
+            stage(frames, "reacquired", 3); assertTrue(secure(host));
+            main(() -> window.release(again));
+            stage(frames, "final-normal", 3); assertFalse(secure(host));
+        } finally {
+            main(() -> host.getWindow().setFlags(original, WindowManager.LayoutParams.FLAG_SECURE));
+            android.util.Log.i("CtosWindowFrames", "frames=" + frames.getAbsolutePath());
+        }
+    }
+    @Test public void actualWindowKeepsProtectionAcrossRealDocumentPickerRoundTrip() throws Exception {
+        Activity host = launch();
+        boolean capture = "true".equals(InstrumentationRegistry.getArguments().getString("ctosFrameStages"));
+        java.io.File frames = capture ? frameDir() : null;
+        int original = host.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE;
+        try {
+            main(() -> host.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE));
+            SensitiveWindow window = new SensitiveWindow(host);
+            String page = acquire(window);
+            assertTrue(secure(host));
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            main(() -> host.startActivityForResult(picker, 4711));
+            await(() -> !hasFocus(host));
+            main(() -> window.background(true));
+            assertTrue("The app window stays protected while the picker covers it", secure(host));
+            if (frames != null) stage(frames, "saf-picker-open", 3);
+            long deadline = SystemClock.elapsedRealtime() + 15000;
+            while (!hasFocus(host) && SystemClock.elapsedRealtime() < deadline) {
+                try { instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK); }
+                catch (SecurityException error) {
+                    try (android.os.ParcelFileDescriptor ignored = instrumentation.getUiAutomation()
+                            .executeShellCommand("input keyevent KEYCODE_BACK")) { }
+                }
+                SystemClock.sleep(700);
+            }
+            assertTrue("Back from the real picker must return to the app", hasFocus(host));
+            main(() -> window.background(false));
+            assertTrue("Returning from SAF must restore the still-owned sensitive page", secure(host));
+            if (frames != null) stage(frames, "saf-returned", 3);
+            main(() -> window.release(page));
+            assertFalse(secure(host));
+            if (frames != null) stage(frames, "saf-final-normal", 2);
+        } finally {
+            main(() -> host.getWindow().setFlags(original, WindowManager.LayoutParams.FLAG_SECURE));
+        }
+    }
     @Test public void actualAuthenticationDefersSuccessfulEffectUntilForeground() throws Exception {
         org.junit.Assume.assumeTrue("Externally driven fingerprint fixture was not requested",
                 "true".equals(InstrumentationRegistry.getArguments().getString("ctosAuthForegroundDeferral")));
