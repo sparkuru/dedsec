@@ -1,5 +1,7 @@
 # ctOS 产品与实施规划
 
+2026-12-15：公共秘密库／认证第四轮回归：快捷重登记根因为测试驱动错误预期，API29 完成改口令后重登记与快捷解锁（BASE-11.4／12.5 闭环）；arm64 候选 fixture 在开发板完成真实 owner／picker／混合恢复回归；API29 完成候选恢复、中断读取保持与进程死亡旧代次恢复。强生物／硬件 Keystore、正式发布启用与跨设备仍开放。[验证](verification.md#20261215-app-auth-arm64-rekey-interruption)／[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
+
 2026-12-14：公共秘密库／认证混合恢复 P1：D1–D5 已确认；实现显式 `KEY_BINDING`／`ACCOUNT` 审阅行、非秘密展示与有界 `SshRestoreApproval`，补齐 MR-04/07/09/28/34 定向场景。生产不挂载保持；设备 SAF 混合恢复留 P2。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-p1)
 
 2026-12-14：公共秘密库／认证 BASE-01–15 结项审计：结项审计快照为 190 JVM／92 Flutter 通过；混合恢复生产 reviewer 未挂载、信任投影与 keyBindings/accounts 审阅当时待产品决定；API28/29、强生物、真实锁屏/进程死亡等原合同关卡仍缺验证，任务保持 in_progress 未归档。后续 P1 已确认并实现混合恢复合同，见上条。[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-app-authentication-audit)

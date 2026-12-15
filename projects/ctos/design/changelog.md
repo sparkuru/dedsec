@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 公共秘密库：arm64 候选回归、快捷重登记与恢复中断
+
+- 快捷重登记的“未完成”定位为测试驱动错误预期：嵌套快捷表单后应等待父流程回执，且改口令后会话按设计失效；不是产品、异步交互或平台缺陷。修正测试后 API29 `freshFixtureSecureQuickRekeyFlow` **OK (1 test)** 19.208 秒（4 次系统 PIN），BASE-11.4／12.5 闭环。
+- arm64 候选 fixture 在 AIO-3568J 隔离用户 10 完成 8 项恢复回归（真实 owner／validator／reviewer／approval、生产 Flutter 入口、真实 DocumentsUI BACK／选择、空／非空／TOTP 覆盖 SSH 目标、真实 validator 核心改口令），全部 **OK (1 test)**；普通 arm64 fixture 仍拒绝混合 preview。
+- API29 完成候选 owner／UI 恢复、`VaultStoreTest` 4 项、`VaultExportJournalTest` 9 项、截断源读取保持与 import commit 进程死亡后的完整旧代次恢复。
+- 完整 JVM **1274 项**（公共库十类 **200**）、Flutter **92 项**、lint 0 errors/3 既有 warnings。正式发布仍 No-Go。[验证](verification.md#20261215-app-auth-arm64-rekey-interruption)。
+
 ## 2026-12-15 公共秘密库：混合恢复候选接入与 API28/29 guard 兼容
 
 - 新增构建期候选边界 `ctosMixedRestoreCandidate=true` → `BuildConfig.MIXED_RESTORE_CANDIDATE`；`AppSecretsOwner` 只在候选构建注册 `ctos-ssh` v1 的 `SshManifestRestoreReviewer`＋`SshRestoreApproval`。普通构建、`./hako current` 与发布产物恒不挂载，不新增用户开关。
