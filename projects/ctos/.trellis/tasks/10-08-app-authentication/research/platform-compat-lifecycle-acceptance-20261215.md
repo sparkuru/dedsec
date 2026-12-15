@@ -297,7 +297,7 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 
 - **BASE-13.2 → 1 充分**：路由替换、嵌套对话框、迟到／重复／未知 owner、后台保持、owner 继承、锁库、最近任务、截图保护、**当前源码真实 SAF 返回**（真实 DocumentsUI 往返）与**逐帧转场**均已取得可审核证据。
 - **BASE-13.3 → 1 充分（原始合同内）**：API28、API29、API30 目标 ROM、API34 分别记录实测与限制；其他厂商 ROM、不安全显示（Root／被攻破进程）仍按原合同为合同外兼容性扩展（E），不作为归档门槛。
-- 分类只针对这些子项；不表示整个 BASE-13 或整个任务自动通过。
+- 分类只针对这些子项；不表示整个 BASE-13 或整个任务自动通过。矩阵全局统计更新为 **66 充分／8 缺验证／4 实现缺口／10 综合承接／0 扩展／0 待决**。
 
 ### 13.6 真实硬件验收最小清单（BASE-01.4、03.5、12.6）
 
@@ -342,4 +342,4 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 
 ### 13.8 本轮提交
 
-- 测试改动、本文件与 BASE 证据矩阵增量随任务提交；无产品代码变更。提交哈希在完成后记录。
+- 测试改动、本文件与 BASE 证据矩阵增量随任务提交：`c4c0688 test(secrets): close the BASE-13 platform matrix and converge hardware scope`；无产品代码变更。Trellis 会话记录为 session 209（journal-4.md／index.md）。

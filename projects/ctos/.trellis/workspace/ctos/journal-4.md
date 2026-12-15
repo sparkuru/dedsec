@@ -1617,3 +1617,42 @@ AIO-3568J 用户 10 设备矩阵与定向补证核对后归档 12-07-ssh-config-
 ### Next Steps
 
 - 用户确认 D1–D4（挂载策略、信任粒度、metadata 投影、审批方式）及设备授权后进入 P1/P2。
+
+
+## Session 209: BASE-13 收尾与真实硬件验收范围
+<!-- trellis-session: v=2 fp=d69812e2e31ae58b -->
+
+**Date**: 2026-12-15
+**Task**: BASE-13 收尾与真实硬件验收范围
+**Branch**: `antitrust`
+
+### Summary
+
+在 API34 完成当前源码真实 DocumentsUI SAF 往返与具名阶段逐帧截图，并在 API34／API28 TOTP UI 流程中做连续帧取证；API29 阶段矩阵通过。BASE-13.2／13.3 转充分，01.4／03.5／12.6 真机最小清单收敛。
+
+### Main Changes
+
+- SecretsPlatformTest 新增真实 SAF 往返与逐帧阶段矩阵（仅测试）。
+- BASE 矩阵：13.2、13.3 由 2 转 1；01.4、03.5、12.6 更新现有证据与真机边界。
+- 平台验收第 13 节记录分平台截图、最近任务、转场边界与真实硬件最小验收清单。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c4c0688` | test(secrets): close the BASE-13 platform matrix and converge hardware scope |
+
+### Testing
+
+- [OK] API34 SAF 往返 OK 4.757s；阶段矩阵 OK 14.802s；TOTP+截图 OK 205 帧 40.021s。
+- [OK] API28 TOTP+截图 OK 376 帧 41.058s；API29 阶段矩阵 OK 9.436s。
+- [OK] API29 TOTP 在截图负载下时序失败，无截图重跑 OK 33.109s。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 强生物与硬件支持的 Keystore 真机分支等待设备授权。
+- 12.5 设备重登记换版与生产混合恢复挂载决定仍开放。
