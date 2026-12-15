@@ -35,6 +35,14 @@
       "AC9",
       "AC10"
     ],
-    "planning_note": "从 1008 已有范围拆出；保持 planning，不表示实现或验收通过。"
+    "planning_note": "从 1008 已有范围拆出；保持 planning，不表示实现或验收通过。",
+    "p3_preparation": {
+      "date": "2026-12-15",
+      "baseline": "research/p3-cross-device-baseline-20261215.md",
+      "technical_admission": "go",
+      "execution_authorized": false,
+      "parent_ac_signed": 0,
+      "note": "四个 SSH 子任务已归档；公共认证 BASE 74/4/0/10/0/0。P3 执行需当次设备与库授权；强生物与普通构建发布启用不是 P3 技术前置。"
+    }
   }
 }

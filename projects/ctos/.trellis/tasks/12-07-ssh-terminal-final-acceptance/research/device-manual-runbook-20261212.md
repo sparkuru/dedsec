@@ -82,7 +82,28 @@ docker run -d --name ctos-device-sshd -p 22225:22225 -p 22226:22226 \
 - 通过／失败／未确认及原始证据（截图名、日志片段、文件内容）；
 - 未覆盖项与原因。
 
+## 6. P3 跨设备恢复与两业务联合（2026-12-15 追加，未执行）
+
+详细范围与验收标准见 [P3 基线](p3-cross-device-baseline-20261215.md)。只在当次授权下执行；只用合成数据。
+
+前置：
+- 冻结同一 arm64 候选 APK（记录 SHA-256／签名／源码 commit），A／B 两个独立安装环境；B 必须能运行 SSH native。
+- 合成混合库：SSH CONFIG／私钥／known_hosts／保存凭据＋TOTP。
+- 合成 sshd（容器内临时账号）与用户提供的合成库口令；不记录口令。
+
+步骤：
+1. 在 A 创建混合库，经 SAF 导出备份；读回文件，确认磁盘只有密文信封。
+2. 在 B 安装同一候选 APK；用正确和错误来源口令分别导入，正确口令进入预览并核对 SSH／TOTP coverage、文件级信任说明和 metadata 行；错误口令／取消保持目标不变。
+3. 明确覆盖并提交；锁定后重开：内容与来源一致，旧目标口令拒绝，旧快捷包装失效；需要时重新登记快捷。
+4. 在 B 打开恢复的 SSH Host，使用恢复的保存密码／私钥连接合成 sshd；执行 `id` 等命令；记录 KNOWN 主机键结果。
+5. 改变合成 sshd 主机键后再连：必须出现 CHANGED 审阅；拒绝不写入、不认证，保存后按“停止并重连”处理。
+6. 打开 TOTP，确认恢复条目生成正确当前码；从 TOTP 和 SSH 分别进入秘密库设置，核对同一后台秒数／快捷状态；前台切换不重复解锁。
+7. 手动锁库、锁屏、0 秒后台到期或 `am kill` 后核对两业务均锁定；已建立 SSH transport 不被主动断开，但新凭据请求被拒。
+8. 页面导航／Activity 重建后核对同一 session、通知 Stop、Service owner 释放、无 fd／socket 残留；Doze 按 D4 单独记录。
+
+记录：A／B 设备与用户、APK 身份、库 UUID／代次摘要、每步通过／失败／未确认、截图或日志路径、未覆盖项。测试后销毁一次性库并卸载 fixture／测试包（保留正式应用由用户决定）。
+
 ## 已知约束
 
-- `flutter test integration_test/...` 结束会卸载主包并清空库；设备验收应使用安装的 release APK，不要再跑 integration test。
+- `flutter test integration_test/...` 结束会卸载主包并清空库；设备验收应使用安装的 release／候选 APK，不要再跑 integration test。
 - 1080 端口被 Clash Meta 占用，动态转发请用 11080 等空闲端口。
