@@ -456,6 +456,12 @@ confirmTrust, EffectGuard)` rechecks the same binding at storage boundaries.
   wrapper in no-backup private storage. Guard before durable effect, verify the
   persisted record afterwards. Never publish an unlocked session after a newer
   lock: use `unlockIfEpoch(expectedEpoch, ...)` atomically.
+- `Store.guardRead()` exists for in-transaction guards and must never call
+  `AtomicFile.openRead()`. API 28/29 writes the pending generation directly to
+  base and keeps the committed generation in `.bak`; API 30+ writes `.new` and
+  leaves base committed. Read `.bak` when it exists, otherwise base, and never
+  `.new`. `VaultStoreGuardTest` fixes this selection; actual AtomicFile runtime
+  behavior is still a device check.
 - Typed manifest mutations recheck `clock.now() < operation.deadline` in the
   final store guard, after caller guards. An expired operation returns
   `VAULT_EXPIRED`, leaves ciphertext and shortcut material unchanged, and

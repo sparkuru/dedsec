@@ -1,5 +1,9 @@
 # App 统一秘密库与公共认证规划
 
+## 2026-12-15 混合恢复候选接入（发布未启用）
+
+P2 隔离验收已由用户正式结束，并授权进入生产候选接入与回归阶段；同一决定明确不授权正式发布、分发或真实用户启用，D1–D4 产品语义不变，也不新增用户实验开关。候选边界是构建输入 `ctosMixedRestoreCandidate=true`（`BuildConfig.MIXED_RESTORE_CANDIDATE`），不是用户可见开关：`AppSecretsOwner` 只在候选构建注册 `ctos-ssh` v1 的 `SshManifestRestoreReviewer` 与 `SshRestoreApproval`，普通发布构建恒不挂载，混合导入继续 fail-closed。API30 候选 fixture 已以真实 owner 完成混合恢复、真实 DocumentsUI 返回与选择；普通构建同一 preview 仍被拒绝。API28 实测发现并修复旧 `AtomicFile` 语义下 guard 必须读 `.bak` 的兼容缺陷（API29 未实测）。arm64 候选包只构建记录身份，未运行；BASE-11.4／12.5 的改口令后设备重登记仍未完成，正式发布保持 No-Go。详见 [验证](verification.md#20261215-mixed-restore-candidate)。
+
 ## 2026-12-14 混合恢复专项：D1–D5 已确认，P1 合同已实现
 
 [混合恢复收敛研究](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 只处理 BASE-05／09／10。用户已确认：D1 混合恢复为本版目标，但验收完成前生产保持不挂载、不增加用户实验开关，生产启用另行决定；D2 v1 采用文件级 `TRUST` 冲突审阅并在 UI 明示粒度，不扩展 known_hosts 解析器；D3 采用显式 `KEY_BINDING`／`ACCOUNT` coverage，只展示最小必要非秘密字段；D4 沿用现有预览页、显式确认和覆盖确认，有界 native approval 不构成第二个身份因素；D5 设备验收留 P2。P1 已实现 metadata coverage 与 `SshRestoreApproval`，完整 JVM／Flutter 证据见 [验证](verification.md#20261214-mixed-restore-p1)。生产 `AppSecretsOwner` 仍未挂载 reviewer，真实 SAF、跨设备与实际连接仍未验收。

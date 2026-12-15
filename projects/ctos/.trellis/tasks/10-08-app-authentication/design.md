@@ -2,6 +2,8 @@
 
 状态 in_progress / 2026-10-10 最新完整规划已获批准；权威契约见 [App 统一秘密库](../../../design/app-authentication.md)，源需求见 [PRD](prd.md) 及 [SSH 父任务](../10-08-ssh-terminal/prd.md) R11/AC10。技术关卡仍需验证。
 
+2026-12-15 候选接入：用户结束 P2 隔离验收并授权候选构建接入，不授权正式发布。新增构建期 `MIXED_RESTORE_CANDIDATE` 边界（非用户开关），`AppSecretsOwner` 只在候选构建注册 `ctos-ssh` v1 的真实 `SshManifestRestoreReviewer`／`SshRestoreApproval`。API30 候选 fixture 以真实 owner 完成混合恢复与真实 DocumentsUI 返回／选择；普通构建同一 preview 仍拒绝。API28 实测修复旧 `AtomicFile` 写 base 时 `guardRead` 必须读 `.bak` 的兼容缺陷。BASE-11.4／12.5 设备重登记未通过，arm64 候选包未运行，发布保持 No-Go。详见 [验证](../verification.md#20261215-mixed-restore-candidate)。
+
 2026-12-14 结项审计：BASE 子项的当前证据、快照与剩余工作见 [证据矩阵](research/base-ac-evidence-matrix-20261214.md)。生产混合恢复的 reviewer 未挂载、信任投影与 keyBindings/accounts 审阅仍待产品语义决定；本轮不改变设计语义。API28/29、强生物、真实锁屏/进程死亡等平台关卡仍缺验证，任务保持 in_progress。
 
 2026-12-14 混合恢复收敛：D1–D4 的逐项评估、最小 v1 范围与专项验收矩阵见 [混合恢复产品收敛](research/mixed-restore-product-convergence-20261214.md)。用户已确认：保留混合恢复为本版目标，但验收前生产不挂载且不增加用户可见实验开关；v1 接受文件级 `TRUST` 冲突并在 UI 明示粒度；keyBindings/accounts 以显式 `KEY_BINDING`/`ACCOUNT` coverage 行审阅；沿用现有预览页、显式确认与覆盖确认，`ExactRestoreApproval` 只做有界复核；设备验收留 P2。P1 已实现该合同与 `SshRestoreApproval`，生产挂载仍未启用。

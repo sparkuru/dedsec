@@ -12,6 +12,8 @@
 
 2026-12-15 P2b（arm64 补充）：在 AIO-3568J／API30／arm64 的隔离用户 10 上，以真实 `SshPasswordManifestValidator` 完成核心混合恢复（预览、错误口令/取消保持、提交、内容读回、旧目标口令拒绝、改口令），并完成真实 DocumentsUI 端到端与混合恢复 UI 空/非空目标、TOTP 覆盖 SSH 目标（UI validator 仍为 shape-only）。BASE-11.4 的快捷重登记因测试用户无锁屏凭据阻塞。详见 [verification P2b](../../../../design/verification.md#20261215-mixed-restore-arm64)。
 
+2026-12-15 P2c（候选接入）：用户结束 P2 隔离验收并授权候选接入，但未授权正式发布。`AppSecretsOwner` 只在 `ctosMixedRestoreCandidate=true` 的构建中注册 `ctos-ssh` v1 的 reviewer／approval；普通发布构建恒不挂载。API30 候选 fixture 以真实 owner 完成混合恢复、真实 DocumentsUI 返回与选择；普通构建同一 preview 仍被拒绝。API28 首跑发现 `guardRead()` 未适配旧 `AtomicFile`（base 为在写代次、`.bak` 为已提交代次）并修复。05.6、09.6、09.9、10.8 由实现缺口转为缺验证（发布启用、arm64 运行、跨设备等）；11.4／12.5 的设备重登记尝试仍未通过。详见 [verification P2c](../../../../design/verification.md#20261215-mixed-restore-candidate)。
+
 ## 1. 基线与快照
 
 | 代号 | 快照 | 说明 |
@@ -27,6 +29,7 @@
 | **D-EMU** | `lab-aio` Android 11／API30／x86_64 AOSP userdebug 模拟器，fixture 主 `3f6f942f…`／测试 `7e834aae…`（2026-12-14） | 隔离 fixture 的混合恢复 P2：空/非空目标、TOTP 覆盖 SSH 目标、取消/错误口令保持、恢复后快捷重登记（系统 PIN）、非空混合库改口令。见 [verification](../../../../design/verification.md#20261214-mixed-restore-p2)。 |
 | **D-EMU-AUTH** | 同一 `lab-aio` API30 模拟器（2026-12-15），合成 PIN 与登记虚拟指纹；x86_64 测试构建 | 生命周期／平台 13 项、TOTP UI 流程、真实 `BiometricPrompt` 快捷认证开启／解锁、`am kill` 进程死亡后锁定与设置恢复。虚拟硬件，不代表强生物或硬件 Keystore。见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)。 |
 | **D-ARM64** | AIO-3568J／API30／arm64-v8a 开发板，隔离用户 10，fixture 主 `d95abc0f…`／测试 `2f86a96a…`（2026-12-15） | 真实生产 validator 的核心混合恢复（preview/commit/读回/改口令）、真实 DocumentsUI 端到端（纯 TOTP 空库）、混合恢复 UI 空/非空目标与 TOTP 覆盖 SSH 目标（shape-only validator）。见 [verification](../../../../design/verification.md#20261215-mixed-restore-arm64)。 |
+| **D-CAND** | `lab-aio` API30／API28 模拟器；x86 fixture 候选主 `64583e84…`／测试 `5fa4225a…`，普通主 `a2b65e2a…`／测试 `e2ffb0c1…`（2026-12-15） | 真实 `AppSecretsOwner` 候选路径：混合 preview/commit/内容/旧口令拒绝；真实 DocumentsUI BACK 与文件选择；普通构建同一 preview 拒绝；API28 旧 `AtomicFile` guard 兼容。arm64 普通 `50883797…`／候选 `021f878e…` 只构建未运行。见 [verification](../../../../design/verification.md#20261215-mixed-restore-candidate)。 |
 | **H** | 2026-10-10/11/12 的宿主 JVM／lint 记录 | 多数已被 J0 重新覆盖；设备结果不被 JVM 替代。 |
 | **R** | 本任务 `research/` | [base-acceptance-boundary](base-acceptance-boundary.md)、[production-ssh-restore-integration](production-ssh-restore-integration-20261210.md)、[ssh-memory-results](ssh-memory-results.md)、[export-transaction-plan](export-transaction-plan.md)、[device-config-b-validation](device-config-b-validation.md)、[flutter-ui-config-b](flutter-ui-config-b.md)、[bridge-lifecycle-config-b](bridge-lifecycle-config-b.md)。 |
 
@@ -104,7 +107,7 @@
 | 05.3 成功后旧会话/快捷材料失效、新身份 | 1 | `importCommit` 以 `commit(next, null, …)` 清快捷材料并锁库；D-UI 新 UUID/gen1/nonce、旧目标口令拒绝 | 设备未在导入后重新登记快捷 | 无 |
 | 05.4 导入后重新登记快捷 | 1 | D-EMU：混合恢复后真实提示→口令表单→系统 PIN→quick wrapper 登记（`mixedRestoreNonEmptyTargetFlow` + `ctosMixedQuick`）；`setQuick` 合同由 J0 覆盖 | API30 AOSP 模拟器；真实板级仍以 D-QA 为基线 | 无独立代码工作；真实板/生物复验归综合验收 |
 | 05.5 不自动合并、不导出系统/Keystore 材料 | 1 | manifest 只含库对象；快捷包装不在导出包内（J0 导出/恢复测试） | 合同 | 无 |
-| 05.6 非空混合 SSH/TOTP 恢复 | 3 | P1 实现 metadata coverage + 有界 approval；P2 D-EMU 隔离设备恢复通过（空/非空目标、内容读回、改口令）；P2b D-ARM64 真实生产 validator 的核心非空目标恢复/改口令通过；生产 `AppSecretsOwner` 仍未挂载 | 生产 fail-closed | 生产挂载另行决定；真实 picker 与跨设备见 09.6 |
+| 05.6 非空混合 SSH/TOTP 恢复 | 2 | P1 metadata coverage + 有界 approval；P2／P2b 隔离设备恢复；2026-12-15 候选构建已在 `AppSecretsOwner` 挂载真实 reviewer／approval，API30 候选 fixture 经真实 owner 完成 preview→commit→内容一致→旧口令拒绝，普通构建同一 preview 仍拒绝；API28 兼容性通过 | 候选路径已挂载；正式发布未启用 | 生产发布启用决定；arm64 候选包运行；API29 与跨设备 |
 | 05.7 跨设备实际恢复 | 4 | 综合验收 AC10 | 设备与库授权 | 综合验收执行 |
 
 ### BASE-06 边界、权限与普通页面
@@ -152,10 +155,10 @@
 | 09.3 逻辑路径不复用源 FD/SAF；拒绝矩阵 | 1 | J0：manifest 只存逻辑路径/对象；`malformedPathDuplicatesMissingReferencesAndCyclesReject`、摘要尾部/未知 TOTP 拒绝、preview 过期/目标替换、取消/锁定 | JVM | 无 |
 | 09.4 config/密钥/信任同代次提交、不执行配置 | 1 | J0 SshBundleTest 完整图增改删；D-CFG C4 预览拒绝执行型声明且无标记 | 设备预览层；实际连接见 09.5 | 无 |
 | 09.5 恢复后实际可连接/指纹检查 | 4 | SSH 客户端联合验收；父 AC5/AC9 | 设备与真实服务 | 综合验收 |
-| 09.6 生产混合恢复端到端（reviewer 挂载） | 3 | reviewer／approval 有 JVM 编排与 metadata 投影；P2 D-EMU 隔离设备恢复通过（fixture 挂载真实 reviewer/approval、shape-only validator、picker 结果注入）；P2b D-ARM64 以真实 `SshPasswordManifestValidator` 完成核心非空目标 preview/commit/读回/改口令，混合 UI 空/非空与 TOTP 覆盖 SSH 目标通过（UI validator 仍为 shape-only，picker 仍注入）；[AppSecretsOwner](../../../../android/app/src/main/java/im/majo/ctos/AppSecretsOwner.java) 仍无 `attachSshRestoreReviewer`，生产 mixed 保持 fail-closed | 见第 4 节与 [P2 记录](../../../../design/verification.md#20261214-mixed-restore-p2)、[P2b arm64](../../../../design/verification.md#20261215-mixed-restore-arm64) | 生产挂载另行决定；混合恢复的真实 picker 交互与跨设备未验 |
+| 09.6 生产混合恢复端到端（reviewer 挂载） | 2 | reviewer／approval 有 JVM 编排与 metadata 投影；P2／P2b 隔离设备恢复；2026-12-15 候选构建 `AppSecretsOwner` 已注册 `ctos-ssh` v1，API30 候选 fixture 完成真实 owner UI 恢复、真实 DocumentsUI BACK 与文件选择；普通构建仍 fail-closed；API28 通过 | 候选已挂载；正式发布未启用 | 发布启用决定；arm64 候选包运行；跨设备／实际连接 |
 | 09.7 信任投影保真度（逐主机 vs 文件级） | 1 | 用户已确认 v1 文件级 `TRUST` 冲突；UI 明示不列逐主机、连接仍核验指纹；不扩展解析器 | D2 已确认（产品语义） | 无合同工作；真实设备观感属 P2 |
 | 09.8 含 keyBindings/accounts 的审阅元数据 | 1 | `SshRestoreReview`／`SshManifestRestoreReviewer` 生成并校验显式 `KEY_BINDING`／`ACCOUNT` coverage，只含非秘密字段；缺行/篡改拒绝；D-EMU 实际展示密钥绑定/账号行并完成恢复；D-ARM64 真实 validator 下 ACCOUNT coverage 绑定并完成核心恢复，UI 也展示 metadata 行 | JVM + API30 模拟器 + arm64 开发板 | 无；真实板观感归综合验收 |
-| 09.9 审批 UI 与 reviewer 注册 | 3 | Flutter 沿用现有预览页并回传 binding；有界 `SshRestoreApproval` 已实现；D-EMU 设备提交经真实 approval；D-ARM64 核心提交同样经真实 approval；生产注册点仍不存在 | D4 已确认；P2/P2b 设备验收已通过（隔离 fixture） | 生产挂载另行决定 |
+| 09.9 审批 UI 与 reviewer 注册 | 2 | Flutter 沿用现有预览页并回传 binding；有界 `SshRestoreApproval` 已实现；P2／P2b 设备提交经真实 approval；2026-12-15 生产注册点已存在，但只在候选构建 `BuildConfig.MIXED_RESTORE_CANDIDATE` 为真时注册，普通构建不注册 | D4 已确认；候选已挂载 | 正式发布启用决定；arm64 候选包运行 |
 | 09.10 跨设备实际恢复 | 4 | 综合验收 AC10 | 设备与库授权 | 综合验收 |
 | 09.11 Android native 文件视图/擦除（宿主） | 1 | [ssh-memory-results](ssh-memory-results.md) 六组 Linux/glibc 探针；2026-12-14 host 文件/IO 436 套/1,639 次擦除检查通过 | 宿主 JNI，非设备内存 | 无 |
 | 09.12 设备进程内存观测 | 4 | 综合验收 AC7 残余 | 设备 | 综合验收记录方法或明确未执行 |
@@ -174,7 +177,7 @@
 | 10.5 权限撤销、真实进程死亡、云 provider、其他 provider | 2 | 未执行 | 需要设备/外部 provider | 设备授权后分列 |
 | 10.6 改口令：旧备份旧口令、新库新口令 | 1 | J0 `passphraseChangePreservesContentsAndOldBackupUsesOldPassword`、`deliveredTotpPasswordChangeReencodesSameContentAndRetainsEnvelopeRules` | JVM | 无 |
 | 10.7 设备上的非空混合库改口令 | 1 | D-EMU：恢复后的非空混合库改口令，3 文件／1 binding／1 account 保留，旧口令拒绝；D-ARM64：真实 validator 核心恢复后改口令，2 文件／1 account 保留；D-UI 为旧空库快照 | API30 AOSP 模拟器 + arm64 开发板 | 无独立代码工作 |
-| 10.8 混合 SSH/TOTP 恢复 | 3 | 同 09.6；D-EMU 隔离设备恢复、取消/错误口令保持与提交后内容一致通过；D-ARM64 真实 validator 核心恢复与 UI 混合恢复补充通过 | 生产 fail-closed | 同 09.6 |
+| 10.8 混合 SSH/TOTP 恢复 | 2 | 同 09.6；P2／P2b 设备恢复；2026-12-15 候选 owner 的 UI 与核心路径通过，普通构建仍拒绝，API28 guard 兼容已修复 | 候选已挂载；正式发布未启用 | 同 09.6 |
 
 ### BASE-11 首版更换主口令
 
@@ -185,7 +188,7 @@
 | 11.1 旧口令认证、新口令确认、完整重加密/读回/原子提交 | 1 | J0 VaultTest、VaultManifestLifecycleTest `exportAndPasswordChangePreserveExactCurrentAuthenticatedPlaintext`；D-UI 空库改口令 | JVM 当前；设备空库旧快照 | 无 |
 | 11.2 提交前失败/取消保留旧库与快捷 | 1 | J0 `failedChangeAndMismatchPreserveOldVaultAndQuickMaterial` | JVM | 无 |
 | 11.3 成功后旧会话/包装失效、旧口令拒绝、可重登记 | 1 | J0：`store.quick=null`、session locked、旧口令 AUTH 拒绝；D-UI 新口令成功/旧口令拒绝 | 设备未做重登记 | 无 |
-| 11.4 设备上的快捷重登记 | 2 | JVM `VaultTest.rekeyClearsQuickAndAllowsFreshReenrollment` 通过（改口令清除旧 wrapper、锁定、新口令解锁后写入新 wrapper）；D-ARM64 隔离用户 10 无锁屏凭据；2026-12-15 API30 模拟器虚拟指纹认证被接受后 `keymaster_worker: getAuthToken failed: -3`，三次重试与重启仍复现，未取得设备重登记 | API30 模拟器 + JVM | 在 Keymaster 正常的模拟器或已授权安全锁屏设备完成改口令→系统认证→重登记 |
+| 11.4 设备上的快捷重登记 | 2 | JVM `VaultTest.rekeyClearsQuickAndAllowsFreshReenrollment` 通过；D-ARM64 隔离用户 10 无锁屏凭据；2026-12-15 API30 模拟器虚拟指纹路径 `getAuthToken failed: -3`，P2c 以 `ctosEmulatorPin` 注入尝试后 wrapper 观察到持久化且会话解锁，但 Flutter 回执未出现、页面仍在开启表单，后续快捷解锁/改口令/再登记未完成 | API30 模拟器 + JVM | 在 Keymaster 正常的模拟器或已授权安全锁屏设备完成改口令→系统认证→重登记 |
 | 11.5 旧备份旧口令、业务秘密不变 | 1 | J0 明文内容等同、旧备份以旧口令验证 | JVM | 无 |
 | 11.6 写入/提交中断后的完整旧或新代次 | 1 | J0 uncertain commit / AtomicFile 恢复合同 | JVM；真实 provider 中断见 10.5 | 无 |
 
@@ -199,7 +202,7 @@
 | 12.2 错误/取消保留原状态 | 1 | D-QA 取消/错口令保护；J0 错误口令快捷材料不变 | API30 | 无 |
 | 12.3 成功清包装/alias、锁库、拒绝旧快捷、保留库 | 1 | D-QA 断言包装/自有 alias 消失、锁定、主口令回退；J0 密文保留 | API30 | 无 |
 | 12.4 先持久化停用、清理失败不复活 | 1 | J0 提交顺序与清理失败合同；`cleanupDisabledKeys` 有界重试 | JVM | 无 |
-| 12.5 并发快捷请求、迟到回调、重登记换版、库换代 | 2 | J0 快捷材料绑定/换代的部分覆盖；F0 迟到取消路由；2026-12-15 API30 宿主测试覆盖并发 BUSY，Bridge 测试覆盖快捷关闭在活动请求期间 `BUSY`、取消后可关闭并锁定；关闭路径迟到回调缺陷已修复；`VaultTest.rekeyClearsQuickAndAllowsFreshReenrollment` 覆盖改口令换代清 wrapper 与新登记；设备换版重登记被 API30 模拟器 Keymaster `-3` 阻塞 | API30 模拟器 + JVM | 重登记换版与库换代的设备行为（同 11.4 的 Keymaster 条件） |
+| 12.5 并发快捷请求、迟到回调、重登记换版、库换代 | 2 | J0 快捷材料绑定/换代的部分覆盖；F0 迟到取消路由；2026-12-15 API30 宿主测试覆盖并发 BUSY，Bridge 测试覆盖快捷关闭在活动请求期间 `BUSY`、取消后可关闭并锁定；关闭路径迟到回调缺陷已修复；`VaultTest.rekeyClearsQuickAndAllowsFreshReenrollment` 覆盖改口令换代清 wrapper 与新登记；设备换版重登记仍被 API30 模拟器认证环境阻塞（P2c PIN 尝试未完成 UI 回执） | API30 模拟器 + JVM | 重登记换版与库换代的设备行为（同 11.4 条件） |
 | 12.6 强生物与 API28/29 | 2 | API28／29 模拟器完整手动流程（开启、快捷解锁、取消、错口令、正确关闭、alias 清理、锁定、主口令回退）；API30 板卡真实流程；强生物关闭分支未执行；API30 模拟器 Keymaster `-3` 阻塞重登记换版 | 模拟器软件 Keystore＋API30 板卡 | 同 03.5／03.6；在强生物真机验证“生物不能代替主口令关闭”（最小清单见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)第 13.6 节） |
 
 ### BASE-13 敏感页面显示保护
@@ -240,11 +243,11 @@
 
 ## 4. 专项：生产恢复 reviewer 的五问
 
-1. **是否已生产挂载？** 否。[AppSecretsOwner](../../../../android/app/src/main/java/im/majo/ctos/AppSecretsOwner.java) 只调用 `attachSshValidator(new SshPasswordManifestValidator())`；全仓库没有生产代码调用 `attachSshRestoreReviewer`。mixed 导入因此 fail-closed。
-2. **现有 JVM 覆盖什么、缺什么？** 覆盖公共编排：完整 coverage 校验（文件、非 TOTP 凭据、`KEY_BINDING`、`ACCOUNT`）、credential token 化、双端快照/注册版本/绑定、部分覆盖/重复/错身份/错内容/缺 metadata 行/篡改 metadata 行拒绝、超限/非法 trust 引用、投影不可变、reviewer 替换/撤销、最终 guard、取消/锁定/过期保持旧记录、纯 TOTP legacy 兼容但不得静默丢弃目标 SSH、生产 manifest reviewer 的 preview→commit→内容核对、纯 SSH→空目标、纯 TOTP→SSH 目标移除、纯 SSH→非空 TOTP 目标、metadata→空/非空目标（SshRestoreTest 与 SshManifestRestoreReviewerTest，P1 本轮重跑）。缺：生产注册、审批 UI 到 host 的完整设备链路、真实 SAF/设备混合恢复、恢复后旧快捷/会话失效的实际设备行为、逐主机 trust（D2 已明确不做）。
+1. **是否已生产挂载？** 普通发布构建仍否；候选构建已是。[AppSecretsOwner](../../../../android/app/src/main/java/im/majo/ctos/AppSecretsOwner.java) 始终注册 `SshPasswordManifestValidator`，只在 `BuildConfig.MIXED_RESTORE_CANDIDATE` 为真时注册 `ctos-ssh` v1 的 `SshManifestRestoreReviewer`＋`SshRestoreApproval`。该 BuildConfig 只由 `ctosMixedRestoreCandidate=true` 构建属性打开；普通构建 mixed 导入继续 fail-closed。
+2. **现有 JVM／设备覆盖什么、缺什么？** 覆盖公共编排：完整 coverage 校验（文件、非 TOTP 凭据、`KEY_BINDING`、`ACCOUNT`）、credential token 化、双端快照/注册版本/绑定、部分覆盖/重复/错身份/错内容/缺 metadata 行/篡改 metadata 行拒绝、超限/非法 trust 引用、投影不可变、reviewer 替换/撤销、最终 guard、取消/锁定/过期保持旧记录、纯 TOTP legacy 兼容但不得静默丢弃目标 SSH、生产 manifest reviewer 的 preview→commit→内容核对、纯 SSH→空目标、纯 TOTP→SSH 目标移除、纯 SSH→非空 TOTP 目标、metadata→空/非空目标，以及 2026-12-15 的候选 owner 设备路径、真实 DocumentsUI 返回/选择、普通构建拒绝和 API28 guard 兼容。缺：正式发布启用（产品决定）、arm64 候选包运行、API29 恢复、恢复中进程死亡/Doze、设备重登记换版、跨设备与实际连接、逐主机 trust（D2 已明确不做）。
 3. **信任投影是否已有明确产品决策？** 是。2026-12-14 用户确认 D2：v1 文件级 `TRUST` 冲突，UI 明示粒度，不扩展 known_hosts 解析器。
-4. **距离 BASE-09/10 与父 AC9/AC10 的缺口？** BASE-09/10：生产挂载与设备 SAF 混合恢复（P2）、非空混合库改口令、API28/29/强生物/真实锁屏/进程死亡等平台关卡。父 AC9/AC10：上述完成后的跨设备恢复、两业务设置/会话联合、实际连接与综合设备场景。
-5. **必须由用户决定的兼容性或产品语义？** D1–D4 已确认；只剩 D5 的设备与时机授权（见下节）。
+4. **距离 BASE-09/10 与父 AC9/AC10 的缺口？** BASE-09/10：正式发布启用、arm64 候选运行、API28/29/强生物/真实锁屏/进程死亡等平台关卡、11.4/12.5 设备重登记。父 AC9/AC10：跨设备恢复、两业务设置/会话联合、实际连接与综合设备场景。
+5. **必须由用户决定的兼容性或产品语义？** D1–D4 已确认；D5 的设备与时机授权仍待安排。正式发布启用是单独决定，候选挂载不构成该授权。
 
 ## 5. 需要用户决定的事项
 
@@ -265,7 +268,7 @@
 - **D5**：设备验收本轮不执行，留到 P2。
 - **BASE-03.7**（2026-12-15）：用户确认方案 B。活动请求期间重复提交 `BUSY`；已终态 requestId 再次提交 `PARAMETERS`；原请求至多一次终态完成；不实现结果复用、请求合并或额外缓存。
 
-上表的 D1–D4 选项文字保留为决策过程记录，以本段确认结果为准。生产 reviewer 仍未挂载；真实 SAF、跨设备与实际连接仍由 P2/P3 或综合验收执行。
+上表的 D1–D4 选项文字保留为决策过程记录，以本段确认结果为准。2026-12-15 候选构建已挂载 reviewer／approval；普通发布构建仍未挂载，正式发布启用是单独决定。真实 SAF、跨设备与实际连接仍由 P3 或综合验收执行。
 
 ## 6. 综合验收明确承接的事项
 
@@ -283,12 +286,12 @@
 当前**不能归档**。最小路径（不降低标准）：
 
 1. D1–D4 已确认（见第 5 节）；不再需要产品语义决定。
-2. 隔离 fixture 的设备混合恢复（P2）已完成（API30 模拟器，2026-12-14）：空/非空目标、纯 TOTP 覆盖 SSH 目标、失败/取消/旧库保持、内容读回、快捷重登记与非空混合库改口令。生产挂载保持关闭，另行决定；真实 picker 与 arm64 validator 仍未验。
-3. API28／29／30／34 模拟器框架项已执行（见 [平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)）；13.2／13.3 已于 2026-12-15 第三轮收尾；仍缺强生物与硬件支持的 Keystore 真机分支（01.4／03.5／12.6）。
+2. 隔离 fixture 的设备混合恢复（P2）已完成（API30 模拟器，2026-12-14）：空/非空目标、纯 TOTP 覆盖 SSH 目标、失败/取消/旧库保持、内容读回、快捷重登记与非空混合库改口令。P2b 在 arm64 开发板补真实 validator 核心恢复与真实 DocumentsUI。P2c（2026-12-15）已把生产 reviewer／approval 挂载到候选构建并完成 API30 候选 owner、真实 DocumentsUI 返回/选择、普通构建拒绝和 API28 兼容回归；正式发布启用仍保持关闭，arm64 候选包未运行。
+3. API28／29／30／34 模拟器框架项已执行（见 [平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)）；13.2／13.3 已于 2026-12-15 第三轮收尾；仍缺强生物与硬件支持的 Keystore 真机分支（01.4／03.5／12.6）及 11.4／12.5 的设备重登记。
 4. 全量 JVM/Flutter/lint 最终检查，更新本矩阵与验证记录，独立 check。
 5. 满足后按标准 Trellis 流程 `task.py archive`。
 
-**当前状态：`in_progress`，未归档。** P1 已实现并验证 metadata coverage 与有界 approval；生产 reviewer 仍未挂载，P2/P3 与平台关卡仍开放。
+**当前状态：`in_progress`，未归档。** 候选构建已挂载 reviewer／approval，普通发布构建仍未挂载；正式发布启用、arm64 候选运行、11.4／12.5、API29 与 P3 联合验收仍开放。
 
 ## 8. 实际执行的验证
 
@@ -300,16 +303,17 @@
 - P2b（2026-12-15）：AIO-3568J／API30／arm64 隔离用户 10，fixture 主 `d95abc0f…`／测试 `2f86a96a…`。`mixedRestoreProductionValidatorCoreFlow`（`ctosRealValidator=true`，真实生产 validator：错误口令/取消保持、提交、内容读回、旧目标口令拒绝、改口令）**OK 32.6 秒**；`freshFixtureEndToEndFlow`（真实 DocumentsUI）**OK 131.9 秒**；`mixedRestoreEmptyTargetFlow`／`mixedRestoreNonEmptyTargetFlow`／`mixedRestoreTotpOverSshTargetFlow`（shape-only validator）分别 **OK 24.6／81.7／39.0 秒**。BASE-11.4 因测试用户无锁屏凭据阻塞。详见 [verification P2b](../../../../design/verification.md#20261215-mixed-restore-arm64)。
 - 平台补齐（2026-12-15）：同一 API30 模拟器，合成 PIN 与虚拟指纹；`AppSecretsLifecycleTest`＋`SecretsPlatformTest` **OK (13 tests)**、`TotpUiFlowTest` **OK (1 test)**、`AppSecretsUiFlowTest#freshFixtureManualSecureQuickAuthenticationFlow` **OK (1 test)**（26.431 秒，两次真实 `BiometricPrompt`）；`am kill` 后重启为锁定且后台秒数 7 恢复。公共库 JVM 十类 **199 项** 0 失败。细节与模拟器 OOM 环境问题见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)。
 - P2 收尾（2026-12-15）：完整 JVM **1271 项，0 失败/错误/跳过**，公共库十类 **200**（VaultTest 44，新增 `rekeyClearsQuickAndAllowsFreshReenrollment`：改口令清旧 wrapper、锁定、新口令解锁后写入不同新 wrapper）。API30 模拟器上虚拟指纹认证被系统接受，但 Keymaster `getAuthToken failed: -3` 使 wrapper 无法持久化；三次重试与重启仍复现，BiometricPrompt 期间 uiautomator 无节点、PIN 回退不可自动驱动，11.4／12.5 的设备重登记未取得新证据。MR-40 的 D-EMU 与 API30 手动成功证据保留，不因本轮环境失败降级。生产挂载决策：候选构建 Go、生产发布 No-Go，完整 A–E 决策表见[混合恢复收敛](mixed-restore-product-convergence-20261214.md)第 13 节。
+- P2c 候选接入（2026-12-15）：完整 JVM **1274 项，0 失败/错误/跳过**；lint **0 errors / 3 既有 warnings**。API30 候选 fixture 的 `MixedRestoreOwnerTest`、`mixedRestoreProductionOwnerFlow`、`mixedRestoreRealPickerBackFlow`、`mixedRestoreRealPickerSelectFlow` 均 `OK (1 test)`；普通 fixture 的 `MixedRestoreOwnerTest` `OK (1 test)`（混合 preview 被拒绝）。API28 首跑暴露 `VaultStore.guardRead()` 未适配旧 `AtomicFile` 的缺陷，修复后 `MixedRestoreOwnerTest` `OK (1 test)`。arm64 普通 `50883797…`／候选 `021f878e…` 只构建未运行。详见 [verification P2c](../../../../design/verification.md#20261215-mixed-restore-candidate)。
 
 ### 分类统计（按行，含交叉引用的重复行）
 
 | 分类 | 行数 |
 | --- | --- |
 | 1 充分 | 66 |
-| 2 缺验证 | 8 |
-| 3 实现缺口 | 4（3 行仍指向生产混合恢复挂载；09.9 注册点待另行决定） |
+| 2 缺验证 | 12 |
+| 3 实现缺口 | 0 |
 | 4 综合承接 | 10 |
 | 5 扩展 | 0 |
 | 6 待决 | 0 |
 
-2026-12-15 第三轮 BASE-13 收尾（13.2、13.3 由 2 转 1）后为 66／8／4／10／0／0；2026-12-15 第二轮平台项（03.4 由 2 转 1）后为 64／10／4／10／0／0；同日 BASE-03.7 由 6 转 1（用户确认方案 B）后为 63／11／4／10／0／0；同日第一轮平台补齐后、03.7 决定前为 62／11／4／10／0／1；2026-12-14 P2 后为 59／14／4／10／0／1，P1 后为 57／16／4／10／0／1，P1 前快照为 55／16／3／10／0／4。分类针对子项，不代表整个 BASE 通过。2026-12-15 P2 收尾不改变行分类（11.4、12.5 保持 2），只补 JVM 合同证据与模拟器 Keymaster 阻塞说明。
+2026-12-15 P2c 候选接入（05.6、09.6、09.9、10.8 由 3 转 2）后为 66／12／0／10／0／0；2026-12-15 第三轮 BASE-13 收尾（13.2、13.3 由 2 转 1）后为 66／8／4／10／0／0；2026-12-15 第二轮平台项（03.4 由 2 转 1）后为 64／10／4／10／0／0；同日 BASE-03.7 由 6 转 1（用户确认方案 B）后为 63／11／4／10／0／0；同日第一轮平台补齐后、03.7 决定前为 62／11／4／10／0／1；2026-12-14 P2 后为 59／14／4／10／0／1，P1 后为 57／16／4／10／0／1，P1 前快照为 55／16／3／10／0／4。分类针对子项，不代表整个 BASE 通过。2026-12-15 P2 收尾不改变行分类（11.4、12.5 保持 2），只补 JVM 合同证据与模拟器 Keymaster 阻塞说明；P2c 只把候选挂载的四个恢复子项转为缺验证，不表示正式发布启用。

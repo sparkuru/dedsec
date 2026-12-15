@@ -1,5 +1,12 @@
 # Compatibility
 
+2026-12-15：公共库存储 guard 适配 API28／29 的旧 `AtomicFile` 语义。Android 9／10
+的 `startWrite()` 直接把新代次写入 base，并把旧代次保留在 `.bak`；Android 11+ 写入
+`.new` 而 base 保持已提交代次。`Store.guardRead()` 因此优先读 `.bak`（存在时），
+否则读 base，且从不读 pending `.new`。API28 模拟器上由候选混合恢复实测发现，
+修复后同一流程通过；API29 使用同一框架实现但本轮实例被占用，未实测。产品 ABI、
+格式与发布产物不变，详见[验证](verification.md#20261215-mixed-restore-candidate)。
+
 2026-11-16：[RequestTTY no](ssh-request-tty.md)使用现有 CSCP／CSPP 计划字段，
 不更改 wire 版本或手动连接默认 PTY；无 PTY 的控制字符和回显取决于远端。
 本地合成检查与 Android 设备／真实服务器证据分列。

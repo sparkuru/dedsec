@@ -14,6 +14,8 @@
 
 2026-12-15 BASE-13 收尾：在 API34 完成当前源码真实 DocumentsUI SAF 往返与具名阶段逐帧截图，并在 API34／API28 TOTP UI 流程中做连续帧取证；API29 阶段矩阵通过。BASE-13.2／13.3 转充分（13.3 限原合同内，其他 ROM／不安全显示仍为扩展项）。同日收敛 01.4／03.5／12.6 的真实硬件最小验收清单；强生物与硬件支持的 Keystore 真机分支仍开放，任务保持 `in_progress`。详见 [平台验收](research/platform-compat-lifecycle-acceptance-20261215.md)第 13 节。
 
+2026-12-15 混合恢复候选接入与回归：用户确认 P2 隔离验收结束并授权进入生产候选接入阶段，同时明确不授权正式发布、分发或真实用户启用；D1–D4 不变，不新增用户实验开关。`AppSecretsOwner` 只在构建属性 `ctosMixedRestoreCandidate=true` 的候选构建挂载 `ctos-ssh` v1 的真实 reviewer／approval，普通发布构建保持不挂载。API30 候选 fixture 以真实 owner 完成混合恢复及真实 DocumentsUI 返回／选择；API28 发现并修复旧 `AtomicFile` 语义下 guard 必须读 `.bak` 的兼容缺陷。BASE-11.4／12.5 的改口令后设备重登记仍未通过，arm64 候选包仅构建记录身份，正式发布保持 No-Go。详见 [verification](../../design/verification.md#20261215-mixed-restore-candidate)。
+
 2026-10-12：按用户授权恢复active；安全锁屏板API30真实凭证快捷登记/解锁/关闭保护/回退通过，主包71d00e7c已安装，用户现有库快捷实测成功。仅补齐该平台分支，不勾选完整跨平台/业务AC；后续边界见 [check](check.md)。
 
 状态：in_progress / 2026-10-10 最新完整规划摘要后用户回复“批准”；公共底座实施及前置 SSH 内存文件访问探针已启动。用户随后指定配置 B，已授权并完成该目标的APK安装、部分隔离平台验收及独立UID实际release UI空库管理/导出/恢复完整E2E，结果见 [check](check.md) 和 [验证记录](../../../design/verification.md)。完整底座验收仍开放；真实账号操作、其他设备及系统安全配置变更未获授权。

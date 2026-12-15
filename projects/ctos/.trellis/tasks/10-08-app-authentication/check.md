@@ -10,6 +10,18 @@
 - **真实硬件最小清单**：01.4、03.5、12.6 的原始 AC、已有证据、所需能力、最小场景、可复用项与待授权设备已逐项收敛（同上第 13.6 节）；StrongBox attestation、所有厂商 ROM、所有认证硬件型号不作为默认归档门槛。
 - **剩余阻塞**：强生物与硬件支持的 Keystore 真机（01.4／03.5／12.6）、12.5 设备重登记换版、生产混合恢复挂载决定与 05.6／09.6／09.9／10.8、综合验收承接项。任务保持 `in_progress`，未归档。
 
+## 2026-12-15 P2c：候选接入、真实 owner 回归与 API28 guard 修复
+
+- **授权与边界**：用户确认 P2 隔离验收结束，授权候选接入与回归，不授权正式发布／分发／真实用户启用；D1–D4 不变，不新增用户实验开关。只用 `lab-aio` 隔离模拟器与合成数据；未操作开发板／个人设备，未改锁屏凭据。API30 用于候选路径，API28 用于兼容性，API29 被另一会话占用未触碰。
+- **候选边界**：`ctosMixedRestoreCandidate=true` → `BuildConfig.MIXED_RESTORE_CANDIDATE`；`AppSecretsOwner` 只在为真时注册 `ctos-ssh` v1 的 `SshManifestRestoreReviewer`＋`SshRestoreApproval`。普通构建恒为 false，`./hako current`／发布路径不传该属性。候选挂载是构建输入，不是用户开关或测试放行；实际审阅、管理认证、覆盖确认和失败保持合同不变。
+- **产物**（SHA-256）：arm64 普通 `5088379723531e1460c3d287541aa354c5b8a98fac7fe39253800793e8489e55`；arm64 候选 `021f878eeef9f4e60a1e901240735ddb590a1d8a235e44ab0e71e8aa0c614dbb`（两者均未安装／运行）；x86 fixture 候选主／测试 `64583e84…`／`5fa4225a…`；x86 fixture 普通主／测试 `a2b65e2a…`／`e2ffb0c1…`。
+- **API30 候选 fixture**：`MixedRestoreOwnerTest`、`mixedRestoreProductionOwnerFlow`、`mixedRestoreRealPickerBackFlow`、`mixedRestoreRealPickerSelectFlow` 均 `OK (1 test)`。真实 owner、真实 validator（无文件 manifest）、真实 reviewer／approval；真实 DocumentsUI 的 BACK 返回和文件选择均通过。
+- **普通构建边界**：同一 `MixedRestoreOwnerTest` 在普通 fixture 上 `OK (1 test)`，混合 preview 被 `VAULT_SSH_REVIEW_REQUIRED` 拒绝且目标密文不变。
+- **API28 产品缺陷与修复**：首跑 `MixedRestoreOwnerTest` 在 import 最终 guard 以 `VAULT_CHANGED` 失败。API28／29 `AtomicFile.startWrite()` 直接写 base，旧代次在 `.bak`；原 `guardRead()` 只读 base。修复 `VaultStore.readableGuardFile()` 优先 `.bak`、否则 base、从不读 `.new`；新增 `VaultStoreGuardTest`；API28 重跑 `OK (1 test)`，API30 复跑 `OK (1 test)`。API29 未实测。
+- **BASE-11.4／12.5**：`freshFixtureSecureQuickRekeyFlow -e ctosSecureQuickRekey true -e ctosEmulatorPin 1234` 未通过。快捷 wrapper 观察到已持久化且会话解锁，但 Flutter 回执未出现、页面仍在开启表单，后续快捷解锁／改口令／再登记未完成；不记通过。11.4 保持 2，12.5 保持 2。
+- **完整检查**：`:app:testReleaseUnitTest` **1274 项，0 失败/错误/跳过**；`:app:lintRelease` **0 errors / 3 既有 warnings**。
+- **未覆盖**：arm64 候选包运行、强生物／硬件 Keystore、目标板真实锁屏／进程死亡／Doze、API29 恢复、恢复中进程死亡、跨设备与实际连接。正式发布仍为 No-Go；任务保持 `in_progress`，未归档。
+
 ## 2026-12-15 P2 收尾：11.4／12.5、AtomicFile/Bridge 影响与生产挂载决策
 
 - **授权与边界**：只使用 API30 专用模拟器（`android-11`，合成 PIN，虚拟指纹）与合成数据；未修改真实用户或开发板锁屏凭据。生产 `AppSecretsOwner` 保持不挂载，未连接真实 SSH，未进入 P3。

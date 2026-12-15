@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 公共秘密库：混合恢复候选接入与 API28/29 guard 兼容
+
+- 新增构建期候选边界 `ctosMixedRestoreCandidate=true` → `BuildConfig.MIXED_RESTORE_CANDIDATE`；`AppSecretsOwner` 只在候选构建注册 `ctos-ssh` v1 的 `SshManifestRestoreReviewer`＋`SshRestoreApproval`。普通构建、`./hako current` 与发布产物恒不挂载，不新增用户开关。
+- API30 候选 fixture 以真实 owner 完成混合恢复、真实 DocumentsUI 返回与选择；普通构建同一混合 preview 仍被 `VAULT_SSH_REVIEW_REQUIRED` 拒绝。arm64 普通／候选包只构建记录身份，未运行。
+- 修复产品缺陷：API28／29 的 `AtomicFile.startWrite()` 直接写 base、旧代次留在 `.bak`；`VaultStore.guardRead()` 现优先读 `.bak`，从不读 pending `.new`。API28 设备复测通过，新增 `VaultStoreGuardTest`。
+- BASE-11.4／12.5 的改口令后设备重登记仍未通过；完整 JVM **1274 项**通过，lint 0 errors/3 既有 warnings。正式发布保持 No-Go。[验证](verification.md#20261215-mixed-restore-candidate)。
+
 ## 2026-12-14 公共秘密库：混合恢复 P2 隔离设备验收
 
 - 在 `lab-aio` Android 11／API30／x86_64 AOSP 模拟器的隔离 fixture 完成混合恢复设备验收：非空/空目标、纯 TOTP 覆盖 SSH 目标、错误来源口令与预览取消保持、提交后完整内容一致、旧目标口令拒绝、导入后快捷重登记（真实系统 PIN）及非空混合库改口令。

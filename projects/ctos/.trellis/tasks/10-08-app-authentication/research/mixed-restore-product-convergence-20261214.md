@@ -383,3 +383,66 @@ MR-40 的既有结论不因本轮环境失败而降级：2026-12-14 API30 模拟
 - **候选构建挂载：Go。** 恢复核心已有 JVM、API30 模拟器、arm64 真实 validator 与真实 DocumentsUI 分层证据；继续不挂载只会让“生产路径验收”停留在循环依赖。挂载只进入候选构建，不进入发布，也不新增用户开关。
 - **生产发布启用：No-Go。** 至少还需候选构建的真实 picker 混合恢复、11.4／12.5 的设备重登记回归、API28/29 恢复，以及综合验收的跨设备/实际连接。强生物与硬件 Keystore 属硬件限制，需按 D 类记录。
 - 理由不是“尚未挂载所以不能决定”；本轮明确决定先挂载到候选构建以取得 B 类证据，发布门槛另行判断。
+
+## 14. 2026-12-15 候选接入与回归（P2c）
+
+本节记录用户结束 P2 隔离验收后，进入“混合恢复生产候选版本接入及回归”阶段的结果。D1–D4 的产品语义不变；不新增用户实验开关；不授权正式发布、分发或面向真实用户启用。
+
+### 14.1 候选边界
+
+- 构建属性 `ctosMixedRestoreCandidate=true` 才生成 `BuildConfig.MIXED_RESTORE_CANDIDATE=true`；省略时为 `false`。
+- `AppSecretsOwner.configure()` 在候选构建注册 `ctos-ssh` v1 的 `SshManifestRestoreReviewer` 与 `SshRestoreApproval`；普通构建只注册生产 `SshPasswordManifestValidator`。
+- 这是构建输入而不是用户设置：没有设置页、实验开关或运行时后门。普通发布构建、`./hako current` 与 `dist/` 路径不传该属性，混合导入继续 fail-closed。
+- 候选挂载不改变审阅、覆盖确认、管理认证、失败保持或未支持内容拒绝的合同；同一 `SshRestoreApproval` 仍只做有界元数据复核。
+
+### 14.2 产物身份
+
+| 层 | 产物 | SHA-256 |
+| --- | --- | --- |
+| 正式形态 arm64，普通构建（未发布） | `ctos-normal-release-arm64.apk` | `5088379723531e1460c3d287541aa354c5b8a98fac7fe39253800793e8489e55` |
+| 正式形态 arm64，候选构建（未发布） | `ctos-candidate-arm64.apk` | `021f878eeef9f4e60a1e901240735ddb590a1d8a235e44ab0e71e8aa0c614dbb` |
+| x86_64 fixture，候选 | 主／测试 | `64583e84c26869ac9cc1bebddb888a324a9cd0c1de32c3a59d4c6d52691b1232`／`5fa4225a3c420d6c4752b013b9403a4157d6b58fe60250eab42d97766936b8cc` |
+| x86_64 fixture，普通 | 主／测试 | `a2b65e2a316342dce2c1c0667c336f7b5d42cb255fbe4018e25c31ef157ff4b0`／`e2ffb0c1e5cfa2c2bef51522aacdfd6b128a1f89cea23f2c51abe7e0b87b5781` |
+
+arm64 两包只构建并记录身份；本轮无 arm64 设备授权，未安装、未运行。x86_64 包是 ABI 测试构建，不扩大产品 ABI。
+
+### 14.3 实际回归
+
+| 场景 | 构建 | 结果 |
+| --- | --- | --- |
+| `MixedRestoreOwnerTest`：真实 owner，无 reviewer／validator 覆盖，混合 preview→commit→内容→旧口令拒绝 | API30 候选 fixture | **OK (1 test)** |
+| 同上，混合 preview 必须被拒绝且目标不变 | API30 普通 fixture | **OK (1 test)**，`VAULT_SSH_REVIEW_REQUIRED` |
+| `mixedRestoreProductionOwnerFlow`：真实 Flutter 入口、审阅、取消保持、覆盖确认、提交、锁定 | API30 候选 fixture | **OK (1 test)** |
+| `mixedRestoreRealPickerBackFlow`：真实 DocumentsUI 打开后 BACK 返回 | API30 候选 fixture | **OK (1 test)** |
+| `mixedRestoreRealPickerSelectFlow`：真实 DocumentsUI 选择文件、审阅、提交、读回 | API30 候选 fixture | **OK (1 test)** |
+| `MixedRestoreOwnerTest` | API28 候选 fixture | 首跑 `VAULT_CHANGED`；修复后 **OK (1 test)** |
+
+API29 实例由另一会话占用，本轮未触碰，API29 恢复未实测。
+
+### 14.4 API28／29 guard 兼容缺陷
+
+API28 首跑在 import 最终 guard 失败。Android 9／10 的 `AtomicFile.startWrite()` 直接把新代次写入 base，并把旧代次保留在 `.bak`；Android 11+ 写入 `.new`，base 保持已提交代次。原 `VaultStore.guardRead()` 只读 base，在 API28／29 会读到未完成写入。
+
+修复：`VaultStore.readableGuardFile()` 在 `.bak` 存在时返回 `.bak`，否则返回 base；永远不读 pending `.new`。新增 JVM `VaultStoreGuardTest` 固定三种状态。API28 设备重跑通过，API30 复跑通过；API29 使用同一旧框架实现但未实测。
+
+### 14.5 MR 矩阵增量
+
+不改变第 4 节原状态码，只追加候选证据：
+
+- MR-03／08：真实 DocumentsUI 选择纯混合来源到空目标（MR-03）；候选 owner 的非空目标恢复（MR-08）。
+- MR-13／37／39：候选 owner 流中的预览取消保持、确认绑定、提交后锁定和旧目标口令拒绝。
+- MR-22／23：普通构建缺 reviewer 时混合 preview 仍被拒绝；候选构建同一路径可用。
+- MR-28／34：生产 owner 的 ACCOUNT／credential coverage 行可见并完成提交。
+- MR-30／31：候选 owner 流显示来源与现有库分组。
+- MR-40：结论不变（D-EMU／API30 手动证据保留）。
+- MR-41–43：仍为综合验收承接。
+
+### 14.6 BASE-11.4／12.5
+
+`freshFixtureSecureQuickRekeyFlow -e ctosSecureQuickRekey true -e ctosEmulatorPin 1234` 未通过：快捷 wrapper 观察到已持久化且会话解锁，但 Flutter 回执未出现、页面仍在开启表单，后续快捷解锁／改口令／再登记未完成。不把该状态写成通过；11.4 保持 2，12.5 保持 2。设备换版重登记仍需 Keymaster 正常的环境或已授权安全锁屏设备。
+
+### 14.7 结论与 P3
+
+- 候选挂载已实现并回归：普通构建边界未被打开，候选路径由真实 owner 驱动。
+- 正式发布仍为 **No-Go**：arm64 候选包未运行，11.4／12.5 设备重登记未完成，API29 未实测，恢复中进程死亡／Doze、跨设备与实际连接仍未验。
+- 尚不具备进入 P3 的条件。P3 是跨设备恢复、实际 SSH 连接与两业务联合，仍需要综合验收设备授权；本轮未启动 P3。
