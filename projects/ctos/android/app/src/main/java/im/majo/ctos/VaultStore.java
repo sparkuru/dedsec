@@ -23,13 +23,26 @@ final class VaultStore implements AppSecrets.Store {
 
     @Override public synchronized byte[] read() throws IOException { return readState()[0]; }
     @Override public synchronized byte[] guardRead() throws IOException {
-        // Never call AtomicFile.openRead() while a .new file is pending: it deletes
-        // that pending file when the base also exists, which aborts the write.
-        File base = file.getBaseFile();
-        if (!base.exists()) return null;
+        // Never call AtomicFile.openRead() while a write is pending: on API 30+
+        // it deletes the pending .new when the base also exists, and on API 28/29
+        // it rolls the in-progress base back to .bak.
+        File base = readableGuardFile(file.getBaseFile());
+        if (base == null) return null;
         try (DataInputStream in = new DataInputStream(new java.io.FileInputStream(base))) {
             return readState(in)[0];
         }
+    }
+
+    /**
+     * The last committed generation visible during an AtomicFile write.
+     * API 28/29 write directly to base and keep the previous generation in
+     * .bak; API 30+ write to .new and leave base untouched. .bak therefore
+     * wins whenever it exists, and the pending .new is never read.
+     */
+    static File readableGuardFile(File base) {
+        File backup = new File(base.getPath() + ".bak");
+        if (backup.exists()) return backup;
+        return base.exists() ? base : null;
     }
     @Override public synchronized byte[] quickMaterial() throws IOException { return readState()[1]; }
 
