@@ -63,6 +63,19 @@ public final class SshImportFixtureProvider extends ContentProvider {
         }
     }
 
+    /** Shares this fixture process; only reports whether the product has opened the seeded input. */
+    static boolean awaitOpened(long milliseconds) {
+        long deadline = SystemClock.elapsedRealtime() + milliseconds;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            synchronized (LOCK) {
+                if (current == null) return false;
+                if (current.opened) return true;
+            }
+            SystemClock.sleep(20);
+        }
+        return false;
+    }
+
     @Override public boolean onCreate() { return true; }
 
     private static Payload require(Uri uri) throws FileNotFoundException {

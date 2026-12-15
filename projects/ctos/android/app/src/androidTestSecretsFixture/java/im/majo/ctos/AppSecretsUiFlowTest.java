@@ -107,8 +107,11 @@ public final class AppSecretsUiFlowTest {
         } else if (mixedRestoreFlow) {
             // Mixed restore may run on a secure emulator when quick re-enrollment is
             // included; the test itself decides whether that clause is applicable.
-            assertFreshVault();
-            assertNoOwnQuickAliases();
+            // Crash-recovery verification deliberately starts from the interrupted state.
+            if (!"mixedRestoreProcessDeathRecoveryVerification".equals(testName.getMethodName())) {
+                assertFreshVault();
+                assertNoOwnQuickAliases();
+            }
         } else {
             assertFalse("This B fixture only covers the unavailable shortcut path", keyguard.isDeviceSecure());
         }
@@ -263,8 +266,10 @@ public final class AppSecretsUiFlowTest {
         setEditor(0, first); setEditor(1, first); clickSubmit("创建秘密库");
         waitText("开启本设备快捷解锁？", 30000); click("开启");
         AppSecrets core = AppSecretsOwner.acquire(target);
-        enableQuickWithSystemAuth(first, core);
-        waitText("本设备快捷解锁已开启。", 10000);
+        enableQuickWithSystemAuth(first, core, null);
+        // The quick offer is nested inside the create flow; the parent action owns
+        // the receipt shown after the enrollment page returns.
+        waitText("秘密库已创建。", 30000);
         byte[] firstWrapper = new VaultStore(target).quickMaterial();
         assertNotNull("First quick enrollment must persist a wrapper", firstWrapper);
         stage("secure_quick_rekey_first_wrapper_pass");
@@ -278,14 +283,16 @@ public final class AppSecretsUiFlowTest {
         click("更换主口令"); waitEditors("当前主口令", "新主口令", "确认新主口令");
         setEditor(0, first); setEditor(1, second); setEditor(2, second); clickSubmit("更换主口令");
         waitText("开启本设备快捷解锁？", 30000); click("开启");
-        enableQuickWithSystemAuth(second, core);
-        waitText("本设备快捷解锁已开启。", 10000);
+        enableQuickWithSystemAuth(second, core, firstWrapper);
+        // Same nesting: the rekey flow owns the receipt after re-enrollment.
+        waitText("主口令已更换，旧备份仍使用旧口令。", 30000);
         byte[] secondWrapper = new VaultStore(target).quickMaterial();
         assertNotNull("Re-enrollment after rekey must persist a new wrapper", secondWrapper);
         assertFalse("Re-enrollment must not reuse the pre-rekey wrapper", Arrays.equals(firstWrapper, secondWrapper));
         stage("secure_quick_rekey_reenroll_pass");
 
-        click("立即锁定"); waitText("秘密库已锁定。", 10000);
+        // The rekey already invalidated the old session; go straight to quick unlock.
+        waitText("已锁定", 10000);
         click("解锁秘密库");
         awaitHumanAuthentication("secure_quick_rekey_second_unlock", "秘密库已解锁。", core);
         assertArrayEquals("Quick unlock must keep the re-enrolled wrapper", secondWrapper, new VaultStore(target).quickMaterial());
@@ -298,7 +305,7 @@ public final class AppSecretsUiFlowTest {
      * right after the prompt callback. Retry the bounded enrollment before
      * declaring the platform unable to complete it.
      */
-    private void enableQuickWithSystemAuth(String password, AppSecrets core) throws Exception {
+    private void enableQuickWithSystemAuth(String password, AppSecrets core, byte[] previousWrapper) throws Exception {
         for (int attempt = 1; attempt <= 3; attempt++) {
             waitEditors("当前主口令");
             setEditor(0, password);
@@ -306,8 +313,18 @@ public final class AppSecretsUiFlowTest {
             long deadline = SystemClock.elapsedRealtime() + 30000;
             do {
                 byte[] wrapper = new VaultStore(target).quickMaterial();
-                try { if (wrapper != null && core.session.unlocked()) return; }
-                finally { VaultCodec.wipe(wrapper); }
+                try {
+                    // The session is already unlocked when enabling; only a newly
+                    // persisted wrapper proves this request's system authentication.
+                    if (wrapper != null && !Arrays.equals(wrapper, previousWrapper)) {
+                        stage("secure_quick_wrapper_observed_attempt_" + attempt);
+                        // A rekey invalidates the old session; enrollment registers a
+                        // wrapper but must not silently unlock. The following
+                        // quick-unlock step proves the new wrapper's use.
+                        Log.i(TAG, "run=" + runId + " diagnostic=secure_quick_wrapper_observed sessionUnlocked=" + core.session.unlocked());
+                        return;
+                    }
+                } finally { VaultCodec.wipe(wrapper); }
                 SystemClock.sleep(200);
             } while (SystemClock.elapsedRealtime() < deadline);
             stage("secure_quick_enable_attempt_failed_" + attempt);
@@ -649,6 +666,124 @@ public final class AppSecretsUiFlowTest {
     }
 
     /**
+     * A truncated source read (SAF grant loss or provider failure) must fail
+     * closed: the complete target generation and its quick material remain.
+     */
+    @Test public void mixedRestoreInterruptedSourceReadPreservesTarget() throws Exception {
+        assertFreshVault();
+        char[] targetPassword = (TARGET_PASSWORD_PREFIX + "interrupt-" + runId).toCharArray();
+        AppSecrets core = AppSecretsOwner.acquire(target);
+        attachMixedFixtureHooks(core);
+        byte[] beforeQuick = null;
+        try (VaultManifest targetManifest = mixedManifest("target", "target.example.invalid", "target-key")) {
+            writeMixedVault(targetManifest, targetPassword);
+        }
+        launchSettings();
+        unlockFixture(targetPassword);
+        byte[] before = cipher();
+        beforeQuick = new VaultStore(target).quickMaterial();
+        byte[] source = new byte[900 * 1024];
+        for (int index = 0; index < source.length; index++) source[index] = (byte) (index * 31 + 7);
+        try {
+            seededImport = SshImportFixtureProvider.seed("interrupted-" + runId + ".ctos", source);
+            startImport(("InterruptedSource-" + runId).toCharArray(), targetPassword, seededImport);
+            assertTrue("The fixture source read did not start", SshImportFixtureProvider.awaitOpened(10000));
+            SshImportFixtureProvider.clear();
+            // A truncated stream may surface as VAULT_IO or as an invalid format;
+            // both must be bounded failures, never a committed partial vault.
+            long deadline = SystemClock.elapsedRealtime() + 30000;
+            boolean failed = false;
+            do {
+                int activeWindow = activeScopeWindowId();
+                AccessibilityNodeInfo node = activeWindow < 0 ? null : find(n -> n.getWindowId() == activeWindow
+                        && (semanticExact(n, "操作未完成，请重试。")
+                            || semanticExact(n, "备份格式或内容不符合要求，原库未被覆盖。")
+                            || semanticExact(n, "口令错误或文件损坏，请重新输入。")));
+                if (node != null) { node.recycle(); failed = true; break; }
+                SystemClock.sleep(100);
+            } while (SystemClock.elapsedRealtime() < deadline);
+            assertTrue("An interrupted source read must surface a bounded failure", failed);
+            assertArrayEquals("An interrupted source read must preserve the target cipher", before, cipher());
+            assertTrue("An interrupted source read must preserve quick material",
+                    Arrays.equals(beforeQuick, new VaultStore(target).quickMaterial()));
+            assertTrue("The target session must remain usable", core.session.unlocked());
+            stage("interrupted_source_read_preserves_target_pass");
+        } finally {
+            try { SshImportFixtureProvider.clear(); } catch (java.io.IOException ignored) { }
+            VaultCodec.wipe(beforeQuick);
+            core.lock();
+        }
+    }
+
+    /**
+     * Crash window: after the preview is bound, an in-process watchdog kills the
+     * process 200 ms into the import commit. A later run of
+     * mixedRestoreProcessDeathRecoveryVerification must find exactly one
+     * complete generation.
+     */
+    @Test public void mixedRestoreProcessDeathCommitWindow() throws Exception {
+        Bundle args = InstrumentationRegistry.getArguments();
+        String oldArg = args.getString("ctosOldPassword"), newArg = args.getString("ctosNewPassword");
+        org.junit.Assume.assumeTrue("Crash-window run needs both generation passwords",
+                oldArg != null && newArg != null);
+        assertFreshVault();
+        char[] source = newArg.toCharArray();
+        char[] targetPassword = oldArg.toCharArray();
+        AppSecrets core = AppSecretsOwner.acquire(target);
+        attachMixedFixtureHooks(core);
+        byte[] backup;
+        try (VaultManifest sourceManifest = largeImportManifest("death.example.invalid", "death-user");
+             VaultManifest targetManifest = mixedManifest("target", "target.example.invalid", "target-key")) {
+            writeMixedVault(sourceManifest, source);
+            backup = exportCurrent(core, source);
+            writeMixedVault(targetManifest, targetPassword);
+        }
+        core.session.foreground(true);
+        core.unlock(targetPassword, () -> { });
+        AppSecrets.ImportPreview preview = core.preview(backup, source, targetPassword, "death", () -> { });
+        // Real process death inside the commit window, driven from inside the
+        // process so the timing does not depend on host round trips.
+        Thread killer = new Thread(() -> {
+            SystemClock.sleep(200);
+            Process.killProcess(Process.myPid());
+        }, "process-death-window");
+        killer.setDaemon(true);
+        killer.start();
+        Log.i(TAG, "run=" + runId + " phase=process_death_commit_window_marker oldPasswordLength="
+                + targetPassword.length + " newPasswordLength=" + source.length);
+        core.importCommit(preview.id, preview.reviewBinding, true, () -> { });
+        fail("The in-process crash window did not interrupt the import commit");
+    }
+
+    /** Verifies the post-crash state supplied by the host: complete old or new generation only. */
+    @Test public void mixedRestoreProcessDeathRecoveryVerification() throws Exception {
+        Bundle args = InstrumentationRegistry.getArguments();
+        String oldPassword = args.getString("ctosOldPassword"), newPassword = args.getString("ctosNewPassword");
+        org.junit.Assume.assumeTrue("Crash-recovery verification needs both generation passwords",
+                oldPassword != null && newPassword != null);
+        byte[] state = new VaultStore(target).read();
+        assertNotNull("Crash recovery must leave a readable generation", state);
+        AppSecrets.Verified oldVault = null, newVault = null;
+        try {
+            try { oldVault = AppSecrets.verify(state, oldPassword.toCharArray()); }
+            catch (VaultException expected) { assertEquals("VAULT_AUTHENTICATION", expected.code); }
+            try { newVault = AppSecrets.verify(state, newPassword.toCharArray()); }
+            catch (VaultException expected) { assertEquals("VAULT_AUTHENTICATION", expected.code); }
+            assertTrue("Crash recovery must leave exactly one complete generation",
+                    (oldVault != null) ^ (newVault != null));
+            AppSecrets.Verified restored = newVault != null ? newVault : oldVault;
+            assertNotNull("A recovered generation must decode a complete manifest", restored.manifest.entries);
+            if (newVault != null)
+                assertNull("A committed import must not retain quick material", new VaultStore(target).quickMaterial());
+            stage("process_death_recovered_complete_" + (newVault != null ? "new" : "old") + "_generation_pass");
+        } finally {
+            if (oldVault != null) oldVault.close();
+            if (newVault != null) newVault.close();
+            removeVaultFiles();
+        }
+    }
+
+    /**
      * Candidate-build path through the actual system DocumentsUI: back from
      * the picker returns to the app without creating a vault.
      */
@@ -969,6 +1104,23 @@ public final class AppSecretsUiFlowTest {
             if (TARGET.equals(packageName)) { scope = TARGET; visibleTextDiagnostics("after_picker_back"); return; }
         }
         fail("System DocumentsUI did not return to the fixture after back");
+    }
+
+    /** A mixed manifest large enough that the import commit has a real write window. */
+    private VaultManifest largeImportManifest(String host, String username) throws Exception {
+        SshPasswordProfile profile = new SshPasswordProfile(host, 22, username);
+        SshSavedPassword saved = new SshSavedPassword(profile);
+        List<VaultManifest.Entry> entries = new ArrayList<>();
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, saved.entryId, saved.target,
+                "synthetic", "", 0, 0, "synthetic-password".getBytes(StandardCharsets.UTF_8)));
+        List<VaultManifest.FileObject> files = new ArrayList<>();
+        for (int index = 0; index < 120; index++) {
+            byte[] content = new byte[64 * 1024];
+            Arrays.fill(content, (byte) index);
+            files.add(new VaultManifest.FileObject(VaultManifest.FileType.CONFIG, "bulk-" + index,
+                    "bulk/config-" + index, "bulk-identity-" + index, content, List.of()));
+        }
+        return new VaultManifest(entries, files, List.of(), List.of(saved.account()));
     }
 
     private VaultManifest mixedManifest(String suffix, String host, String identity) throws Exception {        String targetIdentity = "target:synthetic@" + host + ":22";
@@ -1335,9 +1487,46 @@ public final class AppSecretsUiFlowTest {
                     }
                     AccessibilityNodeInfo parent = row.getParent(); row.recycle(); row = parent;
                 }
+                // Some DocumentsUI layouts do not expose the AOSP item_root chain.
+                // The exact UUID title inside the proven directory still identifies
+                // the owned row: click only the nearest clickable ancestor that
+                // contains that title, and only after reaching the dir_list.
+                if (breadcrumb.length == 0 || breadcrumbEquals(breadcrumb)) {
+                    AccessibilityNodeInfo ancestor = AccessibilityNodeInfo.obtain(title);
+                    AccessibilityNodeInfo candidate = null;
+                    try {
+                        for (int depth = 0; ancestor != null && depth < 20; depth++) {
+                            if (!ancestor.refresh() || ancestor.getWindowId() != activeScopeWindowId()
+                                    || !scope.contentEquals(String.valueOf(ancestor.getPackageName()))
+                                    || !ancestor.isVisibleToUser()) break;
+                            String id = ancestor.getViewIdResourceName();
+                            Log.i(TAG, "run=" + runId + " diagnostic=picker_ancestor depth=" + depth
+                                    + " id=" + id + " class=" + ancestor.getClassName()
+                                    + " clickable=" + ancestor.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+                                    + " enabled=" + ancestor.isEnabled());
+                            if ((scope + ":id/dir_list").equals(id) && candidate != null) {
+                                assertTrue("Exact owned document row ancestor rejected its advertised CLICK",
+                                        candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                                return;
+                            }
+                            if (candidate == null && ancestor.isEnabled() && ancestor.getActionList().contains(
+                                    AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)) {
+                                Rect ancestorBounds = new Rect(), titleBounds = new Rect();
+                                ancestor.getBoundsInScreen(ancestorBounds); title.getBoundsInScreen(titleBounds);
+                                if (!ancestorBounds.isEmpty() && ancestorBounds.contains(titleBounds))
+                                    candidate = AccessibilityNodeInfo.obtain(ancestor);
+                            }
+                            AccessibilityNodeInfo parent = ancestor.getParent(); ancestor.recycle(); ancestor = parent;
+                        }
+                    } finally {
+                        if (ancestor != null) ancestor.recycle();
+                        if (candidate != null) candidate.recycle();
+                    }
+                }
             } finally { title.recycle(); if (row != null) row.recycle(); }
             SystemClock.sleep(100);
         } while (SystemClock.elapsedRealtime() < deadline);
+        visibleTextDiagnostics("owned_import_row_unavailable");
         fail("Exact owned document row and its advertised CLICK were unavailable within the proven directory");
     }
     private boolean titleBelongsToBoundDocumentRow(AccessibilityNodeInfo title, AccessibilityNodeInfo row) {
@@ -1587,7 +1776,7 @@ public final class AppSecretsUiFlowTest {
             if (attempts++ % 4 == 0) { if (attempts % 36 == 1) scrollToStart(); else scroll(); }
             SystemClock.sleep(100);
         } while (SystemClock.elapsedRealtime() < deadline);
-        if (mixedRestoreFlow) visibleTextDiagnostics("wait_text_failed");
+        visibleTextDiagnostics("wait_text_failed");
         fail("Expected fixture phase did not appear: " + value);
     }
     private void visibleTextDiagnostics(String event) {
