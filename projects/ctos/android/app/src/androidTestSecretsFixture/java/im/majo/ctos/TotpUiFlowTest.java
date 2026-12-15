@@ -436,7 +436,8 @@ public final class TotpUiFlowTest {
             AccessibilityNodeInfo root = automation.getRootInActiveWindow();
             String owner = root == null ? "" : String.valueOf(root.getPackageName());
             if (root != null) root.recycle();
-            if (owner.equals("com.android.permissioncontroller") || owner.equals("com.google.android.permissioncontroller")) {
+            if (owner.equals("com.android.permissioncontroller") || owner.equals("com.google.android.permissioncontroller")
+                    || owner.equals("com.android.packageinstaller")) {
                 ui.scope(owner);
                 AccessibilityNodeInfo request = ui.find(n -> {
                     CharSequence text = n.getText();

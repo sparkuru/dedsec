@@ -890,7 +890,7 @@ final class AppSecretsBridge implements AutoCloseable {
             AppSecrets.ImportPreview pending = request.importPreview;
             if (pending != null) {
                 vault.invalidatePreviewRequest(request.previewOwnerId);
-                worker.execute(() -> vault.cancelPreview(pending.id));
+                executeOnWorker(() -> vault.cancelPreview(pending.id));
             }
             if (request.totpMutationOrigin != null) request.totpMutationOrigin.cancel();
             totpPreviews.cancelOwner(request.previewOwnerId);
@@ -905,8 +905,20 @@ final class AppSecretsBridge implements AutoCloseable {
         if (request.timeout != null) main.removeCallbacks(request.timeout);
         request.clear();
         if (active == request) active = null;
-        worker.execute(totpPreviews::retireInvalid);
+        executeOnWorker(totpPreviews::retireInvalid);
         emitState();
+    }
+
+    /**
+     * Late main-thread callbacks may still deliver a terminal receipt after close() has
+     * terminated the worker. Their owned cleanup was queued before shutdown, so a
+     * rejected extra retirement must not crash the main thread or suppress the receipt.
+     */
+    private void executeOnWorker(Runnable task) {
+        try { worker.execute(task); }
+        catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // The terminal receipt continues; shutdown already owns the queued cleanup.
+        }
     }
 
     void onResume() {

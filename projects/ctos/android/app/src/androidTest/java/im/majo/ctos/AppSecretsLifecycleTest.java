@@ -313,6 +313,19 @@ public final class AppSecretsLifecycleTest {
         assertEquals(1, received.get());
     }
 
+    @Test public void actualScreenOffLocksTheForegroundSession() throws Exception {
+        // The real lock leaves the device on the keyguard, so this runs only on
+        // explicit request and the coordinating session unlocks it afterwards.
+        org.junit.Assume.assumeTrue("Real screen-off lock was not explicitly requested",
+                "true".equals(InstrumentationRegistry.getArguments().getString("ctosScreenOffLock")));
+        Fixture f = fixture; f.settings(30); f.unlock(); assertTrue(f.vault.session.unlocked());
+        assertTrue("Platform lock-screen action must be available",
+                f.instrumentation.getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN));
+        long deadline = SystemClock.elapsedRealtime() + 10000;
+        while (f.vault.session.unlocked() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100);
+        assertFalse("The real screen-off broadcast must lock the foreground session", f.vault.session.unlocked());
+        System.out.println("Lifecycle real_screen_off locked=true");
+    }
     @Test public void actualHomeGraceRetainsTheSameSessionForTwoTypedConsumers() throws Exception {
         Fixture f = fixture; f.settings(10); f.unlock(); bothConsumers(f.vault);
         long epoch = f.vault.session.epoch();
