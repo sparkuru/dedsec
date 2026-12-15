@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.After;
 import org.junit.Before;
@@ -59,6 +60,7 @@ public final class AppSecretsUiFlowTest {
     private String scope = TARGET;
     private boolean manualSecureFlow;
     private boolean mixedRestoreFlow;
+    private boolean realValidator;
     private Uri seededImport;
     private static final String MIXED_PREFIX = "mixedRestore";
     private static final String DOCUMENTS = "com.android.documentsui";
@@ -69,6 +71,7 @@ public final class AppSecretsUiFlowTest {
     @Before public void setup() throws Exception {
         manualSecureFlow = MANUAL_SECURE_TEST.equals(testName.getMethodName());
         mixedRestoreFlow = testName.getMethodName().startsWith(MIXED_PREFIX);
+        realValidator = "true".equals(InstrumentationRegistry.getArguments().getString("ctosRealValidator"));
         runId = UUID.randomUUID().toString();
         if (manualSecureFlow) {
             String optIn = InstrumentationRegistry.getArguments().getString(MANUAL_SECURE_ARGUMENT);
@@ -314,6 +317,7 @@ public final class AppSecretsUiFlowTest {
         try { authenticate(rekeyed, original); fail("Old password must fail after rekey"); } catch (VaultException expected) { assertEquals("VAULT_AUTHENTICATION", expected.code); }
         stage("rekey_new_password_pass_old_password_rejected");
         if (!includeSaf) { stage("management_only_pass_no_picker_fixture_uid_retained_for_reviewer_cleanup"); return; }
+        ensureDownloadCtos();
         String leaf = "ctos-secrets-ui-" + runId, filename = "fixture-" + runId + ".ctos";
         startExport(changed, filename); chooseExportFolder(leaf, true);
         waitText("加密备份已保存。", 30000); click("返回");
@@ -556,6 +560,116 @@ public final class AppSecretsUiFlowTest {
         } finally { SshImportFixtureProvider.clear(); }
     }
 
+    /**
+     * arm64 acceptance: the real production SSH validator checks complete managed
+     * password profiles (config, known_hosts, saved account) through the product
+     * core preview/commit path. This is not a DocumentsUI run and does not claim a
+     * real picker selection; only synthetic material is used.
+     */
+    @Test public void mixedRestoreProductionValidatorCoreFlow() throws Exception {
+        assertFreshVault();
+        char[] source = (SOURCE_PASSWORD_PREFIX + runId).toCharArray();
+        char[] targetPassword = (TARGET_PASSWORD_PREFIX + runId).toCharArray();
+        char[] changed = ("MixedChanged-" + runId).toCharArray();
+        AppSecrets core = AppSecretsOwner.acquire(target);
+        attachMixedFixtureHooks(core);
+        byte[] backup;
+        try (VaultManifest sourceManifest = passwordProfileManifest("source.example.invalid", "source-user");
+             VaultManifest targetManifest = passwordProfileManifest("target.example.invalid", "target-user")) {
+            writeMixedVault(sourceManifest, source);
+            backup = exportCurrent(core, source);
+            writeMixedVault(targetManifest, targetPassword);
+        }
+        core.session.foreground(true);
+        core.unlock(targetPassword, () -> { });
+        byte[] before = cipher();
+        try {
+            try {
+                AppSecrets.ImportPreview wrong = core.preview(backup, ("Wrong-" + runId).toCharArray(),
+                        targetPassword, "restore", () -> { });
+                core.cancelPreview(wrong.id);
+                fail("A wrong source password must not preview");
+            } catch (VaultException expected) { assertEquals("VAULT_AUTHENTICATION", expected.code); }
+            assertArrayEquals("A wrong source password must preserve the target", before, cipher());
+            AppSecrets.ImportPreview cancelled = core.preview(backup, source, targetPassword, "restore", () -> { });
+            core.cancelPreview(cancelled.id);
+            assertArrayEquals("Cancelling the preview must preserve the target", before, cipher());
+            AppSecrets.ImportPreview preview = core.preview(backup, source, targetPassword, "restore", () -> { });
+            assertPasswordProfileReview(preview);
+            core.importCommit(preview.id, preview.reviewBinding, true, () -> { });
+            byte[] restored = cipher();
+            assertFalse("Import must lock the session", core.session.unlocked());
+            assertNull("Import must clear device quick material", core.quickMaterial());
+            try (AppSecrets.Verified expected = AppSecrets.verify(backup, source);
+                 AppSecrets.Verified actual = AppSecrets.verify(restored, source)) {
+                assertArrayEquals("The production validator must preserve the complete manifest",
+                        expected.plaintext, actual.plaintext);
+            }
+            try { AppSecrets.verify(restored, targetPassword); fail("Old target password must not unlock the imported vault"); }
+            catch (VaultException expected) { assertEquals("VAULT_AUTHENTICATION", expected.code); }
+            stage("mixed_production_validator_arm64_core_restore_pass");
+            core.session.foreground(true);
+            core.unlock(source, () -> { });
+            core.changePassword(source, changed, changed, () -> { });
+            byte[] rekeyed = cipher();
+            try { AppSecrets.verify(rekeyed, source); fail("Old password must fail after rekey"); }
+            catch (VaultException expected) { assertEquals("VAULT_AUTHENTICATION", expected.code); }
+            try (AppSecrets.Verified verified = AppSecrets.verify(rekeyed, changed)) {
+                assertEquals("Rekey must keep the complete mixed manifest", 2, verified.manifest.files.size());
+                assertEquals("Rekey must keep metadata", 1, verified.manifest.accounts.size());
+            }
+            stage("mixed_production_validator_arm64_core_rekey_pass");
+        } finally { core.lock(); }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void assertPasswordProfileReview(AppSecrets.ImportPreview preview) throws Exception {
+        Map<String, Object> review = preview.reviewMap();
+        assertNotNull("A mixed restore must carry a review", review);
+        List<Map<String, Object>> coverage = (List<Map<String, Object>>) review.get("coverage");
+        assertNotNull("The review must project coverage", coverage);
+        boolean account = false, trust = false, credential = false;
+        for (Map<String, Object> row : coverage) {
+            String kind = String.valueOf(row.get("kind"));
+            if ("account".equals(kind)) account = true;
+            if ("file".equals(kind) && "KNOWN_HOSTS".equals(String.valueOf(row.get("type")))) trust = true;
+            if ("credential".equals(kind)) credential = true;
+        }
+        assertTrue("The review must cover the saved account", account);
+        assertTrue("The review must cover the trust file", trust);
+        assertTrue("The review must cover the saved password", credential);
+        assertEquals("The accepted binding must be the review binding", 64, preview.reviewBinding.length());
+    }
+
+    private VaultManifest passwordProfileManifest(String host, String username) throws Exception {
+        SshPasswordProfile profile = new SshPasswordProfile(host, 22, username);
+        SshSavedPassword saved = new SshSavedPassword(profile);
+        List<VaultManifest.Entry> entries = new ArrayList<>();
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, saved.entryId, saved.target,
+                "synthetic", "", 0, 0, "synthetic-password".getBytes(StandardCharsets.UTF_8)));
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.TOTP, "totp", "synthetic:account",
+                "synthetic", "SHA1", 6, 30, new byte[20]));
+        List<VaultManifest.FileObject> files = new ArrayList<>();
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.CONFIG, SshPasswordProfile.CONFIG_ID,
+                SshPasswordProfile.CONFIG_PATH, SshPasswordProfile.CONFIG_IDENTITY, profile.configBytes(),
+                List.of(SshPasswordProfile.HOSTS_PATH)));
+        files.add(new VaultManifest.FileObject(VaultManifest.FileType.KNOWN_HOSTS, SshPasswordProfile.HOSTS_ID,
+                SshPasswordProfile.HOSTS_PATH, SshPasswordProfile.HOSTS_IDENTITY, knownHosts(host), List.of()));
+        return new VaultManifest(entries, files, List.of(), List.of(saved.account()));
+    }
+
+    private byte[] knownHosts(String host) throws Exception {
+        byte[] publicKey = new byte[32];
+        for (int index = 0; index < publicKey.length; index++) publicKey[index] = (byte) index;
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        java.io.DataOutputStream out = new java.io.DataOutputStream(bytes);
+        byte[] name = "ssh-ed25519".getBytes(StandardCharsets.US_ASCII);
+        out.writeInt(name.length); out.write(name); out.writeInt(publicKey.length); out.write(publicKey);
+        out.flush();
+        return (host + " ssh-ed25519 " + java.util.Base64.getEncoder().encodeToString(bytes.toByteArray()) + "\n")
+                .getBytes(StandardCharsets.US_ASCII);
+    }
+
     private VaultManifest totpOnlyManifest() throws Exception {
         List<VaultManifest.Entry> entries = new ArrayList<>();
         entries.add(new VaultManifest.Entry(VaultManifest.EntryType.TOTP, "totp", "synthetic:account",
@@ -564,9 +678,10 @@ public final class AppSecretsUiFlowTest {
     }
 
     private void attachMixedFixtureHooks(AppSecrets core) throws Exception {
-        // Native SSH semantics stay on the arm64 contract path. This fixture proves
-        // the restore/SAF/UI orchestration, not a second SSH parser.
-        core.attachSshValidator(manifest -> {
+        // The arm64 production validator opt-in exercises the real native checks.
+        // Without it the fixture still proves restore/SAF/UI orchestration only.
+        if (realValidator) core.attachSshValidator(new SshPasswordManifestValidator());
+        else core.attachSshValidator(manifest -> {
             manifest.validate();
         });
         core.attachSshRestoreReviewer("ctos-ssh-fixture", "1",
@@ -759,6 +874,20 @@ public final class AppSecretsUiFlowTest {
     private void startImport(String sourcePassword, String targetPassword) {
         click("导入加密备份"); waitEditors("来源备份主口令", "当前秘密库主口令"); setEditor(0, sourcePassword); setEditor(1, targetPassword);
         clickSubmit("选择备份并验证");
+    }
+    private void ensureDownloadCtos() throws Exception {
+        // The isolated test user starts without Download/ctos. Create the exact parent
+        // through MediaStore (own insert), then remove the probe row and keep the directory.
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "ctos-picker-probe-" + runId + ".tmp");
+        values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+        values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/ctos");
+        Uri probe = target.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        assertNotNull("Could not create the owned Download/ctos directory", probe);
+        try (java.io.OutputStream out = target.getContentResolver().openOutputStream(probe)) {
+            assertNotNull(out); out.write(1);
+        }
+        assertEquals("The picker probe row must be exactly owned", 1, target.getContentResolver().delete(probe, null, null));
     }
     private void documentsScope() {
         long deadline = SystemClock.elapsedRealtime() + 30000;

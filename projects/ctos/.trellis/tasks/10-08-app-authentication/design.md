@@ -8,6 +8,8 @@
 
 2026-12-14 混合恢复 P2：隔离 API30 模拟器设备验收完成（空/非空目标、纯 TOTP 覆盖 SSH 目标、取消/错误口令保持、内容读回、快捷重登记、非空混合库改口令），并修复 import 最终 guard 在 `AtomicFile` 写事务中读库的缺陷。生产挂载仍是单独决定；真实 arm64 validator、真实 picker、跨设备联合不在本模拟器证据内。详见 [验证](../verification.md#20261214-mixed-restore-p2)。
 
+2026-12-15 混合恢复 P2b：AIO-3568J／API30／arm64 隔离用户 10 上以真实生产 validator 完成核心混合恢复，并以真实 DocumentsUI 完成端到端；混合恢复 UI 场景（空/非空目标、TOTP 覆盖 SSH 目标）在 shape-only validator 下通过。快捷重登记（BASE-11.4）因测试用户无锁屏凭据阻塞。生产挂载仍未启用。详见 [验证](../verification.md#20261215-mixed-restore-arm64)。
+
 Android AppSecrets 拥有唯一便携库/KDF/加密写入/设备包装/库代次与内存会话；AppAuthentication 继续负责系统 UI、平台兼容、用途/请求绑定及 Keystore 受保护操作。两组件同属公共底座，系统的单流程授权不等于库解锁时长。Flutter 是类型化交互入口，不获得数据密钥。
 
 统一库按 namespace/type/entryId 和资源身份存储条目，TOTP/SSH adapter 只使用各自受限操作。设备快捷材料绑定库材料代次，可经共同系统流程登记/解封/关闭；密码派生是主口令路径，不能被设备 Keystore-only 数据格式替代。v1 格式、AAD/nonce/参数上限已固定，见权威契约及新增 [宿主规范](../../spec/backend/app-secrets.md)；真实平台探针尚待运行。当前实现/实际检查与未完成关卡见 [check](check.md)，下文仍描述批准目标，不代表所有条款已实现验收。

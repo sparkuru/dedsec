@@ -1,5 +1,16 @@
 # 公共秘密库与认证实施检查
 
+## 2026-12-15 P2b：混合恢复 arm64 开发板补充验收
+
+- **授权与边界**：用户指定 AIO-3568J `192.168.9.14:5555`（Android 11／API30／arm64-v8a／userdebug）的隔离用户 10。只用 fixture 与合成数据；未清除现有数据、未修改锁屏凭据、未使用真实账号/私钥/服务、未连接外部 SSH。生产 `AppSecretsOwner` 保持不挂载。
+- **产物**：fixture 主 APK `d95abc0f…`、测试 APK `2f86a96a…`，`-Ptarget-platform=android-arm64 -PctosSecretsUiFixture=true`；证书 `8d36c8be…`；源码 `c900ae8`＋仅测试文件改动。
+- **真实 validator（arm64）**：`mixedRestoreProductionValidatorCoreFlow`＋`ctosRealValidator=true`，真实 `SshPasswordManifestValidator` 与完整 password profile；`OK (1 test)` 32.6 秒。错误来源口令/取消保持目标，提交后完整 manifest 一致，旧目标口令拒绝，非空混合库改口令保留 2 文件/1 account。
+- **真实 DocumentsUI**：`freshFixtureEndToEndFlow` `OK (1 test)` 131.9 秒，真实 picker 导出/导入/同名覆盖/取消/双口令。
+- **混合 UI（shape-only validator）**：空目标／非空目标／TOTP 覆盖 SSH 目标分别 `OK (1 test)` 24.6／81.7／39.0 秒；metadata、文件级信任说明、取消保持、提交与改口令通过。
+- **阻塞**：BASE-11.4／MR-40 快捷重登记需要安全锁屏凭据；隔离用户 10 没有凭据，且本轮未授权创建/修改，未执行。
+- **未覆盖**：混合恢复的真实 picker 交互（本轮真实 picker 只在纯 TOTP 流程）、跨设备恢复与实际 SSH 连接（P3／综合验收）、强生物、API28/29、真实锁屏事件/Doze。生产混合仍未启用，任务保持 `in_progress`，未归档。
+- **记录**：[verification P2b](../../../design/verification.md#20261215-mixed-restore-arm64)、[混合恢复专项](research/mixed-restore-product-convergence-20261214.md) 第 12 节、[BASE 矩阵](research/base-ac-evidence-matrix-20261214.md)。证据日志 `/tmp/opencode/ctos-arm64-*.log`。
+
 ## 2026-12-15 平台补齐：API30 生命周期、系统认证与进程死亡
 
 - **授权与边界**：继续使用 `lab-aio` 专用 Android 模拟器；只操作 `android-11`，未占用其他会话实例，未操作开发板或个人设备。合成 PIN／口令，生产库与账号未触碰。

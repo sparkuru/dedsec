@@ -195,6 +195,21 @@
 - 等待产品决定的 MR：无（D1–D5 已于 2026-12-14 确认）。
 - 明确不能以 JVM 替代的：真实 SAF 混合恢复、恢复后重新登记、实际 SSH 连接、跨设备联合；P2 已覆盖其中隔离设备可覆盖的部分。
 
+### 4.6 P2b arm64 补充（2026-12-15，AIO-3568J 用户 10）
+
+不改变上表原来的状态码，只追加 arm64 证据：
+
+| MR | arm64 结果 | 层 |
+| --- | --- | --- |
+| MR-03/08 | 空／非空目标恢复通过 | UI（shape-only validator）＋ MR-08 核心（真实 validator） |
+| MR-04/09/28/34 | metadata（key binding／account）审阅行显示并通过；核心真实 validator 覆盖 account | UI＋核心 |
+| MR-06/32/33 | TOTP 覆盖 SSH 目标：移除行、文件级信任说明、取消保持、确认后 1 TOTP／0 文件 | UI |
+| MR-10/11/13/30/31/37/39 | 冲突可见、双口令、取消保持、双方分组、确认绑定、恢复后锁定/旧口令拒绝 | UI；MR-13/39 另有核心 |
+| MR-40 | **阻塞**：隔离测试用户无锁屏凭据，未取得系统认证，不重登记 | 需要设备安全凭据 |
+| MR-38 | 文案断言通过；人工观感仍未评 | UI |
+
+真实 DocumentsUI 通过 `freshFixtureEndToEndFlow`（纯 TOTP 空库，131.9 秒）单独记录；混合恢复的 picker 仍是注入结果，不据此把 MR-03 等记作真实 picker 通过。真实 arm64 validator 只由 `mixedRestoreProductionValidatorCoreFlow` 证明。
+
 ## 5. 已有证据可复用的范围
 
 | 证据 | 可复用 | 不可外推到 |
@@ -225,6 +240,7 @@
 | P0 | 合同收敛、验收矩阵、UI 可理解性与拒绝文案、定向测试 | 无 | 已完成（见第 9 节） |
 | P1 | metadata coverage 合同与 reviewer；ExactRestoreApproval；注册点；JVM 测试；spec/UI 更新 | D2/D3/D4 确认 | **已完成（2026-12-14，见第 9 节）** |
 | P2 | 隔离 fixture 的混合恢复设备验收：空/非空目标、混合/纯 TOTP 覆盖 SSH 目标、正常/取消/失败、内容读回、快捷重登记、非空混合库改口令 | P1 + 设备授权（D5） | **已完成（2026-12-14，API30 模拟器；见第 11 节）** |
+| P2b | arm64 开发板补充：真实生产 validator 核心恢复、真实 DocumentsUI、混合恢复 UI 空/非空目标与 TOTP 覆盖 SSH 目标 | P2 + 本轮设备授权 | **已完成（2026-12-15，AIO-3568J 用户 10；见第 12 节；BASE-11.4 阻塞）** |
 | P3 | 跨设备恢复、实际 SSH 连接、指纹核验、两业务设置/会话联合 | P2 + 综合验收设备授权 | 未开始 |
 | P4 | 全量 JVM/Flutter/lint、回填证据矩阵与验证记录、独立 check、归档评估 | P2/P3 适用结果 | 未开始 |
 
@@ -302,3 +318,24 @@ P1 后任务继续保持 `in_progress`：P2/P3、平台关卡与综合验收未�
 - **产品缺陷与修复**：import 最终 guard 在 `AtomicFile` 写事务中读取 base，API30 实现会删除 pending `.new`，使恢复提交以 `VAULT_IO` 失败。修复为 `Store.guardRead()`／`VaultStore.guardRead()`（直接读 base，不触碰 `.new`）加 import 使用 `unchangedGuard()`；JVM 回归 `SshRestoreTest.finalGuardReadKeepsPendingAtomicWrite`，变异回退时失败。该缺陷影响所有恢复导入，不只是混合。
 - **最终检查**：全 Android JVM **1270 项**通过（公共库十类 199，SshRestore 26），lint 无本轮警告；Flutter 源码未改，不重复 92 项。
 - **仍未覆盖**：真实 arm64 原生 SSH validator、真实 picker 交互、强生物／真实锁屏事件、跨设备与实际 SSH 连接（P3／综合验收）、API28/29。生产混合恢复仍未启用，任务保持 `in_progress`。
+
+## 12. P2b arm64 设备补充验收（2026-12-15）
+
+用户授权开发板 `192.168.9.14:5555`（AIO-3568J，Android 11／API30／arm64-v8a／userdebug，serial `2ab664ac1bada31e`）的隔离用户 10（`ctos-test`）执行本任务验收。只使用 fixture 与合成数据：未清除现有用户数据，未修改 user 10 或 user 0 的锁屏凭据，未使用真实账号、真实私钥或真实 SSH 服务，未连接外部服务。fixture 主/测试包只装 user 10；运行结束后两包已卸载，当前用户已切回 user 0。生产 `AppSecretsOwner` 保持不挂载 reviewer。
+
+受测产物：fixture 主 APK SHA-256 `d95abc0ff03d3058e3876fb7b4455c718435abdf686d4af8d86b0b470a4687fc`，测试 APK `2f86a96a1aa1759170ac41f6ed02ad12bff9756b659f9c5e5af580c29b51dc8e`，均以 `-Ptarget-platform=android-arm64 -PctosSecretsUiFixture=true` 构建，v2 签名证书 SHA-256 `8d36c8be418174cb4cda0b897ff3e32b2da6f84032819726e8e5671872df52ef`。源码快照为 HEAD `c900ae8` 加本轮仅测试文件的改动；产品源码未改。
+
+| 场景 | 机制 | 实际结果 |
+| --- | --- | --- |
+| `mixedRestoreProductionValidatorCoreFlow` + `ctosRealValidator=true` | 真实 `SshPasswordManifestValidator`；完整 password profile（config／known_hosts／saved account）；core `preview`→`importCommit`→内容读回→改口令 | **OK (1 test)，32.6 秒**：错误来源口令保留目标；预览取消保留目标；提交后完整 manifest 与来源一致；旧目标口令拒绝；非空混合库改口令保留 2 文件／1 account，旧口令拒绝 |
+| `freshFixtureEndToEndFlow` | 真实系统 DocumentsUI 的导出/导入/同名覆盖/取消/双口令 | **OK (1 test)，131.9 秒**：arm64 真机上的真实 picker 选择、取消与返回 |
+| `mixedRestoreEmptyTargetFlow` | fixture reviewer/approval 为真实类，validator 为 shape-only | **OK (1 test)，24.6 秒** |
+| `mixedRestoreNonEmptyTargetFlow` | 同上 | **OK (1 test)，81.7 秒**：审阅分组、metadata、文件级信任说明、错误口令/取消保持、提交、旧目标口令拒绝、改口令 |
+| `mixedRestoreTotpOverSshTargetFlow` | 同上 | **OK (1 test)，39.0 秒**：目标 SSH 移除行与文件级信任说明可见，取消保持，确认后目标只剩 TOTP |
+
+边界：
+
+- **arm64 validator 结论只来自第一项**。其余混合 UI 项的 validator 是 shape-only，只证明 UI／编排／真实 reviewer 与 approval，不能替代原生 validator 结论。
+- **真实 DocumentsUI 结论只来自第二项**。混合恢复的 picker 启动结果仍由 `ActivityMonitor` 注入，不记为真实 picker 交互。
+- **BASE-11.4／MR-40 在 arm64 未完成**：隔离用户 10 没有锁屏凭据（`cmd lock_settings verify --user 10` 以空凭据成功）；设置或修改测试用户的锁屏凭据不在本轮授权内，按“无法建立安全隔离条件”记录阻塞。改口令本身（非空混合库）已通过。
+- 长预览期间在该 ROM 上观察到一次无障碍 CLICK 被延迟重放，产生第二个导入表单；一次性 fixture import provider 因此拒绝第二次读取。这是测试驱动/平台现象，未在本轮定位根因，也不影响真实 picker 流程和核心恢复流程。未据此修改产品代码。

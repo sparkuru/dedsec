@@ -1,5 +1,7 @@
 # 统一秘密库与公共认证实施计划初稿
 
+2026-12-15 P2b（arm64 补充设备验收）：在 AIO-3568J／API30／arm64 隔离用户 10 上，以真实 `SshPasswordManifestValidator` 完成核心混合恢复（预览、错误口令/取消保持、提交、内容读回、旧目标口令拒绝、改口令），以真实 DocumentsUI 完成纯 TOTP 端到端，并以 shape-only validator 完成混合恢复 UI 空/非空目标与 TOTP 覆盖 SSH 目标。新增测试仅：`ctosRealValidator` 选项、`mixedRestoreProductionValidatorCoreFlow`、valid password-profile manifest 构造，以及隔离用户 `Download/ctos` 父目录的 MediaStore 探针创建。BASE-11.4 快捷重登记因测试用户无锁屏凭据阻塞。生产 `AppSecretsOwner` 仍未挂载。详见 [check](check.md) 与 [verification](../../../design/verification.md#20261215-mixed-restore-arm64)。
+
 2026-12-14 P2（设备验收）：在 `lab-aio` API30 x86_64 AOSP 模拟器的隔离 fixture 完成混合恢复设备验收，并修复 import 最终 guard 在 `AtomicFile` 写事务中读库导致 `VAULT_IO` 的宿主缺陷（`Store.guardRead()`／`VaultStore.guardRead()`＋`unchangedGuard()`）；新增 JVM 回归。生产 `AppSecretsOwner` 仍未挂载，真实 arm64 validator／picker／跨设备未验。结果见 [check](check.md) 与 [verification](../../../design/verification.md#20261214-mixed-restore-p2)。
 
 2026-12-14 结项审计：不新增实现项。当前快照 190 JVM／92 Flutter 通过；剩余工作按 [证据矩阵](research/base-ac-evidence-matrix-20261214.md) 分为平台验证（API28/29、强生物、真实锁屏/进程死亡）、待决产品语义（混合恢复挂载、信任投影、keyBindings/accounts 审阅）和综合验收承接项。未获决定前保持 fail-closed，不改变恢复/覆盖/信任语义。
