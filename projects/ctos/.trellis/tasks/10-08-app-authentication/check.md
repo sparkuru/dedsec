@@ -1,5 +1,16 @@
 # 公共秘密库与认证实施检查
 
+## 2026-12-15 第四轮：arm64 候选回归、快捷重登记根因与恢复中断
+
+- **授权与边界**：开发板 AIO-3568J（`192.168.9.14:5555`／API30／arm64／serial `2ab664ac1bada31e`）隔离用户 10；`lab-aio` API29 专用模拟器（`android-10`，合成 PIN `1234`）。只用 fixture、合成口令与数据；未清除现有用户数据、未修改任何锁屏凭据、未使用真实账号/秘密/服务。开发板结束后切回用户 0 并卸载 fixture；API29 实例恢复停止。API30 模拟器由另一会话占用，未触碰。
+- **测试源码变更（产品源码未改）**：`AppSecretsUiFlowTest` 的快捷重登记断言、截断源读取测试、进程死亡窗口与恢复验证、真实 DocumentsUI 行结构回退；`SshImportFixtureProvider.awaitOpened`。完整 diff 只含这两个测试文件。
+- **快捷重登记根因**：测试在嵌套快捷表单后等待 `本设备快捷解锁已开启。`，但设置页实际显示父操作回执（`秘密库已创建。`／`主口令已更换，旧备份仍使用旧口令。`）；辅助方法又用“wrapper 存在且会话解锁”判定完成，创建后会话本就解锁，改口令后则按设计锁定。失败时可见文本为设置页，开启表单已返回。不是产品、异步交互或平台缺陷；断言未放宽。
+- **BASE-11.4／12.5 闭环**：API29 `freshFixtureSecureQuickRekeyFlow` **OK (1 test)** 19.208 秒，4 次系统 PIN：首次登记、首次快捷解锁、改口令后再登记、新 wrapper 快捷解锁。11.4、12.5 转 **1 充分**；API30 虚拟指纹 Keymaster `getAuthToken -3` 仍记入 12.6 环境限制。
+- **arm64 候选回归**（fixture 主 `e7403485…`／测试 `41f6cc9b…`）：`MixedRestoreOwnerTest`、`mixedRestoreProductionOwnerFlow`、`mixedRestoreRealPickerBackFlow`、`mixedRestoreRealPickerSelectFlow`、`mixedRestoreEmptyTargetFlow`、`mixedRestoreNonEmptyTargetFlow`、`mixedRestoreTotpOverSshTargetFlow`、`mixedRestoreProductionValidatorCoreFlow -e ctosRealValidator true` 八项均 **OK (1 test)**（13.473／42.020／5.855／19.240／24.358／83.008／39.116／32.631 秒）。arm64 普通 fixture 的同一 owner 测试仍断言混合 preview 被拒绝。
+- **API29 恢复与中断**：候选 owner **OK** 2.023 秒、生产 UI 入口 **OK** 24.773 秒；`VaultStoreTest` **OK (4 tests)**、`VaultExportJournalTest` **OK (9 tests)**；截断源读取后目标密文/快捷材料保持 **OK** 8.264 秒；import commit 约 200 ms 后进程被杀，重启只恢复完整旧代次且旧口令可认证。
+- **完整检查**：`:app:testReleaseUnitTest` **1274 项，0 失败/错误/跳过**（公共库十类 **200**，`VaultStoreGuardTest` 另 1）；Flutter 三份 **92 项通过**；`flutter analyze` 无问题；`:app:lintRelease` **0 errors / 3 既有 warnings**。
+- **未覆盖**：强生物/硬件 Keystore、目标板真实锁屏/Doze、真实 SAF 授权撤销与云 provider、跨设备/实际连接（P3／综合验收）、正式发布启用决定。任务保持 `in_progress`，未归档。
+
 ## 2026-12-15 第三轮：BASE-13 收尾与真实硬件验收范围
 
 - **授权与边界**：只用 `lab-aio` 专用模拟器（API34，随后 API28／API29；API30 由另一会话占用，未触碰）、合成 PIN／口令与测试标记；未操作开发板、个人设备或真实用户数据。测试构建为 x86_64 专用 `-Ptarget-platform=android-x64`，产品 ABI 与发布产物未改。

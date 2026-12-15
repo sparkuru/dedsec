@@ -446,3 +446,56 @@ API28 首跑在 import 最终 guard 失败。Android 9／10 的 `AtomicFile.star
 - 候选挂载已实现并回归：普通构建边界未被打开，候选路径由真实 owner 驱动。
 - 正式发布仍为 **No-Go**：arm64 候选包未运行，11.4／12.5 设备重登记未完成，API29 未实测，恢复中进程死亡／Doze、跨设备与实际连接仍未验。
 - 尚不具备进入 P3 的条件。P3 是跨设备恢复、实际 SSH 连接与两业务联合，仍需要综合验收设备授权；本轮未启动 P3。
+
+## 15. 2026-12-15 第四轮：arm64 候选回归、11.4／12.5 闭环与恢复中断
+
+### 15.1 快捷重登记“未完成”的根因更正
+
+第 14.6 节记录的是“未通过”，本轮完成定位：
+
+- 测试在“创建→快捷登记”和“改口令→快捷再登记”后等待 `本设备快捷解锁已开启。`。快捷表单由 `offerSecretQuickUnlock` 嵌套在 create／changePassword 流程中；表单返回后设置页显示的是父操作回执（`秘密库已创建。`／`主口令已更换，旧备份仍使用旧口令。`），enableQuick 自己的回执不会出现。
+- 辅助方法以 `wrapper != null && session.unlocked()` 判定完成。创建后会话本来就已解锁，该条件既不证明 wrapper 是本次写入，也会在改口令后错误要求会话保持解锁（改口令按设计使旧会话失效）。
+- 失败时的可见文本为设置页，开启表单已返回；没有产品挂起、丢失异步回调或平台限制的证据。
+- 只改测试：等待父回执、要求 wrapper 与改口令前不同、会话状态留给后续快捷解锁步骤断言。断言没有放宽。
+
+API29 结果：`freshFixtureSecureQuickRekeyFlow` **OK (1 test)** 19.208 秒，4 次真实系统锁屏 PIN（首次登记、首次快捷解锁、改口令后再登记、新 wrapper 快捷解锁）。BASE-11.4／12.5 由此转充分；API30 虚拟指纹路径的 Keymaster `getAuthToken -3` 仍作为 12.6 的平台环境限制记录。
+
+### 15.2 arm64 候选回归（AIO-3568J／API30／arm64，隔离用户 10）
+
+候选 fixture 主 `e7403485…`／测试 `41f6cc9b…`，当前源码（产品源码未改）：
+
+| 场景 | 结果 | 时间 |
+| --- | --- | ---: |
+| `MixedRestoreOwnerTest`（真实 owner／validator／reviewer／approval） | OK | 13.473 秒 |
+| `mixedRestoreProductionOwnerFlow`（真实 Flutter 入口、取消保持、覆盖确认、提交、锁定） | OK | 42.020 秒 |
+| `mixedRestoreRealPickerBackFlow`（真实 DocumentsUI BACK） | OK | 5.855 秒 |
+| `mixedRestoreRealPickerSelectFlow`（真实 DocumentsUI 选择、审阅、提交、读回） | OK | 19.240 秒 |
+| `mixedRestoreEmptyTargetFlow`（shape-only） | OK | 24.358 秒 |
+| `mixedRestoreNonEmptyTargetFlow`（shape-only） | OK | 83.008 秒 |
+| `mixedRestoreTotpOverSshTargetFlow`（shape-only） | OK | 39.116 秒 |
+| `mixedRestoreProductionValidatorCoreFlow -e ctosRealValidator true` | OK | 32.631 秒 |
+
+- arm64 普通 fixture：`MixedRestoreOwnerTest` OK，混合 preview 被 `VAULT_SSH_REVIEW_REQUIRED` 拒绝。
+- 三个 UI 流程加 `ctosRealValidator=true` 时被拒绝（`操作未完成，请重试。`），因为合成 manifest 面向 fixture validator、不满足生产 SSH 语义；真实 validator 由 core 与 owner 流程覆盖，属证据分层而非产品失败。
+- 本板 DocumentsUI 不暴露 AOSP `item_root` 链；测试改为点击包含精确 UUID 标题的最近可点击祖先（到达 `dir_list` 后），仍只操作本轮自有文件。
+
+### 15.3 API29 恢复与中断
+
+- 候选 fixture：`MixedRestoreOwnerTest` OK 2.023 秒；`mixedRestoreProductionOwnerFlow` OK 24.773 秒。API29 与 API28 同为旧 `AtomicFile` 语义，`48bdb3d` 的 `.bak` guard 在 API29 实测通过。
+- 普通构建：`VaultStoreTest` OK (4 tests)、`VaultExportJournalTest` OK (9 tests)。
+- 中断源读取：在 fixture provider 开始读取后截断 900 KiB 流，UI 给出有界错误，目标密文与快捷材料逐字节保持，会话可用；OK 8.264 秒。
+- 进程死亡：`importCommit` 前绑定 preview，进程内 watchdog 在约 200 ms 后杀死进程；重启验证只恢复完整旧代次且旧口令可认证，没有半库或混合代次。
+
+### 15.4 MR 矩阵增量
+
+不改变第 4 节原状态码，只追加第四轮证据：
+
+- MR-03／08／13／28／30／31／34／37／39：arm64 候选 fixture 的真实 owner、真实 DocumentsUI 选择、空／非空目标、审阅分组、确认绑定、提交后锁定与旧口令拒绝。
+- MR-22／23：arm64 普通 fixture 仍拒绝混合 preview。
+- MR-40：结论不变（D-EMU／API30 手动证据保留）；BASE-11.4 的“改口令后重登记”是不同场景，已在 API29 通过。
+
+### 15.5 结论
+
+- 本轮未发现新的产品实现缺口；11.4／12.5 的“未完成”是测试驱动问题。
+- 正式发布仍 **No-Go**：强生物与硬件 Keystore、目标板真实锁屏／Doze、真实 SAF 授权撤销与云 provider、跨设备与实际连接（P3／综合验收）以及发布启用决定仍未完成。
+- 仍不具备启动 P3 的条件；P3 需要综合验收设备授权，本轮未启动。

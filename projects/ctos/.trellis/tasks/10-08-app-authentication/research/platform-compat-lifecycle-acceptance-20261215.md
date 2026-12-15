@@ -343,3 +343,9 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 ### 13.8 本轮提交
 
 - 测试改动、本文件与 BASE 证据矩阵增量随任务提交：`c4c0688 test(secrets): close the BASE-13 platform matrix and converge hardware scope`；无产品代码变更。Trellis 会话记录为 session 209（journal-4.md／index.md）。
+
+## 14. 2026-12-15 第四轮：重登记根因、API29 与硬件复核
+
+- **快捷重登记**：API29 模拟器上以真实系统锁屏 PIN（合成 `1234`）完成 `freshFixtureSecureQuickRekeyFlow`，**OK (1 test)** 19.208 秒。根因是测试驱动等待了父流程回执、并误设会话在改口令后保持解锁；不是平台限制。BASE-11.4／12.5 由此转充分。API30 虚拟指纹路径的 Keymaster `getAuthToken -3` 仍是该模拟器环境限制，归 12.6 记录，不代表强生物或硬件 Keystore 通过。
+- **API29 平台分支**：候选 owner／生产 UI 混合恢复、`VaultStoreTest`／`VaultExportJournalTest`、截断源读取保持、import commit 期间进程死亡的完整旧代次恢复均通过。API29 使用与 API28 相同的旧 `AtomicFile` 语义，`48bdb3d` 的 `.bak` guard 修复在 API29 实测通过（API28 此前已通过）。
+- **开发板硬件复核**：AIO-3568J／API30／arm64 的 `pm list features` 无任何 biometric／fingerprint／face／iris feature（计数 0）；`vendor.keymaster-4-0` 与 `tee-supplicant` 均在运行。因此 01.4／03.5／12.6 的强生物分支仍只能等待真实手机；最小设备需求与验收清单维持第 13.6 节，不因本轮改变。BASE 矩阵当前统计 **68 充分／10 缺验证／0 实现缺口／10 综合承接／0 扩展／0 待决**。
