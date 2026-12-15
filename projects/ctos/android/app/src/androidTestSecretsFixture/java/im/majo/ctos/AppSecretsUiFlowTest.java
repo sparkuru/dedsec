@@ -649,6 +649,130 @@ public final class AppSecretsUiFlowTest {
     }
 
     /**
+     * Candidate-build path through the actual system DocumentsUI: back from
+     * the picker returns to the app without creating a vault.
+     */
+    @Test public void mixedRestoreRealPickerBackFlow() throws Exception {
+        org.junit.Assume.assumeTrue("Candidate build required",
+                BuildConfig.MIXED_RESTORE_CANDIDATE);
+        assertFreshVault();
+        char[] source = (SOURCE_PASSWORD_PREFIX + "back-" + runId).toCharArray();
+        launchSettings();
+        waitText("尚未创建", 10000);
+        click("导入加密备份"); waitEditors("来源备份主口令");
+        setEditor(0, new String(source)); clickSubmit("选择备份并验证");
+        cancelPickerWithBack(); waitText("安全", 10000);
+        assertNull("Picker cancel must not create a vault", new VaultStore(target).read());
+        stage("candidate_real_picker_back_cancel_pass");
+    }
+
+    /**
+     * Candidate-build path through the actual system DocumentsUI: real file
+     * selection, mixed review and commit with the production owner.
+     */
+    @Test public void mixedRestoreRealPickerSelectFlow() throws Exception {
+        org.junit.Assume.assumeTrue("Candidate build required",
+                BuildConfig.MIXED_RESTORE_CANDIDATE);
+        assertFreshVault();
+        char[] source = (SOURCE_PASSWORD_PREFIX + "picker-" + runId).toCharArray();
+        String filename = "mixed-picker-" + runId + ".ctos";
+        Uri seeded = null;
+        try {
+            byte[] sourceCipher;
+            try (VaultManifest sourceManifest = savedPasswordOnlyManifest(
+                    "picker.example.invalid", "picker-user", "picker")) {
+                sourceCipher = encodeManifest(sourceManifest, source);
+            }
+            seeded = seedDownloadFile(filename, sourceCipher);
+            launchSettings();
+            waitText("尚未创建", 10000);
+            click("导入加密备份"); waitEditors("来源备份主口令");
+            setEditor(0, new String(source)); clickSubmit("选择备份并验证");
+            pickerGoToCtos();
+            clickOwnedImportDocumentAt(filename); scope = TARGET;
+            waitText("审阅加密备份", 30000);
+            assertPasswordOnlyMixedReviewVisible(false);
+            click("已审阅并批准以上信任记录与恢复范围");
+            click("确认导入");
+            if (target.getSystemService(KeyguardManager.class).isDeviceSecure()) {
+                waitText("开启本设备快捷解锁？", 30000);
+                click("暂不开启");
+            }
+            waitText("备份已导入，使用来源备份主口令解锁。", 30000);
+            waitText("已锁定", 10000);
+            try (AppSecrets.Verified restored = AppSecrets.verify(cipher(), source)) {
+                assertNotNull(restored.manifest.entries);
+            }
+            stage("candidate_real_picker_select_review_commit_pass");
+        } finally {
+            if (seeded != null) assertEquals(1, target.getContentResolver().delete(seeded, null, null));
+            removeVaultFiles();
+        }
+    }
+
+    /**
+     * Candidate-build path: the real process owner is the only source of the
+     * validator, reviewer and approval. The manifest has no file objects, so the
+     * production password validator can run on x86_64 without loading ARM JNI.
+     * The picker launch result is injected on this AOSP image; reading, preview,
+     * consent and commit remain product code.
+     */
+    @Test public void mixedRestoreProductionOwnerFlow() throws Exception {
+        org.junit.Assume.assumeTrue("Candidate build required",
+                BuildConfig.MIXED_RESTORE_CANDIDATE);
+        assertFreshVault();
+        char[] source = (SOURCE_PASSWORD_PREFIX + "owner-" + runId).toCharArray();
+        char[] targetPassword = (TARGET_PASSWORD_PREFIX + "owner-" + runId).toCharArray();
+        AppSecrets core = AppSecretsOwner.acquire(target);
+        byte[] sourceCipher;
+        try (VaultManifest sourceManifest = savedPasswordOnlyManifest("source.example.invalid", "source-user", "source")) {
+            sourceCipher = encodeManifest(sourceManifest, source);
+        }
+        seededImport = SshImportFixtureProvider.seed("mixed-owner-" + runId + ".ctos", sourceCipher);
+        try {
+            try (VaultManifest targetManifest = savedPasswordOnlyManifest("target.example.invalid", "target-user", "target")) {
+                writeMixedVault(targetManifest, targetPassword);
+            }
+            launchSettings();
+            unlockFixture(targetPassword);
+            byte[] before = cipher();
+
+            startImport(source, targetPassword, seededImport);
+            waitText("审阅加密备份", 30000);
+            assertPasswordOnlyMixedReviewVisible(true);
+            click("取消导入"); waitText("安全", 10000);
+            assertArrayEquals("Preview cancel must preserve the target", before, cipher());
+            stage("candidate_owner_preview_cancel_pass");
+
+            SshImportFixtureProvider.clear();
+            seededImport = SshImportFixtureProvider.seed("mixed-owner-" + runId + "-commit.ctos", sourceCipher);
+            startImport(source, targetPassword, seededImport);
+            waitText("审阅加密备份", 30000);
+            assertPasswordOnlyMixedReviewVisible(true);
+            click("确认覆盖全部现有库内容");
+            click("已审阅并批准以上信任记录与恢复范围");
+            click("确认导入");
+            if (target.getSystemService(KeyguardManager.class).isDeviceSecure()) {
+                waitText("开启本设备快捷解锁？", 30000);
+                click("暂不开启");
+            }
+            waitText("备份已导入，使用来源备份主口令解锁。", 30000);
+            waitText("已锁定", 10000);
+            byte[] restored = cipher();
+            assertFalse("Import must lock the session", core.session.unlocked());
+            assertNull("Import must clear device quick material", new VaultStore(target).quickMaterial());
+            try (AppSecrets.Verified expected = AppSecrets.verify(sourceCipher, source);
+                 AppSecrets.Verified actual = AppSecrets.verify(restored, source)) {
+                assertArrayEquals("The complete authenticated manifest must be preserved",
+                        expected.plaintext, actual.plaintext);
+            }
+            try { AppSecrets.verify(restored, targetPassword); fail("Old target password must not unlock the imported vault"); }
+            catch (VaultException expected) { assertEquals("VAULT_AUTHENTICATION", expected.code); }
+            stage("candidate_production_owner_import_content_pass");
+        } finally { SshImportFixtureProvider.clear(); }
+    }
+
+    /**
      * arm64 acceptance: the real production SSH validator checks complete managed
      * password profiles (config, known_hosts, saved account) through the product
      * core preview/commit path. This is not a DocumentsUI run and does not claim a
@@ -776,8 +900,78 @@ public final class AppSecretsUiFlowTest {
                 new SshManifestRestoreReviewer(), new SshRestoreApproval());
     }
 
-    private VaultManifest mixedManifest(String suffix, String host, String identity) throws Exception {
-        String targetIdentity = "target:synthetic@" + host + ":22";
+    /**
+     * Entry-only mixed manifest: a canonical saved password account plus TOTP.
+     * With no file objects the production password validator performs only its
+     * shape checks, so this exercises real product code on x86_64.
+     */
+    private VaultManifest savedPasswordOnlyManifest(String host, String user, String suffix) throws Exception {
+        SshPasswordProfile profile = new SshPasswordProfile(host, 22, user);
+        SshSavedPassword saved = new SshSavedPassword(profile);
+        List<VaultManifest.Entry> entries = new ArrayList<>();
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_PASSWORD, saved.entryId,
+                saved.target, "synthetic", "", 0, 0,
+                ("synthetic-password-" + suffix).getBytes(StandardCharsets.UTF_8)));
+        entries.add(new VaultManifest.Entry(VaultManifest.EntryType.TOTP, "totp", "synthetic:account",
+                "synthetic", "SHA1", 6, 30, new byte[20]));
+        return new VaultManifest(entries, new ArrayList<>(), new ArrayList<>(),
+                java.util.Collections.singletonList(saved.account()));
+    }
+
+    private byte[] encodeManifest(VaultManifest manifest, char[] password) throws Exception {
+        byte[] salt = VaultEnvelope.random(16), key = VaultEnvelope.derive(password, salt), plain = manifest.encode();
+        try { return VaultEnvelope.encrypt(UUID.randomUUID(), 1, salt, key, plain).encode(); }
+        finally { VaultCodec.wipe(key); VaultCodec.wipe(plain); }
+    }
+
+    private void assertPasswordOnlyMixedReviewVisible(boolean targetPresent) throws Exception {
+        waitText("主机信任变化：无", 15000);
+        waitText("凭据 · SSH 密码", 5000);
+        waitText("账号", 5000);
+        waitText("来源库（将导入）", 5000);
+        if (targetPresent) waitText("现有库（将被覆盖）", 5000);
+        waitText("已审阅并批准以上信任记录与恢复范围", 5000);
+    }
+
+    private void pickerGoToCtos() throws Exception {
+        documentsScope();
+        if (!tryClickAny("Downloads")) {
+            clickAny("Show roots", "显示根目录");
+            long deadline = SystemClock.elapsedRealtime() + 5000;
+            boolean opened = false;
+            do { opened = tryClickAny("Downloads"); if (!opened) SystemClock.sleep(150); }
+            while (!opened && SystemClock.elapsedRealtime() < deadline);
+            assertTrue("The system picker did not expose the Downloads root", opened);
+        }
+        SystemClock.sleep(500);
+        clickExact("ctos");
+        assertPickerBreadcrumb("Downloads", "ctos");
+    }
+
+    private void assertPickerBreadcrumb(String... expected) {
+        List<String> titles = breadcrumbTitles();
+        assertNotNull("The system picker breadcrumb must be readable", titles);
+        assertTrue("The system picker must end in the exact expected directory; actual=" + titles,
+                titles.size() >= expected.length && titles.subList(titles.size() - expected.length,
+                        titles.size()).equals(Arrays.asList(expected)));
+    }
+
+    private void cancelPickerWithBack() throws Exception {
+        documentsScope();
+        visibleTextDiagnostics("real_picker_initial");
+        for (int attempt = 0; attempt < 8; attempt++) {
+            assertTrue("System back was not delivered",
+                    automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK));
+            SystemClock.sleep(400);
+            AccessibilityNodeInfo root = automation.getRootInActiveWindow();
+            String packageName = root == null ? null : String.valueOf(root.getPackageName());
+            if (root != null) root.recycle();
+            if (TARGET.equals(packageName)) { scope = TARGET; visibleTextDiagnostics("after_picker_back"); return; }
+        }
+        fail("System DocumentsUI did not return to the fixture after back");
+    }
+
+    private VaultManifest mixedManifest(String suffix, String host, String identity) throws Exception {        String targetIdentity = "target:synthetic@" + host + ":22";
         List<VaultManifest.Entry> entries = new ArrayList<>();
         entries.add(new VaultManifest.Entry(VaultManifest.EntryType.SSH_KEY_PASSPHRASE, "phrase",
                 "key:" + identity, "synthetic", "", 0, 0, ("synthetic-passphrase-" + suffix).getBytes(StandardCharsets.UTF_8)));
@@ -963,8 +1157,22 @@ public final class AppSecretsUiFlowTest {
         click("导入加密备份"); waitEditors("来源备份主口令", "当前秘密库主口令"); setEditor(0, sourcePassword); setEditor(1, targetPassword);
         clickSubmit("选择备份并验证");
     }
-    private void ensureDownloadCtos() throws Exception {
-        // The isolated test user starts without Download/ctos. Create the exact parent
+    private Uri seedDownloadFile(String filename, byte[] body) throws Exception {
+        ensureDownloadCtos();
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, filename);
+        values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+        values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                android.os.Environment.DIRECTORY_DOWNLOADS + "/ctos");
+        Uri uri = target.getContentResolver().insert(
+                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        assertNotNull("Could not create the owned picker document", uri);
+        try (java.io.OutputStream out = target.getContentResolver().openOutputStream(uri)) {
+            assertNotNull(out); out.write(body);
+        }
+        return uri;
+    }
+    private void ensureDownloadCtos() throws Exception {        // The isolated test user starts without Download/ctos. Create the exact parent
         // through MediaStore (own insert), then remove the probe row and keep the directory.
         android.content.ContentValues values = new android.content.ContentValues();
         values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "ctos-picker-probe-" + runId + ".tmp");
@@ -1069,13 +1277,13 @@ public final class AppSecretsUiFlowTest {
     }
     private void chooseImportFile(String leaf, String filename) throws Exception {
         documentsScope(); downloadDirectory(); clickExact(leaf); assertBreadcrumb("Download", "ctos", leaf);
-        clickOwnedImportDocument(leaf, filename); scope = TARGET;
+        clickOwnedImportDocumentAt(filename, "Download", "ctos", leaf); scope = TARGET;
     }
-    private void clickOwnedImportDocument(String leaf, String filename) {
+    private void clickOwnedImportDocumentAt(String filename, String... breadcrumb) {
         assertTrue("Owned backup selection requires the actual system picker", DOCUMENTS.equals(scope) || "com.google.android.documentsui".equals(scope));
         long deadline = SystemClock.elapsedRealtime() + 8000;
         do {
-            if (!breadcrumbEquals("Download", "ctos", leaf)) { SystemClock.sleep(100); continue; }
+            if (breadcrumb.length > 0 && !breadcrumbEquals(breadcrumb)) { SystemClock.sleep(100); continue; }
             AccessibilityNodeInfo title = find(n -> "android:id/title".equals(n.getViewIdResourceName())
                     && "android.widget.TextView".contentEquals(String.valueOf(n.getClassName())) && n.isEnabled()
                     && n.getText() != null && filename.contentEquals(n.getText()));
@@ -1104,7 +1312,7 @@ public final class AppSecretsUiFlowTest {
                         } finally { if (list != null) list.recycle(); }
                         if (!rowProven || !"android.widget.FrameLayout".contentEquals(String.valueOf(row.getClassName()))
                                 || titleBounds.isEmpty() || rowBounds.isEmpty() || !rowBounds.contains(titleBounds)
-                                || !breadcrumbEquals("Download", "ctos", leaf)) break;
+                                || (breadcrumb.length > 0 && !breadcrumbEquals(breadcrumb))) break;
                         if (!title.refresh() || !"android:id/title".equals(title.getViewIdResourceName())
                                 || !"android.widget.TextView".contentEquals(String.valueOf(title.getClassName()))
                                 || title.getText() == null || !filename.contentEquals(title.getText())

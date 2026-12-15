@@ -7,6 +7,13 @@ def secretsFixtureOption = providers.gradleProperty('ctosSecretsUiFixture').orNu
 if (secretsFixtureOption != null && secretsFixtureOption != 'true') {
     throw new GradleException('ctosSecretsUiFixture accepts only true; omit it for the normal application')
 }
+// Candidate-only mount of the mixed SSH/TOTP restore provider. It is a build
+// input, never a user-visible switch, and is absent from every normal release
+// build (including the one published to dist/).
+def mixedRestoreCandidateOption = providers.gradleProperty('ctosMixedRestoreCandidate').orNull
+if (mixedRestoreCandidateOption != null && mixedRestoreCandidateOption != 'true') {
+    throw new GradleException('ctosMixedRestoreCandidate accepts only true; omit it for normal builds')
+}
 def sshMemoryProbeOption = providers.gradleProperty('ctosSshMemoryProbe').orNull
 if (sshMemoryProbeOption != null && sshMemoryProbeOption != 'true') {
     throw new GradleException('ctosSshMemoryProbe accepts only true; omit it for normal builds')
@@ -83,7 +90,10 @@ android {
         versionName '0.1.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk { abiFilters 'arm64-v8a' }
+        buildConfigField 'boolean', 'MIXED_RESTORE_CANDIDATE',
+                mixedRestoreCandidateOption == 'true' ? 'true' : 'false'
     }
+    buildFeatures { buildConfig true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
