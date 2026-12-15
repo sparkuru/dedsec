@@ -1,5 +1,16 @@
 # 公共秘密库与认证实施检查
 
+## 2026-12-15 平台补齐：API30 生命周期、系统认证与进程死亡
+
+- **授权与边界**：继续使用 `lab-aio` 专用 Android 模拟器；只操作 `android-11`，未占用其他会话实例，未操作开发板或个人设备。合成 PIN／口令，生产库与账号未触碰。
+- **环境问题（非产品）**：API30 模拟器在 Impeller 渲染下 qemu 宿主 RSS 涨到约 37 GiB 并被内核 OOM killer 杀死；以测试 Intent 的 `enable-impeller=false` 启动后稳定在约 2.8 GiB。只改测试启动参数，不改产品 manifest／渲染。
+- **虚拟指纹**：`lab.sh` 禁用 `adb emu`，通过模拟器控制台 `finger touch 1` 完成设置中的指纹登记并驱动 `BiometricPrompt`。虚拟硬件，不代表强生物。
+- **实际结果**：`AppSecretsLifecycleTest`＋`SecretsPlatformTest` **OK (13 tests)**（40.926 秒，2 项按条件跳过）；`TotpUiFlowTest#freshFixtureTotpUiFlow` **OK (1 test)**（39.509 秒）；`AppSecretsUiFlowTest#freshFixtureManualSecureQuickAuthenticationFlow` **OK (1 test)**（26.431 秒，真实 `BiometricPrompt` 开启＋解锁）；`am kill` 后重启为“秘密库已锁定”、后台秒数 7 恢复。
+- **新增测试（仅测试）**：`AppAuthentication` 并发 BUSY、终态恢复、取消、120 秒超时回调、迟到回调、Activity 销毁、单次完成；Bridge 重复 `requestId`（活动期 BUSY／终态后 PARAMETERS）；快捷关闭并发 BUSY 与取消。
+- **分类**：03.6、08.3、08.6 转充分；03.4、12.5 剩余分支收窄。公共库 JVM 十类 **199 项** 通过。
+- **未覆盖**：强生物与硬件 Keystore、目标板真实锁屏、13.2／13.3 完整矩阵、03.7 合同措辞仍待用户决定。任务保持 `in_progress`，未归档。
+- 详见 [research/platform-compat-lifecycle-acceptance-20261215.md](research/platform-compat-lifecycle-acceptance-20261215.md)。
+
 ## 2026-12-14 P2：混合恢复隔离设备验收（API30 模拟器）
 
 - **授权与边界**：用户指定 `lab-aio` `/opt/android-qemu/` 的隔离 AVD 与本任务设备验收；只用专用测试实例和合成数据，不操作开发板、个人设备、真实账号。生产 `AppSecretsOwner` 保持不挂载，未改生产启用状态。

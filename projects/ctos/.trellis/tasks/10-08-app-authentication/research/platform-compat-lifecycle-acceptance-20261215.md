@@ -1,0 +1,175 @@
+# 公共认证平台兼容性与生命周期验收（API30 补齐与 BASE 证据合并）
+
+日期：2026-12-15
+任务：[10-08-app-authentication](../prd.md)（不新建任务，保持 `in_progress`）
+范围：BASE-03、BASE-08、BASE-12、BASE-13、BASE-14 的平台兼容性与生命周期证据；不改变混合恢复产品语义，不操作开发板或个人设备，不扩展产品 ABI 或认证权限。
+基线：[BASE 证据矩阵](base-ac-evidence-matrix-20261214.md)、[上一轮平台验收](platform-compat-lifecycle-acceptance-20261214.md)。
+
+## 0. 结论摘要
+
+- API30（`android-11`）本轮空闲并实际使用；未抢占任何并发会话的实例。
+- 在 API30 上实际通过：宿主生命周期与平台套件 **13 项**（11 通过、2 项按设备条件跳过，40.926 秒）、TOTP 完整 UI 流程（39.509 秒）、**带真实 `BiometricPrompt` 的系统快捷认证完整流程**（26.431 秒，虚拟指纹驱动成功／解锁两次系统提示）、**真实进程死亡**场景（重启后库锁定、后台秒数 7 恢复）。
+- 新增宿主测试覆盖 `AppAuthentication` 的并发 `BUSY`、终态恢复、取消、120 秒超时回调、迟到回调、Activity 销毁与单次完成；新增 Bridge 级重复 `requestId` 与快捷关闭并发／取消测试。
+- 本轮没有发现新的产品缺陷，也没有修改产品代码。上一轮 `AppSecretsBridge` 关闭后迟到回调崩溃的修复已提交为 `c5ceecb`。
+- 模拟器只提供软件 Keystore 与虚拟指纹；强生物认证、硬件支持的 Keystore、目标板真实锁屏仍不能据此声称通过。
+
+## 1. 授权、实例与环境
+
+| 实例 | Android | API | 本轮用途 | 能力核实 |
+| --- | --- | ---: | --- | --- |
+| `android-11` | Android 11 | 30 | 实际执行 | AOSP userdebug、x86_64；`android.hardware.fingerprint`、`android.software.secure_lock_screen`；合成 PIN 1234；虚拟指纹已登记（见 1.2） |
+
+- 其余实例（9／10／14）本轮启动前均为 stopped；只在 `android-11` 上执行，结束后保留运行状态供后续复核。
+- 合成数据：PIN `1234`、fixture 主口令均为本轮生成的合成值；没有读取或修改个人数据、真实账号或生产秘密库。
+- 模拟器为 x86_64，产品 APK 只有 arm64-v8a，因此沿用上一轮的 `-Ptarget-platform=android-x64` **测试专用**构建（隔离工作树 `/tmp/opencode/ctos-appauth-x86`）；`abiFilters`、发布产物与产品 ABI 未改。
+
+### 1.1 模拟器宿主内存不稳定（环境问题，非产品）
+
+API30 实例在启动数分钟后被宿主内核 OOM killer 杀死，连续三次。宿主内核记录：
+
+```
+Out of memory: Killed process <pid> (qemu-system-x86) total-vm:38...kB, anon-rss:37...kB
+systemd: session-NNNN.scope: A process of this unit has been killed by the OOM killer.
+```
+
+- 定位：qemu 宿主 RSS 在数分钟内增长到约 37 GiB（guest 只有 2 GiB 内存）；日志中反复出现 `Impeller` Vulkan 设备创建与 `map_user_backed_ram` 错误。
+- 对照：以 `--ez enable-impeller false` 启动 `MainActivity` 后，qemu RSS 稳定在约 2.8 GiB，后续全部测试正常完成。
+- 处理：只在**测试启动 Intent** 中加入 `enable-impeller=false`（`SecretsPlatformTest`、`AppSecretsLifecycleTest`、`TotpUiFlowTest` 已提交；`AppSecretsUiFlowTest` 当时也用了同样改动，但该文件正由另一会话修改，按“不混入他人改动”未纳入本任务提交，复现时需临时加入同一 extra），不修改产品 manifest、渲染配置或任何生产行为。
+- 这是 `android-11` 模拟器 + SwiftShader 的环境限制，不计入产品缺陷；其他 API 版本本轮未复现。
+
+### 1.2 虚拟指纹登记（模拟器硬件，不是强生物）
+
+`lab.sh` 的 adb 包装设置了 `ADB_EMU=0`，`adb emu finger touch` 不可用。改为通过模拟器控制台（同一隔离网络命名空间，使用 `~/.emulator_console_auth_token` 认证）发送 `finger touch 1`：
+
+1. 设置 → 安全 → 指纹 → 输入 PIN → 按提示反复触摸；
+2. 登记成功后，`BiometricPrompt` 由 `finger touch 1` 完成。
+
+这只证明 Android 框架的生物认证流程和产品分支；虚拟指纹不是强生物硬件，软件 Keystore 不是 TEE／StrongBox。
+
+## 2. 本轮测试改动（仅测试）
+
+| 文件 | 测试 | 覆盖 |
+| --- | --- | --- |
+| `androidTest/.../SecretsPlatformTest.java` | `actualAuthenticationBusyCancelTimeoutAndLateCallbacksCompleteOnce` | 真实 `MainActivity` + 真实 `Handler`／worker 上的 `AppAuthentication`：并发请求 `BUSY`；取消后终态 `VAULT_CANCELLED` 且只完成一次；终态后可重新受理；执行实际投递的 120 秒超时回调得到 `VAULT_TIMED_OUT`；终态后的迟到 `onActivityResult`、重复取消、Activity 销毁、pause/resume 不再产生回执 |
+| `androidTest/.../AppSecretsLifecycleTest.java` | `duplicateRequestIdIsBusyWhileActiveThenRejectedPermanently` | 同一 `requestId` 在活动期间得到 `BUSY`；终态后复用被 `VaultRequestAdmission` 以 `PARAMETERS` 拒绝；`read_` 前缀规则与读请求复用同样拒绝 |
+| 同上 | `quickDisableIsBusyDuringActiveRequestAndCanCancelItFirst` | 另一请求活动时关闭快捷为 `BUSY`；取消活动请求得到 `VAULT_CANCELLED` 后可正常关闭快捷并锁定库 |
+
+上一轮的 `actualScreenOffLocksTheForegroundSession`（按需真实熄屏）与 `TotpUiFlowTest` 的 API28 权限 owner 适配保留。
+
+## 3. API30 实际执行记录
+
+| 场景 | 结果 | 时间 | 证据 |
+| --- | --- | ---: | --- |
+| `AppSecretsLifecycleTest` + `SecretsPlatformTest`（正常变体） | **OK (13 tests)**，11 通过／2 跳过 | 40.926 秒 | `/tmp/opencode/api30-normal-2.txt`；跳过项为“已设安全锁屏时的无锁屏前置”与未显式请求的真实熄屏。含窗口嵌套／继承／后台 owner、KDF／GCM 管理流程、新增认证生命周期测试 |
+| `TotpUiFlowTest#freshFixtureTotpUiFlow`（`ctosTotpUiFixture=true`、`ctosTotpClipboardCopy=true`） | **OK (1 test)** | 39.509 秒 | `/tmp/opencode/api30-totp.txt`；创建、锁定、宽限、零秒、手动锁、删除、主动复制等阶段 |
+| `AppSecretsUiFlowTest#freshFixtureManualSecureQuickAuthenticationFlow`（`ctosManualSecureQuickAuth=true`） | **OK (1 test)**，2 次虚拟指纹 | 26.431 秒 | `/tmp/opencode/api30-manual-fingerprint.txt`；真实 `BiometricPrompt` 的开启与解锁，wrapper 持久化、关闭取消／错口令保护、正确关闭、alias 清理、锁定与主口令回退 |
+| 进程死亡：已解锁会话 → HOME → `am kill` → 重启 | 通过 | — | `/tmp/opencode/api30-process-death.txt`；kill 后 `fixture_process_count=0`；重启后 UI 为“秘密库已锁定”，后台秒数仍为 7 |
+
+补充：
+
+- 快捷认证流程中 `BiometricPrompt` 两次取得窗口焦点，分别在虚拟指纹后返回应用；这与上一轮 API34 无法用 adb 键盘导航驱动形成对比：已登记虚拟指纹后 API30+ 提示可以自动化完成。
+- 本轮 `SecretsPlatformTest` 的窗口测试在 API30 上同样通过（嵌套 acquire／release、后台、继承 owner）。
+- 同一套件在 API30 上运行前的 `am instrument` 需要先解锁设备；未解锁时系统记录 `Package im.majo.ctos is not encryption aware!`，这是设备锁定状态，不是产品失败。
+
+## 4. BASE 子项分类（只列本轮触及的行）
+
+分类沿用[证据矩阵](base-ac-evidence-matrix-20261214.md)的 1–6 定义；“后”不表示整个 BASE 通过。
+
+| 子项 | 前 | 后 | 本轮证据与边界 |
+| --- | --- | --- | --- |
+| 01.4 API28/29 与强生物／真实 Keystore | 2 | 2 | API28/29 凭证流程已在上一轮模拟器执行；强生物与硬件 Keystore 仍需真机 |
+| 03.1 独立接口、请求绑定、旧授权不延长会话 | 1 | 1 | 新增认证生命周期测试仍以每次绑定请求为边界；无全局布尔接口未变 |
+| 03.3 API30 成功／取消／错口令 | 1 | 1 | API30 模拟器真实 `BiometricPrompt` 成功（开启＋解锁）；取消由宿主测试覆盖；错口令属库层 JVM／D-QA |
+| 03.4 并发 BUSY、锁定、超时、期限、后台、销毁、迟到回调 | 2 | 2 | 本轮补齐 BUSY、终态恢复、取消、超时回调、迟到回调、销毁、单次完成；生物锁定映射、成功后的后台延迟执行、认证进行中关闭 Bridge 仍未直接测试 |
+| 03.5 强生物认证 | 2 | 2 | 虚拟指纹不是强生物硬件；未执行 |
+| 03.6 API28/29 凭证流程 | 2 | 1 | API28／29 `ConfirmDeviceCredentialIntent` 流程上一轮实际执行通过；API30 `BiometricPrompt` 本轮通过。软件 Keystore 边界，硬件能力仍归 03.5／01.4 |
+| 03.7 重复 requestId 语义 | 6 | 6 | 实际行为已测：活动期间 `BUSY`，终态后 `PARAMETERS`；与设计“去重并只完成一次”的措辞不一致，见第 6 节 |
+| 08.1／08.2 共享会话、30/0/正数、手动锁 | 1 | 1 | API30 TOTP 流程复验 Home 宽限、零秒、手动锁；JVM 不变 |
+| 08.3 真实锁屏事件与进程重启／死亡 | 2 | 1 | API28 真实 `ACTION_SCREEN_OFF` 锁定（上一轮）；API30 `am kill` 后重启为锁定、设置恢复（本轮） |
+| 08.6 API28/29 会话与锁屏 | 2 | 1 | API28／29 会话、零秒、Home、手动锁实测（上一轮）＋API30 本轮；真实熄屏实测在 API28，API29 未单独执行 |
+| 12.1–12.4 关闭快捷：本次口令、错误／取消保持、清理、先持久化 | 1 | 1 | API30 完整手动流程复验开启、解锁、应用内取消、错口令、正确关闭、alias 清理、锁定、主口令回退 |
+| 12.5 并发快捷请求、迟到回调、换版、库换代 | 2 | 2 | 新增 BUSY＋取消测试；迟到回调缺陷已修复；重登记换版与库换代仍为 JVM 覆盖 |
+| 12.6 强生物与 API28/29 | 2 | 2 | API28／29 框架流程已验；强生物仍需真机 |
+| 13.1 敏感页保护、普通页恢复 | 1 | 1 | API30 TOTP 流程的窗口保护断言；API34 截图 0 字节／普通页正常（上一轮） |
+| 13.2 嵌套对话框、路由替换、迟到回调、锁库、SAF 返回 | 2 | 2 | 窗口嵌套继承与后台 owner 已在 API30 实测；完整逐帧转场／SAF 返回矩阵未验 |
+| 13.3 API28/29、其他 ROM、不安全显示、逐帧 | 2 | 2 | API28／29／30／34 已部分执行；其他 ROM、不安全显示、逐帧未验 |
+| 13.5 后台宽限不泄露任务预览 | 1 | 1 | 未新增最近任务图像证据；流程断言验证后台宽限期间不发布验证码 |
+| 14.1／14.5 主动复制、当前码、敏感标记、实际 Flutter 按钮 E2E | 1／1 | 1／1 | API30 TOTP 流程含真实复制按钮；API28／29／34 上一轮已验，目标板未重跑 |
+
+未列出的子项没有重新审计或改判。本轮按行分类统计变化：2→1 共 3 行（03.6、08.3、08.6），其余不变；矩阵全局统计同步为 **62 充分／11 缺验证／4 实现缺口／10 综合承接／0 扩展／1 待决**。
+
+## 5. 仍需真实硬件／真实设备
+
+- **强生物认证**（`BIOMETRIC_STRONG` 的真实传感器与安全等级）与**硬件支持的 Keystore**（TEE／StrongBox）：模拟器只有虚拟指纹和软件 Keystore，不能记作通过。
+- **目标板真实锁屏与进程死亡**：本轮是 AOSP 模拟器；开发板（AIO-3568J／API30）需按综合验收设备计划重跑。
+- **API30+ 设备上的生物登记**：真实设备可能没有可自动化的生物输入；本轮虚拟指纹只证明框架流程。
+- **其他 ROM 的截图／录屏／最近任务与不安全显示**（13.3）：模拟器不能替代厂商 ROM 行为。
+
+## 6. 需要用户决定的产品问题
+
+### 03.7 重复 requestId
+
+现状：
+
+- 设计（[app-authentication](../../../../design/app-authentication.md)）写“重复 requestId 去重并只完成一次”。
+- 实现：`VaultRequestAdmission` 对已使用的 ID 直接拒绝（`PARAMETERS`）；`AppAuthentication` 对任何活动请求（包括同 ID）返回 `BUSY`。
+- 本轮实测：活动期间同 ID → `BUSY`；终态后同 ID → `PARAMETERS`；`read_` 前缀规则同样生效。
+
+| 方案 | 内容 | 影响 |
+| --- | --- | --- |
+| A 实现真正去重 | 同 ID 重放返回同一待决回执或明确“已受理”，只完成一次 | 需要维护 ID→待决请求映射、跨 Bridge 关闭的清理；可掩盖客户端重复提交错误；增加状态面 |
+| B 接受“拒绝复用”并改合同措辞（推荐） | 设计改为“活动期间 `BUSY`；终态后拒绝复用（不静默去重）” | 已实现、已实测，保证至多一次效果，不新增状态；只需改文档措辞 |
+
+推荐 B：当前行为更严格且不会二次完成，符合“不返回全局已认证布尔值”的安全方向；去重没有用户可见收益。
+
+## 7. 剩余模拟器可验证项
+
+1. `AppAuthentication` 的 `BIOMETRIC_ERROR_LOCKOUT` 映射（需要可重复失败提示）。
+2. 系统认证成功后、Activity 回到前台前的延迟执行（`awaitingSuccess` + `onPause/onResume`）。
+3. 认证提示活动期间关闭 Bridge／销毁 Activity 的完整回执（宿主测试已覆盖 `AppAuthentication` 层，Bridge 层未直接测）。
+4. 快捷重登记换版与库换代在设备上的拒绝。
+5. BASE-13.2 的逐帧转场、路由替换、对话框锁定、SAF 返回完整矩阵。
+
+## 8. 最小归档阻塞清单
+
+1. 03.5／01.4／12.6：强生物与硬件支持的 Keystore（真实设备）。
+2. 13.2／13.3：完整嵌套／转场矩阵与其他 ROM／不安全显示。
+3. 03.7：用户确认重复 requestId 合同措辞（推荐 B）。
+4. 03.4／12.5：第 7 节第 1–4 项的剩余平台分支。
+5. 综合验收承接项（04.5、05.7、08.5、09.5／09.6／09.10、15.5 等）按原矩阵执行。
+
+## 9. 复现命令
+
+测试构建（隔离工作树，同上一轮）：
+
+```sh
+./run-hako-isolated.sh bash -lc 'cd android && ./gradlew --offline -Ptarget-platform=android-x64 \
+  :app:assembleReleaseAndroidTest -x :app:compilePty -x :app:compileSshProductionObjects \
+  -x :app:compileSshConfigEvaluator -x :app:compileSshFiles -x :app:compilePythonExecutable -x :app:compileHftpRelay'
+```
+
+设备（API30，先解除锁屏）：
+
+```sh
+./lab.sh start 11
+./lab.sh adb 11 shell input keyevent 82 && ./lab.sh adb 11 shell input text 1234 && ./lab.sh adb 11 shell input keyevent 66
+./lab.sh adb 11 install -r app-release.apk
+./lab.sh adb 11 install -r app-release-androidTest.apk
+./lab.sh adb 11 shell am instrument -w -r \
+  -e class im.majo.ctos.SecretsPlatformTest,im.majo.ctos.AppSecretsLifecycleTest \
+  im.majo.ctos.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+真实系统快捷认证由外部驱动脚本轮询窗口焦点，在 `BiometricPrompt` 出现时通过模拟器控制台发送 `finger touch 1`（脚本 `/tmp/opencode/ctos-finger-driver.py`）。
+
+## 10. 明确未声称的内容
+
+- 未声称强生物、硬件 Keystore 或目标板真实锁屏／进程死亡通过。
+- 未声称整个 BASE-03／08／12／13／14 通过；分类按子项。
+- 未启用生产混合恢复，未修改其语义，未归档任务，未替换发布产物。
+- API30 的虚拟指纹成功只证明框架流程与产品分支，不证明生物硬件安全强度。
+
+## 11. 本轮提交
+
+- 上一轮收尾：`c5ceecb fix(secrets): keep late bridge callbacks from crashing after close`（产品修复＋测试适配＋研究文件）。
+- 本轮：测试改动、本文件与矩阵增量更新随任务提交；无产品代码变更。

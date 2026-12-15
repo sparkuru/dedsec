@@ -8,6 +8,8 @@
 
 2026-12-14 P2：在 `lab-aio` API30 x86_64 AOSP 模拟器的隔离 fixture 完成混合恢复设备验收，并修复 import 最终 guard 在 AtomicFile 写事务中读库导致 `VAULT_IO` 的宿主缺陷。05.4、10.7 转为充分；05.6／09.6／10.8 的设备部分已取得隔离证据，生产挂载仍未决定。详见 [verification](../../../../design/verification.md#20261214-mixed-restore-p2) 与[混合恢复收敛](mixed-restore-product-convergence-20261214.md)第 11 节。
 
+2026-12-15 平台补齐：API30 实例空闲，实际执行生命周期／平台套件 13 项、TOTP UI 流程、带真实 `BiometricPrompt` 的手动快捷认证（虚拟指纹）与真实进程死亡场景。03.6、08.3、08.6 转为充分；03.4、12.5 的剩余分支收窄。模拟器软件 Keystore／虚拟指纹不代替强生物与硬件安全能力。详见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)。
+
 ## 1. 基线与快照
 
 | 代号 | 快照 | 说明 |
@@ -21,6 +23,7 @@
 | **D-AUTH** | 设备 API30，主包 `3bc762d9…`（2026-10-13） | Authenticator TOTP 真实 UI／原生集成验收，已归档。 |
 | **D-CFG** | 设备 AIO-3568J 用户 10，APK `879f20ad…`（2026-12-14） | SSH 配置导入设备矩阵；用于 BASE-06/09 的 SAF 与密文落盘边界。 |
 | **D-EMU** | `lab-aio` Android 11／API30／x86_64 AOSP userdebug 模拟器，fixture 主 `3f6f942f…`／测试 `7e834aae…`（2026-12-14） | 隔离 fixture 的混合恢复 P2：空/非空目标、TOTP 覆盖 SSH 目标、取消/错误口令保持、恢复后快捷重登记（系统 PIN）、非空混合库改口令。见 [verification](../../../../design/verification.md#20261214-mixed-restore-p2)。 |
+| **D-EMU-AUTH** | 同一 `lab-aio` API30 模拟器（2026-12-15），合成 PIN 与登记虚拟指纹；x86_64 测试构建 | 生命周期／平台 13 项、TOTP UI 流程、真实 `BiometricPrompt` 快捷认证开启／解锁、`am kill` 进程死亡后锁定与设置恢复。虚拟硬件，不代表强生物或硬件 Keystore。见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)。 |
 | **H** | 2026-10-10/11/12 的宿主 JVM／lint 记录 | 多数已被 J0 重新覆盖；设备结果不被 JVM 替代。 |
 | **R** | 本任务 `research/` | [base-acceptance-boundary](base-acceptance-boundary.md)、[production-ssh-restore-integration](production-ssh-restore-integration-20261210.md)、[ssh-memory-results](ssh-memory-results.md)、[export-transaction-plan](export-transaction-plan.md)、[device-config-b-validation](device-config-b-validation.md)、[flutter-ui-config-b](flutter-ui-config-b.md)、[bridge-lifecycle-config-b](bridge-lifecycle-config-b.md)。 |
 
@@ -70,10 +73,10 @@
 | 03.1 独立接口、无全局布尔、请求/目标绑定；旧系统授权不延长库会话、锁定拒绝新操作 | 1 | `AppAuthentication` 持有单个绑定 `Request`/Cipher；D-QA 实际流程；J0 VaultSessionTest 的 epoch/lease/锁定拒绝；源码审阅 | API30 设备 + JVM | 无 |
 | 03.2 可用性与安全锁屏前置 | 1 | D-QA 安全锁屏板 `isDeviceSecure=true` 成功；无锁屏板在 worker/store/key 前拒绝（2026-10-10 记录） | API30 | 无；其他 API 见 03.6 |
 | 03.3 API30 成功／取消／错口令 | 1 | D-QA 95.811 秒 E2E；取消与错误口令保留原状态 | API30 系统凭证分支 | 无 |
-| 03.4 并发 BUSY、锁定、超时、期限、后台、销毁、迟到回调 | 2 | 代码实现（`BUSY`、120 秒期限、`VAULT_FOREGROUND_REQUIRED`、错误映射、`finished` 幂等）；Flutter 侧有取消/迟到测试；**宿主 `AppAuthentication` 无直接 JVM 测试**，设备未覆盖这些分支 | 需要可控平台夹具或设备 | 增加可注入的宿主夹具测试或设备场景；不改变产品代码前先设计测试接缝 |
+| 03.4 并发 BUSY、锁定、超时、期限、后台、销毁、迟到回调 | 2 | 代码实现（`BUSY`、120 秒期限、`VAULT_FOREGROUND_REQUIRED`、错误映射、`finished` 幂等）；2026-12-15 API30 宿主测试实际覆盖并发 `BUSY`、终态后恢复受理、取消、120 秒超时回调、迟到 `onActivityResult`、重复取消、Activity 销毁与单次完成；Bridge 级重复 ID 并发为 `BUSY` | API30 模拟器 + 源码 | 剩余：`BIOMETRIC_ERROR_LOCKOUT` 映射、成功后的前台延迟执行、认证进行中关闭 Bridge |
 | 03.5 强生物认证 | 2 | 代码允许 `BIOMETRIC_STRONG`；目标板未报告生物 feature | 无设备 | 取得有强生物的设备授权后实测 |
-| 03.6 API28/29 凭证流程 | 2 | `KeyguardManager.createConfirmDeviceCredentialIntent` + 120 秒 key validity 分支 | 从未实机 | 取得 API28/29 设备授权 |
-| 03.7 重复 requestId 语义 | 6 | 设计写“重复 requestId 去重并只完成一次”；实现是 [VaultRequestAdmission](../../../../android/app/src/main/java/im/majo/ctos/VaultRequestAdmission.java) 以 `PARAMETERS` 拒绝复用，`AppAuthentication` 对活动请求一律 `BUSY` | 更严格且不会二次完成 | 用户/合同确认：接受“拒绝复用”并改合同措辞，或实现真正的去重语义 |
+| 03.6 API28/29 凭证流程 | 1 | `KeyguardManager.createConfirmDeviceCredentialIntent` + 120 秒 key validity 分支；2026-12-14 API28／29 模拟器实际执行开启／解锁／关闭，2026-12-15 API30 `BiometricPrompt` 实际执行 | 模拟器软件 Keystore | 硬件支持的 Keystore 与强生物归 03.5／01.4 |
+| 03.7 重复 requestId 语义 | 6 | 设计写“重复 requestId 去重并只完成一次”；实现是 [VaultRequestAdmission](../../../../android/app/src/main/java/im/majo/ctos/VaultRequestAdmission.java) 以 `PARAMETERS` 拒绝复用，`AppAuthentication` 对活动请求一律 `BUSY`；2026-12-15 实测活动期间 `BUSY`、终态后 `PARAMETERS` | 更严格且不会二次完成 | 用户/合同确认：接受“拒绝复用”并改合同措辞（推荐），或实现真正的去重语义；见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)第 6 节 |
 
 ### BASE-04 服务复用、前台交接与会话分离
 
@@ -130,10 +133,10 @@
 | --- | --- | --- | --- | --- |
 | 08.1 共享前台会话、单调期限、30/0/正数、持久设置 | 1 | J0 VaultSessionTest 21 项（默认、0、缩短、调大不恢复、边界、重启锁定）；D-BR 6 项；D-AUTH Home 宽限/0 秒 | API30 + JVM | 无 |
 | 08.2 手动锁 | 1 | J0 VaultSessionTest；D-UI 手动锁；D-AUTH | API30 | 无 |
-| 08.3 真实锁屏事件与进程重启/死亡 | 2 | 代码有 onPause/锁库合同；设备未做真实锁屏事件或 kill | 需要设备授权 | 在隔离库执行真实锁屏与 `am kill` 场景 |
+| 08.3 真实锁屏事件与进程重启/死亡 | 1 | API28 真实 `ACTION_SCREEN_OFF` 锁定；2026-12-15 API30 `am kill` 后重启为锁定、后台秒数 7 恢复、会话不恢复 | AOSP 模拟器 | 目标板重跑归综合验收 |
 | 08.4 迟到回调、系统时间变化、缩短/调大 | 1 | J0：单调时钟、delayed callback、shortening 以原后台时刻、调大不恢复、超时回调不是唯一判据 | JVM；系统 `elapsedRealtime` 由源码使用 | 无 |
 | 08.5 TOTP/SSH 跨业务共用设置、不重复询问 | 4 | 设置在公共页；真实两业务导航由综合验收 AC10 | 父任务 | 综合验收执行 |
-| 08.6 API28/29 会话与锁屏 | 2 | 只有 API30 | 无设备 | 平台授权后验证 |
+| 08.6 API28/29 会话与锁屏 | 1 | API28／29 会话、零秒、Home、手动锁实测；API28 真实熄屏；API30 复验并完成进程死亡场景 | AOSP 模拟器；API29 真实熄屏未单独执行 | 目标板行为归综合验收 |
 
 ### BASE-09 受管 SSH 文件图、备份恢复与审阅
 
@@ -193,7 +196,7 @@
 | 12.2 错误/取消保留原状态 | 1 | D-QA 取消/错口令保护；J0 错误口令快捷材料不变 | API30 | 无 |
 | 12.3 成功清包装/alias、锁库、拒绝旧快捷、保留库 | 1 | D-QA 断言包装/自有 alias 消失、锁定、主口令回退；J0 密文保留 | API30 | 无 |
 | 12.4 先持久化停用、清理失败不复活 | 1 | J0 提交顺序与清理失败合同；`cleanupDisabledKeys` 有界重试 | JVM | 无 |
-| 12.5 并发快捷请求、迟到回调、重登记换版、库换代 | 2 | J0 快捷材料绑定/换代的部分覆盖；F0 迟到取消路由；宿主 `AppAuthentication` 并发未直接测试 | 需要宿主夹具/设备 | 同 03.4 |
+| 12.5 并发快捷请求、迟到回调、重登记换版、库换代 | 2 | J0 快捷材料绑定/换代的部分覆盖；F0 迟到取消路由；2026-12-15 API30 宿主测试覆盖并发 BUSY，Bridge 测试覆盖快捷关闭在活动请求期间 `BUSY`、取消后可关闭并锁定；关闭路径迟到回调缺陷已修复 | API30 模拟器 + JVM | 重登记换版与库换代的设备行为 |
 | 12.6 强生物与 API28/29 | 2 | 未执行 | 无设备 | 同 03.5/03.6 |
 
 ### BASE-13 敏感页面显示保护
@@ -203,7 +206,7 @@
 | 子项 | 类 | 实现与证据 | 快照／边界 | 最小剩余工作 |
 | --- | --- | --- | --- | --- |
 | 13.1 敏感页 FLAG_SECURE/最近任务、普通页恢复 | 1 | 2026-10-10 API30：合成口令页截图无可用 PNG、录屏 App 区黑、最近任务空、picker 返回、普通捕获恢复；D-AUTH 实际 TOTP FLAG_SECURE；2026-10-26 SSH 表单断言 | API30 目标 ROM | 无 |
-| 13.2 嵌套对话框、路由替换、迟到回调、锁库、SAF 返回 | 2 | Window helper 嵌套/继承基线有设备证据；完整逐帧/转场未验 | API30 | 补设备场景 |
+| 13.2 嵌套对话框、路由替换、迟到回调、锁库、SAF 返回 | 2 | Window helper 嵌套/继承/后台 owner 在 API30 与 API28／29／34 实测；TOTP UI 流程覆盖对话框与路由切换；完整逐帧/转场/SAF 返回矩阵未验 | API28／29／30／34 模拟器 | 补完整设备场景 |
 | 13.3 API28/29、其他 ROM、不安全显示、逐帧转场 | 2 | 未执行 | 无设备 | 平台授权后分列 |
 | 13.4 不影响其他窗口 owner 与普通输出复制 | 1 | F0 authenticator 嵌套 owner 测试；源码 helper 合同 | JVM/Flutter | 无 |
 | 13.5 后台宽限不泄露任务预览 | 1 | API30 最近任务空记录 | API30 | 无 |
@@ -277,7 +280,7 @@
 
 1. D1–D4 已确认（见第 5 节）；不再需要产品语义决定。
 2. 隔离 fixture 的设备混合恢复（P2）已完成（API30 模拟器，2026-12-14）：空/非空目标、纯 TOTP 覆盖 SSH 目标、失败/取消/旧库保持、内容读回、快捷重登记与非空混合库改口令。生产挂载保持关闭，另行决定；真实 picker 与 arm64 validator 仍未验。
-3. 取得设备授权，完成 API28/29、强生物（若有设备）、真实锁屏事件与进程死亡；API30 非空混合库改口令/重登记。
+3. API28／29／30／34 模拟器框架项已执行（见 [平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)）；仍缺强生物与硬件 Keystore（真实设备）、13.2／13.3 完整矩阵，以及 03.7 合同措辞决定。
 4. 全量 JVM/Flutter/lint 最终检查，更新本矩阵与验证记录，独立 check。
 5. 满足后按标准 Trellis 流程 `task.py archive`。
 
@@ -290,16 +293,17 @@
 - 复核 `AppAuthentication.java` 与诊断测试 SHA-256 仍等于 D-QA 冻结值。
 - P1（2026-12-14）：定向 JVM、完整 JVM、Flutter 三份测试、analyze 与 Android lint 结果见 [混合恢复收敛](mixed-restore-product-convergence-20261214.md)第 10 节；生产 `AppSecretsOwner` 仍无 `attachSshRestoreReviewer` 调用。
 - P2（2026-12-14）：`lab-aio` Android 11／API30／x86_64 AOSP 模拟器隔离 fixture，主 APK `3f6f942f…`／测试 APK `7e834aae…`；`mixedRestoreNonEmptyTargetFlow`（含错误口令、预览取消、内容读回、旧口令拒绝、非空混合库改口令）、`mixedRestoreEmptyTargetFlow`、`mixedRestoreTotpOverSshTargetFlow`、以及 `ctosMixedQuick=true` 的导入后快捷重登记四项均 `OK (1 test)`。全 Android JVM **1270**（公共库十类 **199**，SshRestore 26），lint 无本轮警告。设备与环境细节、以及“写中读删除 `.new`”缺陷及修复见 [verification P2](../../../../design/verification.md#20261214-mixed-restore-p2)。
+- 平台补齐（2026-12-15）：同一 API30 模拟器，合成 PIN 与虚拟指纹；`AppSecretsLifecycleTest`＋`SecretsPlatformTest` **OK (13 tests)**、`TotpUiFlowTest` **OK (1 test)**、`AppSecretsUiFlowTest#freshFixtureManualSecureQuickAuthenticationFlow` **OK (1 test)**（26.431 秒，两次真实 `BiometricPrompt`）；`am kill` 后重启为锁定且后台秒数 7 恢复。公共库 JVM 十类 **199 项** 0 失败。细节与模拟器 OOM 环境问题见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)。
 
 ### 分类统计（按行，含交叉引用的重复行）
 
 | 分类 | 行数 |
 | --- | --- |
-| 1 充分 | 59 |
-| 2 缺验证 | 14 |
+| 1 充分 | 62 |
+| 2 缺验证 | 11 |
 | 3 实现缺口 | 4（3 行仍指向生产混合恢复挂载；09.9 注册点待另行决定） |
 | 4 综合承接 | 10 |
 | 5 扩展 | 0 |
 | 6 待决 | 1（03.7 重复 requestId 合同措辞） |
 
-2026-12-14 P2 后按行更新；P1 后为 57／16／4／10／0／1，P1 前快照为 55／16／3／10／0／4。分类针对子项，不代表整个 BASE 通过。
+2026-12-15 平台补齐后按行更新（03.6、08.3、08.6 由 2 转 1）；2026-12-14 P2 后为 59／14／4／10／0／1，P1 后为 57／16／4／10／0／1，P1 前快照为 55／16／3／10／0／4。分类针对子项，不代表整个 BASE 通过。

@@ -171,7 +171,9 @@ public final class TotpUiFlowTest {
 
     @Test(timeout = 360000) public void freshFixtureTotpUiFlow() throws Exception {
         assertFalse("Inspection cannot execute the actual UI flow", inspectionRequested);
-        activity = instrumentation.startActivitySync(new Intent(target, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        // Test-only rendering workaround for the emulator's SwiftShader Vulkan path.
+        activity = instrumentation.startActivitySync(new Intent(target, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("enable-impeller", false));
         core = AppSecretsOwner.acquire(target);
         ui.click("工作台"); ui.click("Authenticator");
         ui.waitText("设置秘密库", 15000);

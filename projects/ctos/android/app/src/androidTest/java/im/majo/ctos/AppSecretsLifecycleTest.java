@@ -177,8 +177,11 @@ public final class AppSecretsLifecycleTest {
             if (!pure) vault.attachSshValidator(AppSecretsLifecycleTest::syntheticValidator);
             journal = new VaultExportJournal(directory);
             instrumentation.runOnMainSync(() -> { application.registerActivityLifecycleCallbacks(this); registered = true; });
+            // Test-only rendering workaround: Impeller on the emulator's SwiftShader Vulkan path
+            // exhausts host memory. This does not change any product authentication behavior.
             Activity launched = instrumentation.startActivitySync(new Intent(target, MainActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    .putExtra("enable-impeller", false));
             await(() -> host == launched && resumes.get() > 0); assertCallbacks();
             assertTrue(vault.session.foreground());
         }
@@ -398,6 +401,41 @@ public final class AppSecretsLifecycleTest {
         assertEquals("VAULT_CANCELLED", terminal.get("errorCode")); assertTrue(((List<?>) terminal.get("remaining")).isEmpty());
         assertFalse(f.vault.session.foreground()); assertFalse(f.vault.session.unlocked());
         assertNull(f.journal.load()); assertArrayEquals(cipher, f.store.actual.read());
+    }
+    @Test public void duplicateRequestIdIsBusyWhileActiveThenRejectedPermanently() throws Exception {
+        Fixture f = fixture;
+        ReadGate gate = f.store.arm(1);
+        Receipt first = f.call("secrets.unlock", arguments("requestId", "fixture-dup-id", "password", PASSWORD));
+        assertTrue(gate.entered.await(5, TimeUnit.SECONDS));
+        Receipt concurrent = f.call("secrets.unlock", arguments("requestId", "fixture-dup-id", "password", PASSWORD));
+        concurrent.await(); assertEquals("BUSY", concurrent.error);
+        gate.released.countDown(); first.success(); f.drain();
+        // Admission keeps the ID used for the lifetime of this bridge: no silent deduplication.
+        Receipt reused = f.call("secrets.unlock", arguments("requestId", "fixture-dup-id", "password", PASSWORD));
+        reused.await(); assertEquals("PARAMETERS", reused.error);
+        Receipt read = f.call("secrets.totpList", arguments("requestId", "read_fixture-1"));
+        read.await(); assertNull(read.error);
+        Receipt readReuse = f.call("secrets.totpList", arguments("requestId", "read_fixture-1"));
+        readReuse.await(); assertEquals("PARAMETERS", readReuse.error);
+        Receipt wrongPrefix = f.call("secrets.unlock", arguments("requestId", "read_fixture-2", "password", PASSWORD));
+        wrongPrefix.await(); assertEquals("PARAMETERS", wrongPrefix.error);
+    }
+    @Test public void quickDisableIsBusyDuringActiveRequestAndCanCancelItFirst() throws Exception {
+        Fixture f = fixture;
+        String unlockId = UUID.randomUUID().toString();
+        ReadGate gate = f.store.arm(1);
+        Receipt unlock = f.call("secrets.unlock", arguments("requestId", unlockId, "password", PASSWORD));
+        assertTrue(gate.entered.await(5, TimeUnit.SECONDS));
+        Receipt concurrent = f.call("secrets.quickUnlock", arguments("requestId", UUID.randomUUID().toString(),
+                "action", "disable", "password", PASSWORD));
+        concurrent.await(); assertEquals("BUSY", concurrent.error);
+        Receipt cancel = f.call("secrets.cancel", arguments("requestId", unlockId));
+        cancel.success(); unlock.await(); assertEquals("VAULT_CANCELLED", unlock.error);
+        gate.released.countDown(); f.drain();
+        Receipt disabled = f.call("secrets.quickUnlock", arguments("requestId", UUID.randomUUID().toString(),
+                "action", "disable", "password", PASSWORD));
+        disabled.success();
+        assertFalse(f.vault.session.unlocked());
     }
     @Test public void freshScopedCoreRestoresOnlyOwnTimeoutSetting() throws Exception {
         Fixture f = fixture; f.settings(7); f.unlock(); AppSecretsBridge previous = f.bridge;
