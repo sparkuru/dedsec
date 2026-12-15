@@ -1,5 +1,14 @@
 # 公共秘密库与认证实施检查
 
+## 2026-12-15 P2 收尾：11.4／12.5、AtomicFile/Bridge 影响与生产挂载决策
+
+- **授权与边界**：只使用 API30 专用模拟器（`android-11`，合成 PIN，虚拟指纹）与合成数据；未修改真实用户或开发板锁屏凭据。生产 `AppSecretsOwner` 保持不挂载，未连接真实 SSH，未进入 P3。
+- **JVM**：完整 `:app:testReleaseUnitTest` **1271 项，0 失败/错误/跳过**，公共库十类 **200**（SshRestoreTest 26、Reviewer 5、VaultTest 44）。新增 `VaultTest.rekeyClearsQuickAndAllowsFreshReenrollment`：改口令清旧 wrapper、锁定，新口令解锁后写入不同新 wrapper。
+- **AtomicFile／Bridge 影响**：`c802c32` 的 `guardRead()` 修复由 `SshRestoreTest.finalGuardReadKeepsPendingAtomicWrite` 及当前 26 项恢复套件覆盖；`c5ceecb` 只处理 worker 关闭后的迟到清理提交，不改变恢复的预览/提交/读回语义，其设备回归由[平台验收 20261215](research/platform-compat-lifecycle-acceptance-20261215.md) 记录。
+- **BASE-11.4／12.5 设备部分**：API30 模拟器上虚拟指纹认证被系统接受，但 Keymaster `getAuthToken failed: -3` 使 quick wrapper 无法持久化；三次重试与一次重启仍复现，BiometricPrompt 期间 uiautomator 无节点、PIN 回退不可自动驱动。11.4 保持 2；12.5 保持 2 但范围收窄。MR-40 的 D-EMU／API30 手动成功证据保留，不因本轮环境失败降级。
+- **生产挂载决策**：候选构建挂载 **Go**（先取得生产路径证据，避免循环依赖）；生产发布启用 **No-Go**（候选真实 picker 混合恢复、11.4／12.5 设备重登记、API28/29、跨设备/实际连接未完成）。完整 A–E 决策表见[混合恢复收敛](research/mixed-restore-product-convergence-20261214.md)第 13 节。
+- **未覆盖**：混合恢复的真实 picker、API28/29 恢复、恢复中的进程死亡/Doze、跨设备恢复与实际 SSH 连接、强生物/硬件 Keystore。任务保持 `in_progress`，未归档。
+
 ## 2026-12-15 第二轮：BASE-03.7 决定与剩余平台项
 
 - **BASE-03.7 决定**：用户确认方案 B。正式合同：活动请求期间重复提交 `BUSY`；已终态 requestId 再次提交 `PARAMETERS`；原请求至多一次终态完成；不实现结果复用、请求合并或额外缓存。同步 PRD、design、本文件与证据矩阵；现有实现与测试保留，产品代码不改。

@@ -49,7 +49,9 @@ public final class AppSecretsUiFlowTest {
     private static final String TARGET = "im.majo.ctos.secretsfixture";
     private static final String TAG = "CtosSecretsUiFixture";
     private static final String MANUAL_SECURE_TEST = "freshFixtureManualSecureQuickAuthenticationFlow";
+    private static final String SECURE_QUICK_REKEY_TEST = "freshFixtureSecureQuickRekeyFlow";
     private static final String MANUAL_SECURE_ARGUMENT = "ctosManualSecureQuickAuth";
+    private static final String SECURE_QUICK_REKEY_ARGUMENT = "ctosSecureQuickRekey";
     private static final long HUMAN_AUTH_TIMEOUT_MILLIS = 90000;
     @Rule public final TestName testName = new TestName();
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
@@ -59,6 +61,7 @@ public final class AppSecretsUiFlowTest {
     private String runId;
     private String scope = TARGET;
     private boolean manualSecureFlow;
+    private boolean secureQuickRekeyFlow;
     private boolean mixedRestoreFlow;
     private boolean realValidator;
     private Uri seededImport;
@@ -70,6 +73,7 @@ public final class AppSecretsUiFlowTest {
 
     @Before public void setup() throws Exception {
         manualSecureFlow = MANUAL_SECURE_TEST.equals(testName.getMethodName());
+        secureQuickRekeyFlow = SECURE_QUICK_REKEY_TEST.equals(testName.getMethodName());
         mixedRestoreFlow = testName.getMethodName().startsWith(MIXED_PREFIX);
         realValidator = "true".equals(InstrumentationRegistry.getArguments().getString("ctosRealValidator"));
         runId = UUID.randomUUID().toString();
@@ -91,6 +95,11 @@ public final class AppSecretsUiFlowTest {
         KeyguardManager keyguard = target.getSystemService(KeyguardManager.class);
         assertNotNull(keyguard);
         if (manualSecureFlow) {
+            assertTrue("An already-secure device is required; this fixture never changes system security", keyguard.isDeviceSecure());
+            assertFreshVault();
+            assertFalse("A previous fixture marker requires explicit reconciliation", new File(target.getNoBackupFilesDir(), "secrets-ui-flow-owned.marker").exists());
+            assertNoOwnQuickAliases();
+        } else if (secureQuickRekeyFlow) {
             assertTrue("An already-secure device is required; this fixture never changes system security", keyguard.isDeviceSecure());
             assertFreshVault();
             assertFalse("A previous fixture marker requires explicit reconciliation", new File(target.getNoBackupFilesDir(), "secrets-ui-flow-owned.marker").exists());
@@ -119,7 +128,11 @@ public final class AppSecretsUiFlowTest {
     }
     private void stage(String value) { Log.i(TAG, "run=" + runId + " phase=" + value); }
     private void launchSettings() {
-        activity = instrumentation.startActivitySync(new Intent(target, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        Intent intent = new Intent(target, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // Test-only runtime workaround for the SwiftShader emulator: Impeller/Vulkan
+        // there maps host-backed guest memory until the host OOMs.
+        intent.putExtra("enable-impeller", false);
+        activity = instrumentation.startActivitySync(intent);
         waitText("ROOT 未连接", 15000);
         click("设置"); click("安全"); waitText("安全", 15000);
     }
@@ -234,6 +247,74 @@ public final class AppSecretsUiFlowTest {
             stage("manual_secure_complete_empty_vault_pass_fixture_retained_for_reconciliation");
         } finally { clearEditors(); VaultCodec.wipe(contentBinding); VaultCodec.wipe(wrapper); }
     }
+    /** Opt-in on a secure emulator: rekey must invalidate the old quick wrapper and allow re-enrollment. */
+    @Test public void freshFixtureSecureQuickRekeyFlow() throws Exception {
+        String optIn = InstrumentationRegistry.getArguments().getString(SECURE_QUICK_REKEY_ARGUMENT);
+        if (optIn == null) stage("secure_quick_rekey_not_run_missing_opt_in");
+        org.junit.Assume.assumeTrue("Secure quick rekey flow was not requested", optIn != null);
+        assertEquals("Secure quick rekey requires an explicit true argument", "true", optIn);
+        assertTrue("This flow needs an already-secure device credential", target.getSystemService(KeyguardManager.class).isDeviceSecure());
+        File marker = new File(target.getNoBackupFilesDir(), "secrets-ui-flow-owned.marker");
+        assertTrue("Refuse unknown or previously used fixture data", marker.createNewFile());
+        stage("secure_quick_rekey_start");
+        launchSettings(); waitText("尚未创建", 10000);
+        String first = "RekeyFirst-" + runId, second = "RekeySecond-" + runId;
+        click("创建秘密库"); waitEditors("主口令", "确认主口令");
+        setEditor(0, first); setEditor(1, first); clickSubmit("创建秘密库");
+        waitText("开启本设备快捷解锁？", 30000); click("开启");
+        AppSecrets core = AppSecretsOwner.acquire(target);
+        enableQuickWithSystemAuth(first, core);
+        waitText("本设备快捷解锁已开启。", 10000);
+        byte[] firstWrapper = new VaultStore(target).quickMaterial();
+        assertNotNull("First quick enrollment must persist a wrapper", firstWrapper);
+        stage("secure_quick_rekey_first_wrapper_pass");
+
+        click("立即锁定"); waitText("秘密库已锁定。", 10000);
+        click("解锁秘密库");
+        awaitHumanAuthentication("secure_quick_rekey_first_unlock", "秘密库已解锁。", core);
+        assertArrayEquals("Quick unlock must keep the enrolled wrapper", firstWrapper, new VaultStore(target).quickMaterial());
+        stage("secure_quick_rekey_first_quick_unlock_pass");
+
+        click("更换主口令"); waitEditors("当前主口令", "新主口令", "确认新主口令");
+        setEditor(0, first); setEditor(1, second); setEditor(2, second); clickSubmit("更换主口令");
+        waitText("开启本设备快捷解锁？", 30000); click("开启");
+        enableQuickWithSystemAuth(second, core);
+        waitText("本设备快捷解锁已开启。", 10000);
+        byte[] secondWrapper = new VaultStore(target).quickMaterial();
+        assertNotNull("Re-enrollment after rekey must persist a new wrapper", secondWrapper);
+        assertFalse("Re-enrollment must not reuse the pre-rekey wrapper", Arrays.equals(firstWrapper, secondWrapper));
+        stage("secure_quick_rekey_reenroll_pass");
+
+        click("立即锁定"); waitText("秘密库已锁定。", 10000);
+        click("解锁秘密库");
+        awaitHumanAuthentication("secure_quick_rekey_second_unlock", "秘密库已解锁。", core);
+        assertArrayEquals("Quick unlock must keep the re-enrolled wrapper", secondWrapper, new VaultStore(target).quickMaterial());
+        stage("secure_quick_rekey_second_quick_unlock_pass");
+        VaultCodec.wipe(firstWrapper); VaultCodec.wipe(secondWrapper);
+    }
+
+    /**
+     * The emulator's software Keymaster can lose the biometric auth-token race
+     * right after the prompt callback. Retry the bounded enrollment before
+     * declaring the platform unable to complete it.
+     */
+    private void enableQuickWithSystemAuth(String password, AppSecrets core) throws Exception {
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            waitEditors("当前主口令");
+            setEditor(0, password);
+            clickSubmit("开启本设备快捷解锁");
+            long deadline = SystemClock.elapsedRealtime() + 30000;
+            do {
+                byte[] wrapper = new VaultStore(target).quickMaterial();
+                try { if (wrapper != null && core.session.unlocked()) return; }
+                finally { VaultCodec.wipe(wrapper); }
+                SystemClock.sleep(200);
+            } while (SystemClock.elapsedRealtime() < deadline);
+            stage("secure_quick_enable_attempt_failed_" + attempt);
+        }
+        fail("Quick enrollment did not persist after system authentication retries");
+    }
+
     private void awaitHumanAuthentication(String phase, String successLabel, AppSecrets core) throws Exception {
         stage(phase);
         // Do not even request accessibility roots while waiting for the human.
@@ -247,6 +328,13 @@ public final class AppSecretsUiFlowTest {
             if (completed) break;
             SystemClock.sleep(100);
         } while (SystemClock.elapsedRealtime() < deadline);
+        if (!completed) {
+            byte[] retained = new VaultStore(target).quickMaterial();
+            try { Log.i(TAG, "run=" + runId + " diagnostic=human_auth_timeout phase=" + phase
+                    + " wrapperPresent=" + (retained != null) + " sessionUnlocked=" + core.session.unlocked()); }
+            finally { VaultCodec.wipe(retained); }
+            visibleTextDiagnostics("human_auth_timeout_" + phase);
+        }
         assertTrue("Human system authentication did not complete; retained fixture needs reconciliation", completed);
         waitText(successLabel, 10000);
         assertTrue("System authentication must unlock the actual process-owned session", core.session.unlocked());

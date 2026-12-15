@@ -482,6 +482,19 @@ public final class VaultTest {
         }
     }
 
+    @Test public void rekeyClearsQuickAndAllowsFreshReenrollment() throws Exception {
+        store.quick = new byte[] {1, 2};
+        char[] next = "new test-only password".toCharArray();
+        vault.changePassword(PASSWORD, next, next, () -> { });
+        assertNull("Rekey must clear the old device wrapper", store.quick);
+        assertFalse(vault.session.unlocked());
+        vault.unlock(next, () -> { });
+        vault.setQuick(vault.current(), new byte[] {3, 4}, vault.session.epoch(), () -> { });
+        assertArrayEquals("Fresh enrollment after rekey must persist the new wrapper", new byte[] {3, 4}, store.quick);
+        assertFalse("The new wrapper must not reuse the old bytes", Arrays.equals(new byte[] {1, 2}, store.quick));
+        assertTrue(vault.session.unlocked());
+    }
+
     @Test public void failedChangeAndMismatchPreserveOldVaultAndQuickMaterial() throws Exception {
         store.quick = new byte[] {1, 2};
         rejects("PARAMETERS", () -> vault.changePassword(PASSWORD, "new".toCharArray(), "other".toCharArray(), () -> { }));

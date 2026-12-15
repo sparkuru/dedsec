@@ -185,7 +185,7 @@
 | 11.1 旧口令认证、新口令确认、完整重加密/读回/原子提交 | 1 | J0 VaultTest、VaultManifestLifecycleTest `exportAndPasswordChangePreserveExactCurrentAuthenticatedPlaintext`；D-UI 空库改口令 | JVM 当前；设备空库旧快照 | 无 |
 | 11.2 提交前失败/取消保留旧库与快捷 | 1 | J0 `failedChangeAndMismatchPreserveOldVaultAndQuickMaterial` | JVM | 无 |
 | 11.3 成功后旧会话/包装失效、旧口令拒绝、可重登记 | 1 | J0：`store.quick=null`、session locked、旧口令 AUTH 拒绝；D-UI 新口令成功/旧口令拒绝 | 设备未做重登记 | 无 |
-| 11.4 设备上的快捷重登记 | 2 | 未执行；D-ARM64 隔离用户 10 无锁屏凭据，未获授权创建/修改，记录为阻塞 | API30 | 改口令→系统认证→重登记 E2E（需安全测试用户凭据） |
+| 11.4 设备上的快捷重登记 | 2 | JVM `VaultTest.rekeyClearsQuickAndAllowsFreshReenrollment` 通过（改口令清除旧 wrapper、锁定、新口令解锁后写入新 wrapper）；D-ARM64 隔离用户 10 无锁屏凭据；2026-12-15 API30 模拟器虚拟指纹认证被接受后 `keymaster_worker: getAuthToken failed: -3`，三次重试与重启仍复现，未取得设备重登记 | API30 模拟器 + JVM | 在 Keymaster 正常的模拟器或已授权安全锁屏设备完成改口令→系统认证→重登记 |
 | 11.5 旧备份旧口令、业务秘密不变 | 1 | J0 明文内容等同、旧备份以旧口令验证 | JVM | 无 |
 | 11.6 写入/提交中断后的完整旧或新代次 | 1 | J0 uncertain commit / AtomicFile 恢复合同 | JVM；真实 provider 中断见 10.5 | 无 |
 
@@ -199,7 +199,7 @@
 | 12.2 错误/取消保留原状态 | 1 | D-QA 取消/错口令保护；J0 错误口令快捷材料不变 | API30 | 无 |
 | 12.3 成功清包装/alias、锁库、拒绝旧快捷、保留库 | 1 | D-QA 断言包装/自有 alias 消失、锁定、主口令回退；J0 密文保留 | API30 | 无 |
 | 12.4 先持久化停用、清理失败不复活 | 1 | J0 提交顺序与清理失败合同；`cleanupDisabledKeys` 有界重试 | JVM | 无 |
-| 12.5 并发快捷请求、迟到回调、重登记换版、库换代 | 2 | J0 快捷材料绑定/换代的部分覆盖；F0 迟到取消路由；2026-12-15 API30 宿主测试覆盖并发 BUSY，Bridge 测试覆盖快捷关闭在活动请求期间 `BUSY`、取消后可关闭并锁定；关闭路径迟到回调缺陷已修复 | API30 模拟器 + JVM | 重登记换版与库换代的设备行为 |
+| 12.5 并发快捷请求、迟到回调、重登记换版、库换代 | 2 | J0 快捷材料绑定/换代的部分覆盖；F0 迟到取消路由；2026-12-15 API30 宿主测试覆盖并发 BUSY，Bridge 测试覆盖快捷关闭在活动请求期间 `BUSY`、取消后可关闭并锁定；关闭路径迟到回调缺陷已修复；`VaultTest.rekeyClearsQuickAndAllowsFreshReenrollment` 覆盖改口令换代清 wrapper 与新登记；设备换版重登记被 API30 模拟器 Keymaster `-3` 阻塞 | API30 模拟器 + JVM | 重登记换版与库换代的设备行为（同 11.4 的 Keymaster 条件） |
 | 12.6 强生物与 API28/29 | 2 | 未执行 | 无设备 | 同 03.5/03.6 |
 
 ### BASE-13 敏感页面显示保护
@@ -299,6 +299,7 @@
 - P2（2026-12-14）：`lab-aio` Android 11／API30／x86_64 AOSP 模拟器隔离 fixture，主 APK `3f6f942f…`／测试 APK `7e834aae…`；`mixedRestoreNonEmptyTargetFlow`（含错误口令、预览取消、内容读回、旧口令拒绝、非空混合库改口令）、`mixedRestoreEmptyTargetFlow`、`mixedRestoreTotpOverSshTargetFlow`、以及 `ctosMixedQuick=true` 的导入后快捷重登记四项均 `OK (1 test)`。全 Android JVM **1270**（公共库十类 **199**，SshRestore 26），lint 无本轮警告。设备与环境细节、以及“写中读删除 `.new`”缺陷及修复见 [verification P2](../../../../design/verification.md#20261214-mixed-restore-p2)。
 - P2b（2026-12-15）：AIO-3568J／API30／arm64 隔离用户 10，fixture 主 `d95abc0f…`／测试 `2f86a96a…`。`mixedRestoreProductionValidatorCoreFlow`（`ctosRealValidator=true`，真实生产 validator：错误口令/取消保持、提交、内容读回、旧目标口令拒绝、改口令）**OK 32.6 秒**；`freshFixtureEndToEndFlow`（真实 DocumentsUI）**OK 131.9 秒**；`mixedRestoreEmptyTargetFlow`／`mixedRestoreNonEmptyTargetFlow`／`mixedRestoreTotpOverSshTargetFlow`（shape-only validator）分别 **OK 24.6／81.7／39.0 秒**。BASE-11.4 因测试用户无锁屏凭据阻塞。详见 [verification P2b](../../../../design/verification.md#20261215-mixed-restore-arm64)。
 - 平台补齐（2026-12-15）：同一 API30 模拟器，合成 PIN 与虚拟指纹；`AppSecretsLifecycleTest`＋`SecretsPlatformTest` **OK (13 tests)**、`TotpUiFlowTest` **OK (1 test)**、`AppSecretsUiFlowTest#freshFixtureManualSecureQuickAuthenticationFlow` **OK (1 test)**（26.431 秒，两次真实 `BiometricPrompt`）；`am kill` 后重启为锁定且后台秒数 7 恢复。公共库 JVM 十类 **199 项** 0 失败。细节与模拟器 OOM 环境问题见[平台验收 20261215](platform-compat-lifecycle-acceptance-20261215.md)。
+- P2 收尾（2026-12-15）：完整 JVM **1271 项，0 失败/错误/跳过**，公共库十类 **200**（VaultTest 44，新增 `rekeyClearsQuickAndAllowsFreshReenrollment`：改口令清旧 wrapper、锁定、新口令解锁后写入不同新 wrapper）。API30 模拟器上虚拟指纹认证被系统接受，但 Keymaster `getAuthToken failed: -3` 使 wrapper 无法持久化；三次重试与重启仍复现，BiometricPrompt 期间 uiautomator 无节点、PIN 回退不可自动驱动，11.4／12.5 的设备重登记未取得新证据。MR-40 的 D-EMU 与 API30 手动成功证据保留，不因本轮环境失败降级。生产挂载决策：候选构建 Go、生产发布 No-Go，完整 A–E 决策表见[混合恢复收敛](mixed-restore-product-convergence-20261214.md)第 13 节。
 
 ### 分类统计（按行，含交叉引用的重复行）
 
@@ -311,4 +312,4 @@
 | 5 扩展 | 0 |
 | 6 待决 | 0 |
 
-2026-12-15 第二轮平台项（03.4 由 2 转 1）后为 64／10／4／10／0／0；同日 BASE-03.7 由 6 转 1（用户确认方案 B）后为 63／11／4／10／0／0；同日第一轮平台补齐后、03.7 决定前为 62／11／4／10／0／1；2026-12-14 P2 后为 59／14／4／10／0／1，P1 后为 57／16／4／10／0／1，P1 前快照为 55／16／3／10／0／4。分类针对子项，不代表整个 BASE 通过。
+2026-12-15 第二轮平台项（03.4 由 2 转 1）后为 64／10／4／10／0／0；同日 BASE-03.7 由 6 转 1（用户确认方案 B）后为 63／11／4／10／0／0；同日第一轮平台补齐后、03.7 决定前为 62／11／4／10／0／1；2026-12-14 P2 后为 59／14／4／10／0／1，P1 后为 57／16／4／10／0／1，P1 前快照为 55／16／3／10／0／4。分类针对子项，不代表整个 BASE 通过。2026-12-15 P2 收尾不改变行分类（11.4、12.5 保持 2），只补 JVM 合同证据与模拟器 Keymaster 阻塞说明。

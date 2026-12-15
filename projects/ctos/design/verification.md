@@ -18,7 +18,7 @@
 | AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；导入后无持久 URI 授权、原 URI 不可读；私有目录为加密信封、无明文残留；host 文件视图 436 套／1,639 次擦除检查通过。真实 SAF 读取失败注入与设备进程内存观测转入综合验收记录 |
 | AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记，可观察 TCP 表无变化；实际连接路径与 uid 级网络归因待综合验收 D9 |
 | AC9 秘密保存／复用 | [target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；混合恢复未验 |
-| AC10 公共库／认证 | [混合恢复 P2b arm64](#20261215-mixed-restore-arm64)、[混合恢复 P2 设备](#20261214-mixed-restore-p2)、[混合恢复 P1](#20261214-mixed-restore-p1)、[BASE 结项审计](#20261214-app-authentication-audit)、[混合恢复收敛](#20261214-mixed-restore-convergence)、[导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；P2 在 API30 x86_64 AOSP 模拟器隔离 fixture 完成混合恢复设备验收（空/非空目标、纯 TOTP 覆盖 SSH 目标、取消/错误口令保持、内容读回、恢复后快捷重登记、非空混合库改口令），并修复 AtomicFile 写中读导致恢复提交失败的宿主缺陷；P2b 在 arm64 开发板用户 10 以真实生产 validator 补核心恢复、真实 DocumentsUI 端到端及混合 UI 场景，BASE-11.4 快捷重登记因无测试用户锁屏凭据阻塞；生产恢复 reviewer 仍未挂载，跨设备／实际连接未验 |
+| AC10 公共库／认证 | [混合恢复 P2 收尾](#20261215-mixed-restore-p2-closeout)、[混合恢复 P2b arm64](#20261215-mixed-restore-arm64)、[混合恢复 P2 设备](#20261214-mixed-restore-p2)、[混合恢复 P1](#20261214-mixed-restore-p1)、[BASE 结项审计](#20261214-app-authentication-audit)、[混合恢复收敛](#20261214-mixed-restore-convergence)、[导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；P2 在 API30 x86_64 AOSP 模拟器隔离 fixture 完成混合恢复设备验收（空/非空目标、纯 TOTP 覆盖 SSH 目标、取消/错误口令保持、内容读回、恢复后快捷重登记、非空混合库改口令），并修复 AtomicFile 写中读导致恢复提交失败的宿主缺陷；P2b 在 arm64 开发板用户 10 以真实生产 validator 补核心恢复、真实 DocumentsUI 端到端及混合 UI 场景，BASE-11.4 快捷重登记因无测试用户锁屏凭据阻塞；P2 收尾确认 JVM 1271 项通过、模拟器 Keymaster 阻塞设备重登记、候选构建挂载 Go／生产发布 No-Go；生产恢复 reviewer 仍未挂载，跨设备／实际连接未验 |
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
@@ -51,6 +51,17 @@
 - **BASE-11.4／MR-40 阻塞**：隔离用户 10 没有锁屏凭据（`cmd lock_settings verify --user 10` 以空凭据成功）。创建或修改测试用户锁屏凭据不在本轮授权内，因此“改口令→系统认证→快捷重登记”未执行。当前生产快捷登记机制仍由 D-QA（user 0 安全锁屏板，2026-10-12）和 D-EMU 模拟器证据支持，不延伸到 arm64 本轮。
 - 长预览期间观察到一次无障碍 CLICK 被延迟重放，产生第二个导入表单，随后一次性 import provider 拒绝第二次读取。该现象只出现在无障碍驱动的 UI 流程，未定位根因；真实 picker 流程和核心恢复流程不受影响，未据此修改产品代码，也不记为产品失败。
 - 证据日志 `/tmp/opencode/ctos-arm64-{production-validator-core,fresh-e2e,mixed-empty,mixed-nonempty,mixed-totp-over-ssh}.log`；任务文件与 [MR 矩阵](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 第 12 节、[BASE 矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md) 同步记录。
+
+
+<a id="20261215-mixed-restore-p2-closeout"></a>
+## 2026-12-15 公共库：混合恢复 P2 收尾（11.4／12.5 与生产挂载决策）
+
+- 授权与隔离：API30 专用模拟器（`android-11`，合成 PIN，已登记虚拟指纹）；只使用 fixture 与合成数据，未修改真实用户或开发板的锁屏凭据。生产 `AppSecretsOwner` 保持不挂载。
+- JVM：完整 `:app:testReleaseUnitTest` **1271 项，0 失败/错误/跳过**，公共库十类 **200**（SshRestoreTest 26、Reviewer 5、VaultTest 44）。新增 `VaultTest.rekeyClearsQuickAndAllowsFreshReenrollment`：改口令清除旧 wrapper 并锁库，新口令解锁后可写入不同的新 wrapper。
+- 设备尝试：`freshFixtureManualSecureQuickAuthenticationFlow` 与新增的 `freshFixtureSecureQuickRekeyFlow` 在虚拟指纹被系统接受后均收到 Keymaster `getAuthToken failed: -3`，wrapper 未持久化；三次重试和一次模拟器重启仍复现。BiometricPrompt 显示期间 `uiautomator` 取不到节点，PIN 回退无法由 adb 自动驱动。没有据此修改产品代码。
+- MR-40 不降级：D-EMU（2026-12-14，真实系统 PIN 完成恢复后快捷重登记）与 2026-12-15 API30 手动快捷认证（26.431 秒）仍是有效证据；本轮只缺“改口令后重登记”的新设备证据。
+- BASE-11.4 保持 2；12.5 保持 2 但范围收窄（并发 `BUSY`／取消／迟到回调／JVM 换代清 wrapper 已有，设备换版重登记待 Keymaster 正常的环境）。
+- 生产挂载决策：候选构建挂载 **Go**；生产发布启用 **No-Go**。A–E 分类表与理由见 [混合恢复收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 第 13 节。
 
 
 <a id="20261214-mixed-restore-p1"></a>
