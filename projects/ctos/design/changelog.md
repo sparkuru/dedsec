@@ -1,5 +1,7 @@
 # Changelog
 
+2026-12-16 修复终端输入法重新标记已发送文字时多发退格和重复文字的问题。[验证](verification.md#20261216-d1-tab)
+
 ## 2026-12-16 SSH 综合验收：P3d 生命周期与恢复提示修复
 
 - 修复 `sshBackupImportAvailable` 恒为 false：`AppSecrets.sshRestoreAvailable()` 查询实际挂载的 reviewer，bridge 如实上报。候选构建不再显示“含 SSH 内容的备份暂无法导入”，普通构建仍显示限制且 fail-closed。JVM `SshRestoreTest` 27 项、Flutter `secrets_ui_test` 55 项通过。

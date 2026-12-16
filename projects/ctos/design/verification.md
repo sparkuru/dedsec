@@ -9,7 +9,7 @@
 | SSH 子任务结项 | [信任与配置逐项复核](#20261214-ssh-child-review) | 信任与配置均已归档；配置剩余的实际连接观测、uid 级网络归因、读取失败注入与进程内存观测转入综合验收 D8／D9／AC7 |
 | SSH owner 链 Stop／释放 | [owner 链回执](#20261214-ssh-owner-chain) | 真实 owner Stop 逆序关闭并一次释放；未开始重试、未知保留；写后撤权按保存后停止设计，原不确定预期已审核修正 |
 | AC1 无 Root APK、安装 | [设备安装](#20261209-ssh-device-install)、[设备连接](#20261209-ssh-device-acceptance) | 保留数据安装、启动、无 Root 连接自建 Docker sshd |
-| AC2 终端、UTF-8、按键 | [P3e 设备补验](#20261216-p3e-terminal-picker)、[设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
+| AC2 终端、UTF-8、按键 | [D1 Tab 修复](#20261216-d1-tab)、[P3e 设备补验](#20261216-p3e-terminal-picker)、[设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
 | AC3 config、Local／Dynamic／Remote 转发 | [转发结项评估](#20261214-ssh-forward-closeout)、[转发凭据复用](#20261210-forward-session-credential-reuse)、[OpenSSH 参考对照](#20261210-ssh-config-reference-compare)、[配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收、单通道失败诊断、Remote 失败隔离与旧确认拒绝；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
 | AC3／AC5 ProxyJump | [结项审计](#20261214-ssh-proxyjump-closeout)、[目标 hop 口令提示](#20261210-ssh-jump-key-prompt)、[目标 hop 私钥](#20261210-ssh-target-hop-key)、[目标 hop KBI](#20261210-ssh-target-hop-kbi)、[早前失败](#20261210-ssh-target-hop-kbi-guard)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；child hop 的 KBI／私钥／口令提示已接通并验证；设备跳板未完成，交综合验收 D7 |
 | AC4 状态、取消、重试 | [P3d 生命周期](#20261216-p3d-lifecycle)、[跳板信任诊断回执](#20261210-jump-trust-diagnostic-receipts)、[共享视图标记归属](#20261210-shared-view-not-started-owner)、[两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；设备上旋转重建保留会话、锁屏结束会话并显示重连入口、停止后无 Service／TCP 残留；部分竞态与通知 Stop／Doze 仍分层 |
@@ -22,6 +22,14 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261216-d1-tab"></a>
+## 2026-12-16 D1 输入法重新标记与 Tab 补全
+
+- AIO-3568J 用户 10、同一合成 SSH 环境。旧候选 `bdeb9ef0…` 输入 whoam 后，远端前台原始字节采集得到整词、五个 DEL、整词、Tab。正常 Shell 快速点击曾只显示 wh。组件复现为 IME 将已发送文本重新标记为组合中时，旧实现撤回该文本，按 Tab 再发一次。
+- `ee465ef` 在已发送的非空内容不变时跳过写入，快捷键提交草稿后结束组合状态。旧代码新增断言实测 `i DEL i Tab`，修复后为 `i Tab`。lab-aio 通过 hako 跑终端两套 26 项、Flutter 全套 520 项，修改文件格式与分析通过。本地及隔离目录的两个修改文件 SHA-256 相同。
+- 候选 `build/acceptance-20261216/candidate/ctos-candidate-arm64-d1.apk` SHA-256 `a5b1f92e9e640628be3395a24c18b2127d75fc49d070e4fd249b604846253e69`，签名与旧包一致，安装后哈希一致。新包前六字节为 `77 68 6f 61 6d 09`。正常补全后执行 whoami 返回 ctosdev。固定焦点、确认快捷栏位置后输入 whoam 并在 0.2 秒后点击 Tab，连续三次输入框与远端均显示带尾空格的 whoami。
+- 限制：切换输出快照后按固定坐标测试曾直接提交 whoam，另一次本地为空而远端完成补全。未区分布局时序、输入法和回显同步，不能将全部现象归因于重复退格。保留焦点切换复验。未重跑复制、D8 或完整设备矩阵。SubQ 协助连接，Codex 执行对照，非独立复验。已停止服务、删除临时容器并熄屏；用户 10 保留新候选。普通发布构建未启用混合恢复。
 
 <a id="20261216-p3e-terminal-picker"></a>
 ## 2026-12-16 P3e 终端与系统选择器取消
