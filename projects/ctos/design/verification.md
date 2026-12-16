@@ -13,15 +13,40 @@
 | AC3 config、Local／Dynamic／Remote 转发 | [转发结项评估](#20261214-ssh-forward-closeout)、[转发凭据复用](#20261210-forward-session-credential-reuse)、[OpenSSH 参考对照](#20261210-ssh-config-reference-compare)、[配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收、单通道失败诊断、Remote 失败隔离与旧确认拒绝；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
 | AC3／AC5 ProxyJump | [结项审计](#20261214-ssh-proxyjump-closeout)、[目标 hop 口令提示](#20261210-ssh-jump-key-prompt)、[目标 hop 私钥](#20261210-ssh-target-hop-key)、[目标 hop KBI](#20261210-ssh-target-hop-kbi)、[早前失败](#20261210-ssh-target-hop-kbi-guard)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；child hop 的 KBI／私钥／口令提示已接通并验证；设备跳板未完成，交综合验收 D7 |
 | AC4 状态、取消、重试 | [跳板信任诊断回执](#20261210-jump-trust-diagnostic-receipts)、[共享视图标记归属](#20261210-shared-view-not-started-owner)、[两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
-| AC5 主机信任 | [Deferred key 关闭回执](#20261210-transient-key-close-receipt)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备 CHANGED |
-| AC6 生命周期 | [设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；Doze 未验 |
+| AC5 主机信任 | [P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[Deferred key 关闭回执](#20261210-transient-key-close-receipt)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备上恢复库后 NEW 指纹核对、CHANGED 拒绝（preauth 关闭）与接受更新、信任持久化均实测 |
+| AC6 生命周期 | [P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；设备实测后台超时锁库后已建立 transport 仍存活并可继续终端 I/O；Doze 未验 |
 | AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；导入后无持久 URI 授权、原 URI 不可读；私有目录为加密信封、无明文残留；host 文件视图 436 套／1,639 次擦除检查通过。真实 SAF 读取失败注入与设备进程内存观测转入综合验收记录 |
 | AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记，可观察 TCP 表无变化；实际连接路径与 uid 级网络归因待综合验收 D9 |
-| AC9 秘密保存／复用 | [P3a 跨安装环境恢复](#20261216-p3a-cross-install-restore)、[target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；候选 arm64 已在同板两独立用户完成混合库备份恢复、旧口令拒绝与新口令可用；恢复后实际 SSH 连接仍待 P3b |
-| AC10 公共库／认证 | [P3a／P3c 跨安装与两业务联合](#20261216-p3a-cross-install-restore)、[arm64 候选回归与重登记](#20261215-app-auth-arm64-rekey-interruption)、[混合恢复候选接入](#20261215-mixed-restore-candidate)、[BASE-13 收尾](#20261215-app-auth-base13-closeout)、[混合恢复 P2 收尾](#20261215-mixed-restore-p2-closeout)、[混合恢复 P2b arm64](#20261215-mixed-restore-arm64)、[混合恢复 P2 设备](#20261214-mixed-restore-p2)、[混合恢复 P1](#20261214-mixed-restore-p1)、[BASE 结项审计](#20261214-app-authentication-audit)、[混合恢复收敛](#20261214-mixed-restore-convergence)、[导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；候选构建已把生产 reviewer／approval 挂载到 `AppSecretsOwner`，普通发布构建仍恒为不挂载。同板两独立用户完成跨安装混合恢复与两业务设置一致；SSH 连接页补上公共设置入口。arm64 候选 fixture 已在开发板完成真实 owner／validator／reviewer／approval、真实 DocumentsUI、空／非空／TOTP 覆盖 SSH 目标及改口令；API29 完成候选 owner／UI 恢复、中断源读取与进程死亡旧代次恢复，BASE-11.4／12.5 已在 API29 闭环。跨物理设备、实际 SSH 连接、目标板真实锁屏／Doze、强生物与硬件 Keystore 仍未验；正式发布保持 No-Go |
+| AC9 秘密保存／复用 | [P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[P3a 跨安装环境恢复](#20261216-p3a-cross-install-restore)、[target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；候选 arm64 已完成混合库备份恢复、旧口令拒绝与新口令可用；恢复后以恢复私钥实际登录，保存／复用／单条忘记密码实测；跨物理设备与快捷登记仍待 |
+| AC10 公共库／认证 | [P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[P3a／P3c 跨安装与两业务联合](#20261216-p3a-cross-install-restore)、[arm64 候选回归与重登记](#20261215-app-auth-arm64-rekey-interruption)、[混合恢复候选接入](#20261215-mixed-restore-candidate)、[BASE-13 收尾](#20261215-app-auth-base13-closeout)、[混合恢复 P2 收尾](#20261215-mixed-restore-p2-closeout)、[混合恢复 P2b arm64](#20261215-mixed-restore-arm64)、[混合恢复 P2 设备](#20261214-mixed-restore-p2)、[混合恢复 P1](#20261214-mixed-restore-p1)、[BASE 结项审计](#20261214-app-authentication-audit)、[混合恢复收敛](#20261214-mixed-restore-convergence)、[导出标签不确定](#20261210-export-writer-tag-uncertain)、[Operation 粘性未知](#20261210-vault-operation-sticky-unknown)、[未开始标记 owner](#20261210-vault-not-started-owner)、[Android 认证](#20261019-android-auth)、[TOTP mutation](#20261023-totp-mutation)、[公开读](#20261022-ssh-public-read) | 底座与板级；候选构建已把生产 reviewer／approval 挂载到 `AppSecretsOwner`，普通发布构建仍恒为不挂载。同板两独立用户完成跨安装混合恢复与两业务设置一致；恢复后实际 SSH 登录、NEW／CHANGED 审阅与信任持久化已实测；SSH 连接页补上公共设置入口。跨物理设备、目标板真实锁屏／Doze、强生物与硬件 Keystore 仍未验；正式发布保持 No-Go |
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261216-p3b-post-restore-ssh"></a>
+## 2026-12-16 SSH 综合验收：P3b 恢复后实际 SSH 与 P3c 剩余联合
+
+- 候选：复用 [P3a](#20261216-p3a-cross-install-restore) 的最终候选 `ctos-candidate-arm64-p3c.apk`，SHA-256 `2dd2e99e0474b5dfa2a4f27407f3796696d41c0e565a049acf100313980b0f7a`，签名 `aa4ce721…`。`601ef61` 只改 SSH 连接页 AppBar 的设置入口和 widget 测试，不涉及库、恢复或连接逻辑；无产品代码变化，未重新构建。
+- 授权与边界：AIO-3568J（`192.168.9.14:5555`，Android 11／API30／arm64）的隔离用户 10。上一轮临时用户 11 已按约定删除，本轮只用既有隔离用户；**不是跨物理设备，也不是跨安装环境恢复**。使用本机（`192.168.9.5`）Docker 中的项目现有 `ctos-ssh-fixture` 镜像、容器内合成账号 `ctosdev`、合成口令与本轮生成的合成主机密钥。未使用个人账号、真实服务器或秘密；未修改锁屏凭据；未执行 `adb root` 或进程内存观测。
+- 恢复：把已记录的 V1 备份（2389 字节，`ebe3022a…`）恢复到用户 10 的库。预览／提交成功，旧目标口令被拒，来源口令可用；恢复后 config／Include／私钥／TOTP 与备份一致。
+- 合成 sshd 主机密钥（服务端 `ssh-keygen -lf`）：`SHA256:p3/+8CLd1yWy3CRxjIYzb0ClDucIEjWfUGdem3LUQaQ`。
+- P3b 实测：
+  - 恢复后以服务器交互式（PAM）连接：终端打开，`id` 输出 `uid=1000(ctosdev)`，服务端 `Accepted keyboard-interactive/pam`。
+  - 以**恢复的私钥**连接：无额外提示进入终端，`whoami` → `ctosdev`，服务端 `Accepted publickey … SHA256:IVbozylkrolUttRn1yN0Z3oMrlDydmIpqWFaSdMeXDU`。
+  - NEW 信任对话框显示实际端点、`ssh-ed25519` 与指纹，和服务端一致；接受后保存。
+  - CHANGED：轮换服务端主机密钥后，对话框并排显示新 `SHA256:nIyUVG…` 与已存 `SHA256:p3/+8…`。`取消` 后 `SSH 连接已中止`，服务端 `Connection closed … [preauth]`（无认证）；再次连接选 `信任新指纹并继续` 后继续。
+  - 密码保存（显式勾选）→ 服务端 `Accepted password`；重开表单出现“使用已保存密码”（只显示元数据），显式勾选后复用成功；单条忘记确认“主机信息和信任记录保留”，回执“已忘记保存的密码。”，表单不再显示已保存密码。
+  - 错误密码：`SSH 登录被拒绝，请检查用户名和密码。`，目标与配置保留，无会话。
+  - `am force-stop` 后重启：库锁定；重连不再出现主机密钥对话框（信任已持久化），直接请求密码。
+  - 主机信任页对 `192.168.9.5:22225` 显示来源和当前指纹。
+- P3c 剩余：
+  - **J4 transport 通过**：后台保留 15 秒，连接后置后台 25 秒；返回时设置页显示“秘密库已锁定”，SSH 会话仍存活，`echo locked-but-alive` 在锁定状态下执行成功。已建立 transport 未被锁库主动断开。
+  - **J5 部分**：Home／后台后返回同一会话；前台服务 `SshSessionService` `isForeground=true`（通知 `ctos_ssh`）。已连接终端页没有公共设置页入口，“进入设置页不停止 SSH”只能以“离开终端视图后锁定、会话仍存活”证明。
+  - **J6 通过**：TOTP 页与 SSH 凭据页窗口含 `SECURE`；主页面、应用 Shell 终端页和已连接 SSH 终端输出页不含 `SECURE`。
+  - **J7 部分**：SSH 连接经过真实 host key 核验；TOTP 复制是否延长库会话没有稳定观测方法，旧请求／旧代次复用沿用既有 JVM 证据。
+  - J8／H1 待用户人工确认。
+- 未覆盖：快捷解锁（测试用户无锁屏凭据）、跨物理设备、锁屏／Doze／Service 生命周期（P3d）、转发／ProxyJump 设备矩阵（P3e）。
+- 原始证据（工作区，未提交）：`build/acceptance-20261216/p3b/NOTES.md`。
 
 <a id="20261216-p3a-cross-install-restore"></a>
 ## 2026-12-16 SSH 综合验收：P3a 跨安装环境混合恢复与 P3c 两业务联合
