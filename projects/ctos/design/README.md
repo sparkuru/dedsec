@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-16 [P3d 补验](verification.md#20261216-p3d-followup) 更新 AC6。候选 `bdeb9ef0…` 通知停止、双击后的清理及 Doze 退出后原连接交互通过。未核实双请求送达、FD／子进程及待机期间输入，AC6 保持部分通过。
+
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
 2026-12-16（第三轮）：SSH 综合验收 P3d 生命周期：新候选 `bdeb9ef0…`（恢复提示修复）上实测旋转重建保留会话、前台 Service／通知、熄屏＋真实锁屏结束会话并显示重连入口、停止后无 Service／TCP 残留；Doze 未取得可判定结果（force-idle 成功但 idle 期间命令未出现），通知 Stop 未执行。恢复提示根因（bridge 硬编码能力为 false）已修复，JVM 27／Flutter 55 定向回归通过。[验证](verification.md#20261216-p3d-lifecycle)

@@ -14,7 +14,7 @@
 | AC3／AC5 ProxyJump | [结项审计](#20261214-ssh-proxyjump-closeout)、[目标 hop 口令提示](#20261210-ssh-jump-key-prompt)、[目标 hop 私钥](#20261210-ssh-target-hop-key)、[目标 hop KBI](#20261210-ssh-target-hop-kbi)、[早前失败](#20261210-ssh-target-hop-kbi-guard)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；child hop 的 KBI／私钥／口令提示已接通并验证；设备跳板未完成，交综合验收 D7 |
 | AC4 状态、取消、重试 | [P3d 生命周期](#20261216-p3d-lifecycle)、[跳板信任诊断回执](#20261210-jump-trust-diagnostic-receipts)、[共享视图标记归属](#20261210-shared-view-not-started-owner)、[两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；设备上旋转重建保留会话、锁屏结束会话并显示重连入口、停止后无 Service／TCP 残留；部分竞态与通知 Stop／Doze 仍分层 |
 | AC5 主机信任 | [P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[Deferred key 关闭回执](#20261210-transient-key-close-receipt)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备上恢复库后 NEW 指纹核对、CHANGED 拒绝（preauth 关闭）与接受更新、信任持久化均实测 |
-| AC6 生命周期 | [P3d 生命周期](#20261216-p3d-lifecycle)、[P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；旋转重建保留会话；后台超时锁库后已建立 transport 仍存活；锁屏结束会话并显示重连入口；Doze 未取得可判定结果 |
+| AC6 生命周期 | [P3d 补验](#20261216-p3d-followup)、[P3d 生命周期](#20261216-p3d-lifecycle)、[P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；旋转重建保留会话；后台超时锁库后已建立 transport 仍存活；锁屏结束会话并显示重连入口；通知停止与 Doze 退出后交互通过 |
 | AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；导入后无持久 URI 授权、原 URI 不可读；私有目录为加密信封、无明文残留；host 文件视图 436 套／1,639 次擦除检查通过。真实 SAF 读取失败注入与设备进程内存观测转入综合验收记录 |
 | AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记，可观察 TCP 表无变化；实际连接路径与 uid 级网络归因待综合验收 D9 |
 | AC9 秘密保存／复用 | [P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[P3a 跨安装环境恢复](#20261216-p3a-cross-install-restore)、[target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；候选 arm64 已完成混合库备份恢复、旧口令拒绝与新口令可用；恢复后以恢复私钥实际登录，保存／复用／单条忘记密码实测；跨物理设备与快捷登记仍待 |
@@ -22,6 +22,15 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261216-p3d-followup"></a>
+## 2026-12-16 P3d 通知停止与待机恢复补验
+
+OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef00672ae3e8cee5e43e831d253462bb480194be85bcac06f614a941691`。本地记录见 `build/acceptance-20261216/p3d-followup/NOTES.md`。本轮为执行记录，未经独立设备复验。
+
+- D2 由系统通知停止后 ServiceRecord 由 1 降至 0，目标 TCP 归零。另一次连接双击通知停止后只新增一条 logout 记录，应用可重连。未证明两次点击都进入处理器，未枚举 FD 或子进程。合成 sshd 出现 `syslogin_perform_logout: logout() returned an error`，不据此认定服务端记账成功。
+- D4 强制 IDLE 前、中、退出后均有一个服务和同一端口 33792 的连接。恢复 ACTIVE 后终端命令正常回显，未观察到重连。未测试空闲期实时输入或排队命令重放，上一轮的不确定结果保留。
+- 关闭后服务与目标 TCP 均为 0，临时容器已移除。复核 Doze ACTIVE，用户 10 已恢复熄屏。未改 PIN。
 
 <a id="20261216-p3d-lifecycle"></a>
 ## 2026-12-16 SSH 综合验收：P3d 生命周期、恢复提示修复与关闭状态核实
