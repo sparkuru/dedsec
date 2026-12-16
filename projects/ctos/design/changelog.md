@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-16 SSH 综合验收：P3a 跨安装环境混合恢复与 P3c 两业务联合
+
+- AIO-3568J 同板两个独立 Android 用户（10／11）之间完成候选 arm64 产品包的混合库恢复：空目标、非空目标覆盖、错误来源口令拒绝、预览取消保持、旧目标口令拒绝、新来源口令重开、TOTP 覆盖 SSH 目标时的逐项移除审阅，以及恢复后 config／Include／私钥图与 TOTP 核对。
+- 两业务联合：从 Authenticator 与 SSH 进入同一 `SecretVaultSettingsPage`；后台保留 0／120 双向一致；页面级会话共享；手动锁定、0 秒后台与进程重启后两业务均锁定；TOTP／SSH 页窗口为 `SECURE`，普通终端输出页不是。
+- 修复产品缺口：SSH 连接页没有进入公共设置页的入口（父 AC10）。新增与 Authenticator 相同的 `秘密库设置` 操作，push 同一设置页；`flutter analyze` 无问题，SSH 相关三份测试 **211 项**通过。
+- 最终候选 arm64 `2dd2e99e…`（第一候选 `3d1d0c69…`），均未发布。同硬件两用户不等同跨物理设备；实际 SSH 连接、锁屏／Doze、快捷登记与人工观感仍开放。[验证](verification.md#20261216-p3a-cross-install-restore)。
+
 ## 2026-12-15 公共秘密库：arm64 候选回归、快捷重登记与恢复中断
 
 - 快捷重登记的“未完成”定位为测试驱动错误预期：嵌套快捷表单后应等待父流程回执，且改口令后会话按设计失效；不是产品、异步交互或平台缺陷。修正测试后 API29 `freshFixtureSecureQuickRekeyFlow` **OK (1 test)** 19.208 秒（4 次系统 PIN），BASE-11.4／12.5 闭环。
