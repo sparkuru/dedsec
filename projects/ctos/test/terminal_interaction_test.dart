@@ -844,9 +844,17 @@ void main() {
     expect(writes.last, 'i');
     expect(input.controller!.text, 'i');
     await emitTerminal('i');
+    // Android can mark already echoed text as composing before Tab.
+    final beforeComposition = writes.length;
+    input.controller!.value = const TextEditingValue(
+      text: 'i',
+      selection: TextSelection.collapsed(offset: 1),
+      composing: TextRange(start: 0, end: 1),
+    );
     await tester.tap(find.text('Tab'));
     await tester.pump();
-    expect(writes.last, '\t');
+    expect(writes.skip(beforeComposition), ['\t']);
+    expect(input.controller!.value.composing, TextRange.empty);
     expect(input.controller!.text, 'i');
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 450)),

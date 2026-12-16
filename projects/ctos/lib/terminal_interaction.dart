@@ -46,6 +46,9 @@ class TerminalCommandInputState extends State<TerminalCommandInput> {
     final hasAnchor = value.text.startsWith(_anchor);
     final anchorLength = hasAnchor ? _anchor.length : 0;
     final content = value.text.substring(anchorLength).replaceAll('\u200b', '');
+    // An IME can reopen composition over text already sent to the PTY.
+    // A selection/composition-only update must not erase that remote text.
+    if (content.isNotEmpty && content == _sentText) return;
     var committed = content;
     if (value.composing.isValid && !value.composing.isCollapsed) {
       final start = value.composing.start - anchorLength;
@@ -110,6 +113,9 @@ class TerminalCommandInputState extends State<TerminalCommandInput> {
       final value = _controller.value;
       final anchorLength = value.text.startsWith(_anchor) ? _anchor.length : 0;
       _syncShell(value.text.substring(anchorLength).replaceAll('\u200b', ''));
+      // Tab has committed this draft. Do not leave line sync waiting for
+      // an IME commit that might never arrive after the shortcut.
+      _controller.clearComposing();
     }
     if (!flushComposing) {
       _sentText = '';
