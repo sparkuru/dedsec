@@ -2,6 +2,8 @@
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
 
+2026-12-16（第三轮）：SSH 综合验收 P3d 生命周期：新候选 `bdeb9ef0…`（恢复提示修复）上实测旋转重建保留会话、前台 Service／通知、熄屏＋真实锁屏结束会话并显示重连入口、停止后无 Service／TCP 残留；Doze 未取得可判定结果（force-idle 成功但 idle 期间命令未出现），通知 Stop 未执行。恢复提示根因（bridge 硬编码能力为 false）已修复，JVM 27／Flutter 55 定向回归通过。[验证](verification.md#20261216-p3d-lifecycle)
+
 2026-12-16（第二轮）：SSH 综合验收 P3b／P3c 剩余：在同一最终候选（无产品代码变化，未重建）上恢复混合库并以恢复的 config 与**恢复的私钥**实际登录本机合成 sshd；核对 NEW 主机指纹、CHANGED 拒绝（无认证）与接受更新、保存／复用／单条忘记密码、错误密码保持、进程重启后信任持久化。两业务联合补齐 J4 transport（后台锁库后已建立会话仍可执行命令）、J6（敏感页 `SECURE`，普通与已连接 SSH 终端页不设），J5／J7 部分，J8 待人工。[验证](verification.md#20261216-p3b-post-restore-ssh)
 
 2026-12-16：SSH 综合验收 P3a／P3c：在 AIO-3568J 同板两个独立 Android 用户（10 `ctos-test`、11 `ctos-acceptance`）上，以 arm64 候选产品包完成跨安装环境混合恢复（空／非空目标、错误来源口令拒绝、预览取消保持、覆盖提交、旧目标口令拒绝、新口令重开、TOTP 覆盖 SSH 目标的逐项移除审阅）并核对恢复后的 config／Include／私钥图与 TOTP；随后完成两业务联合设置／会话的可执行部分（同一设置页、后台保留双向一致、页面级会话共享、手动锁定／0 秒后台／进程重启后两业务锁定、敏感窗口标志）。发现并修复 SSH 连接页没有进入公共“秘密库设置”页入口的父 AC10 缺口（211 项 SSH 测试通过）。同硬件两用户不等同跨物理设备；实际 SSH 连接、锁屏／Doze 与人工观感仍开放。[验证](verification.md#20261216-p3a-cross-install-restore)／[AC 矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)／[P3 基线](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/p3-cross-device-baseline-20261215.md)

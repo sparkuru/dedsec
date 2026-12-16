@@ -79,6 +79,8 @@
 
 2026-12-16 第二轮（P3b）：临时用户 11 已按约定删除，使用既有隔离用户 10 与合成 sshd 完成 D11（恢复后实际 SSH／主机信任／保存复用忘记／失败保持／重启持久化）及 D12 的 transport 部分（后台锁库不主动断开已建立会话）。D13 生命周期、D1／D6／D7／D8／D9 仍未执行。结果见 [验证记录](../../../../design/verification.md#20261216-p3b-post-restore-ssh)。
 
+2026-12-16 第三轮（P3d）：在候选 `bdeb9ef0…` 上执行 D2／D3／D5 的适用部分：Activity 旋转重建保持会话、前台 Service／通知、熄屏＋真实锁屏结束会话并显示重连入口、停止后无 Service／TCP 残留通过；Doze（D4）未能判定（`force-idle` 成功但 idle 期间命令未出现）；通知 Stop 未执行。结果见 [验证记录](../../../../design/verification.md#20261216-p3d-lifecycle)。
+
 前置：
 - 一个在 HEAD 重新构建并冻结身份的 arm64 候选包（`ctosMixedRestoreCandidate=true`），或经用户确认复用已记录身份的预备候选。
 - 两个独立环境 A／B（独立 app 数据、库口令和 Keystore 包装）；B 必须是 arm64 SSH 设备。

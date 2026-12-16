@@ -12,9 +12,9 @@
 | AC2 终端、UTF-8、按键 | [设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
 | AC3 config、Local／Dynamic／Remote 转发 | [转发结项评估](#20261214-ssh-forward-closeout)、[转发凭据复用](#20261210-forward-session-credential-reuse)、[OpenSSH 参考对照](#20261210-ssh-config-reference-compare)、[配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收、单通道失败诊断、Remote 失败隔离与旧确认拒绝；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
 | AC3／AC5 ProxyJump | [结项审计](#20261214-ssh-proxyjump-closeout)、[目标 hop 口令提示](#20261210-ssh-jump-key-prompt)、[目标 hop 私钥](#20261210-ssh-target-hop-key)、[目标 hop KBI](#20261210-ssh-target-hop-kbi)、[早前失败](#20261210-ssh-target-hop-kbi-guard)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；child hop 的 KBI／私钥／口令提示已接通并验证；设备跳板未完成，交综合验收 D7 |
-| AC4 状态、取消、重试 | [跳板信任诊断回执](#20261210-jump-trust-diagnostic-receipts)、[共享视图标记归属](#20261210-shared-view-not-started-owner)、[两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；部分竞态仍分层 |
+| AC4 状态、取消、重试 | [P3d 生命周期](#20261216-p3d-lifecycle)、[跳板信任诊断回执](#20261210-jump-trust-diagnostic-receipts)、[共享视图标记归属](#20261210-shared-view-not-started-owner)、[两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；设备上旋转重建保留会话、锁屏结束会话并显示重连入口、停止后无 Service／TCP 残留；部分竞态与通知 Stop／Doze 仍分层 |
 | AC5 主机信任 | [P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[Deferred key 关闭回执](#20261210-transient-key-close-receipt)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[首次信任保存](#20261207-ssh-first-trust-save-retry)、[设备信任](#20261102-ssh-host-trust-device) | NEW/CHANGED 与中间 hop 两种均已验；STOP 先赢时写入被拒且无不确定；设备上恢复库后 NEW 指纹核对、CHANGED 拒绝（preauth 关闭）与接受更新、信任持久化均实测 |
-| AC6 生命周期 | [P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；设备实测后台超时锁库后已建立 transport 仍存活并可继续终端 I/O；Doze 未验 |
+| AC6 生命周期 | [P3d 生命周期](#20261216-p3d-lifecycle)、[P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[设备连接](#20261209-ssh-device-acceptance)、[锁屏断开](#20261030-ssh-lock-disconnect-board)、[后台会话](#20261026-ssh-background) | Home/Activity 重建/通知/锁屏；旋转重建保留会话；后台超时锁库后已建立 transport 仍存活；锁屏结束会话并显示重连入口；Doze 未取得可判定结果 |
 | AC7 配置导入 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[设备导入](#20261209-ssh-device-config-import)、[托管 detached](#20261023-detached-managed) | 当前 native／JVM 矩阵重跑通过；AIO-3568J 独立用户实测外部源修改／删除不影响副本、主动重导生效、取消保留旧库、冲突替换；导入后无持久 URI 授权、原 URI 不可读；私有目录为加密信封、无明文残留；host 文件视图 436 套／1,639 次擦除检查通过。真实 SAF 读取失败注入与设备进程内存观测转入综合验收记录 |
 | AC8 配置执行边界 | [设备用户矩阵](#20261214-ssh-config-device)、[当前快照基线](#20261210-ssh-config-import-baseline)、[配置审计](#20261023-config-audit)、[配置资源](#20261023-config-resources) | 当前快照重跑通过；原生正反例；AIO-3568J 预览层五类执行／信任绕过拒绝并定位，合法对照接受，无执行标记，可观察 TCP 表无变化；实际连接路径与 uid 级网络归因待综合验收 D9 |
 | AC9 秘密保存／复用 | [P3b 恢复后实际 SSH](#20261216-p3b-post-restore-ssh)、[P3a 跨安装环境恢复](#20261216-p3a-cross-install-restore)、[target 保存](#20261204-ssh-target-trust-save-reconnect)、[加密私钥](#20261022-ssh-entry-mutation)、[密码保存](#20261026-phone-ssh) | JVM／夹具与部分设备；候选 arm64 已完成混合库备份恢复、旧口令拒绝与新口令可用；恢复后以恢复私钥实际登录，保存／复用／单条忘记密码实测；跨物理设备与快捷登记仍待 |
@@ -22,6 +22,24 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261216-p3d-lifecycle"></a>
+## 2026-12-16 SSH 综合验收：P3d 生命周期、恢复提示修复与关闭状态核实
+
+- 候选：`ctos-candidate-arm64-p3d.apk`，SHA-256 `bdeb9ef00672ae3e8cee5e43e831d253462bb480194be85bcac06f614a941691`，签名 `aa4ce721…`，arm64-v8a；源码为 HEAD `672995c` 加本轮 4 个文件改动。设备安装包拉回哈希一致。上一候选 `2dd2e99e…` 的 P3a／P3b 证据继承：本轮改动只涉及恢复能力状态提示、只读能力查询与测试，不触及库格式、恢复事务、SSH 连接或生命周期。
+- 授权与边界：AIO-3568J／API30／arm64 隔离用户 10；临时测试 PIN（结束后已清除）、锁屏、旋转、Doze、Service 只读观察。未使用真实账号或服务器；未改 user 0 凭据；未清除用户数据。
+- **恢复提示修复**：根因是 `AppSecretsBridge.status()` 把 `sshBackupImportAvailable` 硬编码为 false，从未查询实际挂载的 reviewer。修复为 `AppSecrets.sshRestoreAvailable()`（`restoreProvider != null`）并以 bridge 填充。普通构建未挂载 reviewer，仍显示限制且行为不变；无新用户开关。JVM `SshRestoreTest` **27 项 0 失败**（新增挂载／卸载能力断言）；Flutter `secrets_ui_test.dart` **55 项通过**（新增有／无 reviewer 的提示区分）；候选设备设置页不再显示“含 SSH 内容的备份暂无法导入”。
+- **关闭状态核实**：输出快照跨会话保留；每条 banner 前的 `[session failed: SSH_TERMINAL_START]` 来自更早的失败连接尝试，而不是关闭操作。锁库状态下主动关闭会出现 `[session failed: SSH_SESSION_STEP]`，但关闭最终完成：无 `SshSessionService` ServiceRecord、服务端记录连接结束、无残留 TCP，后续会话正常。状态行是真实状态事件，按现有合同保留；不通过隐藏信息“修复”。记入 H1 可读性观察。
+- P3d 实测（新候选）：
+  - Activity 重建：旋转竖屏／横屏后会话与输出历史保留。
+  - 前台服务：`SshSessionService` `isForeground=true`，通知 `ctos_ssh` 含 2 个 action。
+  - 熄屏＋真实锁屏（临时 PIN）：会话结束、服务消失，应用显示“已因锁屏断开／重新连接需要解锁秘密库，并重新核验连接信息。”与重新连接入口。
+  - Doze：`force-idle` 成功（`mState=IDLE`），但 idle 期间发送的命令未出现在输出；无法区分输入注入失败与应用 I/O 暂停，**不记为通过**。`unforce` 后恢复 ACTIVE 并正常执行。
+  - 停止后资源：无 ServiceRecord、`ss` 无 22225 残留、服务端 logout。
+  - 页面 Stop、后台锁库后 transport 存活、异常退出／重启沿用 [P3b](#20261216-p3b-post-restore-ssh) 结果。
+- J3／J5／J7：J3 页面级通过；J5 部分（PRD 不要求已连接终端页提供设置入口，入口在 SSH 连接页，会话由前台服务保持）；J7 部分（无稳定方法观察 TOTP 复制是否延长会话，旧代次复用沿用 JVM 证据）。J8／H1 待用户。
+- 环境恢复：临时 PIN 已清除、自动旋转恢复、Doze 已 unforce、合成 sshd 容器已删除。
+- 原始证据（工作区，未提交）：`build/acceptance-20261216/p3d/NOTES.md`。
 
 <a id="20261216-p3b-post-restore-ssh"></a>
 ## 2026-12-16 SSH 综合验收：P3b 恢复后实际 SSH 与 P3c 剩余联合

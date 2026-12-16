@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-16 SSH 综合验收：P3d 生命周期与恢复提示修复
+
+- 修复 `sshBackupImportAvailable` 恒为 false：`AppSecrets.sshRestoreAvailable()` 查询实际挂载的 reviewer，bridge 如实上报。候选构建不再显示“含 SSH 内容的备份暂无法导入”，普通构建仍显示限制且 fail-closed。JVM `SshRestoreTest` 27 项、Flutter `secrets_ui_test` 55 项通过。
+- 核实 `[session failed: SSH_TERMINAL_START]` 为历史失败尝试的状态行，不是主动关闭错误；锁库关闭最终释放服务、连接和端口，不隐藏信息、不修改状态报告。
+- P3d 设备：Activity 旋转重建、前台 Service／通知、熄屏＋真实锁屏断开、停止后资源释放通过；Doze 不可判定，通知 Stop 未执行。新候选 `bdeb9ef0…`。[验证](verification.md#20261216-p3d-lifecycle)。
+
 ## 2026-12-16 SSH 综合验收：P3b 恢复后实际 SSH 与 P3c 剩余联合
 
 - 复用最终候选 `2dd2e99e…`（`601ef61` 只改 SSH 设置入口，不涉及库／恢复／连接逻辑，未重建）。
