@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../secrets/flows.dart';
 import '../secrets/api.dart';
+import '../secrets/settings_page.dart';
 import '../ui/ctos_components.dart';
 import 'api.dart';
 import 'host_trust_page.dart';
@@ -3191,6 +3192,19 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
             onPressed: () => unawaited(_leave()),
             icon: const Icon(Icons.arrow_back),
           ),
+          actions: [
+            IconButton(
+              tooltip: '秘密库设置',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      SecretVaultSettingsPage(api: widget.api.vault),
+                ),
+              ),
+              icon: const Icon(Icons.security),
+            ),
+          ],
         ),
         body: SafeArea(
           child: CtosReadingColumn(

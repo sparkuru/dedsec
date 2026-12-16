@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui' show PointerDeviceKind, SemanticsAction;
 
 import 'package:ctos/main.dart';
+import 'package:ctos/secrets/settings_page.dart';
 import 'package:ctos/ssh/api.dart';
 import 'package:ctos/ssh/host_trust_page.dart';
 import 'package:ctos/ssh/password_connect_page.dart';
@@ -4056,6 +4057,38 @@ void main() {
       await host.remove();
     },
   );
+
+  testWidgets('SSH page opens the shared secret vault settings', (
+    tester,
+  ) async {
+    final host = _SshHost(tester);
+    await host.mount(automatic: true);
+    host.messenger.setMockMethodCallHandler(
+      const MethodChannel('ctos/secrets'),
+      (call) async => {
+        'state': 'unlocked',
+        'exists': true,
+        'generation': 1,
+        'quickUnlockEnabled': false,
+        'quickUnlockAvailable': false,
+        'backgroundTimeoutSeconds': 30,
+      },
+    );
+    addTearDown(
+      () => host.messenger.setMockMethodCallHandler(
+        const MethodChannel('ctos/secrets'),
+        null,
+      ),
+    );
+    await tester.tap(find.text('Open SSH'));
+    await host.advance();
+    await tester.tap(find.byTooltip('秘密库设置'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(SecretVaultSettingsPage), findsOneWidget);
+    expect(find.text('后台解锁保留（秒）'), findsOneWidget);
+    await host.remove();
+  });
 }
 
 InkWell _changedHostActionInk(WidgetTester tester, String key) =>
