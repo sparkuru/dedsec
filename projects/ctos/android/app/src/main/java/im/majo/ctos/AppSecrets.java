@@ -746,6 +746,10 @@ final class AppSecrets {
         cancelPreview();
     }
 
+    /** Whether a mixed SSH/TOTP restore reviewer is actually attached in this build. */
+    synchronized boolean sshRestoreAvailable() { return restoreProvider != null; }
+
+
     private static boolean hasSsh(VaultManifest manifest) {
         return !manifest.files.isEmpty() || manifest.entries.stream().anyMatch(e -> e.type != VaultManifest.EntryType.TOTP);
     }

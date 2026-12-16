@@ -2171,4 +2171,24 @@ void main() {
       );
     },
   );
+
+  testWidgets('SSH backup import hint stays without a restore reviewer', (
+    tester,
+  ) async {
+    response = (_) async => status();
+    await tester.pumpWidget(app(const SecretVaultSettingsPage()));
+    await frames(tester);
+    await reveal(tester, find.text('含 SSH 内容的备份暂无法导入。'));
+    expect(find.text('含 SSH 内容的备份暂无法导入。'), findsOneWidget);
+  });
+
+  testWidgets('SSH backup import hint clears when the reviewer is reported', (
+    tester,
+  ) async {
+    response = (_) async => {...status(), 'sshBackupImportAvailable': true};
+    await tester.pumpWidget(app(const SecretVaultSettingsPage()));
+    await frames(tester);
+    await reveal(tester, find.text('导入加密备份'));
+    expect(find.text('含 SSH 内容的备份暂无法导入。'), findsNothing);
+  });
 }

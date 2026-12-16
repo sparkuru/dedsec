@@ -807,7 +807,7 @@ final class AppSecretsBridge implements AutoCloseable {
         map.put("generation", envelope == null ? 0L : envelope.generation);
         map.put("quickUnlockEnabled", vault.quickMaterial() != null);
         map.put("backgroundTimeoutSeconds", vault.session.timeout());
-        map.put("sshBackupImportAvailable", false);
+        map.put("sshBackupImportAvailable", vault.sshRestoreAvailable());
         List<Map<String, Object>> recoveries = new ArrayList<>();
         try {
             VaultExportTransaction.State state = exportJournal.load();

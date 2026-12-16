@@ -148,6 +148,15 @@ public final class SshRestoreTest {
         assertOriginal();
     }
 
+    /** The UI hint must follow the actually attached reviewer, not a build guess. */
+    @Test public void sshRestoreAvailabilityTracksAttachedReviewer() throws Exception {
+        assertFalse(vault.sshRestoreAvailable());
+        attachSyntheticReviewer(vault);
+        assertTrue(vault.sshRestoreAvailable());
+        vault.attachSshRestoreReviewer("synthetic-test", "1", null, null);
+        assertFalse(vault.sshRestoreAvailable());
+    }
+
     @Test public void pureTotpLegacyPathNeedsNoSshHookButCannotDropTargetSshSilently() throws Exception {
         rejects("VAULT_SSH_REVIEW_REQUIRED", () -> preview(totp));
         store.bytes = null;
