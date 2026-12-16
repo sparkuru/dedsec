@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-16 [P3e 设备补验](verification.md#20261216-p3e-terminal-picker)。D1 五键字节、中文快照、搜索与 PTY 尺寸变化已核对，D8 选择器取消后原主机仍在。Tab 草稿、复制读回及文件预览仍待验，AC2／AC7 部分通过。
+
 2026-12-16 [P3d 补验](verification.md#20261216-p3d-followup) 更新 AC6。候选 `bdeb9ef0…` 通知停止、双击后的清理及 Doze 退出后原连接交互通过。未核实双请求送达、FD／子进程及待机期间输入，AC6 保持部分通过。
 
 > SSH 工作从 [SSH Guide](../.trellis/spec/backend/ssh-guide.md) 开始；当前证据先看 [verification.md 的“当前证据索引”](verification.md#当前证据索引先看这里)。本文件是按时间记录的历史入口。
