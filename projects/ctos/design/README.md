@@ -1,5 +1,15 @@
 # ctOS 信息入口
 
+2026-12-23 [1008 SSH 客户端可用性验收与归档](verification.md#20261223-1008-close) 覆盖登录、终端交互、配置、转发、锁屏和认证。
+
+2026-12-23 [开发板锁屏重连复验通过](verification.md#20261223-board-resume)。进程存活时解锁后可直接点击重连并进入认证。
+
+2026-12-23 [1008 前台验收](verification.md#20261223-xagapro-ui) 覆盖应用 Shell、SSH 补全、输出复制、配置导入、锁屏和通知停止。
+
+2026-12-23 [1008 xagapro 隔离验收](verification.md#20261223-xagapro)。修复 RemoteForward 停止后残留监听。同一 Android 15 候选 36 项通过，转发 JVM 24 项通过。前台与设备凭据重试见上项，真实强生物待验。
+
+2026-12-23 [D1 延迟回显验证](verification.md#20261223-d1-echo)。旧版可复现 Tab 后草稿清空，当前组件回归通过，SSH 设备待验。
+
 2026-12-16 [D1 Tab 修复与真机对照](verification.md#20261216-d1-tab) 覆盖输入法组合状态、远端字节和快速补全。
 
 2026-12-16 [P3e 设备补验](verification.md#20261216-p3e-terminal-picker)。D1 五键字节、中文快照、搜索与 PTY 尺寸变化已核对，D8 选择器取消后原主机仍在。Tab 草稿、复制读回及文件预览仍待验，AC2／AC7 部分通过。

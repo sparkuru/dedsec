@@ -1,5 +1,11 @@
 # SSH 终端与 App 公共用户认证
 
+2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
+
+2026-12-23 [xagapro 独立候选与分项证据](../../../design/verification.md#20261223-xagapro)。修复候选 edc360fb… 同轮 36 项通过，转发 JVM 24 项通过。两跳、回环三类转发及混合恢复后登录通过。后续 [前台与设备凭据验证](../../../design/verification.md#20261223-xagapro-ui) 覆盖 1008-xaga-rig、1008-resume-ui 和 1008-quick-return。[开发板重连按钮复验通过](../../../design/verification.md#20261223-board-resume)，真实强生物与跨物理设备待验，未签收父任务。
+
+2026-12-23 1008 综合验收 D1，catrice 作业 `1008-d1-echo` 复核既有回显修改。Master 对照旧版复现草稿清空，当前终端 26 项通过。AC2 仍待 SSH 设备验收。[证据](../../../design/verification.md#20261223-d1-echo)
+
 2026-12-11 设备验收：用户当次授权并提供设备解锁密码。当前源码 APK `16c6844c…` 保留数据安装到 AIO-3568J／API30；合成 sshd（192.168.9.5:22225）经 CHANGED 指纹更新后 keyboard-interactive 认证成功；终端执行命令并在服务器侧读到 `uid=1000(ctosdev)` 与容器主机名；锁屏后应用显示“已因锁屏断开／重新连接”。后续会话进一步验证：1,441 字节中文／emoji 输出在终端文本快照中 60/60 完整；旋转后远端 PTY 出现 1×116 异常（需修复）；搜索／复制未确认；转发、设备 ProxyJump、SAF、Doze 与混合库恢复未验证。[验证](../../../design/verification.md#20261211-ssh-device-acceptance-current)。
 
 2026-12-10 转发回执：`SshForwardSessionsTest` 2 项固定后台转发只复用已保存凭据：临时密码／私钥标记被转为仅标记，未保存的临时密码或 KBI 使整个计划不可用，且不保留明文。变异后测试失败，定向 2 项通过。[验证](../../../design/verification.md#20261210-forward-session-credential-reuse)。

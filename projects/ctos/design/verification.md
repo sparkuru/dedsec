@@ -6,10 +6,13 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 1008 归档 | [SSH 可用性结论](#20261223-1008-close) | 以用户确认的 SSH 功能可用为准，各候选分列，保留未测边界 |
+| 1008 前台与系统交互 | [xagapro 设备 UI](#20261223-xagapro-ui) | 前台 SSH、输入与复制、配置导入、锁屏和通知 Stop 分项结果 |
+| 1008 Android 15 验收 | [xagapro 独立候选](#20261223-xagapro) | 修复候选 36 项通过，定向 JVM 24 项通过，前台与认证仍有未签收项 |
 | SSH 子任务结项 | [信任与配置逐项复核](#20261214-ssh-child-review) | 信任与配置均已归档；配置剩余的实际连接观测、uid 级网络归因、读取失败注入与进程内存观测转入综合验收 D8／D9／AC7 |
 | SSH owner 链 Stop／释放 | [owner 链回执](#20261214-ssh-owner-chain) | 真实 owner Stop 逆序关闭并一次释放；未开始重试、未知保留；写后撤权按保存后停止设计，原不确定预期已审核修正 |
 | AC1 无 Root APK、安装 | [设备安装](#20261209-ssh-device-install)、[设备连接](#20261209-ssh-device-acceptance) | 保留数据安装、启动、无 Root 连接自建 Docker sshd |
-| AC2 终端、UTF-8、按键 | [D1 Tab 修复](#20261216-d1-tab)、[P3e 设备补验](#20261216-p3e-terminal-picker)、[设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
+| AC2 终端、UTF-8、按键 | [延迟回显](#20261223-d1-echo)、[D1 Tab 修复](#20261216-d1-tab)、[P3e 设备补验](#20261216-p3e-terminal-picker)、[设备连接](#20261209-ssh-device-acceptance)、[早期通道输出](#20261116-ssh-early-output-device) | 命令与中文 UTF-8 通过；按键/PTY 尺寸仅分层 |
 | AC3 config、Local／Dynamic／Remote 转发 | [转发结项评估](#20261214-ssh-forward-closeout)、[转发凭据复用](#20261210-forward-session-credential-reuse)、[OpenSSH 参考对照](#20261210-ssh-config-reference-compare)、[配置 RemoteForward](#20261209-ssh-config-remote-forward)、[服务器拒绝／不可达](#20261209-ssh-forward-denied-unreachable)、[重复／IPv6／冲突](#20261209-ssh-forward-config-duplicate-ipv6)、[SOCKS4/Stop](#20261209-ssh-socks4-stop)、[设备转发](#20261207-ssh-forward-device)、[转发计划](#20261206-ssh-forward-plan) | 真实 sshd 覆盖三类转发的配置驱动传输、合并重复、IPv6 loopback、冲突回收、单通道失败诊断、Remote 失败隔离与旧确认拒绝；远端 GatewayPorts／非 loopback、设备 Remote 与生命周期未验 |
 | AC3／AC5 ProxyJump | [结项审计](#20261214-ssh-proxyjump-closeout)、[目标 hop 口令提示](#20261210-ssh-jump-key-prompt)、[目标 hop 私钥](#20261210-ssh-target-hop-key)、[目标 hop KBI](#20261210-ssh-target-hop-kbi)、[早前失败](#20261210-ssh-target-hop-kbi-guard)、[中间 hop CHANGED](#20261209-ssh-jump-middle-changed)、[中间 hop NEW](#20261209-ssh-jump-middle-trust)、[跳板口令](#20261209-ssh-jump-passphrase-save)、[target 保存重连](#20261204-ssh-target-trust-save-reconnect)、[产品多跳](#20261204-ssh-proxyjump-product-ui)、[逐跳认证](#20261202-ssh-proxyjump-per-hop-auth) | 真实三跳与 NEW/CHANGED 保存重连；child hop 的 KBI／私钥／口令提示已接通并验证；设备跳板未完成，交综合验收 D7 |
 | AC4 状态、取消、重试 | [P3d 生命周期](#20261216-p3d-lifecycle)、[跳板信任诊断回执](#20261210-jump-trust-diagnostic-receipts)、[共享视图标记归属](#20261210-shared-view-not-started-owner)、[两跳后目标取消](#20261210-ssh-multi-jump-target-cancel)、[socket 关闭回执](#20261210-ssh-socket-ownership-receipts)、[信任写入 Stop 准入](#20261209-ssh-trust-write-stop-admission)、[设备连接](#20261209-ssh-device-acceptance)、[首次取消](#20261127-ssh-first-cancel-close)、[工厂未开始](#20261130-ssh-factory-close-not-started) | Stop/锁屏/通知 Stop；信任写入 STOP 先赢拒绝；两跳后逆序清理已验；设备上旋转重建保留会话、锁屏结束会话并显示重连入口、停止后无 Service／TCP 残留；部分竞态与通知 Stop／Doze 仍分层 |
@@ -22,6 +25,112 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="20261223-1008-close"></a>
+## 2026-12-23 1008 归档结论
+
+按用户确认的“SSH 功能可用”收尾，归档父任务、公共认证及综合验收。下方历史记录保留各轮当时判断。原始 AC 中未覆盖的扩展场景保留未验证状态，不将多轮结果合并为同一安装包全项通过。
+
+| 范围 | 结论与证据 |
+| --- | --- |
+| AC1、AC2 | [Android 15 前台](#20261223-xagapro-ui) 无 Root 登录，App Shell、PTY 命令、Tab 补全、历史、搜索与复制可用。未覆盖全部显示尺寸和辅助功能。 |
+| AC3、AC7、AC8 | [隔离服务端](#20261223-xagapro) 两跳、三类回环转发与停止、配置解析和危险执行选项拒绝通过。前台文件选择导入后按主机登录成功。未穷举外部 Include 授权撤销。 |
+| AC4、AC5、AC6 | 前台核对指纹并复用信任，退后台返回会话、通知停止、锁屏停服均有实测。[Android 11](#20261223-board-resume) 补验原进程内手动重连入口。Doze 恢复见[历史 P3d](#20261216-p3d-followup)，未在最终包重测。 |
+| AC9、AC10 | 候选混合恢复后可登录，设备凭据取消、重试及一次进入连接页通过。真实强指纹、跨物理设备恢复与 Root 授权未签收。 |
+
+普通包使用本地默认 Gradle 配置，在 lab-aio 执行 `./hako flutter build apk --release --target-platform android-arm64 --no-pub`。Android `:app:lintRelease` 通过。构建日志确认生产 OpenSSH 门禁通过、排除夹具。包名 `im.majo.ctos`，混合恢复开关为 false。取回的 `build/acceptance-20261223/ctos-1008-arm64.apk` 与远端 SHA-256 均为 `41658a2fb84ae94814c115ed55eed3fea0ae514832ec46f64b635625026fbd4c`。签名校验通过，证书为 Android Debug，仅供本地验证。与 3952d5ac 候选的 Flutter 库一致，SSH 原生库二进制不同。未覆盖安装原应用，未发布或更新 dist。
+
+<a id="20261223-xagapro-ui"></a>
+## 2026-12-23 xagapro 前台与系统交互
+
+本节为后续独立会话，沿用下节 QA 包名与隔离策略。仅合成数据，服务端重建，主机指纹重新核对。下节的锁屏限制属于当时的验证环境。不同候选的结果分列，不累计为同一轮通过。
+
+### edc360fb 前台路径
+
+- AC1、AC2：App Shell 实际执行 echo。终端显示 Root 未连接，未变更 Root 授权。无 Root 的 SSH 手动连接核对端点和 Ed25519 指纹后登录。输入法尚未提交的组合文本没有进入 Shell，提交 whoam 后点快捷键 Tab，草稿读到两个零宽前缀和 whoami 加尾空格，执行结果为独立行 qauser。快照搜索夹具主机名前缀得到 4 处。复制全部后 Ctrl+V 粘回应用搜索框，读回 558 字符，含本地标记、whoami 与远端提示符。此项为长度与标记核对，未做逐字符比较。
+- AC4、AC5、AC6：Home 后 3 秒回到原会话，向上键取回远端历史命令并执行成功，服务端仅一次登录。熄屏后确认系统锁屏、SSH Service 停止、服务端关闭 PTY 与连接。解锁后未自动登录，显示已因锁屏断开。重新连接按钮未启用，切换标签再返回才启用。系统凭据回退后再次进入，已保存的主机信任生效，仍需未保存的口令。取消输入返回终端入口。另一次配置登录中，通过通知栏展开 SSH 会话并点击停止，设备 Service 与服务端会话均结束。系统通知树不能稳定空闲时，仅用内存 OCR 定位操作，无通知截图留存。
+- AC3、AC7：通过真实 DocumentsUI 选择临时合成配置，确认页显示 config 与 .ssh/config，未展示文件正文。确认导入后按哈希核对并删除原文件，重新读取仍显示 qa731、qa732 两个主机，选 qa731 登录成功。未验证 Include 外部权限撤销或受管私钥选择器。
+- AC10：系统提示指纹或设备凭据。登记与使用快捷解锁走设备凭据回退。未采集真实指纹。快捷认证完成后，首次 SSH 请求未进入连接页，再点一次可进入已解锁库。
+
+### 259e2b37 重连刷新修复
+
+- `reconnect.apk` SHA-256 为 `259e2b37604dff0d92cf2b6c807b81882fb6b7eae1b93f5357754669769b7329`。保留 QA 数据更新后核对安装哈希，两个配置主机仍在并可登录。系统询问是否上传未知应用供检查时未上传。
+- 修复前 Flutter 收到后台断开事件后，resume 更新 foreground 但按钮未重绘。新回归测试在旧代码第 136 行得到空 onPressed。仅在存在锁屏断开记录且前台状态改变时重绘，保持后台禁用、不主动连接。lab-aio 终端两套 27 项通过，两个文件 dart analyze 无问题。日志 ui-old.log、ui-tests.log、ui-analysis.log。
+- 两次真实熄屏后约 0.9 秒，系统强停 QA 包，ApplicationExitInfo 为 USER REQUESTED / FORCE STOP，来源 system。服务端成功登录次数在各次解锁前后分别保持 3 和 4，未自动登录。进程不在时不能据此确认按钮重绘。未调整设备后台策略。快捷解锁后停在原入口的现象仍可复现。
+
+### 快捷认证返回与重试（AC10）
+
+- 17d224af 首轮修复通过 526 项 Flutter 测试。旧代码在 inactive 收到成功时提前返回失败。首轮真机取消系统提示后仍直接回到入口，未出现恢复选项。该包熄屏也遇到系统强停，未证实重连按钮在存活进程内的表现。
+- 最终 arm64 QA 候选 SHA-256 为 `3952d5ac20a3bbe7b2999b2a17ec48b0df12d760deedbedbf8a17150d131b4be`。lab-aio 的 auth-final-tests.log 记录 Flutter 527 项通过，auth-final-analysis.log 记录认证流程和测试文件分析通过。签名、包名及安装后 base.apk 哈希已核对。
+- xagapro 保留 QA 数据升级。SSH 入口触发系统认证，按返回后出现操作已取消、使用主口令、快捷解锁和取消。点快捷解锁并使用系统设备凭据后直接进入 SSH 连接页，无需二次点击入口。本次验证止于连接页，未以此包重跑原生套件。未验证真实指纹、跨物理设备恢复、Root 授权及强制 Doze。
+- 确认 SSH 服务已停止，移除 QA 包、临时容器、反向端口和一次性口令，原应用 UID 10235 保持不变，设备已锁屏。复制测试写入合成快照，未读取或恢复原剪贴板。
+
+<a id="20261223-board-resume"></a>
+### 2026-12-23 开发板锁屏重连复验通过
+
+- 192.168.9.14:5555，rk3568_firefly_aioj，Android 11，用户 10，无密码滑动锁屏。安装后核对 QA 包哈希与上节 3952d5ac 一致。开发板的 showingAndNotOccluded 在解锁后仍为真，临时测试架按该产品适配，结合 showing、mIsShowing、inputRestricted 和 QA 窗口焦点判定。
+- 核验 Ed25519 指纹并登录临时 OpenSSH。熄屏前 SSH 服务在前台，熄屏 4 秒后 Asleep、showing 与 mIsShowing 均为真，SSH 服务消失。唤醒时仍锁屏，滑动解锁后两项均为假，输入限制解除。全程应用 PID 17860，服务端仅余监听进程。
+- 原终端页直接显示「已因锁屏断开」，未切换标签，首次读取「重新连接」即为 clickable,enabled。点击一次进入秘密库主口令页，服务端累计一次成功登录。确认按钮刷新和认证入口，未继续提交口令建立第二次连接。
+- 已移除本轮 QA 包、反向端口及容器，保留原应用和测试用户，恢复设备唤醒状态。
+
+<a id="20261223-xagapro"></a>
+## 2026-12-23 xagapro 隔离候选与 Android 仪器测试
+
+### 修复候选与最终分项结果
+
+**本轮自动化验收通过，父任务仍未签收。** 设备与本地核对 `fixed.apk` 的 SHA-256 为 `edc360fb1e82bca23fdff7e53cd7df083d1e1e2f4ed6a1fc469537028b1f1fb4`，`final-inst.apk` 为 `7a396f5dbb30ddef2a11074daad901c1b1358cc5051acb3b7abe3d7f6183bea4`。复用下述 QA 包名、签名及构建命令。最终一轮运行下表列出的 11 个测试类或指定方法，47.623 秒，`final.txt` 为 36 项通过。早期各轮不重复计数。
+
+- 同一 `final-inst.apk` 在旧候选 `c93d8092…` 上单测 RemoteForward，传输后调用管理器 close，独立控制 Shell 连续检查仍有 LISTEN，见 `pre-fix.txt`。原先异常路径关闭 Session，正常退出缺少清理，外部线程又无法执行原生 owner 的关闭。改由转发线程在 finally 关闭 Session 和 connector，Stop 发送中断。没有测量连接阻塞时的最坏回收时间。
+- 最终 `SshQaForwardTest` 2 项通过。LocalForward、SOCKS5 CONNECT 均取得夹具 SSH banner，管理器关闭后两端口拒绝连接。RemoteForward 固定端口 15086，确认监听只在容器回环，设备收取标记后关闭管理器，控制 Shell 仍存活时检查监听消失。初次用例的端口 0 解析失败与首次信任后的库会话问题分别通过固定端口和重新解锁处理。未据此认定配置端口 0 已通过。
+- `./hako` 内运行 `:app:testReleaseUnitTest --tests im.majo.ctos.Ssh*Forward*Test`，5 套 24 项通过，无跳过。结果摘要见 `unit-summary.txt`。
+- 结束时确认 QA 进程、SSH Service、远端 LISTEN 及标记文件均未留存。已移除本轮 ADB reverse、临时容器、一次性口令和两个 QA 包，原应用 UID 10235 仍在。该轮设备未提供可交互的解锁窗口。前台输入法、真实文件选择、通知／锁屏／Doze 联合场景、跨物理设备恢复、真实强生物和发布启用未签收。
+
+### 初始产物身份
+
+- 本机工作区包含下节所列 D1 延迟回显修改。lab-aio 隔离目录 `/opt/android-build/work/ctos-1008-d1.fiOabr1f`，逐文件校验 Flutter、Android 输入。构建副本只替换 applicationId 为 `im.majo.ctos.qa1008`，保留 Java namespace。项目 Gradle 文件未改。
+- 用 `./hako env ORG_GRADLE_PROJECT_ctosMixedRestoreCandidate=true flutter build apk --release --target-platform android-arm64` 构建。原生基线 `stock-run.lOHF9Oai`，日志 `SSH_PRODUCTION_OPENSSH_BUILD gate=pass fixture=excluded`。先前旧 NDK 不完整和 --no-pub 引入的测试插件注册错误分别通过选用完整同版 NDK、执行标准 release 构建解决。
+- Android 15 / API 35，22041216UC，arm64。原包 UID 10235，QA UID 10206。远端、本机与设备 base.apk SHA-256 均为 `c93d8092a847b13b8a05e2522d823a3b0592cc4ca53cd00eb38c4215964f150b`。隔离 debug 签名证书 SHA-256 为 `f4a6e063c3325f72528a2ce2e2d17c8afc18b5dbdfe387d222266a7837939ca0`。未更新 dist。
+- 本机忽略目录 `build/acceptance-20261223/` 留存候选、测试包、清单和结果。使用同签名的 `im.majo.ctos.qa1008.test/androidx.test.runner.AndroidJUnitRunner`，按下表选类或方法。首批测试 APK 为 `783218a1…`，第二批为 `4981690b…`，第二批仅添加两个无界面 DeviceTest 类，不使用原有测试 provider。
+
+### 逐项证据
+
+| 范围 | 已实测 | 剩余边界 |
+| --- | --- | --- |
+| AC1 | 独立安装、无 Root 生产连接器完成 SSH 密码登录 | 前台 UI 连接与 App／Root 旧入口待验 |
+| AC2 | 真实 PTY 随机标记、Tab 补全和 whoami 输出通过，D1 组件测试见下节 | 真机输入法、复制、显示适配待验 |
+| AC3 | SshDynamicForwardServicePlatformTest 2 项，监听器与管理器实际响应 SOCKS5 greeting。JNI 有效配置确认 ProxyJump 和三类转发声明，实际两跳登录、重连和目标命令通过 | 实际传输见上方 SshQaForwardTest，未验外部绑定 |
+| AC4、AC6 | SshTerminalCloseRecoveryDeviceTest 7 项，模拟端口的关闭重试、保留所有权及原因区分 | 未证明真实断网、通知和后台回收 |
+| AC5 | SshHostTrustMaterialDeviceTest 3 项，实际 JNI 端点匹配、共享记录保护、空替换，同密钥不同端口的两条记录分别匹配 | 未证明交互式指纹审阅 |
+| AC7、AC8 | JNI 主机目录、静态 Include 引用、动态 Include 延迟处理和三种执行选项拒绝通过 | 仍需真实文件选择与导入及外部副作用观测 |
+| AC9、AC10 | VaultStoreTest 4 项，VaultExportJournalTest 9 项，SecretsPlatformTest 的 authenticationErrorCodesMapToDocumentedVaultErrors 和 actualAndroidKdfCipherManagementAndPortableRestoreUseOnlyOwnMemoryStore 2 项，混合恢复后 TOTP 与 SSH 登录通过 | 仅独立目录或内存库。设备报告指纹与 hardware_keystore，强生物、硬件密钥实际使用、跨设备恢复与正式启用未签收 |
+
+首批 `instrument.txt` 为 17 项通过，第二批 `trust.txt` 为 10 项通过。候选安装与仪器测试不等于前台 UI 通过。初次启动时设备处于安全锁屏，未尝试绕过系统认证。
+
+### 初始候选上的配置与远端 Shell
+
+- `SshQaConfigTest` 的 catalog 和 audit 初次使用 `ssh/config` 与 `ssh/parts/beta.conf` 时失败。改用虚拟主目录的 `.ssh/config` 和 `.ssh/parts/beta.conf`，未改变解析器。测试 APK `24a9c380…` 的 `config.txt` 为 4 项通过，覆盖两个别名、静态边、动态引用、ProxyJump 和三类转发声明，以及 ProxyCommand、LocalCommand、Match exec 定位到第 2 行。诊断本身不证明整个进程无外部副作用。
+- `SshQaPtyTest` 初次给一次性口令 120 秒期限，被产品 60 秒上限拒绝。测试改用 `SshRoleContext.MAX_LIFETIME_MILLIS`。测试 APK `bf8d5f9e…` 的 `pty.txt` 为 1 项通过。服务端新建合成 qauser，只有一次性口令。设备侧在独立内存库中逐项核对主机、端口、跳数、Ed25519 及夹具指纹。真实 80×24 PTY 首先回显独立随机标记行，再输入 whoam、Tab、换行，得到整行 qauser。服务端日志确认认证、pts/0、关闭会话和 TCP，另有容器 logout 记账错误。没有测量设备 FD 或子进程。
+- 首次失败记录保留在本机 `first/`。这两类测试与真实 Flutter 输入法路径分开计，均未进入个人应用。
+
+### 两跳与混合恢复
+
+- `SshQaJumpTest` 首版通过，两条信任记录的新增断言在首次保存后因库已锁定失败。改为重新解锁后用 `SshHostTrustMaterial.inspect` 分别核对两个端口的算法、指纹、可移除性和记录数。最终 `Jump.apk`（`7e28481b…`）的 `Jump.txt` 为 1 项通过。设备连接 127.0.0.1:32228，跳板再访问容器 127.0.0.1:2222。两个端口使用同一临时服务器密钥，首次分别确认，重连无审阅。服务端日志显示第二跳来源为容器回环，目标 PTY 返回独立标记与用户名，清理后无标记文件。未覆盖不同物理主机。
+- `SshQaRestoreTest` 显式保存 SSH 口令与 TOTP，导出并经候选 reviewer 审阅，恢复到第二个独立的内存 Store。错误来源口令和目标口令均保持原目标密文字节。成功后库锁定，以来源口令重开，核对账号、TOTP 固定时刻生成码和已保存密码的实际 SSH 登录。测试 APK `Combined.apk`（`19aef701…`）中此项通过。同批跳板和转发失败记录保留在 `Combined.txt`，按各自复验结果判定。第二个 Store 不代表另一台设备。
+
+### 复验条件
+
+1. 在隔离构建副本里准备上述 QA applicationId 和候选开关，通过 `:app:assembleReleaseAndroidTest` 生成配套测试 APK。检查 targetPackage、签名及已安装 base.apk。测试按类选择，避免启动其他设备用例。
+2. 使用项目 `android/ssh/Dockerfile.openssh-fixture` 对应镜像。容器内新建合成 qauser 和临时 Ed25519 密钥，启用交互式 Bash 与 PTY，SSH 监听 2222，仅允许转发到容器回环 127.0.0.1:2222。宿主仅绑定 127.0.0.1 随机端口。用 `adb -s SERIAL reverse --no-rebind tcp:32228 tcp:宿主端口` 接入。每轮核对服务端公钥指纹，结束后移除该映射与容器。
+3. 调用 `adb -s SERIAL shell am instrument -w`，通过 `-e class` 指定 `im.majo.ctos.SshQaConfigTest` 或 `im.majo.ctos.SshQaPtyTest`，结尾指定上面的 runner。同目录的 SshQaJumpTest、SshQaForwardTest 和 SshQaRestoreTest 也按类选择。除纯配置测试外，额外传入 `qaFingerprint` 和 `qaPassword`，只允许一次性夹具值，参数会进入进程命令行。核对 JUnit 的 OK、失败和跳过信息，不依赖 adb 退出码。
+4. 前台 UI 使用 [ctos_device_rig.py](../test/acceptance/ctos_device_rig.py)，指定 `-s SERIAL preflight`。已验锁屏拒绝、无 SSH Service 断言和 Ruff 检查。未解锁前不执行输入命令。
+
+<a id="20261223-d1-echo"></a>
+## 2026-12-23 D1 首次回显晚于 Tab 写入回执
+
+- 在 lab-aio 的 `/opt/android-build/work/ctos-1008-d1.fiOabr1f` 使用项目 hako。同步清单 SHA-256 逐项核对。工作区 main.dart 为 `a4959aa0…`，terminal_interaction_test.dart 为 `33bb29c9…`。
+- 对照组仅换回 `1815c82` 的 main.dart，同一组件用例第 847 行失败，120 ms 时预期 whoam，实际只剩两个零宽字符。工作区版本保留 whoam，回显后同步为 whoami 和尾随空格。
+- `flutter test --no-pub -r expanded test/terminal_interaction_test.dart test/terminal_events_test.dart` 26 项通过，两个修改文件 dart analyze 无问题。日志分别为 control.log、first.log、analysis.log。
+- 新断言覆盖 App PTY 组件，SSH Tab 共用同步逻辑。未验证实际 SSH 输入焦点、网络延迟或超时后的迟到输出。AC2 保持部分通过。
 
 <a id="20261216-d1-tab"></a>
 ## 2026-12-16 D1 输入法重新标记与 Tab 补全

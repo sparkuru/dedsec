@@ -1,5 +1,7 @@
 # SSH 终端实施计划
 
+2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
+
 ## 2026-12-04 接续：ProxyJump 产品多跳与逐跳凭据 UI（本地＋真实 sshd fixture 通过）
 
 - [x] `SshProfilesBridge.profileHosts` 移除“超过一跳即拒绝”，主机行携带按顺序的 `jumps` 端点；目标仍为行本身。

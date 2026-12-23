@@ -1,5 +1,7 @@
 # Shared secret flows
 
+For system authentication success and failure during inactive, wait for resume on the current route. Discard results on hidden, paused, detached or route removal. Recheck cancellation, foreground and vault generation before granting access. Cover system cancellation and retry separately from app cancellation.
+
 ## 1. Scope / Trigger
 
 Applies to `lib/secrets/{api,flows,settings_page}.dart`, settings/security entry and future

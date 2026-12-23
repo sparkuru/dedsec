@@ -83,7 +83,12 @@ listeners open a fresh authenticated session per accepted TCP connection through
 `SshForwardSessions`; only saved passwords, saved key passphrases, or
 unencrypted managed keys may authenticate those sessions. Host-key reviews and
 secret prompts fail closed on the forwarding path. RemoteForward keeps one
-dedicated authenticated session and pumps it. `SshSessionService` closes the
+dedicated authenticated session. The pump owns it and closes its Session wrapper
+in a finally block on every exit, including normal Stop. The manager signals
+the pump by interrupting it. The active relay loop must observe interruption.
+Verify remote listener disappearance while the test process and an independent
+control shell are still alive. Process exit can mask a leaked listener.
+`SshSessionService` closes the
 manager on Stop, screen lock, service release and destroy. The real
 `config-forward` sshd fixture verifies a terminal plus LocalForward and
 DynamicForward on one configured target.

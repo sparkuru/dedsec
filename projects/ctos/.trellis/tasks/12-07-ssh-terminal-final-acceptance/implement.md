@@ -1,5 +1,13 @@
 # SSH 终端综合验收执行计划
 
+2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
+
+2026-12-23 [xagapro 独立候选与分项证据](../../../design/verification.md#20261223-xagapro)。修复候选 edc360fb… 同轮 36 项通过，转发 JVM 24 项通过。两跳、回环三类转发及混合恢复后登录通过。后续 [前台与设备凭据验证](../../../design/verification.md#20261223-xagapro-ui) 覆盖 1008-xaga-rig、1008-resume-ui 和 1008-quick-return。[开发板重连按钮复验通过](../../../design/verification.md#20261223-board-resume)，真实强生物与跨物理设备待验，未签收父任务。
+
+2026-12-23 1008 综合验收 D1，catrice 作业 `1008-d1-echo` 复核既有回显修改。Master 对照旧版复现草稿清空，当前终端 26 项通过。AC2 仍待 SSH 设备验收。[证据](../../../design/verification.md#20261223-d1-echo)
+
+本轮 catrice 作业由 Master 统一实测。1008-xaga-rig 负责前台检查（锁屏拒绝通过，交互待验），1008-android-config、1008-android-pty、1008-Jump、1008-Restore、1008-Forward 分别负责配置、PTY、两跳、混合恢复与转发，1008-stop-fix 负责远端监听释放修复。
+
 执行时直接读取 [父 PRD](../10-08-ssh-terminal/prd.md) 的完整 Requirements／Acceptance Criteria、[公共库合同](../../spec/backend/app-secrets.md) 适用段落和 [验证记录](../../../design/verification.md) 对应证据；这些长文件不能依赖截断的上下文注入。
 
 - [x] 收集其他五项子任务的结果、源码和产物身份，映射父 AC1–AC10；记录已有证据与缺口。[初版矩阵](research/ac-matrix-20261210.md)（无 AC 可标记通过，多数为部分通过）
