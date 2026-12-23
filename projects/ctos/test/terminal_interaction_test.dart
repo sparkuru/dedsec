@@ -96,6 +96,89 @@ void main() {
     },
   );
 
+  testWidgets(
+    'lock closure received in background re-enables retry on resume',
+    (tester) async {
+      final host = _TerminalHost(tester);
+      await host.mount();
+      await tester.tap(find.text('终端').last);
+      await tester.pumpAndSettle();
+      final reconnect = find.byKey(const Key('ssh-reconnect'));
+
+      if (tester.binding.lifecycleState != AppLifecycleState.resumed) {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      }
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      await host.emit({
+        'type': 'state',
+        'generation': 9,
+        'state': 'closed',
+        'mode': 'ssh',
+        'remote': true,
+        'reason': 'SSH_SCREEN_LOCKED',
+        'reconnect': {
+          'mode': 'password',
+          'host': 'server.invalid',
+          'port': 2222,
+          'username': 'alice',
+        },
+      });
+      expect(reconnect, findsOneWidget);
+      expect(tester.widget<FilledButton>(reconnect).onPressed, isNull);
+
+      final callsBeforeResume = host.calls.length;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(tester.widget<FilledButton>(reconnect).onPressed, isNotNull);
+      expect(host.calls.skip(callsBeforeResume), isEmpty);
+      expect(find.byKey(const Key('ssh-host')), findsNothing);
+
+      // A later lock must disable the still-visible closure again.
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+      expect(tester.widget<FilledButton>(reconnect).onPressed, isNull);
+
+      await host.emit({
+        'type': 'state',
+        'generation': 10,
+        'state': 'closed',
+        'mode': 'ssh',
+        'remote': true,
+        'reason': 'SSH_SCREEN_LOCKED',
+        'reconnect': {
+          'mode': 'password',
+          'host': 'server.invalid',
+          'port': 2222,
+          'username': 'alice',
+        },
+      });
+      expect(tester.widget<FilledButton>(reconnect).onPressed, isNull);
+
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pump();
+
+      expect(tester.widget<FilledButton>(reconnect).onPressed, isNotNull);
+      expect(host.calls.skip(callsBeforeResume), isEmpty);
+      expect(find.byKey(const Key('ssh-host')), findsNothing);
+    },
+  );
+
   testWidgets('service snapshot restores output without replaying input', (
     tester,
   ) async {
@@ -835,6 +918,25 @@ void main() {
     await tester.tap(find.text('Ctrl-C'));
     await tester.pump();
 
+    // A completed platform write can precede even the first PTY echo.
+    await emitTerminal('\r\n:/tmp \$ ');
+    await tester.enterText(
+      find.byKey(const Key('terminal-command-input')),
+      'whoam',
+    );
+    await tester.tap(find.text('Tab'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(input.controller!.text, 'whoam');
+    await emitTerminal('whoami ');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 220)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(input.controller!.text, '\u200b\u200bwhoami ');
+    await tester.tap(find.text('Ctrl-C'));
+    await tester.pump();
+
     await emitTerminal('\r\n:/tmp \$ ');
     await tester.enterText(
       find.byKey(const Key('terminal-command-input')),
@@ -1041,6 +1143,7 @@ class _TerminalHost {
   final writes = <Map<dynamic, dynamic>>[];
   final resizes = <Map<dynamic, dynamic>>[];
   final stops = <Map<dynamic, dynamic>>[];
+  final calls = <String>[];
   Completer<String>? startResult;
   Completer<void>? holdNextWrite;
 
@@ -1054,6 +1157,7 @@ class _TerminalHost {
       (_) async => null,
     );
     messenger.setMockMethodCallHandler(native, (call) async {
+      calls.add(call.method);
       switch (call.method) {
         case 'rootAuto':
           return jsonEncode({'root': root, 'attempted': false});

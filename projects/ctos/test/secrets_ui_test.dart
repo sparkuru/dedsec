@@ -1539,6 +1539,267 @@ void main() {
   }
 
   testWidgets(
+    'quick success while inactive waits for resumed before returning',
+    (tester) async {
+      final pending = Completer<Object?>();
+      var unlocked = false, foreground = true;
+      response = (call) async {
+        if (call.method == 'secrets.quickUnlock') return pending.future;
+        return {
+          ...status(unlocked: unlocked),
+          'quickUnlockEnabled': true,
+          'quickUnlockAvailable': true,
+        };
+      };
+      Object? result = 'waiting';
+      await tester.pumpWidget(
+        app(
+          launcher(
+            (context) => ensureSecretVaultUnlocked(
+              context,
+              api: api,
+              canOpen: () => foreground,
+            ),
+            completed: (value) => result = value,
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await frames(tester);
+      foreground = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      unlocked = true;
+      pending.complete(status(unlocked: true));
+      await frames(tester);
+      expect(result, 'waiting');
+      expect(
+        calls.where((call) => call.method == 'secrets.status'),
+        hasLength(1),
+      );
+      foreground = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await frames(tester);
+      expect(result, true);
+      expect(
+        calls.where((call) => call.method == 'secrets.status'),
+        hasLength(2),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'system authentication failure while inactive waits for resumed recovery',
+    (tester) async {
+      final pending = Completer<Object?>();
+      var foreground = true;
+      response = (call) async {
+        if (call.method == 'secrets.quickUnlock') return pending.future;
+        return {
+          ...status(),
+          'quickUnlockEnabled': true,
+          'quickUnlockAvailable': true,
+        };
+      };
+      Object? result = 'waiting';
+      await tester.pumpWidget(
+        app(
+          launcher(
+            (context) => ensureSecretVaultUnlocked(
+              context,
+              api: api,
+              canOpen: () => foreground,
+            ),
+            completed: (value) => result = value,
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await frames(tester);
+      foreground = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      pending.completeError(PlatformException(code: 'VAULT_CANCELLED'));
+      await frames(tester);
+      expect(result, 'waiting');
+      expect(find.byType(AlertDialog), findsNothing);
+      foreground = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await frames(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('使用主口令'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '快捷解锁'), findsOneWidget);
+      expect(
+        calls.where((call) => call.method == 'secrets.quickUnlock'),
+        hasLength(1),
+      );
+      expect(result, 'waiting');
+      await tester.tap(find.text('取消'));
+      await frames(tester);
+      expect(result, false);
+      expect(owners, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final background in [
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+  ]) {
+    testWidgets('quick success is retired after $background, not replayed', (
+      tester,
+    ) async {
+      final pending = Completer<Object?>();
+      var unlocked = false, foreground = true;
+      response = (call) async {
+        if (call.method == 'secrets.quickUnlock') return pending.future;
+        return {
+          ...status(unlocked: unlocked),
+          'quickUnlockEnabled': true,
+          'quickUnlockAvailable': true,
+        };
+      };
+      Object? result = 'waiting';
+      await tester.pumpWidget(
+        app(
+          launcher(
+            (context) => ensureSecretVaultUnlocked(
+              context,
+              api: api,
+              canOpen: () => foreground,
+            ),
+            completed: (value) => result = value,
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await frames(tester);
+      foreground = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      unlocked = true;
+      pending.complete(status(unlocked: true));
+      await frames(tester);
+      expect(result, 'waiting');
+      tester.binding.handleAppLifecycleStateChanged(background);
+      await frames(tester);
+      expect(result, false);
+      expect(
+        calls.where((call) => call.method == 'secrets.status'),
+        hasLength(1),
+      );
+      foreground = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await frames(tester);
+      expect(result, false);
+      expect(
+        calls.where((call) => call.method == 'secrets.quickUnlock'),
+        hasLength(1),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'quick success waiting for resume is not delivered to a covered route',
+    (tester) async {
+      final pending = Completer<Object?>();
+      final navigator = GlobalKey<NavigatorState>();
+      var unlocked = false, foreground = true;
+      response = (call) async {
+        if (call.method == 'secrets.quickUnlock') return pending.future;
+        return {
+          ...status(unlocked: unlocked),
+          'quickUnlockEnabled': true,
+          'quickUnlockAvailable': true,
+        };
+      };
+      Object? result = 'waiting';
+      await tester.pumpWidget(
+        app(
+          launcher(
+            (context) => ensureSecretVaultUnlocked(
+              context,
+              api: api,
+              canOpen: () => foreground,
+            ),
+            completed: (value) => result = value,
+          ),
+          navigatorKey: navigator,
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await frames(tester);
+      foreground = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      unlocked = true;
+      pending.complete(status(unlocked: true));
+      await frames(tester);
+      expect(result, 'waiting');
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('其他页面')),
+        ),
+      );
+      await frames(tester);
+      foreground = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await frames(tester);
+      expect(result, false);
+      expect(find.text('其他页面'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'quick success waiting for resume is dropped when the route is destroyed',
+    (tester) async {
+      final pending = Completer<Object?>();
+      var unlocked = false, foreground = true;
+      response = (call) async {
+        if (call.method == 'secrets.quickUnlock') return pending.future;
+        return {
+          ...status(unlocked: unlocked),
+          'quickUnlockEnabled': true,
+          'quickUnlockAvailable': true,
+        };
+      };
+      Object? result = 'waiting';
+      await tester.pumpWidget(
+        app(
+          launcher(
+            (context) => ensureSecretVaultUnlocked(
+              context,
+              api: api,
+              canOpen: () => foreground,
+            ),
+            completed: (value) => result = value,
+          ),
+        ),
+      );
+      await tester.tap(find.text('打开'));
+      await frames(tester);
+      foreground = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      unlocked = true;
+      pending.complete(status(unlocked: true));
+      await frames(tester);
+      expect(result, 'waiting');
+      await tester.pumpWidget(const SizedBox());
+      await frames(tester);
+      expect(result, false);
+      foreground = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await frames(tester);
+      expect(result, false);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'back during initial status loading prevents late automatic quick start',
     (tester) async {
       final pending = Completer<Object?>();

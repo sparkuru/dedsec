@@ -65,7 +65,8 @@ final class SshRemoteForwardService implements AutoCloseable {
             InputStream input = socket.getInputStream();
             OutputStream output = socket.getOutputStream();
             byte[] buffer = new byte[BUFFER];
-            while (!closed) {
+            // Stop is delivered as an interrupt; the owner thread still closes the session.
+            while (!closed && !Thread.currentThread().isInterrupted()) {
                 session.step();
                 byte[] received;
                 while ((received = session.readShell(BUFFER)) != null && received.length > 0) {

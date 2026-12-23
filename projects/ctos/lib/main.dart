@@ -242,7 +242,14 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final wasForeground = foreground;
     foreground = state == AppLifecycleState.resumed;
+    // The reconnect action is derived from foreground state. A lock-screen
+    // closure can arrive while this page is already in the background, so
+    // rebuild it on the transition instead of waiting for an unrelated one.
+    if (foreground != wasForeground && sshScreenLockClosure != null) {
+      setState(() {});
+    }
     if (foreground) {
       sshForegroundWaiter?.complete(true);
       sshForegroundWaiter = null;
@@ -641,7 +648,12 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
       }
       return;
     }
-    if (line != null && line != terminalLineBaseline && outputQuiet) {
+    // A write acknowledgement only means the input was queued. Until the
+    // PTY responds, the rendered line may still be the bare prompt.
+    if (terminalLineLastOutputAt != null &&
+        line != null &&
+        line != terminalLineBaseline &&
+        outputQuiet) {
       input?.applyShellLine(line);
       cancelTerminalLineSync();
       return;

@@ -112,7 +112,6 @@ final class SshForwardManager implements AutoCloseable {
                 SshRemoteForwardService service = new SshRemoteForwardService(session.nativeSession(),
                         remoteBind(plan, gatewayPorts), plan.listenPort, plan.connectHost, plan.connectPort);
                 int assigned = service.start();
-                resources.add(service);
                 states.add(VaultCollections.map("type", "remote", "bind", remoteBind(plan, gatewayPorts),
                         "port", assigned, "state", "listening"));
                 ready.complete(assigned);
@@ -121,8 +120,13 @@ final class SshForwardManager implements AutoCloseable {
                 }
             } catch (Throwable failure) {
                 if (!closed) { failureCode = code(failure); remoteFailure = failure; }
-                if (session != null) session.close();
                 ready.completeExceptionally(failure);
+            } finally {
+                // This pump thread created the session, so only it may perform the
+                // owner-thread native close and connector release. External Stop
+                // interrupts the pump instead of closing the service's session.
+                Thread.interrupted();
+                if (session != null) session.close();
             }
         }, "ctos-remote-forward");
         pump.setDaemon(true);
@@ -131,7 +135,8 @@ final class SshForwardManager implements AutoCloseable {
         try {
             ready.get(60, TimeUnit.SECONDS);
         } catch (java.util.concurrent.ExecutionException failure) {
-            pump.interrupt();
+            // The pump already failed and is closing its own session; do not
+            // interrupt that owner-thread cleanup.
             // Keep the listener's own failure code instead of wrapping it in ExecutionException.
             Throwable cause = failure.getCause();
             if (cause instanceof Exception) throw (Exception) cause;

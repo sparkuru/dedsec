@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
@@ -37,6 +39,59 @@ Future<bool> _secretVaultReady(
       (ModalRoute.of(context)?.isCurrent ?? true) &&
       current.unlocked &&
       current.generation == generation;
+}
+
+/// A system authentication result, success or failure, can reach Dart before
+/// Flutter processes the Activity resume and is still `inactive`. Wait only
+/// for that short handoff. Background/hidden/detached states retire the result
+/// instead of replaying it on a later resume.
+Future<bool> _awaitAuthenticationResume(BuildContext context) {
+  final binding = WidgetsBinding.instance;
+  final initial = binding.lifecycleState;
+  if (initial == null || initial == AppLifecycleState.resumed)
+    return Future.value(true);
+  if (initial != AppLifecycleState.inactive) return Future.value(false);
+  final route = ModalRoute.of(context);
+  final result = Completer<bool>();
+  late final _AuthenticationResumeObserver observer;
+  void finish(bool resumed) {
+    if (result.isCompleted) return;
+    binding.removeObserver(observer);
+    result.complete(resumed);
+  }
+
+  observer = _AuthenticationResumeObserver((state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        finish(true);
+      case AppLifecycleState.paused ||
+          AppLifecycleState.hidden ||
+          AppLifecycleState.detached:
+        finish(false);
+      case AppLifecycleState.inactive:
+        break;
+    }
+  });
+  binding.addObserver(observer);
+  // Re-read after registering so a transition between the first read and
+  // addObserver cannot leave this waiting forever.
+  final current = binding.lifecycleState;
+  if (current == AppLifecycleState.resumed) {
+    finish(true);
+  } else if (current != null && current != AppLifecycleState.inactive) {
+    finish(false);
+  }
+  if (!result.isCompleted) {
+    if (route != null) unawaited(route.completed.then((_) => finish(false)));
+  }
+  return result.future;
+}
+
+class _AuthenticationResumeObserver with WidgetsBindingObserver {
+  _AuthenticationResumeObserver(this.onChanged);
+  final void Function(AppLifecycleState) onChanged;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => onChanged(state);
 }
 
 /// Acquire before building a sensitive page; retain through route removal.
@@ -571,12 +626,20 @@ Future<bool> ensureSecretVaultUnlocked(
     } finally {
       if (result?.unlocked != true) await request.cancel();
     }
-    if (result == null ||
-        !current() ||
+    if (result == null) return false;
+    if (!context.mounted || !(ModalRoute.of(context)?.isCurrent ?? true))
+      return false;
+    // System authentication, including a failure, may report before Flutter
+    // processes the Activity resume.
+    if (!await _awaitAuthenticationResume(context) ||
+        !context.mounted ||
         !(ModalRoute.of(context)?.isCurrent ?? true))
       return false;
-    if (result.unlocked)
+    if (result.unlocked) {
+      if (request.cancelled || !current()) return false;
       return _secretVaultReady(context, api, status.generation);
+    }
+    if (!current()) return false;
     final failureMessage = result.error!;
     final choice = await _showSecretDialog<bool>(
       context: context,
