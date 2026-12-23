@@ -76,8 +76,8 @@ session 仍终止；当原认证请求有效且本次没有受跟踪的凭据／
 独占所有权，NEWKEYS 后使用精确来源执行 CAS，并检查自身提交后的 epoch／view、
 回调重入与原期限。真实同 socket 协议探针使用模拟 CAS，实际秘密库 CAS 由独立 JVM
 测试；两者均不能替代 Android 端到端实测。
-完整研究见[底层流程](../.trellis/tasks/10-08-ssh-terminal/research/host-key-recovery-flow-20261113.md)
-和[界面路径](../.trellis/tasks/10-08-ssh-terminal/research/host-key-recovery-journey-20261113.md)。
+完整研究见[底层流程](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/host-key-recovery-flow-20261113.md)
+和[界面路径](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/host-key-recovery-journey-20261113.md)。
 原始首次信任与独立忘记管理入口保持既有合同；设备安装、实机和人工体验独立记录。
 
 2026-11-13 追加：根据用户截图，将换键和忘记确认对话框的文本按钮状态层改为与现有
@@ -90,7 +90,7 @@ session 仍终止；当原认证请求有效且本次没有受跟踪的凭据／
 明确确认；本次未修改信任策略或放宽认证。
 
 日期：2026-11-02。状态：**本地/隔离验收、正式保留数据更新及人工体验均通过**。沿原
-[1008 父任务](../.trellis/tasks/10-08-ssh-terminal/prd.md)的 R5 / AC5 推进。
+[1008 父任务](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/prd.md)的 R5 / AC5 推进。
 用户先授权192.168.9.14:5555隔离验收及清理，再另行授权正式APK保留数据更新并启动，均已完成；
 用户随后反馈“通过；可以继续；”，[人工验收通过](verification.md#20261102-ssh-host-trust-human-acceptance)，
 继续原1008；不含agent操作真实账号或批准本增量提交清单。

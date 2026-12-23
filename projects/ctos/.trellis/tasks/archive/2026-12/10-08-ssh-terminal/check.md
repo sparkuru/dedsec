@@ -4,183 +4,183 @@
 
 - 代码检查：配置行只新增有序端点元数据，不包含秘密或连接能力；`jumps` 仅允许配置连接，逐行字段/类型/长度/UTF-8/NUL/密钥标识/保存口令互斥均拒绝非法输入；临时密码行的可选 `save` 只接受布尔值；失败与移交后擦除本地秘密副本；目标表单保存开关仍被拒绝。
 - 连接器检查：临时跳板密码在打开受管视图前保存，更新 epoch/revision 与配置绑定并重新解析路线，避免保存后旧视图阻止 shell；`SAVED_PASSWORD` 与已保存私钥口令复用原 saved-account 校验；解析后的口令与逐跳密码/口令在 retire／close 擦除；target-hop NEW/CHANGED 只在确认持久化后停止并重连，未确认仍是 `VAULT_COMMIT_UNCERTAIN`。
-- 测试：`flutter analyze` 无问题；Flutter **513 项**通过；JVM **73 套／1218 项**通过；真实 sshd fixture 退出 0，`PRODUCT_PROFILES ... multi=pass`、`jump-save-password`、target NEW/CHANGED 保存后重连、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[target 验证](../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
+- 测试：`flutter analyze` 无问题；Flutter **513 项**通过；JVM **73 套／1218 项**通过；真实 sshd fixture 退出 0，`PRODUCT_PROFILES ... multi=pass`、`jump-save-password`、target NEW/CHANGED 保存后重连、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[target 验证](../../../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
 - 未执行：Android 设备安装、真实账号/服务器、人工观感验收、target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL/取消与转发产品接线。父任务保持 `in_progress`。
 - 限制：target-hop 写入与祖先撤销/角色失效的原子排序未完全统一；已确认持久化才报告保存成功。
 
 ## 2026-11-30 OpenCode 独立测试审核（父任务进行中）
 
-OpenCode 的 70 套／1206 项 JVM 最终 XML 可核对；host JNI runner 的退出码和场景数量可核对，但受测测试源码与保存的补丁／副本不一致，四个独立 operation 场景缺各自完整命令、退出码和调用计数。真实 owner 预算尝试在夹具阶段失败。详细证据、历史失败和未覆盖范围以[独立审核](../../../design/verification.md#20261130-opencode-independent-review)为准；以下实施时检查点不代表最新完整测试状态。
+OpenCode 的 70 套／1206 项 JVM 最终 XML 可核对；host JNI runner 的退出码和场景数量可核对，但受测测试源码与保存的补丁／副本不一致，四个独立 operation 场景缺各自完整命令、退出码和调用计数。真实 owner 预算尝试在夹具阶段失败。详细证据、历史失败和未覆盖范围以[独立审核](../../../../../design/verification.md#20261130-opencode-independent-review)为准；以下实施时检查点不代表最新完整测试状态。
 
 ## 2026-11-30 独立 operation 取消的未知结果（静态复核与编译）
 
-复核范围为 `VaultOperation.cancel()`／`retire()` 的状态机，以及 `AppSecrets` 的登记移除、清理、锁定和成功写入路径。取消先发布本地拒绝；自身 effect begin／end 与精确 lease 撤销至多尝试一次，未知结果保留 owner 与登记项。只运行了 `:app:compileDebugJavaWithJavac`（`BUILD SUCCESSFUL`），未运行产品测试、lint、JNI、设备或网络操作；运行时顺序由执行方按[专项测试单](../../../test/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown.json)验证，见[范围](../../../design/verification.md#20261130-ssh-operation-cancel-ownership)。
+复核范围为 `VaultOperation.cancel()`／`retire()` 的状态机，以及 `AppSecrets` 的登记移除、清理、锁定和成功写入路径。取消先发布本地拒绝；自身 effect begin／end 与精确 lease 撤销至多尝试一次，未知结果保留 owner 与登记项。只运行了 `:app:compileDebugJavaWithJavac`（`BUILD SUCCESSFUL`），未运行产品测试、lint、JNI、设备或网络操作；运行时顺序由执行方按[专项测试单](../../../../../test/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown.json)验证，见[范围](../../../../../design/verification.md#20261130-ssh-operation-cancel-ownership)。
 
 ## 2026-11-30 库失效未知后的视图本地拒绝（静态复核）
 
-源码静态复核范围为 `VaultSession` 和 `SshPublicFileLease` 的失败、重试与本地拒绝；产品测试、构建、lint、设备和网络操作均未执行。运行时效果由执行方的专项测试验证，既有测试不覆盖新改动。[范围](../../../design/verification.md#20261130-ssh-vault-local-denial)。
+源码静态复核范围为 `VaultSession` 和 `SshPublicFileLease` 的失败、重试与本地拒绝；产品测试、构建、lint、设备和网络操作均未执行。运行时效果由执行方的专项测试验证，既有测试不覆盖新改动。[范围](../../../../../design/verification.md#20261130-ssh-vault-local-denial)。
 
 ## 2026-11-30 跳板 STOP 快照（静态复核）
 
-源码复核确认该读取只观察原子 STOP，后续凭据与传输效果仍使用连接专属 STOP CAS 及适用的进程级 generation／期限保护；其他锁和 STOP 发布前的 owner 锁仍可能等待。本轮没有运行产品测试、构建、lint 或设备验证。[范围](../../../design/verification.md#20261130-ssh-jump-stop-snapshot)。
+源码复核确认该读取只观察原子 STOP，后续凭据与传输效果仍使用连接专属 STOP CAS 及适用的进程级 generation／期限保护；其他锁和 STOP 发布前的 owner 锁仍可能等待。本轮没有运行产品测试、构建、lint 或设备验证。[范围](../../../../../design/verification.md#20261130-ssh-jump-stop-snapshot)。
 
 ## 2026-11-30 测试报告审核（父任务进行中）
 
-执行方的 181 项定向 JVM 最终 XML 零失败／错误／跳过；新增测试使用 fake Port，真实 JNI 多跳、实际 connector 和 completion CAS 两侧竞争未获证明。原始日志还显示先前 4 项失败，报告和输入清单须补充，原测试夹具保留。旧 host JNI 更正报告已按历史快照接受；旧 release 补证以 `inconclusive` 接受，不代表 APK 通过。[审核和证据](../../../design/verification.md#20261130-ssh-handoff-review)。
+执行方的 181 项定向 JVM 最终 XML 零失败／错误／跳过；新增测试使用 fake Port，真实 JNI 多跳、实际 connector 和 completion CAS 两侧竞争未获证明。原始日志还显示先前 4 项失败，报告和输入清单须补充，原测试夹具保留。旧 host JNI 更正报告已按历史快照接受；旧 release 补证以 `inconclusive` 接受，不代表 APK 通过。[审核和证据](../../../../../design/verification.md#20261130-ssh-handoff-review)。
 
 ## 2026-11-27 测试交接（父任务进行中）
 
-用户安排其他 agent／session 执行产品测试，Codex 负责审核与项目管理。[测试单](../../../test/codex-wont-do/)包含可领取项和因实现、合同或设备授权未具备而阻塞的项；本次只核对交接文件，未执行新增产品测试。
+用户安排其他 agent／session 执行产品测试，Codex 负责审核与项目管理。[测试单](../../../../../test/codex-wont-do)包含可领取项和因实现、合同或设备授权未具备而阻塞的项；本次只核对交接文件，未执行新增产品测试。
 
 ## 2026-11-27 终端 session 撤销重试（父任务进行中）
 
-最终源码的相关 JVM **201 项／3 套**、lint **0 错误／3 个既有警告**和真实 host JNI 的 **14 个定向场景**通过；独立复核发现的内部 stop 重置预算已以反例修复。checked `-1` 目前由测试钩子构造，Android Service／设备和首次取消与已准入 close 的竞争未由本轮证明。[验证与边界](../../../design/verification.md#20261127-ssh-terminal-session-cancel-retry)。
+最终源码的相关 JVM **201 项／3 套**、lint **0 错误／3 个既有警告**和真实 host JNI 的 **14 个定向场景**通过；独立复核发现的内部 stop 重置预算已以反例修复。checked `-1` 目前由测试钩子构造，Android Service／设备和首次取消与已准入 close 的竞争未由本轮证明。[验证与边界](../../../../../design/verification.md#20261127-ssh-terminal-session-cancel-retry)。
 
 ## 2026-11-27 共享 STOP 本地验证（父任务进行中）
 
-用户已明确要求验证，取代此前停测要求。完整 JVM 1,189 项／70 套、真实 Java／测试 JNI 的 93 个默认模式和 124 个独立 JVM 场景、回调目标与异常拒绝、多跳合成接收器、native 认证链和隔离双 sshd 产品路径均按[验证记录](../../../design/verification.md#20261127-ssh-shared-stop-verification)分层检查。首次信任、信任持久化、独立撤销、完整并发顺序、Android 生命周期和设备仍未完成或未验证。
+用户已明确要求验证，取代此前停测要求。完整 JVM 1,189 项／70 套、真实 Java／测试 JNI 的 93 个默认模式和 124 个独立 JVM 场景、回调目标与异常拒绝、多跳合成接收器、native 认证链和隔离双 sshd 产品路径均按[验证记录](../../../../../design/verification.md#20261127-ssh-shared-stop-verification)分层检查。首次信任、信任持久化、独立撤销、完整并发顺序、Android 生命周期和设备仍未完成或未验证。
 
 ## 2026-11-27 native 效果共享 STOP 准入（未验证）
 
-这是实施当时的检查点；当时按用户要求停测，后续检查见上节。[实现范围](../../../design/verification.md#20261127-ssh-native-stop-effects)。
+这是实施当时的检查点；当时按用户要求停测，后续检查见上节。[实现范围](../../../../../design/verification.md#20261127-ssh-native-stop-effects)。
 
 ## 2026-11-27 提示与保存上下文 STOP 顺序（未验证）
 
-遵照用户停止测试的要求，本次只阅读和修改源码及记录；未运行测试、lint、构建、等价探针或设备验证。历史通过计数不适用于本次源码。[实现及仍未完成范围](../../../design/verification.md#20261127-ssh-prompt-mutation-stop)。
+遵照用户停止测试的要求，本次只阅读和修改源码及记录；未运行测试、lint、构建、等价探针或设备验证。历史通过计数不适用于本次源码。[实现及仍未完成范围](../../../../../design/verification.md#20261127-ssh-prompt-mutation-stop)。
 
 ## 2026-11-27 服务 owner 与连接结果（父任务进行中）
 
-最终 JVM **1,158 项／68 套**、callback JNI host scope、lint／release 和 v2 验签通过；host JNI **89 个默认模式／111 个隔离场景**、无外网双 sshd 已知主机回归通过。owner settlement 屏障在临时恢复旧状态逻辑后失败，当前通过；bridge 的 fake Result 测试包括发送前异常，结果最多尝试一次而非保证送达。两场新 JNI 故障使用真实 owner／测试 JNI 和 fake factory，不是 Android service 或真实 trust 写入。精确范围、当前 APK 及未完成的材料／认证／preview／生命周期边界见[验证](../../../design/verification.md#20261127-ssh-result-delivery)。
+最终 JVM **1,158 项／68 套**、callback JNI host scope、lint／release 和 v2 验签通过；host JNI **89 个默认模式／111 个隔离场景**、无外网双 sshd 已知主机回归通过。owner settlement 屏障在临时恢复旧状态逻辑后失败，当前通过；bridge 的 fake Result 测试包括发送前异常，结果最多尝试一次而非保证送达。两场新 JNI 故障使用真实 owner／测试 JNI 和 fake factory，不是 Android service 或真实 trust 写入。精确范围、当前 APK 及未完成的材料／认证／preview／生命周期边界见[验证](../../../../../design/verification.md#20261127-ssh-result-delivery)。
 
 ## 2026-11-25 停止与 owner 结果顺序（父任务进行中）
 
-最终 JVM **1,124 项／66 套**、callback JNI scope、lint／release 与 v2 验签通过；host JNI 默认 88 模式及 84 场隔离故障、无外网双 sshd 已知主机回归通过。一次中间全量有 1 项清理重试测试失败，保留原断言修正后重跑通过。bridge／锁库的独立故障 probe 与未完成边界见[验证](../../../design/verification.md#20261125-ssh-stop-owner-delivery)；不将 host 测试当作 Android 或真实账号验收。
+最终 JVM **1,124 项／66 套**、callback JNI scope、lint／release 与 v2 验签通过；host JNI 默认 88 模式及 84 场隔离故障、无外网双 sshd 已知主机回归通过。一次中间全量有 1 项清理重试测试失败，保留原断言修正后重跑通过。bridge／锁库的独立故障 probe 与未完成边界见[验证](../../../../../design/verification.md#20261125-ssh-stop-owner-delivery)；不将 host 测试当作 Android 或真实账号验收。
 
 ## 2026-11-25 信任回执与停止顺序（父任务进行中）
 
-最终 Android JVM **1,115 项／66 套**、callback JNI scope、lint／release 与 APK v2 验签通过；host JNI 默认 88 场及隔离场景 31 场、本机无外网双 sshd 已知主机回归通过。新增两场实际 JNI 故障／等待测试以合成回执证明停止先发生时确认被拒；修复前两场均复现错误确认。信任写入准入、创建期和跨层取消、Android 生命周期仍开放。[完整证据与边界](../../../design/verification.md#20261125-ssh-trust-stop-order)。
+最终 Android JVM **1,115 项／66 套**、callback JNI scope、lint／release 与 APK v2 验签通过；host JNI 默认 88 场及隔离场景 31 场、本机无外网双 sshd 已知主机回归通过。新增两场实际 JNI 故障／等待测试以合成回执证明停止先发生时确认被拒；修复前两场均复现错误确认。信任写入准入、创建期和跨层取消、Android 生命周期仍开放。[完整证据与边界](../../../../../design/verification.md#20261125-ssh-trust-stop-order)。
 
 ## 2026-11-25 会话与共享视图取消所有权（跨层取消进行中）
 
-最终 Android JVM **1,115 项／66 套**、callback JNI scope、lint／release 及 APK v2 验签通过；host JNI 的默认 88 场及隔离取消故障 29 场、无外网双 sshd 产品已知主机路径均通过。host JNI 的 shared view 使用 fake source，session 包含合成 peer 的 root 和 child；双 sshd 驱动未覆盖 Android service 或首次信任写入。此前旧 fake 测试强行清理未知状态的 parent 造成 1 项失败，调整为验证原 owner 保留后重跑通过。[验证及未完成范围](../../../design/verification.md#20261125-ssh-session-view-cancel)。
+最终 Android JVM **1,115 项／66 套**、callback JNI scope、lint／release 及 APK v2 验签通过；host JNI 的默认 88 场及隔离取消故障 29 场、无外网双 sshd 产品已知主机路径均通过。host JNI 的 shared view 使用 fake source，session 包含合成 peer 的 root 和 child；双 sshd 驱动未覆盖 Android service 或首次信任写入。此前旧 fake 测试强行清理未知状态的 parent 造成 1 项失败，调整为验证原 owner 保留后重跑通过。[验证及未完成范围](../../../../../design/verification.md#20261125-ssh-session-view-cancel)。
 
 ## 2026-11-25 终端停止准入（跨层取消进行中）
 
-最终 Android JVM 1,106 项／66 套、callback JNI scope、lint／release 构建及 APK v2 验签通过；本机真实测试 JNI 的默认 88 场及 10 个隔离取消故障、无外网双 sshd 的产品已知主机路径和 210 项定向 JVM 通过。此前完整 JVM 发现 callback 取消失败的关闭兼容性回归，区分独立关闭与混合未知错误后重跑通过。[验证及未完成范围](../../../design/verification.md#20261125-ssh-terminal-stop-intent)。
+最终 Android JVM 1,106 项／66 套、callback JNI scope、lint／release 构建及 APK v2 验签通过；本机真实测试 JNI 的默认 88 场及 10 个隔离取消故障、无外网双 sshd 的产品已知主机路径和 210 项定向 JVM 通过。此前完整 JVM 发现 callback 取消失败的关闭兼容性回归，区分独立关闭与混合未知错误后重跑通过。[验证及未完成范围](../../../../../design/verification.md#20261125-ssh-terminal-stop-intent)。
 
 ## 2026-11-25 取消异常反例（未修复）
 
-真实测试 JNI 注入 native begin 前异常后，共享逻辑取消未生效，模拟 terminal pump 的排队 write 和 step 仍发生。该结果是缺陷复现，不是通过；Android／真实远端和其他 native 失效时序未测。[验证](../../../design/verification.md#20261125-ssh-cancel-invalidation-failure)。用户主动重试草案已撤回且六个相关产品文件哈希恢复；下一轮需先建立跨层取消与清理合同。
+真实测试 JNI 注入 native begin 前异常后，共享逻辑取消未生效，模拟 terminal pump 的排队 write 和 step 仍发生。该结果是缺陷复现，不是通过；Android／真实远端和其他 native 失效时序未测。[验证](../../../../../design/verification.md#20261125-ssh-cancel-invalidation-failure)。用户主动重试草案已撤回且六个相关产品文件哈希恢复；下一轮需先建立跨层取消与清理合同。
 
 ## 2026-11-25 候选转交（父任务仍进行中）
 
-最终源码真实 host JNI／合成 SSH 默认 88 场、完整 JVM 1,099 项、lint 和 release 构建通过；独立反例确认转交本身不检查原 native generation。首次信任的写入准入、清理与重连仍未完成，产品 gate 继续关闭；具体范围和未测边界见[验证](../../../design/verification.md#20261125-ssh-jump-candidate-transfer)。
+最终源码真实 host JNI／合成 SSH 默认 88 场、完整 JVM 1,099 项、lint 和 release 构建通过；独立反例确认转交本身不检查原 native generation。首次信任的写入准入、清理与重连仍未完成，产品 gate 继续关闭；具体范围和未测边界见[验证](../../../../../design/verification.md#20261125-ssh-jump-candidate-transfer)。
 
 ## 2026-11-23 候选保留夹具（父任务仍进行中）
 
-真实 host JNI／合成 SSH 默认 78 场、6 场独立清理故障和缺 poll 符号拒绝、本机隔离双 sshd 已知主机回归、1,099 项 JVM、lint／release 和签名／符号检查通过。[证据与未测项](../../../design/verification.md#20261123-ssh-jump-candidate-reservation)。保留只排序测试候选消费与邮箱完成点，不能代替跨链取消、期限或信任写入准入；首跳 NEW 和设备验收仍未完成。
+真实 host JNI／合成 SSH 默认 78 场、6 场独立清理故障和缺 poll 符号拒绝、本机隔离双 sshd 已知主机回归、1,099 项 JVM、lint／release 和签名／符号检查通过。[证据与未测项](../../../../../design/verification.md#20261123-ssh-jump-candidate-reservation)。保留只排序测试候选消费与邮箱完成点，不能代替跨链取消、期限或信任写入准入；首跳 NEW 和设备验收仍未完成。
 
 ## 2026-11-23 待审调度夹具（父任务仍进行中）
 
 此节为上一检查点；当前进度以上一节为准。
 
-真实 host JNI／合成 SSH 默认 66 场、6 场独立清理故障及缺 poll 符号拒绝、本机隔离双 sshd 已知主机回归、1,099 项 JVM、lint／release 和签名／符号检查通过。[证据与未测项](../../../design/verification.md#20261123-ssh-jump-pending-integrated)。本地 child 关闭或注入 socket 故障不能冒充远端 EOF；产品首次信任、信任写入、重连及设备验收仍未完成。
+真实 host JNI／合成 SSH 默认 66 场、6 场独立清理故障及缺 poll 符号拒绝、本机隔离双 sshd 已知主机回归、1,099 项 JVM、lint／release 和签名／符号检查通过。[证据与未测项](../../../../../design/verification.md#20261123-ssh-jump-pending-integrated)。本地 child 关闭或注入 socket 故障不能冒充远端 EOF；产品首次信任、信任写入、重连及设备验收仍未完成。
 
 ## 2026-11-23 签名审阅夹具与受限入站（父任务仍进行中）
 
 此节为上一检查点；当前进度以上一节为准。
 
-真实 Java／JNI 合成连接的默认 58 场及 6 场独立 JVM 清理故障、最终 Android 归档的 15 场受限输入和 21 场旧空闲检查、本机隔离双 sshd、1,099 项 JVM、lint／release 构建与签名和符号核对通过。[实际结果、失败修复及未测边界](../../../design/verification.md#20261123-ssh-jump-signed-review-ext)。票据和原生 poll 尚未与父链 pump 接通，产品首次确认／写入／重连及设备验收仍未完成；异常报文和扩展广告负例仍需补测。
+真实 Java／JNI 合成连接的默认 58 场及 6 场独立 JVM 清理故障、最终 Android 归档的 15 场受限输入和 21 场旧空闲检查、本机隔离双 sshd、1,099 项 JVM、lint／release 构建与签名和符号核对通过。[实际结果、失败修复及未测边界](../../../../../design/verification.md#20261123-ssh-jump-signed-review-ext)。票据和原生 poll 尚未与父链 pump 接通，产品首次确认／写入／重连及设备验收仍未完成；异常报文和扩展广告负例仍需补测。
 
 ## 2026-11-23 首次信任等待内部原语（父任务仍进行中）
 
 以下为上一检查点；当前签名票据与受限输入进度见上节。
 
-独立审查 native 状态、锁序、半包和 Java 审核邮箱期限；22 项邮箱定向、最终 Android 归档的 21 场合成原生专项、1,099 项 JVM、lint／构建及本机隔离双 sshd 回归通过。生产首次信任、独立签名候选票据、可处理合法入站报文的等待、写入／清理后重连与设备验收仍未完成；详细证据、故障注入及未测组合见[验证](../../../design/verification.md#20261123-ssh-jump-pending-wait)。
+独立审查 native 状态、锁序、半包和 Java 审核邮箱期限；22 项邮箱定向、最终 Android 归档的 21 场合成原生专项、1,099 项 JVM、lint／构建及本机隔离双 sshd 回归通过。生产首次信任、独立签名候选票据、可处理合法入站报文的等待、写入／清理后重连与设备验收仍未完成；详细证据、故障注入及未测组合见[验证](../../../../../design/verification.md#20261123-ssh-jump-pending-wait)。
 
 ## 2026-11-23 受限单跳产品路径（父任务仍进行中）
 
-正式 connector／真实加密库／生产 JNI 与本机隔离双 sshd 已验证逐跳密码确认、目标 PTY、错误或未知目标密钥、取消、多跳拒绝及清理；Flutter 510 项、JVM 1,088 项／66 套、lint 和 release 构建分别按[记录](../../../design/verification.md#20261123-ssh-jump-product-open)通过。配置列表与 `ProxyJump none` 已纳入检查。首次信任、当次输入密码、多跳和设备仍未完成，不得将受限切片当作父任务验收。
+正式 connector／真实加密库／生产 JNI 与本机隔离双 sshd 已验证逐跳密码确认、目标 PTY、错误或未知目标密钥、取消、多跳拒绝及清理；Flutter 510 项、JVM 1,088 项／66 套、lint 和 release 构建分别按[记录](../../../../../design/verification.md#20261123-ssh-jump-product-open)通过。配置列表与 `ProxyJump none` 已纳入检查。首次信任、当次输入密码、多跳和设备仍未完成，不得将受限切片当作父任务验收。
 
 ## 2026-11-23 产品入口及确认协议（进行中）
 
-历史检查点：当时 Flutter 静态检查及完整 510 项通过，列表已恢复严格直连策略；原样生产 connector 只验证了跳板前置拒绝和普通直连，跨跳效果 guard 当时尚未接入真实复制或建包。[历史验证](../../../design/verification.md#20261123-ssh-jump-product-gated)，当前状态见上一节。
+历史检查点：当时 Flutter 静态检查及完整 510 项通过，列表已恢复严格直连策略；原样生产 connector 只验证了跳板前置拒绝和普通直连，跨跳效果 guard 当时尚未接入真实复制或建包。[历史验证](../../../../../design/verification.md#20261123-ssh-jump-product-gated)，当前状态见上一节。
 
 ## 2026-11-20 受管 ProxyJump：fresh 信任和逐跳回执
 
-独立复核后修复 fresh 门禁掩盖先发生的取消／失效及 callback 异常清理；旧无来源 child 入口拒绝受管 lease 与生产 JNI binding。最终完整 JVM **1,055 项／62 套**、Flutter **507 项**、全项目 Dart 分析、Android lint **0 错误／3 个既有警告**和 APK 构建／v2 验签通过。host JNI fresh 合成链及畸形输入 **97,065 次检查**，真实隔离双 sshd 的旧／新快照和错密钥对照通过；两者分别使用测试 receiver 或 callback，不能相加视为产品端到端。最终构建复用未改动生产 SSH native 产物，APK 未安装，测试容器已清理。跨跳效果原子顺序、可信逐跳路由和产品 factory、逐跳密钥、后台及 Android 联合验证仍未完成，产品门禁保持。[证据](../../../design/verification.md#20261120-ssh-jump-fresh-jni)。
+独立复核后修复 fresh 门禁掩盖先发生的取消／失效及 callback 异常清理；旧无来源 child 入口拒绝受管 lease 与生产 JNI binding。最终完整 JVM **1,055 项／62 套**、Flutter **507 项**、全项目 Dart 分析、Android lint **0 错误／3 个既有警告**和 APK 构建／v2 验签通过。host JNI fresh 合成链及畸形输入 **97,065 次检查**，真实隔离双 sshd 的旧／新快照和错密钥对照通过；两者分别使用测试 receiver 或 callback，不能相加视为产品端到端。最终构建复用未改动生产 SSH native 产物，APK 未安装，测试容器已清理。跨跳效果原子顺序、可信逐跳路由和产品 factory、逐跳密钥、后台及 Android 联合验证仍未完成，产品门禁保持。[证据](../../../../../design/verification.md#20261120-ssh-jump-fresh-jni)。
 
 ## 2026-11-20 受管 ProxyJump：逐跳路由、角色、信任准备及提示
 
-独立复核路由、角色、信任快照及认证提示；发现的 spec 旧描述、混版本测试盲点、库 generation 假设与 Java 测试缺失导入已修正。最终 ARM64 原生驱动通过本机无网络双 sshd 正向／错误目标密钥测试；真实 host JVM／JNI 的路由与角色验证通过，fresh JNI 验证到失败清理且真实 hostfile 分类由独立 C 夹具覆盖；真实加密库 JVM 用例通过。最终完整 JVM **1,015 项／61 套**、Flutter **500 项**、全项目 Dart 分析、Android lint **0 错误／3 个既有警告**及 APK 构建／v2 验签通过，原生库在首轮实际重编后复用，APK 未安装。逐跳 factory、KNOWN 摘要与真实 receipt 绑定、跨跳 trust／凭据取消顺序、多次信任回执、主机换键审阅及逐跳密钥选择、八跳 memlock、Android 和真实用户端到端仍未完成，产品门禁保持。[逐项证据](../../../design/verification.md#20261120-ssh-jump-route-role)。
+独立复核路由、角色、信任快照及认证提示；发现的 spec 旧描述、混版本测试盲点、库 generation 假设与 Java 测试缺失导入已修正。最终 ARM64 原生驱动通过本机无网络双 sshd 正向／错误目标密钥测试；真实 host JVM／JNI 的路由与角色验证通过，fresh JNI 验证到失败清理且真实 hostfile 分类由独立 C 夹具覆盖；真实加密库 JVM 用例通过。最终完整 JVM **1,015 项／61 套**、Flutter **500 项**、全项目 Dart 分析、Android lint **0 错误／3 个既有警告**及 APK 构建／v2 验签通过，原生库在首轮实际重编后复用，APK 未安装。逐跳 factory、KNOWN 摘要与真实 receipt 绑定、跨跳 trust／凭据取消顺序、多次信任回执、主机换键审阅及逐跳密钥选择、八跳 memlock、Android 和真实用户端到端仍未完成，产品门禁保持。[逐项证据](../../../../../design/verification.md#20261120-ssh-jump-route-role)。
 
 ## 2026-11-20 受管 ProxyJump：终端链调度和快速关闭
 
-实际 Java NativePort 加 fake native 的单跳／双跳 pump、晋升后确认、祖先 EOF、取消及逆序失败重试通过；直连和单跳在尚未确认 RUNNING 时 CLOSED+buffered 的无限调度已改为有限失败。完整 JVM **61 套／996 项通过**，lint **0 错误／3 个既有警告**，release APK 构建及 v2 验签通过、未安装；原生编译显式跳过。[命令和边界](../../../design/verification.md#20261120-ssh-jump-terminal-chain)。
+实际 Java NativePort 加 fake native 的单跳／双跳 pump、晋升后确认、祖先 EOF、取消及逆序失败重试通过；直连和单跳在尚未确认 RUNNING 时 CLOSED+buffered 的无限调度已改为有限失败。完整 JVM **61 套／996 项通过**，lint **0 错误／3 个既有警告**，release APK 构建及 v2 验签通过、未安装；原生编译显式跳过。[命令和边界](../../../../../design/verification.md#20261120-ssh-jump-terminal-chain)。
 
 ## 2026-11-20 受管 ProxyJump：本机 Docker 真实单跳
 
-新建可重建的项目专用 OpenSSH 镜像，单容器回环双 sshd／无网络／无宿主端口；标准客户端及 ARM64／Bionic ctOS 原生驱动使用不同逐跳账号和密码的真实单跳通过，错误目标密钥在目标密码认证前被拒。脚本检查和容器清理通过，测试回调与预置信任不代表产品 Java／JNI／vault 或 Android 验收。[命令与边界](../../../design/verification.md#20261120-ssh-jump-docker-interop)。
+新建可重建的项目专用 OpenSSH 镜像，单容器回环双 sshd／无网络／无宿主端口；标准客户端及 ARM64／Bionic ctOS 原生驱动使用不同逐跳账号和密码的真实单跳通过，错误目标密钥在目标密码认证前被拒。脚本检查和容器清理通过，测试回调与预置信任不代表产品 Java／JNI／vault 或 Android 验收。[命令与边界](../../../../../design/verification.md#20261120-ssh-jump-docker-interop)。
 
 ## 2026-11-20 受管 ProxyJump：内部 Java／JNI 父子会话
 
-完整 JVM **61 套／987 项通过**，release lint **0 错误／3 个既有警告**，APK 构建及 v2 验签通过；host JNI 加密合成链 10 个模式通过，含实际 child-only 故障、测试注入的 child+relay 故障和真实 fd 复用重试。祖先由 C 夹具登记，Java receiver／对端为测试实现；Java session 回归使用 fake native。真实产品 Java／加密库／JNI 联合链、跨跳效果／输出原子排序、Android 及真实服务器仍未验证。[命令与边界](../../../design/verification.md#20261120-ssh-jump-jni-owner)。
+完整 JVM **61 套／987 项通过**，release lint **0 错误／3 个既有警告**，APK 构建及 v2 验签通过；host JNI 加密合成链 10 个模式通过，含实际 child-only 故障、测试注入的 child+relay 故障和真实 fd 复用重试。祖先由 C 夹具登记，Java receiver／对端为测试实现；Java session 回归使用 fake native。真实产品 Java／加密库／JNI 联合链、跨跳效果／输出原子排序、Android 及真实服务器仍未验证。[命令与边界](../../../../../design/verification.md#20261120-ssh-jump-jni-owner)。
 
 ## 2026-11-20 受管 ProxyJump：Java 共享视图内部接入
 
-完整 JVM **61 套／979 项通过**，release lint **0 错误／3 个既有警告**；命令跳过原生重编译。主机 JNI 烟测用真实 Java lease、`VaultSession.lock` 和两份真实 native borrow 验证共享、撤销与最终重新创建；role／callback 为替身，会话领用由夹具手动标记，不代表真实多跳连接。独立复核发现的测试／生产 view 身份混用入口已修正；产品 JNI 子连接、信任刷新、跨跳效果、后台及真实服务器仍待完成。[实际命令和限制](../../../design/verification.md#20261120-ssh-shared-java-view)。
+完整 JVM **61 套／979 项通过**，release lint **0 错误／3 个既有警告**；命令跳过原生重编译。主机 JNI 烟测用真实 Java lease、`VaultSession.lock` 和两份真实 native borrow 验证共享、撤销与最终重新创建；role／callback 为替身，会话领用由夹具手动标记，不代表真实多跳连接。独立复核发现的测试／生产 view 身份混用入口已修正；产品 JNI 子连接、信任刷新、跨跳效果、后台及真实服务器仍待完成。[实际命令和限制](../../../../../design/verification.md#20261120-ssh-shared-java-view)。
 
 ## 2026-11-20 受管 ProxyJump：共享 native 视图与 JNI 合成链
 
-真实受管句柄的三份独立 borrow、逐个退役与统一撤销的主机测试及 ASan／UBSan（未启用泄漏检测）通过。主机 JNI 合成链全部十个场景通过：后四种以单一受管 native 视图运行三层 SSH，覆盖目标 JNI 晋升后逐跳保留、提前撤销、目标已运行时撤销、凭据回调内撤销、已缓冲输出阻断以及最终新句柄创建。C 夹具手工登记 child 并驱动祖先，Java receiver、信任结果和服务端为测试实现；不代表产品 Java 共享 lease、真实 trust CAS、并发效果、Android 或真实服务器已验证。本轮仅改测试、文档与规范；[完整命令与结果](../../../design/verification.md#20261120-ssh-shared-view-native)。
+真实受管句柄的三份独立 borrow、逐个退役与统一撤销的主机测试及 ASan／UBSan（未启用泄漏检测）通过。主机 JNI 合成链全部十个场景通过：后四种以单一受管 native 视图运行三层 SSH，覆盖目标 JNI 晋升后逐跳保留、提前撤销、目标已运行时撤销、凭据回调内撤销、已缓冲输出阻断以及最终新句柄创建。C 夹具手工登记 child 并驱动祖先，Java receiver、信任结果和服务端为测试实现；不代表产品 Java 共享 lease、真实 trust CAS、并发效果、Android 或真实服务器已验证。本轮仅改测试、文档与规范；[完整命令与结果](../../../../../design/verification.md#20261120-ssh-shared-view-native)。
 
 ## 2026-11-20 受管 ProxyJump：原生传输晋升与视图撤销排序
 
-原生三层合成链的定向晋升测试 **734,130 次检查通过**，最终归档的完整 ARM64 合成回归 **6,327,328 次检查通过**（均含协议循环）；覆盖期限到达后的双向数据、下游 EOF、各层取消、KEX 失效、借用释放故障，以及在检查后注入视图撤销和角色过期。真实受管 view 句柄的两种顺序、64 次并发竞争、真实视图到期、销毁失败和 ASan／UBSan（未启用泄漏检测）通过。最终源码主机 JNI 六场景通过；真实加密库基础夹具确认旧请求及旧信任摘要在首次提交后均被拒绝。最终 APK 构建及 v2 验签通过，新增测试后完整 JVM **973 项／61 套通过**，单元测试 lint 重新分析、报告 0 错误／3 个既有警告；这些后续任务明确跳过原生编译。此前旧版完整运行发现竞态后主动停止，不计通过。共享租约、真实库效果排序、产品 JNI／后台、八跳性能、设备和真实服务器仍未验证。[命令和范围](../../../design/verification.md#20261120-ssh-jump-retain)。
+原生三层合成链的定向晋升测试 **734,130 次检查通过**，最终归档的完整 ARM64 合成回归 **6,327,328 次检查通过**（均含协议循环）；覆盖期限到达后的双向数据、下游 EOF、各层取消、KEX 失效、借用释放故障，以及在检查后注入视图撤销和角色过期。真实受管 view 句柄的两种顺序、64 次并发竞争、真实视图到期、销毁失败和 ASan／UBSan（未启用泄漏检测）通过。最终源码主机 JNI 六场景通过；真实加密库基础夹具确认旧请求及旧信任摘要在首次提交后均被拒绝。最终 APK 构建及 v2 验签通过，新增测试后完整 JVM **973 项／61 套通过**，单元测试 lint 重新分析、报告 0 错误／3 个既有警告；这些后续任务明确跳过原生编译。此前旧版完整运行发现竞态后主动停止，不计通过。共享租约、真实库效果排序、产品 JNI／后台、八跳性能、设备和真实服务器仍未验证。[命令和范围](../../../../../design/verification.md#20261120-ssh-jump-retain)。
 
 ## 2026-11-20 受管 ProxyJump：主机 JNI 多跳联合验证
 
-主机 JVM 在真实 JNI session 锁持有期间，经生产 JNI callback 和实际 native 一跳／两跳加密合成链完成六种正常／祖先回调内取消场景；验证错误 receiver／token／线程、回调外重放及测试 Java 凭据数组擦除。C 夹具手工登记 child 并驱动祖先，Java receiver／KNOWN 信任结果为测试实现；未验证真实秘密库 CAS、并发撤销、Android 或产品 Java 跳板连接。主机构建源及补丁校验、输入前后摘要、`-Xcheck:jni` 和 shell 语法／ShellCheck／shfmt 通过。[命令、结果及边界](../../../design/verification.md#20261120-ssh-callback-jni-multihop)。
+主机 JVM 在真实 JNI session 锁持有期间，经生产 JNI callback 和实际 native 一跳／两跳加密合成链完成六种正常／祖先回调内取消场景；验证错误 receiver／token／线程、回调外重放及测试 Java 凭据数组擦除。C 夹具手工登记 child 并驱动祖先，Java receiver／KNOWN 信任结果为测试实现；未验证真实秘密库 CAS、并发撤销、Android 或产品 Java 跳板连接。主机构建源及补丁校验、输入前后摘要、`-Xcheck:jni` 和 shell 语法／ShellCheck／shfmt 通过。[命令、结果及边界](../../../../../design/verification.md#20261120-ssh-callback-jni-multihop)。
 
 ## 2026-11-20 受管 ProxyJump：回调 JNI 接收者
 
-主机 JVM 实际 JNI 回调、receiver／验证器绑定、取消及嵌套检查通过；祖先 checker 为测试替身。callback 主机、UID 包装及 ASan／UBSan（关闭泄漏检测）各 56 项通过。最终 APK 原生归档的 ARM64 合成完整客户端 **5,592,828 次检查**通过，含协议循环；真实多跳证明和 receiver 绑定在此驱动中以 C 测试对象验证。完整 JVM 972 项／61 套通过，最终构建复用结果；lint 报告 0 错误／3 个既有警告。APK `fe6356f1…` v2 验签通过、未安装。上述 JNI 与真实多跳证据互相独立，不能据此宣称 Android JNI 多跳通过或跨跳效果已受保护。[命令、结果及边界](../../../design/verification.md#20261120-ssh-callback-jni)。
+主机 JVM 实际 JNI 回调、receiver／验证器绑定、取消及嵌套检查通过；祖先 checker 为测试替身。callback 主机、UID 包装及 ASan／UBSan（关闭泄漏检测）各 56 项通过。最终 APK 原生归档的 ARM64 合成完整客户端 **5,592,828 次检查**通过，含协议循环；真实多跳证明和 receiver 绑定在此驱动中以 C 测试对象验证。完整 JVM 972 项／61 套通过，最终构建复用结果；lint 报告 0 错误／3 个既有警告。APK `fe6356f1…` v2 验签通过、未安装。上述 JNI 与真实多跳证据互相独立，不能据此宣称 Android JNI 多跳通过或跨跳效果已受保护。[命令、结果及边界](../../../../../design/verification.md#20261120-ssh-callback-jni)。
 
 ## 2026-11-20 受管 ProxyJump：回调祖先检查与输出取消顺序
 
-原生 callback 主机、UID 包装及 ASan／UBSan（关闭泄漏检测）各 56 次检查通过；ARM64／QEMU 多层跳板专项 2,374,014 次及最终 APK 归档的完整客户端 5,593,886 次检查通过，计数包括协议循环。完整 JVM 972 项／61 套通过，release 构建和 lint 通过，lint 报告为 0 错误／3 个既有警告；JVM 测试与 lint 报告在最终构建时命中缓存。APK `294a3665…` v2 验签通过、未安装。时点祖先证明不构成跨跳效果原子性；已准入 listener 可能在取消后物理完成。Java 夹具使用真实加密逻辑和内存 Store、native binding 为替身；JNI／设备与真实服务器仍待验证。[命令、结果及边界](../../../design/verification.md#20261120-ssh-callback-output)。
+原生 callback 主机、UID 包装及 ASan／UBSan（关闭泄漏检测）各 56 次检查通过；ARM64／QEMU 多层跳板专项 2,374,014 次及最终 APK 归档的完整客户端 5,593,886 次检查通过，计数包括协议循环。完整 JVM 972 项／61 套通过，release 构建和 lint 通过，lint 报告为 0 错误／3 个既有警告；JVM 测试与 lint 报告在最终构建时命中缓存。APK `294a3665…` v2 验签通过、未安装。时点祖先证明不构成跨跳效果原子性；已准入 listener 可能在取消后物理完成。Java 夹具使用真实加密逻辑和内存 Store、native binding 为替身；JNI／设备与真实服务器仍待验证。[命令、结果及边界](../../../../../design/verification.md#20261120-ssh-callback-output)。
 
 ## 2026-11-18 受管 ProxyJump：借用与信任回执
 
-主机 borrow 竞争、真实 `munmap` 故障注入和 ASan／UBSan（关闭泄漏检测）、ARM64 固定配置求值器 4,430 次检查及相关配置回归通过；ARM64 完整合成客户端同源码前版 5,040,851 次、最终 APK 原生归档版 5,037,284 次检查通过。最终完整 JVM 964 项／61 套通过，release lint 0 错误／3 个既有警告，APK `698bbfad…` 构建与 v2 验签通过、未安装。存储使用真实加密逻辑与内存 Store，Java native binding 为替身；跨跳 effect guard、最终输出与后台、JNI／设备和真实服务器仍开放。[命令、结果和限制](../../../design/verification.md#20261118-ssh-borrow-trust)。
+主机 borrow 竞争、真实 `munmap` 故障注入和 ASan／UBSan（关闭泄漏检测）、ARM64 固定配置求值器 4,430 次检查及相关配置回归通过；ARM64 完整合成客户端同源码前版 5,040,851 次、最终 APK 原生归档版 5,037,284 次检查通过。最终完整 JVM 964 项／61 套通过，release lint 0 错误／3 个既有警告，APK `698bbfad…` 构建与 v2 验签通过、未安装。存储使用真实加密逻辑与内存 Store，Java native binding 为替身；跨跳 effect guard、最终输出与后台、JNI／设备和真实服务器仍开放。[命令、结果和限制](../../../../../design/verification.md#20261118-ssh-borrow-trust)。
 
 ## 2026-11-18 受管 ProxyJump：原生子连接与递归证明
 
-ARM64／QEMU 的 `v5` 跳板专项 1,724,863 次检查通过；同产品源码 `v6` 完整客户端 4,945,902 次检查，以及最终 APK 归档的 `v7` 完整客户端 4,946,706 次检查通过。独立复核、实际测试范围、缓存 JVM／lint、APK 签名和未覆盖边界见[验证](../../../design/verification.md#20261118-ssh-proxyjump-child)。Java 跨跳 effect guard、全链生命周期、后台、JNI／设备及真实互通仍开放，产品门禁保持。
+ARM64／QEMU 的 `v5` 跳板专项 1,724,863 次检查通过；同产品源码 `v6` 完整客户端 4,945,902 次检查，以及最终 APK 归档的 `v7` 完整客户端 4,946,706 次检查通过。独立复核、实际测试范围、缓存 JVM／lint、APK 签名和未覆盖边界见[验证](../../../../../design/verification.md#20261118-ssh-proxyjump-child)。Java 跨跳 effect guard、全链生命周期、后台、JNI／设备及真实互通仍开放，产品门禁保持。
 
 ## 2026-11-18 受管 ProxyJump：原生本地字节中继
 
-最终归档的 ARM64 跳板专项 454,605 次检查通过；同源码前版完整原生客户端 3,675,299 次检查通过。双层合成 SSH 使用原生中继，覆盖双向背压、EOF／远端关闭、角色撤销及精确关闭顺序。JVM 结果 939 项、lint 0 错误／3 个既有警告，最终 APK 构建与 v2 验签通过。子会话递归上游证明、全链路取消及后台、JNI／设备与真实服务器仍开放。[命令与证据](../../../design/verification.md#20261118-ssh-proxyjump-relay)。
+最终归档的 ARM64 跳板专项 454,605 次检查通过；同源码前版完整原生客户端 3,675,299 次检查通过。双层合成 SSH 使用原生中继，覆盖双向背压、EOF／远端关闭、角色撤销及精确关闭顺序。JVM 结果 939 项、lint 0 错误／3 个既有警告，最终 APK 构建与 v2 验签通过。子会话递归上游证明、全链路取消及后台、JNI／设备与真实服务器仍开放。[命令与证据](../../../../../design/verification.md#20261118-ssh-proxyjump-relay)。
 
 ## 2026-11-18 受管 ProxyJump：原生通道本地检查
 
-固定原生客户端的跳板专项 388,929 项、现有 shell 专项 581,825 项及完整客户端 3,585,887 项分别通过；测试专属中继验证两层 SSH 的独立主机证明、密码认证和 PTY 数据。角色／回调主机测试和 939 项 JVM 通过，release lint 0 错误、3 个既有警告，APK 构建及 v2 验签通过。生产中继、上游失效传播、JNI／设备和真实服务器仍开放。[命令与证据](../../../design/verification.md#20261118-ssh-proxyjump-channel)。
+固定原生客户端的跳板专项 388,929 项、现有 shell 专项 581,825 项及完整客户端 3,585,887 项分别通过；测试专属中继验证两层 SSH 的独立主机证明、密码认证和 PTY 数据。角色／回调主机测试和 939 项 JVM 通过，release lint 0 错误、3 个既有警告，APK 构建及 v2 验签通过。生产中继、上游失效传播、JNI／设备和真实服务器仍开放。[命令与证据](../../../../../design/verification.md#20261118-ssh-proxyjump-channel)。
 
 ## 2026-11-18 受管 ProxyJump：逐跳配置链本地检查
 
-固定解析器 ARM64／QEMU 配置求值器 4,399 项通过，包含 64 KiB memlock 逐跳子进程；direct／profile、配置句柄、目录、detached、审计和资源引用的独立回归通过。release lint 为 0 错误、3 个既有警告，APK 构建和 v2 验签通过。原生结果不代表 JNI、设备或真实跳板连接已验证。[实际命令和限制](../../../design/verification.md#20261118-ssh-proxyjump-route)。
+固定解析器 ARM64／QEMU 配置求值器 4,399 项通过，包含 64 KiB memlock 逐跳子进程；direct／profile、配置句柄、目录、detached、审计和资源引用的独立回归通过。release lint 为 0 错误、3 个既有警告，APK 构建和 v2 验签通过。原生结果不代表 JNI、设备或真实跳板连接已验证。[实际命令和限制](../../../../../design/verification.md#20261118-ssh-proxyjump-route)。
 
 ## 2026-11-18 自动凭据保存和复用：指定板实测
 
-正式 `8b7cf8da…` 已保留数据安装并启动，设备包身份、UID、数据目录和首次安装时间核对通过。隔离合成密码 Flutter 界面 1 项／31.198 秒、私钥口令 Android 桥接／JNI 1 项／23.800 秒通过，共观察到七次成功 PTY 和 shell。密码首轮驱动失败后调整无障碍等待并完整复测通过。已确认清理隔离包、两份请求、reverse、合成服务和专用 ADB。[实际证据与边界](../../../design/verification.md#20261118-ssh-automatic-credentials-device)。
+正式 `8b7cf8da…` 已保留数据安装并启动，设备包身份、UID、数据目录和首次安装时间核对通过。隔离合成密码 Flutter 界面 1 项／31.198 秒、私钥口令 Android 桥接／JNI 1 项／23.800 秒通过，共观察到七次成功 PTY 和 shell。密码首轮驱动失败后调整无障碍等待并完整复测通过。已确认清理隔离包、两份请求、reverse、合成服务和专用 ADB。[实际证据与边界](../../../../../design/verification.md#20261118-ssh-automatic-credentials-device)。
 
 ## 2026-11-18 自动凭据保存和复用：本地检查
 
-自动提示的保存和复用完成本地检查。Flutter 498 项和分析通过，正常 Android JVM 938 项／61 套及 release lint 通过，原生客户端和配置合成回归分别通过 3,218,415 和 11,587 项。独立源码复核确认修正了取消与清理重试的回执问题。ARM64 候选 `8b7cf8da…` 已验签，设备验收待开展。[实际结果与边界](../../../design/verification.md#20261118-ssh-automatic-credentials-local)。
+自动提示的保存和复用完成本地检查。Flutter 498 项和分析通过，正常 Android JVM 938 项／61 套及 release lint 通过，原生客户端和配置合成回归分别通过 3,218,415 和 11,587 项。独立源码复核确认修正了取消与清理重试的回执问题。ARM64 候选 `8b7cf8da…` 已验签，设备验收待开展。[实际结果与边界](../../../../../design/verification.md#20261118-ssh-automatic-credentials-local)。
 
 ## 2026-11-18 服务器驱动认证：用户逻辑验收
 
-指定板已安装并核对 `42b15865…`。原受限 22222 合成服务恢复后，用户确认“通过逻辑验收”并要求继续。本轮反馈未列出逐条认证分支或真实服务器结果。下一增量覆盖自动提示的凭据保存和复用。[安装与验收](../../../design/verification.md#20261118-ssh-server-driven-acceptance)。
+指定板已安装并核对 `42b15865…`。原受限 22222 合成服务恢复后，用户确认“通过逻辑验收”并要求继续。本轮反馈未列出逐条认证分支或真实服务器结果。下一增量覆盖自动提示的凭据保存和复用。[安装与验收](../../../../../design/verification.md#20261118-ssh-server-driven-acceptance)。
 
 ## 2026-11-16 服务器驱动认证：本地检查
 
@@ -190,7 +190,7 @@ ARM64 配置合成夹具 11,587 项、方式切换专项 240,730 项和完整客
 确认后的实际提示、KBI／密码切换、真实 PARTIAL、选中私钥、拒绝、生命周期和
 等待用户期间的连接检查。自动保存／复用、Android JNI 实际调用、设备和真实服务器
 验收未由这些分层结果证明；独立 KBI 暂留。
-[命令、完整原生回归、失败重试和边界](../../../design/verification.md#20261116-ssh-server-driven-auth)。
+[命令、完整原生回归、失败重试和边界](../../../../../design/verification.md#20261116-ssh-server-driven-auth)。
 
 ## 2026-11-16 RequestTTY no：本地检查
 
@@ -199,14 +199,14 @@ ARM64 配置合成夹具 11,587 项、方式切换专项 240,730 项和完整客
 通过，release lint 任务通过（报告命中缓存）。配置传递、认证、native／JNI 映射、
 无 PTY shell 顺序和默认 PTY 路径已交叉核对。JNI 仅编译／符号检查，尚无本轮设备、
 真实服务器或从配置导入到实际 Android 会话的端到端证据。
-[具体命令、失败重试与边界](../../../design/verification.md#20261116-ssh-request-tty)。
+[具体命令、失败重试与边界](../../../../../design/verification.md#20261116-ssh-request-tty)。
 
 ## 2026-11-16 认证启动主机证明失败：本地检查
 
 最终完整 Android JVM **902／59 套通过**、release lint **0 错误／3 警告**（报告命中缓存）；
 最终定向 JVM **82 项**及 Flutter 诊断测试均通过，含跨 session 回调隔离。实际
 Java 选中凭据回调使用测试反射构造跨角色证明，native 为注入夹具，不等于 JNI／设备
-或真实服务器实测；[结果和首次断言失败](../../../design/verification.md#20261116-ssh-auth-proof-diagnostic)。
+或真实服务器实测；[结果和首次断言失败](../../../../../design/verification.md#20261116-ssh-auth-proof-diagnostic)。
 
 ## 2026-11-16 KEX 主机证明失败诊断：本地检查
 
@@ -214,7 +214,7 @@ Java 选中凭据回调使用测试反射构造跨角色证明，native 为注�
 定向 JVM 114／3 套及既有 Flutter 诊断文案用例通过。实际 Java 回调、
 owner 时序及加密库未确认写入分别有合成夹具证据；Android JNI、设备、真实服务及
 认证启动阶段不由该 KEX 切片推断，后者见上节。详见
-[验证](../../../design/verification.md#20261116-ssh-host-proof-diagnostic)。
+[验证](../../../../../design/verification.md#20261116-ssh-host-proof-diagnostic)。
 
 根因为跨层错误合同：回调自撤销被会话映射为取消，而连接桥又依据取消码识别已写入
 但回执不安全的情况。此前直接透出回调错误的尝试因此撤回；本轮在无受跟踪写入时
@@ -226,7 +226,7 @@ owner 时序及加密库未确认写入分别有合成夹具证据；Android JNI
 获用户授权后，备份旧公开 APK、保留数据安装 `b0660a23…` 并核对包及公开身份；
 提前数据先于 shell success 的指定板连接、终端显示及持续保活通过。会话与临时服务
 已关闭；驱动等待标记错误与实际证据分别记录。用户本人体验及真实服务器仍待验证。
-[证据](../../../design/verification.md#20261116-ssh-early-output-device)。
+[证据](../../../../../design/verification.md#20261116-ssh-early-output-device)。
 
 ## 2026-11-16 保活无应答、生命周期及提前输出
 
@@ -234,21 +234,21 @@ owner 时序及加密库未确认写入分别有合成夹具证据；Android JNI
 锁屏后正确提示，设备和临时监听已恢复。测试期间发现旧候选对 shell 成功答复前的
 通道数据断线；修正版已补六种加密时序与读取／清理断言，定向和完整本地原生回归通过，
 Android 单测／lint 任务通过（命中缓存），最终候选的设备验证另行记录。
-[细节](../../../design/verification.md#20261116-ssh-screen-lock-and-early-output)。
+[细节](../../../../../design/verification.md#20261116-ssh-screen-lock-and-early-output)。
 
 ## 2026-11-16 服务器保活：指定板合成验证
 
 用户授权直接修改测试 Host；保存及回读逐字核对原配置完整。实际 Android JNI 链路
 通过测试私钥→KBI、session shell 和 69 次加密保活请求／应答；本次测试连接、服务
 与专用 ADB 已关闭。超时重试经过、用户本人体验及未测边界见
-[设备证据](../../../design/verification.md#20261116-ssh-server-alive-device)。
+[设备证据](../../../../../design/verification.md#20261116-ssh-server-alive-device)。
 
 ## 2026-11-16 服务器保活：指定板更新
 
 用户授权后，设备旧公开 APK 已备份，`5577d761…` 保留数据安装并启动；实际包、
 签名和公开应用身份核对通过。来源／时长受限的合成服务已监听，用户测试待反馈；
 实际 Android JNI 保活及完整父验收不能由安装成功推定。
-[证据](../../../design/verification.md#20261116-ssh-server-alive-delivery)。
+[证据](../../../../../design/verification.md#20261116-ssh-server-alive-delivery)。
 
 ## 2026-11-16 服务器保活：本地检查
 
@@ -256,26 +256,26 @@ Flutter 分析及 480 项测试、Android JVM 全量 893 项／59 套和 release
 QEMU 实际加密合成协议覆盖保活与既有 session，配置夹具覆盖真实 Options、计划兼容、
 Host／Include 与 64 KiB 子进程。新 ARM64 候选已验签并固定。
 源码输入和输出摘要、失败重试及 Android／设备尚未实测的边界见
-[验证记录](../../../design/verification.md#20261116-ssh-server-alive-local)。
+[验证记录](../../../../../design/verification.md#20261116-ssh-server-alive-local)。
 
 ## 2026-11-16 新版人工反馈
 
 用户反馈“正常了”，未逐项列出认证／换键路径。源码核对确认自动续接不覆盖独立
 交互认证首方法；第三项移除方案尚未决定，也没有实现或验证首方法自动发现。
-[反馈及边界](../../../design/verification.md#20261116-ssh-interactive-entry-feedback)。
+[反馈及边界](../../../../../design/verification.md#20261116-ssh-interactive-entry-feedback)。
 
 ## 2026-11-16 新版指定板交付
 
 用户授权后，实际安装的 `1260aae3…`、v2 签名、UID／数据路径／首次安装和主界面
 前台状态均核对通过；受限合成服务已启动。后续人工反馈见上节。
-[记录与边界](../../../design/verification.md#20261116-ssh-auto-question-delivery)。
+[记录与边界](../../../../../design/verification.md#20261116-ssh-auto-question-delivery)。
 
 ## 2026-11-13 连接流程与自动服务器问题：本地检查与候选
 
 最终 Flutter 全量 480 项及 analyze 通过，完整 Android JVM 889 项／59 套、callback
 54 项和 lint 0 error／3 warning 通过；12 张正常／大字小屏与横屏字体预览已审阅。
 QEMU 原生合成换键专项 59,268 项检查通过；各层夹具边界、录像事实和未覆盖的 KBI
-首方法自动发现见[验证](../../../design/verification.md#20261113-ssh-auto-question-local)。
+首方法自动发现见[验证](../../../../../design/verification.md#20261113-ssh-auto-question-local)。
 ARM64 候选 `1260aae3…` 已构建、验签和核对库来源，设备更新及人工体验未执行。
 
 ## 2026-11-13 换键一次确认：已授权保留数据更新
@@ -283,7 +283,7 @@ ARM64 候选 `1260aae3…` 已构建、验签和核对库来源，设备更新�
 用户回复“授权”；在 `192.168.9.14:5555` 备份旧公开 APK 后执行一次 install-r，
 设备实际 APK `b3db3b40…`、签名、UID/dataDir/首次安装及前台 MainActivity 均核对通过。
 限时合成 22222 服务已重启且有新指纹；用户实际换键／认证和界面体验待反馈，不能由
-安装成功或本地回归推定。[记录](../../../design/verification.md#20261113-ssh-changed-one-decision-install)。
+安装成功或本地回归推定。[记录](../../../../../design/verification.md#20261113-ssh-changed-one-decision-install)。
 
 ## 2026-11-13 换键一次确认：本地检查及候选
 
@@ -292,7 +292,7 @@ callback 主机 54 项通过，lint 0 error／3 warning。ARM64 QEMU 合成 SSH 
 2,746,021 项检查，换键专项覆盖私钥与 KBI；原生夹具 CAS 为模拟，JVM 的真实加密
 秘密库 CAS 使用合成 JNI 回调，两者不能声称设备端到端通过。大字号真实字体预览和
 可访问滚动已检查。候选 `b3db3b40…` 已验签并核对库来源；后续安装见上节，设备
-实际换键及人工体验仍待验证。[详细证据](../../../design/verification.md#20261113-ssh-changed-one-decision)。
+实际换键及人工体验仍待验证。[详细证据](../../../../../design/verification.md#20261113-ssh-changed-one-decision)。
 
 ## 2026-11-13 私钥反馈、配置准备与对话框
 
@@ -301,7 +301,7 @@ callback 主机 54 项通过，lint 0 error／3 warning。ARM64 QEMU 合成 SSH 
 Flutter 441 项、analyze、Android JVM 859 项／58 套和 release lint（0 错误、3 警告）
 通过；正常 ARM64 候选已构建及基本签名／包名／库来源检查，新错误映射及按钮圆角
 尚未安装，也未获得修正后的设备视觉验收。
-[实际结果](../../../design/verification.md#20261113-ssh-key-config-dialog-feedback)。
+[实际结果](../../../../../design/verification.md#20261113-ssh-key-config-dialog-feedback)。
 
 ## 2026-11-13 主机证明错误码及 MFA 反馈接续
 
@@ -312,8 +312,8 @@ Flutter 441 项、analyze、Android JVM 859 项／58 套和 release lint（0 错
 
 用户确认密码→KBI 进入终端通过；私钥／config 待用户反馈。按请求运行临时测试服务，
 未操作设备或安装本轮代码；父任务继续。详见
-[错误码检查](../../../design/verification.md#20261113-ssh-proof-errors)和
-[人工测试准备](../../../design/verification.md#20261113-ssh-mfa-key-manual)。
+[错误码检查](../../../../../design/verification.md#20261113-ssh-proof-errors)和
+[人工测试准备](../../../../../design/verification.md#20261113-ssh-mfa-key-manual)。
 
 ## 2026-11-13 SSH 部分提交与接续
 
@@ -326,25 +326,25 @@ Flutter 441 项、analyze、Android JVM 859 项／58 套和 release lint（0 错
 用户允许部分提交并计划新开 session。独立干净 HEAD 快照证明界面与 MFA 产品代码需要
 一起构成依赖闭包；快照 Dart 分析通过，快照 Flutter 测试因环境未运行。当前工作区 JVM
 856 项／58 套全通过，既有最终 Flutter 438 项及设备隔离结果分别保留。
-[证据与限制](../../../design/verification.md#20261113-ssh-partial-commit-preparation)。
+[证据与限制](../../../../../design/verification.md#20261113-ssh-partial-commit-preparation)。
 
 ## 2026-11-13 SSH 表单与指纹恢复人工反馈
 
 用户反馈“可以；目前能够接受了”，本轮体验按该范围记录为可接受；用户没有逐项列出
-测试步骤，不扩写 MFA 串联或父任务验收。[原始反馈与边界](../../../design/verification.md#20261113-ssh-feedback-human-acceptance)。
+测试步骤，不扩写 MFA 串联或父任务验收。[原始反馈与边界](../../../../../design/verification.md#20261113-ssh-feedback-human-acceptance)。
 
 ## 2026-11-13 指纹原地忘记与错误提示复验
 
 438 Flutter 测试、静态分析及两认证方式的指定板完整换键界面测试通过；实际隔离测试的
 早期等待失败与修正均保留。正式 08881940… 已沿同任务授权保留数据更新并启动，公开身份
 保持，隔离资源与专用 ADB 已清理；人工复验待反馈。
-[详细证据及错误码边界](../../../design/verification.md#20261113-ssh-feedback-direct-recovery)。
+[详细证据及错误码边界](../../../../../design/verification.md#20261113-ssh-feedback-direct-recovery)。
 
 ## 2026-11-13 SSH 表单与指纹恢复正式更新
 
 用户批准指定板保留数据更新并启动。实际新 APK 160b9845…、UID／数据目录／首次安装
 时间核对通过，MainActivity 已 resumed，专用 ADB 已退出；同范围合成服务启动30分钟。
-用户人工体验尚未反馈，完整父任务不关闭。[回执](../../../design/verification.md#20261113-ssh-ux-formal-install)。
+用户人工体验尚未反馈，完整父任务不关闭。[回执](../../../../../design/verification.md#20261113-ssh-ux-formal-install)。
 
 ## 2026-11-13 SSH 表单与主机变更恢复
 
@@ -352,19 +352,19 @@ Flutter 441 项、analyze、Android JVM 859 项／58 套和 release lint（0 错
 检查通过；实际隔离包在 AIO-3568J 完成首次信任、变更取消／查看、忘记取消／确认、新
 指纹核验和合成终端。首轮测试驱动等待条件失败及修正保留在验证记录；不将其算作通过。
 当时正常候选 160b9845… 已构建及验签，正式仍为 418f6d13…；后续更新见上条，人工验收和父任务保持开放。
-[详细证据](../../../design/verification.md#20261113-ssh-form-host-recovery)。
+[详细证据](../../../../../design/verification.md#20261113-ssh-form-host-recovery)。
 
 ## 2026-11-13 延长MFA人工测试窗口
 
 用户要求时间长一些并可开始测试；上一服务按期退出。新服务沿原地址／端口／来源限制，
 设为30分钟，单次合成终端5分钟，测试和实际监听核对通过；MFA人工体验待反馈。
-[启动记录](../../../design/verification.md#20261113-ssh-manual-fixture-30m)。
+[启动记录](../../../../../design/verification.md#20261113-ssh-manual-fixture-30m)。
 
 ## 2026-11-13 MFA串联人工体验待反馈
 
 独立KBI的提问／回答／进入测试终端由用户确认；其临时服务已按期限退出且端口释放。
 沿既有授权以同一脚本重新启动同地址及范围，供密码→KBI人工体验；本次MFA尚无反馈。
-[启动记录](../../../design/verification.md#20261113-ssh-mfa-manual-restart)。
+[启动记录](../../../../../design/verification.md#20261113-ssh-mfa-manual-restart)。
 
 ## 2026-11-13 纠正独立KBI测试
 
@@ -372,21 +372,21 @@ Flutter 441 项、analyze、Android JVM 859 项／58 套和 release lint（0 错
 代码中独立分支直接发起KBI；新的合成服务支持独立KBI并完成本机自测，当前按既有
 地址／端口／来源／时长授权启动。用户反馈“这次对了”；是否回答并进入终端未具体说明，
 随后明确确认回答问题后进入测试终端；不据此判MFA人工验收通过。
-[证据和限制](../../../design/verification.md#20261113-ssh-direct-kbi-manual-fixture)。
+[证据和限制](../../../../../design/verification.md#20261113-ssh-direct-kbi-manual-fixture)。
 
 ## 2026-11-13 合成MFA人工体验进行中
 
 用户授权的临时服务在`192.168.9.5:22222`启动，实际监听及固定脚本来源已核对；
 限制来源192.168.9.14并设置300秒寿命。用户反馈截图仍选独立KBI，尚未验证密码后续接；
 本次没有ADB或真实账号操作，仍待目标流程的人工反馈。
-[启动记录](../../../design/verification.md#20261113-ssh-mfa-manual-fixture)。
+[启动记录](../../../../../design/verification.md#20261113-ssh-mfa-manual-fixture)。
 
 ## 2026-11-13 再次确认独立KBI无问题提示
 
 用户确认本次直接报错。当前本机SSH配置经合成主机密钥`sshd -T`检查仍关闭KBI，
 与现象一致；未捕获实际连接报文或运行服务加载状态。合成MFA夹具完成进程内和短暂
 回环自测，该阶段尚未开放局域网监听或连接开发板；人工验收保持开放。
-[本轮核对](../../../design/verification.md#20261113-ssh-kbi-recheck)。
+[本轮核对](../../../../../design/verification.md#20261113-ssh-kbi-recheck)。
 
 ## 2026-11-13 接续本地定向回归
 
@@ -394,7 +394,7 @@ Flutter 441 项、analyze、Android JVM 859 项／58 套和 release lint（0 错
 `./hako flutter test --no-pub test/ssh_keyboard_interactive_test.dart --reporter expanded`
 43项通过，覆盖手动／config密码及私钥续接和问题生命周期。测试前后构建目录APK仍为
 418f6d13…；本轮未重建、连接设备或重验历史设备回执。原始临时证据目录已不存在。
-人工体验、提交及完整父AC仍开放；[验证范围](../../../design/verification.md#20261113-ssh-mfa-resume)。
+人工体验、提交及完整父AC仍开放；[验证范围](../../../../../design/verification.md#20261113-ssh-mfa-resume)。
 
 ## 2026-11-06 正式保留数据更新及启动通过
 
@@ -404,7 +404,7 @@ Flutter 441 项、analyze、Android JVM 859 项／58 套和 release lint（0 错
 am start为Status:ok，MainActivity实际resumed；自有ADB15061已回收且无监听，42TIME-WAIT单列。
 独立原始证据复核PASS：23组命令／实际前后APK／签名／身份／单次安装／启动及清理，
 48份回执清单b10cedf5…；只关闭更新／启动交付范围。
-[原始交付证据](../../../design/verification.md#20261106-ssh-mfa-formal-install)。产品代码未变，
+[原始交付证据](../../../../../design/verification.md#20261106-ssh-mfa-formal-install)。产品代码未变，
 本轮不重复产品构建／测试；人工体验／提交／完整父AC仍开放。
 
 ## 2026-11-05 正式交付未执行：连接失败
@@ -415,11 +415,11 @@ am start为Status:ok，MainActivity实际resumed；自有ADB15061已回收且无
 没有当前设备／应用身份、公开APK备份、install_intent、安装或启动。私有ADB15061已回收、
 无监听且日志关闭，独立9组原始回执复核确认安全停止，不判交付PASS。
 没有产品代码变化，无需重跑产品测试或构建。现有授权保留，等待目标恢复可达；
-[本轮证据](../../../design/verification.md#20261105-ssh-mfa-formal-install)。人工体验／提交／父完整AC保持开放。
+[本轮证据](../../../../../design/verification.md#20261105-ssh-mfa-formal-install)。人工体验／提交／父完整AC保持开放。
 
 ## 2026-11-04 MFA本地及指定板隔离检查通过
 
-用户回复“开始”，批准[本轮合同](../../../design/ssh-mfa-authentication.md)的本地实施。
+用户回复“开始”，批准[本轮合同](../../../../../design/ssh-mfa-authentication.md)的本地实施。
 当前证据`/tmp/ctos-ssh-mfa-20261104.BZ6IOgdm`；中断前BM2z8Wrk临时目录已不存在，
 本节不把旧目录作为可复核新证据。
 
@@ -446,7 +446,7 @@ am start为Status:ok，MainActivity实际resumed；自有ADB15061已回收且无
   用同两APK／同授权重验。最终`device-6rm2kyp2`，e07ad901…驱动；未改应用或重新构建。
 
 最终正常418f6d13…／隔离0819dddb…／测试78e04242…；完整hash／命令／失败历史／限制见
-[本轮验证](../../../design/verification.md#20261104-ssh-mfa-local)。
+[本轮验证](../../../../../design/verification.md#20261104-ssh-mfa-local)。
 
 已完成本轮明确授权的指定板隔离运行；无真实账号／正式更新／提交／归档，完整父AC保持开放。
 
@@ -467,7 +467,7 @@ am start为Status:ok，MainActivity实际resumed；自有ADB15061已回收且无
 正式8b6c2a42…已沿本次同功能保留数据更新流程install-r指定板并启动，实际hash与候选
 一致，UID10131/dataDir/首次安装保持；最后更新23:06:48，MainActivity实际resumed。
 只备份公开旧50614 APK，专用ADB15057退出无监听、43条TIME_WAIT分开保留。
-[本轮验证](../../../design/verification.md#20261103-ssh-ui-feedback)。修正后视觉反馈、
+[本轮验证](../../../../../design/verification.md#20261103-ssh-ui-feedback)。修正后视觉反馈、
 实际Flutter点击重连及本增量提交仍待对应验证/授权，不归档父1008或操作真实账号。
 
 ## 2026-11-03 正式KBI保留数据更新并启动
@@ -477,7 +477,7 @@ am start为Status:ok，MainActivity实际resumed；自有ADB15061已回收且无
 lastUpdate=2026-11-03 00:07:09，MainActivity实际resumed。只备份公开旧5e70 APK，未
 卸载/清数据/读取正式秘密库或真实账号。专用ADB15055退出无监听，43条TIME_WAIT原始
 收据保留为短暂连接状态，不当作监听残留；独立交付复核PASS。
-[证据](../../../design/verification.md#20261103-ssh-keyboard-interactive-formal-install)，
+[证据](../../../../../design/verification.md#20261103-ssh-keyboard-interactive-formal-install)，
 `/tmp/ctos-ssh-kbi-install-20261103.HQhAhckU/formal-install-review.md`。
 本轮无源码变化/测试重跑，32项源码仍匹配；人工体验与KBI提交仍待反馈/批准，父不归档。
 
@@ -489,7 +489,7 @@ JUnit8.348秒/驱动壁钟10.587秒：6transport、3auth/3PTY-shell，三套实�
 旧/跨/重放拒绝通过。重连只验RAM元数据，未点击Android Flutter重连或人工体验页面。
 14项cleanup全部true，三份独立空容器/网络/监听收据及秘密文件缺失核对通过；正式
 5e70/UID10131/数据路径/首次与最后安装时间保持，未读取正式库/真实账号。
-[设备证据及首轮失败](../../../design/verification.md#20261102-ssh-keyboard-interactive-device)。
+[设备证据及首轮失败](../../../../../design/verification.md#20261102-ssh-keyboard-interactive-device)。
 
 首轮`device-b5adea1a2461`仍失败：缺少编辑configRead回执的VAULT_CHANGED及空reverse
 解析RuntimeError保留。只补夹具读取/正文/缺失回执负断言及驱动空行解析16纯回归；
@@ -505,7 +505,7 @@ normal/fixture完整构建与分别lint通过，0错误及4/6原有警告；三�
 Java-Dart-JNI闭包/测试类隔离通过，32源码前后hash保持。正常50614d4d…未安装。
 `/tmp/ctos-ssh-kbi-20261102.LE2RQCwF`保存分层报告/原始失败/红绿回归及
 `apk-audit.json`、`all-changed-sources.sha256`、lint原XML；
-[完整验证](../../../design/verification.md#20261102-ssh-keyboard-interactive)说明当前与历史计数。
+[完整验证](../../../../../design/verification.md#20261102-ssh-keyboard-interactive)说明当前与历史计数。
 独立产物/源码/文档复核PASS，设备执行驱动仅准备未运行；Android平台方法只编译/打包，
 未安装或运行，新设备授权、正式更新、人工体验、本增量提交均未自动取得。
 准备驱动的精确资源责任/失败清理也已独立静态复核PASS；32源码/三APK与driver最终hash
@@ -524,7 +524,7 @@ Java-Dart-JNI闭包/测试类隔离通过，32源码前后hash保持。正常506
 正式5e70df40交付后，用户回复“通过；可以继续；”，本增量人工体验门通过。
 HT1–HT8按本地/隔离设备/正式更新/用户反馈分层证据完成，不推定用户逐项执行异常测试。
 本轮仅同步验收状态，产品源码和已审阅APK未改变；父完整AC保持开放，提交清单待批准。
-[验收记录](../../../design/verification.md#20261102-ssh-host-trust-human-acceptance)。
+[验收记录](../../../../../design/verification.md#20261102-ssh-host-trust-human-acceptance)。
 最终提交准备独立复核PASS：27+2项源码及三APK hash不变，52路径/六处部分提交范围、
 JSON/JSONL/文档链接/diff通过。清单在
 `/tmp/ctos-ssh-host-trust-20261102.lFHL3SXq/commit-plan.md`；不含下一KBI草案、既有
@@ -537,7 +537,7 @@ journal/应用细节TODO或邻项目。新KBI研究/合同仅规划待范围确�
 旧公开eed028f0…APK已备份，未卸载/清数据/访问库内资料或真实账号。
 证据`/tmp/ctos-ssh-host-trust-install-20261102.kzzZ8HBd`；驱动即时bind15051失败保留，
 专用ADB已退出，独立ss确认无监听，仅短暂TIME_WAIT后全空，install-review最终PASS。
-独立交付审计PASS，[当前安装记录](../../../design/verification.md#20261102-ssh-host-trust-formal-install)。
+独立交付审计PASS，[当前安装记录](../../../../../design/verification.md#20261102-ssh-host-trust-formal-install)。
 本轮没有代码变动或重跑产品测试，前序冻结源码/验证仍匹配。新增页面人工体验/提交
 指示仍待反馈，父任务不归档，不自动开始下一功能。
 
@@ -555,7 +555,7 @@ journal/应用细节TODO或邻项目。新KBI研究/合同仅规划待范围确�
   正式eed028f0…/UID10131/数据路径及安装时间保持，仅公开元数据审计，没有读取正式库。
 - 首轮通用STEP缺口已修复；第二轮合成sshd缺AUDIT_WRITE导致密码后fatal，仅补临时容器
   能力并使用完全相同903b/fefc应用重测通过。两失败整体仍保留失败，三轮全部清理。
-- 独立review最终候选+授权板关卡PASS，无未决代码问题；[完整证据](../../../design/verification.md#20261102-ssh-host-trust-device)。
+- 独立review最终候选+授权板关卡PASS，无未决代码问题；[完整证据](../../../../../design/verification.md#20261102-ssh-host-trust-device)。
   human-required只余新增Flutter页面实际体验；未更新正式包/真实账号/提交/归档/dist，父AC未全完。
 
 ## 2026-11-02 已授权设备首轮与诊断修复（重测中）
@@ -566,7 +566,7 @@ actualissuer终态诊断/owner-role-view及固定类型异常，保持无negativ
 严格JNI编译及1758432 ARM客户端矩阵通过；353 Flutter复跑通过，最终APK/设备尚待本轮
 重测。默认沙箱native socket准入失败和提升权限后的实际通过日志均保留。
 首轮外部驱动所有清理标记true、端口15049/15493及容器/网络均清，正式APK/UID元数据
-保持。[当前记录](../../../design/verification.md#20261102-ssh-host-trust-device)。
+保持。[当前记录](../../../../../design/verification.md#20261102-ssh-host-trust-device)。
 
 ## 2026-11-02 主机信任：最终本地关卡通过，设备待验
 
@@ -578,7 +578,7 @@ actualissuer终态诊断/owner-role-view及固定类型异常，保持无negativ
   重复材料基线，不相加。源码21+2项、native四组输入/二进制/基线与最终archive冻结复核通过。
 - 独立trellis-check最终local gate PASS，无未决源码发现；已修正活动服务互斥、晚到保护
   授权、强制移除回执和底层已不确定结果传输失败后的降级。检查的暂态失败和初轮多ABI
-  中间产物保留，最终产物已显式arm64重建；完整事实见[验证](../../../design/verification.md#20261102-ssh-host-trust)。
+  中间产物保留，最终产物已显式arm64重建；完整事实见[验证](../../../../../design/verification.md#20261102-ssh-host-trust)。
 - 证据`/tmp/ctos-ssh-host-trust-20261102.lFHL3SXq`，独立`review-host-trust.md`最终PASS；
   normal a6b35d7b…、fixture99fcac8c…、test7bd207c2…。
 - JNI三方法与真实CHANGED→忘记→NEW/Known集成夹具仅编译；设备/真实账号/正式安装/
@@ -588,7 +588,7 @@ actualissuer终态诊断/owner-role-view及固定类型异常，保持无negativ
 ## 2026-11-02 接续1008：主机信任方案文档检查
 
 - 当前HEAD `b1064c7`，沿已有父task；当前增量为已选但尚未实施的host-trust management。
-  本次补齐[合同](../../../design/ssh-host-trust-management.md)、PRD HT1–HT8、设计、执行计划、
+  本次补齐[合同](../../../../../design/ssh-host-trust-management.md)、PRD HT1–HT8、设计、执行计划、
   两份真实上下文manifest、主线和design索引，不改产品代码/数据/邻项目。
 - 定向源码复核确认两套完整对象身份、issuer lookup、CHANGED/REVOKED/CERTIFICATE拒绝、
   parser限额和byte span风险。旧研究的数字/目录票据已纠正为当前import/keyDelete布尔分派。
@@ -757,7 +757,7 @@ Power/Keyguard/vault锁定、旧owner释放/CPU锁释放/旧输入拒绝后才�
 不能取消新owner；原Home/重建/通知Stop/config及stale binding检查同一整轮通过。
 
 主会话清理全部隔离资源，正式373前后hash一致/UID10131保持。未重复本地检查或安装正式
-新APK，人工体验/父完整AC及提交边界保持。[完整证据](../../../design/verification.md#20261030-ssh-lock-disconnect-board)。
+新APK，人工体验/父完整AC及提交边界保持。[完整证据](../../../../../design/verification.md#20261030-ssh-lock-disconnect-board)。
 用户要求以统一模型收敛，不再把手机/逐版本矩阵作为前置；不推断Android14/15等未测版本不能用。
 
 ## 2026-10-28 锁屏断开/用户一键重连：本地质量门通过，实机待入口
@@ -770,7 +770,7 @@ Power/Keyguard/vault锁定、旧owner释放/CPU锁释放/旧输入拒绝后才�
 主会话实际运行分析、65定向/293全量Flutter、29定向/775全量JVM、normal/fixture/test
 构建lint及官方v2；原生输入哈希保持，未重跑ARM矩阵。lint为normal0错4警告、fixture0错
 6警告；其中StaticFieldLeak经核对只有applicationContext且按owner释放，不持有Activity，
-未抑制警告。完整证据见[verification](../../../design/verification.md#20261028-ssh-lock-disconnect)。
+未抑制警告。完整证据见[verification](../../../../../design/verification.md#20261028-ssh-lock-disconnect)。
 
 手机安装前离线，重连No route to host；新版未安装，不能把夹具源码路径或widget通过说成
 新行为手机通过。当前等待用户确认可用ADB地址；临时服务/网络/代理、合成密钥/JSON及
@@ -783,7 +783,7 @@ IME隐藏、概览可见并保留终端路由；不改产品/系统设置或放�
 初轮19.065秒失败保留，最终10.594秒/status0/OK1且三个实际IME阶段齐全，四项来源/APK
 哈希、14秒构建/83任务、lint0/5、官方v2及实际权限前后false核验通过。正式042哈希及
 UID10497前后一致，清理后只有正式包，reverse为空，本地合成请求/客户端私钥已删。
-[完整证据](../../../design/verification.md#20261028-ssh-phone-runtime-denied)。结论只覆盖实际
+[完整证据](../../../../../design/verification.md#20261028-ssh-phone-runtime-denied)。结论只覆盖实际
 拒绝状态，不包含权限弹窗按钮交互、手机物理锁屏或Doze，继续human-required/父AC开放。
 
 ## 2026-10-28 开发板通道关闭：源码与实际证据复核
@@ -793,7 +793,7 @@ API30不检查不存在的运行时权限；保持真实Flutter sink直到应用
 同一严格源码首轮6.937秒失败保留，实际首次FGS后重要性从0变2；正常Settings重新关闭，
 实际0/userLocked4/fgShown后18.907秒/status0/OK1通过。没有改变断言或推断生产修复。
 reviewer实际核对构建15秒/83任务、lint/v2、四项来源/包哈希，以及正式373前后相同和
-清理后包列表。完整边界见[verification](../../../design/verification.md#20261028-ssh-board-channel-denied)。
+清理后包列表。完整边界见[verification](../../../../../design/verification.md#20261028-ssh-board-channel-denied)。
 本轮已清理隔离资源；手机/API36权限拒绝、长时Doze与最终人工体验仍待验，不提交归档。
 
 ## 2026-10-28 通知拒绝夹具：本地准备检查
@@ -802,7 +802,7 @@ reviewer实际核对构建15秒/83任务、lint/v2、四项来源/包哈希，�
 互斥参数门槛、无权限修改、无通知查询/PendingIntent，以及真实Flutter sink保留至关闭后
 才替换、同代次/锁库/CPU锁释放断言；无具体待修发现。主会话实际隔离测试构建/lint
 33s/83任务通过（0错误5警告），新测试APK ec6583d7…官方v2通过，正常a43/隔离66保持。
-[完整命令/哈希/边界](../../../design/verification.md#20261028-ssh-notification-denied-preparation)。
+[完整命令/哈希/边界](../../../../../design/verification.md#20261028-ssh-notification-denied-preparation)。
 本轮没有设备执行，不把编译或旧widget结果标为API36/通知拒绝通过。历史两份/tmp目录已
 不存在，旧APK哈希可核验，原始日志和source-final表不可复核。human-required与父AC保持。
 
@@ -921,7 +921,7 @@ passed=true、正式包保持不变、请求/容器/网络清理完成、cleanup
 未在本轮完成，不能由 API30 的 Home/超时锁库替代。父完整 AC6 保持开放；本节不推定
 正式安装、提交或归档授权。
 
-当前阶段说明：下列各节是按当时状态记录的历史。2026-10-08 用户随后在 Authenticator 讨论明确统一秘密模型，旧完整最终审阅候选已失效；最新共同规划见本文末尾和 [公共秘密库](../../../design/app-authentication.md)。
+当前阶段说明：下列各节是按当时状态记录的历史。2026-10-08 用户随后在 Authenticator 讨论明确统一秘密模型，旧完整最终审阅候选已失效；最新共同规划见本文末尾和 [公共秘密库](../../../../../design/app-authentication.md)。
 
 2026-10-08。这里只记录 planning 文档检查，不是 SSH 产品质量门槛通过。
 
@@ -985,7 +985,7 @@ passed=true、正式包保持不变、请求/容器/网络清理完成、cleanup
 - 用户要求将 Authenticator 主口令/便携库/可选设备快捷/覆盖迁移模型应用到 SSH，降低理解和维护成本。公共底座扩展为 AppSecrets + AppAuthentication，SSH 只保留类型化身份 adapter/native 秘密通道，R10/R11 和 AC9/AC10 已更新，其余 R/AC 客户端行为保留。
 - 主口令格式、KDF、设备包装、库会话及迁移不再在 SSH 重复实现；旧设备-only 不迁移/每连接系统弹窗方案被统一公共会话取代，库会话锁定/复用与备份外部资源边界仍待收敛。
 - 四 task 全部 planning / requirements_reconvergence，任务 ID/树关系保留，依赖顺序公共底座 → TOTP/SSH。原完整最终审阅候选失效；无实现/构建/设备或真实凭据使用。
-- 本轮共同文档检查结果见 [Authenticator 共同规划检查](../archive/2026-10/10-08-authenticator/check.md) 和公共底座规划；不将历史 awaiting_final_review 当作当前授权或已收敛结论。
+- 本轮共同文档检查结果见 [Authenticator 共同规划检查](../../2026-10/10-08-authenticator/check.md) 和公共底座规划；不将历史 awaiting_final_review 当作当前授权或已收敛结论。
 
 ## 2026-12-06 转发计划层检查
 

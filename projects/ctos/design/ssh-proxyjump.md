@@ -6,7 +6,7 @@
 
 - [AC 证据矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)：AC1–AC4 的 H-JVM／H-JNI 合同项均有可审查证据，AC5 的分层与独立报告核对完成；未发现新的产品实现缺口。
 - 当前产品源码摘要与 12-10／12-14 证据一致；当前快照定向 JVM 115 项通过；12-14 整轮真实 sshd 夹具的 50 个产品模式全部通过（由转发结项会话执行，ProxyJump 子任务审计其输出与产物身份）。
-- 设备／真实服务／人工体验仍由[综合验收](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/prd.md) D7／S1／H1 负责，需当次授权；双跳设备历史尝试未建立终端，不记为通过。
+- 设备／真实服务／人工体验仍由[综合验收](../.trellis/tasks/archive/2026-12/12-07-ssh-terminal-final-acceptance/prd.md) D7／S1／H1 负责，需当次授权；双跳设备历史尝试未建立终端，不记为通过。
 - 既有测试单中 ancestor-stop／cleanup-and-cycle 的 `inconclusive` 保留原文；后续 owner 链与目标取消证据另列。方法续接保持不支持（决定 A）。
 
 
@@ -94,7 +94,7 @@ OpenCode 的两项新 JVM 场景对真实 `Cancellation` 对象验证：另一�
 
 固定 OpenSSH 的受限待审输入原语只对未认证、未压缩的 AEAD 连接检查并丢弃一条客户端初始提案实际广告过的 `EXT_INFO`，限制每次读取和报文总量，不执行认证或重协商。现已在测试专用真实 Java／JNI child 中与签名票据接通：精确 owner 在邮箱锁外分步推进父连接、relay 和受限 poll；已同意但仍有半包或待推进数据时，在原期限内继续等待。入站无数据只是时点观察；产品连接器未接通，临时连接不能交付凭据或提交信任。生产入口、信任写入的原子准入和清理后重连仍是后续关卡。[本轮验证](verification.md#20261123-ssh-jump-pending-integrated)。
 
-固定 OpenSSH 也可能在 child 进入待审状态前，通过普通握手路径处理 `EXT_INFO` 并更新扩展状态；上述受限读取只约束待审后的输入。新的联合测试在签名 pending 后才发送合法扩展，并验证受限 poll 实际消费；它不证明先到报文的时序已动态复现。[调度研究](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-pending-poll-scheduling-20261123.md)。
+固定 OpenSSH 也可能在 child 进入待审状态前，通过普通握手路径处理 `EXT_INFO` 并更新扩展状态；上述受限读取只约束待审后的输入。新的联合测试在签名 pending 后才发送合法扩展，并验证受限 poll 实际消费；它不证明先到报文的时序已动态复现。[调度研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/proxyjump-pending-poll-scheduling-20261123.md)。
 
 目标只经跳板可达时，当前拒绝 NEW 会阻塞首次使用。不能只把现有审批回调打开：child 在候选交付前拒绝 NEW，逐跳 provider 没有允许写入的授权；一次信任 CAS 在最终写盘前推进库 revision 并使 jump effect generation 失效。即使同一 attached view 保留，它仍是旧文件快照，child receipt 和已冻结的 epoch／revision 也不能继续授权密码。现有 factory 只创建一次连接，没有确认写入后重建整条链的机制。
 
@@ -106,7 +106,7 @@ OpenCode 的两项新 JVM 场景对真实 `Cancellation` 对象验证：另一�
 
 候选方向是在精确 NEW 候选经用户核验后仅临时固定同一把密钥，完成签名 KEX 与上游排空，再按角色、来源、祖先活性及撤销顺序执行 CAS；只有确认持久化成功才关闭旧链、重新读取配置与库、签发新角色和 generation 并连接。失败、取消和写入不确定不得自动重试；新连接的每跳密码仍须明确确认。此方向尚需证明最终 CAS 与祖先取消的顺序，不能把磁盘 I/O 放进 native 的短时许可。
 
-后续写入还必须在同一授权边界保留或转移精确候选：单独的候选身份检查只是时点采样，候选可在之后被消费，而 native generation 不会因此自动变化；generation 本身也不包含逐跳期限。现有受管库的 revision 校验和写入回执可以复用，但不能替代候选所有权、期限和取消的共同排序；先退役旧链再写入同样需要新的受保护交接与 view 生命周期合同。[调用链研究](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-new-write-boundaries-20261123.md)。
+后续写入还必须在同一授权边界保留或转移精确候选：单独的候选身份检查只是时点采样，候选可在之后被消费，而 native generation 不会因此自动变化；generation 本身也不包含逐跳期限。现有受管库的 revision 校验和写入回执可以复用，但不能替代候选所有权、期限和取消的共同排序；先退役旧链再写入同样需要新的受保护交接与 view 生命周期合同。[调用链研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/proxyjump-new-write-boundaries-20261123.md)。
 
 现已在测试夹具中增加非授权候选保留：只有真实签名票据经模拟同意、受限 poll 空闲及提示关闭成功后，邮箱才签发绑定精确 child／来源／候选的一次性 claim；provider 与候选各自在锁内阻止 proposal 或别名重复消费，关闭仍可撤销和擦除。这个保留不转交候选正文，也不允许写入或认证；其邮箱完成点只与该邮箱取消及已观察的撤销排序，不能替代跨链效果准入。[合同](../.trellis/spec/backend/ssh-proxyjump.md#scenario-approved-fixture-candidate-reservation)／[验证](verification.md#20261123-ssh-jump-candidate-reservation)。
 
@@ -126,15 +126,15 @@ OpenCode 的两项新 JVM 场景对真实 `Cancellation` 对象验证：另一�
 
 本轮为部分已启动材料增加了安装与 STOP 的局部排序，但独立 JNI 许可实验观察到 Java STOP 已发布而 native effect 许可仍可获得的窗口；实验未执行 SSH 认证或网络发送。native credential／报文效果、mailbox 和整链停止仍需处理，不能据局部安装准入推定已保护所有跨跳效果。用户要求停止测试，最新源码尚未做完整联合验证。[记录](verification.md#20261127-ssh-started-material-preview)。
 
-首跳未知主机也须单独完成：它使用独立 JUMP 角色和逐跳信任来源，但当前仍拒绝 NEW；现有签名后 pending 路径只覆盖有 relay 的 child。普通直连在同步主机回调中先审核并写入、随后才完成签名 KEX，其 proof 允许凭据，不能直接代替 child 的非授权票据；跳板逐跳期限、配置 snapshot 和写入后的 revision 变化也需要重新排序。[首跳调用链](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-root-new-trust-20261123.md)。
+首跳未知主机也须单独完成：它使用独立 JUMP 角色和逐跳信任来源，但当前仍拒绝 NEW；现有签名后 pending 路径只覆盖有 relay 的 child。普通直连在同步主机回调中先审核并写入、随后才完成签名 KEX，其 proof 允许凭据，不能直接代替 child 的非授权票据；跳板逐跳期限、配置 snapshot 和写入后的 revision 变化也需要重新排序。[首跳调用链](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/proxyjump-root-new-trust-20261123.md)。
 
 临时 pin 必须是独立于 `SshHostKeyAuthority.Proof` 的一次性 pending 状态：现有 `Proof.permitsCredentials()` 会允许 NEW 交付凭据，而 native 对 NEW 的正常完成要求 `CAS_COMMITTED`。不能伪造成功回执，也不能把普通 KEX completion 当成 durable proof。候选应绑定实际角色、endpoint、指纹、来源及摘要；在 pending 期间 native 和 Java 的认证、秘密和 shell 入口均须拒绝。首先可在受限夹具中验证该状态及清理，产品 NEW 入口在整个 CAS／重建方案完成前继续拒绝。
 
 NEW callback 同步运行于 native `session.step()`；用户审阅期间不能重入父 session 的 JNI 锁来 pump。实现时需设计可暂停的审核状态或明确证明等待期间和提交前祖先的有效性。复用现有 review/mailbox、candidate 和 trust receipt 不会自动解决这些约束。
 
-另一候选顺序是先仅在内存临时固定实际收到的 key、在禁止认证及写库的前提下完成签名 KEX；待 JNI step 返回并排空上游后，再展示该已验证指纹并取得用户明确同意。签名证明的是对方拥有该 key，用户仍须独立核对它属于目标；目标可以在用户同意之前观察到握手。等待时 owner 必须能继续 pump 跳板和 relay；现有普通 child `step()` 在 provisional pending 后拒绝继续，已有密码 prompt poll 又要求正式 host/KEX proof，因此需要独立的非认证等待机制。任何将此路径接入产品的实现都必须显式保留 `StrictHostKeyChecking yes` 对 NEW 的拒绝：当前此策略在普通审核回调中，单纯绕开该回调会跳过它。签名里程碑与候选、来源、KEX cycle 及用户决定仍须绑定，不能用一次 ready 采样代替最终原子写入授权。[具体调用链与待测条件](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-new-post-kex-review-20261123.md)。
+另一候选顺序是先仅在内存临时固定实际收到的 key、在禁止认证及写库的前提下完成签名 KEX；待 JNI step 返回并排空上游后，再展示该已验证指纹并取得用户明确同意。签名证明的是对方拥有该 key，用户仍须独立核对它属于目标；目标可以在用户同意之前观察到握手。等待时 owner 必须能继续 pump 跳板和 relay；现有普通 child `step()` 在 provisional pending 后拒绝继续，已有密码 prompt poll 又要求正式 host/KEX proof，因此需要独立的非认证等待机制。任何将此路径接入产品的实现都必须显式保留 `StrictHostKeyChecking yes` 对 NEW 的拒绝：当前此策略在普通审核回调中，单纯绕开该回调会跳过它。签名里程碑与候选、来源、KEX cycle 及用户决定仍须绑定，不能用一次 ready 采样代替最终原子写入授权。[具体调用链与待测条件](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/proxyjump-new-post-kex-review-20261123.md)。
 
-即使选择“确认保存后由用户重新连接”，也须先完成旧链的可重试清理并等待对应 Android service owner 实际释放；现有连接 future 可能早于清理完成，提前重试会得到 `BUSY`。信任写入还会改变配置 binding，重试需重新读取并复核所选 alias、实际目标和用户，不能复用旧绑定。同一 request 内自动重建还会让 hop 从目标回到跳板，与当前界面逐跳顺序检查冲突；若不引入可信的尝试代次，应使用独立新请求并重新逐跳确认密码。[调用链与锁序研究](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-new-trust-cas-retry-20261123.md)。
+即使选择“确认保存后由用户重新连接”，也须先完成旧链的可重试清理并等待对应 Android service owner 实际释放；现有连接 future 可能早于清理完成，提前重试会得到 `BUSY`。信任写入还会改变配置 binding，重试需重新读取并复核所选 alias、实际目标和用户，不能复用旧绑定。同一 request 内自动重建还会让 hop 从目标回到跳板，与当前界面逐跳顺序检查冲突；若不引入可信的尝试代次，应使用独立新请求并重新逐跳确认密码。[调用链与锁序研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/proxyjump-new-trust-cas-retry-20261123.md)。
 
 ## 连接主线与阻塞顺序（2026-11-20）
 
@@ -289,7 +289,7 @@ Java 提供跳板 begin／状态／relay pump／从目标向入口晋升。目�
 
 现有 Java 终端按 owner／代次把输出 data 和 replay 快照准入与取消排序。取消先于准入时丢弃新 data，锁屏状态事件尚在队列中时，新订阅也不会收到旧 replay；实际状态仍保持原样，直到原状态事件执行。若输出先被准入，其 listener 仍可能在取消返回后物理完成；现有 listener 同步持 state 锁的行为、独立 role/view/祖先失效均未由此解决。[输出合同](../.trellis/spec/backend/ssh-stop-ownership.md)。
 
-具体源码依据、设计推断及待验证矩阵见[任务研究](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-java-effects-20261120.md)；实际分层结果见[验证](verification.md#20261120-ssh-callback-output)。这些均不开放产品连接。
+具体源码依据、设计推断及待验证矩阵见[任务研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/proxyjump-java-effects-20261120.md)；实际分层结果见[验证](verification.md#20261120-ssh-callback-output)。这些均不开放产品连接。
 
 ## 验证
 

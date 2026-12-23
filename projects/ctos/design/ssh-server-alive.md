@@ -33,6 +33,6 @@
 协议依据：[OpenBSD ssh_config 手册](https://man.openbsd.org/ssh_config#ServerAliveInterval)、
 [RFC 4254 第 4 节](https://www.rfc-editor.org/rfc/rfc4254#section-4)；同时对照项目
 固定的 OpenSSH 10.6p1 `clientloop.c` 和 `readconf.c`，不以较新的在线源码覆盖固定版本。
-实现研究与执行进度见 [任务记录](../.trellis/tasks/10-08-ssh-terminal/implement.md)，
+实现研究与执行进度见 [任务记录](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/implement.md)，
 本次[本地证据](verification.md#20261116-ssh-server-alive-local)、
 [指定板证据和未测范围](verification.md#20261116-ssh-server-alive-device)分列。

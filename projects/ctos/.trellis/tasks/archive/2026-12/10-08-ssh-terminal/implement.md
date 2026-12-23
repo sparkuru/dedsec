@@ -1,6 +1,6 @@
 # SSH 终端实施计划
 
-2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
+2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
 
 ## 2026-12-04 接续：ProxyJump 产品多跳与逐跳凭据 UI（本地＋真实 sshd fixture 通过）
 
@@ -8,12 +8,12 @@
 - [x] `SshPasswordConnectBridge` 对配置连接接受严格 `jumps` 计划：逐行校验 method／password／keyId／passphrase／useSavedPassphrase 字段集合、UTF-8／NUL／长度、密钥标识和保存口令互斥，最多八跳；失败或移交后擦除本地副本；拒绝保存逐跳凭据。
 - [x] `JumpCredential` 增加 `SAVED_PASSWORD` 与已保存私钥口令；`prepareJumpRoute` 解析已保存口令，`wipeJumpMaterials`／`wipePendingMaterialsLocked` 擦除密码与口令。
 - [x] Flutter `SshConfigHost` 解析有序跳板；连接页按跳显示认证卡（已保存密码／临时密码／私钥＋一次性或已保存口令／键盘交互），目标凭据沿用原表单；有跳板时隐藏目标保存开关。
-- [x] 临时跳板密码支持逐跳“保存此跳密码”：`jumps` 行可带 `save`；连接器在打开视图前按实际 endpoint 保存、更新 epoch/revision 与配置绑定，再重新解析路线；真实 sshd `jump-save-password` 完成保存→关闭→重连复用。[验证](../../../design/verification.md#20261204-ssh-jump-password-save)。
+- [x] 临时跳板密码支持逐跳“保存此跳密码”：`jumps` 行可带 `save`；连接器在打开视图前按实际 endpoint 保存、更新 epoch/revision 与配置绑定，再重新解析路线；真实 sshd `jump-save-password` 完成保存→关闭→重连复用。[验证](../../../../../design/verification.md#20261204-ssh-jump-password-save)。
 - [x] `flutter analyze` 无问题、Flutter **513 项**、JVM **73 套／1218 项**通过。
-- [x] 真实 sshd fixture `bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-replay-20261204h` 退出 0：`PRODUCT_PROFILES ... multi=pass`、`jump-save-password`、全部 product 模式 `cleanup=pass`、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[验证](../../../design/verification.md#20261204-ssh-jump-password-save)。
-- [x] target-hop NEW/CHANGED 支持“审阅保存 → 停止 → 重连”：NEW 在 host evidence 写入，CHANGED 在签名 KEX 后写入；仅确认持久化后返回 `SSH_JUMP_TRUST_SAVED`，不继续目标认证；真实 sshd 未知/变化目标保存后重连目标 PTY，用户拒绝不写入。[验证](../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
+- [x] 真实 sshd fixture `bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-replay-20261204h` 退出 0：`PRODUCT_PROFILES ... multi=pass`、`jump-save-password`、全部 product 模式 `cleanup=pass`、`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`。[验证](../../../../../design/verification.md#20261204-ssh-jump-password-save)。
+- [x] target-hop NEW/CHANGED 支持“审阅保存 → 停止 → 重连”：NEW 在 host evidence 写入，CHANGED 在签名 KEX 后写入；仅确认持久化后返回 `SSH_JUMP_TRUST_SAVED`，不继续目标认证；真实 sshd 未知/变化目标保存后重连目标 PTY，用户拒绝不写入。[验证](../../../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
 - [ ] target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、转发配置驱动产品接线、Android 设备／真实账号服务器与完整父验收仍开放。
-- [x] target-hop NEW 的 KEX 前写入实验记录已更新：现由“确认持久化即停止并重连”收敛；写入与祖先撤销的原子排序仍记录为限制。[验证](../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
+- [x] target-hop NEW 的 KEX 前写入实验记录已更新：现由“确认持久化即停止并重连”收敛；写入与祖先撤销的原子排序仍记录为限制。[验证](../../../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
 
 ## 2026-12-02 接续：三种 TCP 转发数据路径（已完成，真实 fixture 通过）
 
@@ -21,61 +21,61 @@
 - [x] 新增 native direct-tcpip `begin_forward`、远端 `tcpip-forward`/`forwarded-tcpip`、`remote_forward_status` 及 JNI/Java 入口。
 - [x] 新增 `SshLocalForwardService`（listener/pump/STOP）、`SshDynamicForwardService`（SOCKS5）、`SshRemoteForwardService`、`SshNativeForwardChannel(s)`。
 - [x] 真实 Docker sshd fixture 三种模式全部通过，整轮 **EXIT=0**，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`；旧 multi-jump 标记 not-run。
-- [x] 暴露策略 loopback-only；`tcp-forwarding` 清空 blocker、更新 pinned 并转 `queued`。[证据](../../../design/verification.md#20261202-ssh-tcp-forward-parser)。
+- [x] 暴露策略 loopback-only；`tcp-forwarding` 清空 blocker、更新 pinned 并转 `queued`。[证据](../../../../../design/verification.md#20261202-ssh-tcp-forward-parser)。
 - [x] 独立执行方按原 transport／exposure-consent／failure-and-stop 案例运行并提交报告；`tcp-forwarding` approved。
 - [x] ProxyJump 跳板临时密码、私钥、KBI 真实 sshd fixture 通过；`proxyjump-auth-modes` approved（目标 hop 仍为密码，KBI PARTIAL/取消、多跳混合未覆盖）。
-- [x] 其余 queued 项随后由独立执行方完成；最终 17 张测试单全部 approved，见 [verification](../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
+- [x] 其余 queued 项随后由独立执行方完成；最终 17 张测试单全部 approved，见 [verification](../../../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
 
 ## 2026-12-02 接续：ProxyJump 逐跳认证（连接器实现）
 
-- [x] 新增 `JumpCredential`／`setJumpCredentials`，支持临时密码、私钥/口令、KBI；`bindJump` 校验精确 hop/target；KBI 经 `stepJumpChain` 驱动；材料在 retire/close 擦除。[实现与边界](../../../design/verification.md#20261202-ssh-proxyjump-per-hop-auth)。
+- [x] 新增 `JumpCredential`／`setJumpCredentials`，支持临时密码、私钥/口令、KBI；`bindJump` 校验精确 hop/target；KBI 经 `stepJumpChain` 驱动；材料在 retire/close 擦除。[实现与边界](../../../../../design/verification.md#20261202-ssh-proxyjump-per-hop-auth)。
 - [x] JVM 全量 70 套／1205 项、`SshTransientPasswordTest` 7 项通过。
 - [x] `proxyjump-auth-modes` 更新 pinned 并转 queued。
 - [x] 移除多跳预 socket 拒绝，复用逐跳链；`proxyjump-multihop-route` 更新 pinned 并转 queued。
 - [x] 逐跳首次信任增加 mailbox、NEW/CHANGED 审批、受控写入和 hop commit；`proxyjump-first-trust-reconnect` 转 queued。
-- [x] 真实 sshd per-hop／多跳／首次信任 fixture 与 TCP 转发随后全部通过并 approved；Flutter/UI 凭据来源、target-hop NEW/CHANGED 仍开放。[审核](../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
+- [x] 真实 sshd per-hop／多跳／首次信任 fixture 与 TCP 转发随后全部通过并 approved；Flutter/UI 凭据来源、target-hop NEW/CHANGED 仍开放。[审核](../../../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
 
 ## 2026-12-02 测试单状态清理
 
-- [x] `independent-revocation`、`partial-create-chain-cleanup`、`trust-write-stop-receipt`、`config-import-security`、`android-service-lifecycle` 更新 pinned 输入并转 `queued`。[状态](../../../design/verification.md#20261202-ssh-test-queue)。
-- [x] 上述四项随后随产品实现完成转 queued 并全部 approved；当时保持 blocked 是为了避免伪造可执行基线。[最终状态](../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
+- [x] `independent-revocation`、`partial-create-chain-cleanup`、`trust-write-stop-receipt`、`config-import-security`、`android-service-lifecycle` 更新 pinned 输入并转 `queued`。[状态](../../../../../design/verification.md#20261202-ssh-test-queue)。
+- [x] 上述四项随后随产品实现完成转 queued 并全部 approved；当时保持 blocked 是为了避免伪造可执行基线。[最终状态](../../../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
 
 ## 2026-12-02 接续：root/child 准入后屏障（已实现，host JNI 133／134）
 
-- [x] main/cpp 测试钩子增加 selected credential copy／password packet 准入后钩子；测试 C 增加 Java 可控屏障。[证据与范围](../../../design/verification.md#20261202-ssh-root-child-after-admission)。
+- [x] main/cpp 测试钩子增加 selected credential copy／password packet 准入后钩子；测试 C 增加 Java 可控屏障。[证据与范围](../../../../../design/verification.md#20261202-ssh-root-child-after-admission)。
 - [x] host JNI mode 133 child、134 root（checked saved password）证明已准入复制先于 STOP，STOP 后安全失败、effect=0、peer 密码请求=0；脚本退出 0。
 - [x] `native-stop-inflight` 测试单更新 pinned 输入并改为 `queued`，等待独立执行方按原验收运行；Codex 自身运行不算独立 attempt。
 - [ ] password packet 准入后路径尚未单独作为 admitted 用例；多跳逐层混合、Android Service／真实服务器仍开放。
 
 ## 2026-11-30 接续：jump CHANNEL_OPEN 准入后屏障（单路径已执行）
 
-- [x] 利用既有 `test_before_jump_send` 增加测试侧 pthread／JNI 屏障，不新增产品准入钩子。[证据与范围](../../../design/verification.md#20261130-ssh-jump-send-inflight)。
+- [x] 利用既有 `test_before_jump_send` 增加测试侧 pthread／JNI 屏障，不新增产品准入钩子。[证据与范围](../../../../../design/verification.md#20261130-ssh-jump-send-inflight)。
 - [x] host JNI mode 132 证明已准入发送先于 STOP，随后安全失败、无 peer channel open、effect 归零，新 `beginJump` 被拒；脚本退出 0、输入未变。
 - [ ] root/child 的 selected credential copy／password packet 仍缺准入后产品钩子，原 `native-stop-inflight` 完整验收仍阻塞。
 
 ## 2026-11-30 接续：真实 connector close 的合成 TCP 故障（已执行）
 
-- [x] 新增 `SshConnectorRetirementTest.realConnectorCloseRetriesSyntheticTcpStageWithoutExternalStop`：真实 `SshPasswordConnector`／`SshTcpConnector`，合成 socket 首次 close 失败、第二次成功；验证内部 STOP、无外部原因、`tcp` 保留及重试成功。[实现与边界](../../../design/verification.md#20261130-ssh-connector-close-synthetic)。
+- [x] 新增 `SshConnectorRetirementTest.realConnectorCloseRetriesSyntheticTcpStageWithoutExternalStop`：真实 `SshPasswordConnector`／`SshTcpConnector`，合成 socket 首次 close 失败、第二次成功；验证内部 STOP、无外部原因、`tcp` 保留及重试成功。[实现与边界](../../../../../design/verification.md#20261130-ssh-connector-close-synthetic)。
 - [x] JVM 全量 70 套／1204 项通过；该测试不建立真实 SSH session，不覆盖 callback／native session JNI 故障或 Android Service。
 - [ ] 仍需独立库失效与整链排序、callback／native session 故障、Android Service 生命周期。
 
 ## 2026-11-30 接续：role／registry 关闭回执（实现，JVM＋宿主 JNI＋指定板隔离通过）
 
-- [x] `SshRoleContext.close()` 粘性未确认并提供 `cleanupConfirmed()`；`SshRoleRegistry.release()` 关闭成功后才移除，`close()` 尝试全部并保留失败角色。[实现与边界](../../../design/verification.md#20261130-ssh-role-registry-close-receipt)。
+- [x] `SshRoleContext.close()` 粘性未确认并提供 `cleanupConfirmed()`；`SshRoleRegistry.release()` 关闭成功后才移除，`close()` 尝试全部并保留失败角色。[实现与边界](../../../../../design/verification.md#20261130-ssh-role-registry-close-receipt)。
 - [x] `Issued.nativeReleased` 防止重复 native release；`SshNativeRoleBootstrap.release()` 重试只继续 role cleanup；connector 与逐跳关闭在 `issued != null` 时都调用 release。
 - [x] JVM 全量 70 套／1203 项、宿主 JNI 退出 0、指定板隔离 7＋1 项通过。
 - [ ] 仍需真实 `SshPasswordConnector.close()` 合成故障注入、独立库失效与整链排序、Android Service 生命周期。
 
 ## 2026-11-30 接续：文件视图 checked `-1` 显式未开始（实现，JVM＋宿主 JNI＋指定板隔离通过）
 
-- [x] `SshPublicFileLease.revoke()` 的 begin `-1` 保留 active/token 并抛 `SshCleanupNotStartedRuntime`；`close()`、shared view、terminal 转换为可重试未开始回执。[实现与边界](../../../design/verification.md#20261130-ssh-lease-checked-retry)。
+- [x] `SshPublicFileLease.revoke()` 的 begin `-1` 保留 active/token 并抛 `SshCleanupNotStartedRuntime`；`close()`、shared view、terminal 转换为可重试未开始回执。[实现与边界](../../../../../design/verification.md#20261130-ssh-lease-checked-retry)。
 - [x] `VaultSession.invalidate()` 仅对同一 attached revocation 的该回执保留 `invalidationRetryable`，下一次 `lock()` 可重试；其他 begin/end 未知仍粘性。
 - [x] JVM 全量 70 套／1201 项、宿主 JNI（lease retryable/nested 更新）及指定板隔离 7＋1 项通过。
 - [ ] 仍需 role/registry 回执、真实 `SshPasswordConnector.close()` 合成故障注入、独立库失效与整链排序、Android Service 生命周期。
 
 ## 2026-11-30 接续：资源声明的可重试关闭回执（实现，JVM＋指定板隔离通过）
 
-- [x] 新增精确 owner 的 `SshCleanupRetryable`；native session close／tombstone 与 native callback close 在既有资源契约允许同 owner 重试时抛出，`LinkageError`、粘性未知、取消未知及 role/view 失败保持未知。[实现与边界](../../../design/verification.md#20261130-ssh-retryable-close-receipt)。
+- [x] 新增精确 owner 的 `SshCleanupRetryable`；native session close／tombstone 与 native callback close 在既有资源契约允许同 owner 重试时抛出，`LinkageError`、粘性未知、取消未知及 role/view 失败保持未知。[实现与边界](../../../../../design/verification.md#20261130-ssh-retryable-close-receipt)。
 - [x] `NativePort` 同时接受“未开始”与“可重试”回执；terminal 在共享 STOP 完成后最多续接三轮，未知或预算耗尽保留 owner。
 - [x] JVM 全量 70 套／1201 项通过；宿主真实 Java／JNI `host-jni-vault-chain-test.sh` 以当前 release classes 退出 0、输入未变；指定 AIO-3568J/API30 fixture 关闭恢复 7 项及真实 JNI 合成 session 1 项通过，正式应用未变。
 - [x] `SshManagedKnownHostsProvider.failClosed()` 将 receipt／snapshot 清理失败纳入粘性未确认，避免重复未知清理；仅静态复核。
@@ -83,88 +83,88 @@
 
 ## 2026-11-30 接续：内部关闭 STOP 与外部原因分离（实现，JVM＋指定板隔离通过）
 
-- [x] `Cancellation` 增加内部／外部 STOP 位并保留第一次外部原因；内部关闭先发生时，后续屏锁／service 原因仍可见。仅内部 STOP 时 `stopCode()` 保持 `SSH_CANCELLED` 兼容值，新增 `externalStopRequested()`。[实现与边界](../../../design/verification.md#20261130-ssh-internal-external-stop-order)。
+- [x] `Cancellation` 增加内部／外部 STOP 位并保留第一次外部原因；内部关闭先发生时，后续屏锁／service 原因仍可见。仅内部 STOP 时 `stopCode()` 保持 `SSH_CANCELLED` 兼容值，新增 `externalStopRequested()`。[实现与边界](../../../../../design/verification.md#20261130-ssh-internal-external-stop-order)。
 - [x] `Factory.cancellationAction` 增加外部／内部二参重载；connector `close()` 使用内部取消，`SshSessionOwner.requestStopInternal()` 与 `SshTerminalSession.requestCancelInternal()` 传播；普通 Stop／屏锁／service 不变。
 - [x] JVM `SshSessionOwnerTest` 29、terminal 34、native session 149 项通过；指定 AIO-3568J/API30 fixture 关闭恢复 6 项及真实 JNI 合成 session 1 项通过，正式应用未变。
 - [ ] 仍需验证真实 `SshPasswordConnector.close()` 故障注入、逐资源未知回执、真实 SSH 服务与 Android Service 生命周期。
 
 ## 2026-11-30 接续：工厂内部 STOP 后的未开始关闭续接（实现，窄范围 JVM 通过）
 
-- [x] 新增绑定精确资源 owner 的 `SshCleanupNotStarted`；`SshNativeSession.close()` 和 `SshSharedPublicView.close()` 只在确认未执行 native 关闭、释放或销毁的检查点抛出。普通未知结果继续使用未确认 `SSH_SESSION_CLEANUP`。[实现与边界](../../../design/verification.md#20261130-ssh-factory-close-not-started)。
+- [x] 新增绑定精确资源 owner 的 `SshCleanupNotStarted`；`SshNativeSession.close()` 和 `SshSharedPublicView.close()` 只在确认未执行 native 关闭、释放或销毁的检查点抛出。普通未知结果继续使用未确认 `SSH_SESSION_CLEANUP`。[实现与边界](../../../../../design/verification.md#20261130-ssh-factory-close-not-started)。
 - [x] terminal 的 `NativePort` 只接受绑定本 port 的回执；共享失效完成后最多重试三轮，并跳过已确认阶段；预算耗尽或任一未知结果保留 owner。首次预算测试暴露 20 次无界关闭，修正 `portCloseUnconfirmed` 准入后 34 项 terminal 测试通过。
-- [x] 用户要求自行连接开发板后，在 AIO-3568J/API30 以独立 fixture 运行新增 `SshTerminalCloseRecoveryDeviceTest` **4 项**及真实 JNI `SshNativeSessionPlatformTest#syntheticNativeSessionHandle` **1 项**通过；fixture 已卸载，正式 APK/UID/数据目录/安装时间未变，专用 ADB 已停止。[设备结果](../../../design/verification.md#20261130-ssh-factory-close-not-started)。
-- [ ] 仍需验证真实 `SshPasswordConnector.close()` 回调重入、真实 SSH 服务或故障注入、逐资源未知矩阵及 Android Service 生命周期；普通细节见[工厂恢复研究](../../../design/ssh-factory-close-recovery.md)。
+- [x] 用户要求自行连接开发板后，在 AIO-3568J/API30 以独立 fixture 运行新增 `SshTerminalCloseRecoveryDeviceTest` **4 项**及真实 JNI `SshNativeSessionPlatformTest#syntheticNativeSessionHandle` **1 项**通过；fixture 已卸载，正式 APK/UID/数据目录/安装时间未变，专用 ADB 已停止。[设备结果](../../../../../design/verification.md#20261130-ssh-factory-close-not-started)。
+- [ ] 仍需验证真实 `SshPasswordConnector.close()` 回调重入、真实 SSH 服务或故障注入、逐资源未知矩阵及 Android Service 生命周期；普通细节见[工厂恢复研究](../../../../../design/ssh-factory-close-recovery.md)。
 - [ ] 选择性处理 `SshTcpConnector`、`SshPublicFileLease`、trust/callback/role 的“未开始/已确认/未知”回执，以及工厂内部 STOP 之后到达的外部 Stop／屏锁／锁库排序。
 
 ## 2026-11-30 测试审核后的接续
 
-OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复条件见[验证审核](../../../design/verification.md#20261130-opencode-independent-review)。先尝试恢复 run2 的精确 JNI 测试源码与单场命令／计数，再按实际缺口安排后续验证；真实 owner Stop 预算先排查并修复测试夹具。下方各专项测试单仍按自身状态和合同处理，不以 OpenCode 结果代填 attempt。
+OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复条件见[验证审核](../../../../../design/verification.md#20261130-opencode-independent-review)。先尝试恢复 run2 的精确 JNI 测试源码与单场命令／计数，再按实际缺口安排后续验证；真实 owner Stop 预算先排查并修复测试夹具。下方各专项测试单仍按自身状态和合同处理，不以 OpenCode 结果代填 attempt。
 
 ## 2026-11-30 接续：独立 operation 取消的未知结果（实现待测）
 
-- [x] `VaultOperation.cancel()` 先发布本地取消，再至多一次执行自身 effect begin／end 和精确 lease 撤销；未知结果保留原 owner 与登记项，后续 `cancel()`／`retire()` 不重复。`retire()` 复用同一路径但不执行自身 effect begin；`AppSecrets` 清理路径保留未确认项。[实现与限制](../../../design/verification.md#20261130-ssh-operation-cancel-ownership)。
-- [ ] 由用户安排的执行方按[专项测试单](../../../test/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown.json)验证 begin／end／revoke 抛错、后续不重入、登记保留及与真实 lease 的组合；编译通过不代替运行时顺序。
+- [x] `VaultOperation.cancel()` 先发布本地取消，再至多一次执行自身 effect begin／end 和精确 lease 撤销；未知结果保留原 owner 与登记项，后续 `cancel()`／`retire()` 不重复。`retire()` 复用同一路径但不执行自身 effect begin；`AppSecrets` 清理路径保留未确认项。[实现与限制](../../../../../design/verification.md#20261130-ssh-operation-cancel-ownership)。
+- [ ] 由用户安排的执行方按[专项测试单](../../../../../test/codex-wont-do/20261130T024900Z-gpt-6-ssh-operation-cancel-unknown.json)验证 begin／end／revoke 抛错、后续不重入、登记保留及与真实 lease 的组合；编译通过不代替运行时顺序。
 - [ ] 独立 operation 的未知 begin 不补发 end，因此全局 invalidation 计数可能保持非零；factory 内部 STOP 后的可恢复路径、角色／整链清理仍分别处理。
 
 ## 2026-11-30 接续：库失效未知后的视图本地拒绝（实现待测）
 
-- [x] 对原真实 `SshPublicFileLease` 增加单向本地拒绝；未知外层失效／附着撤销后保留 token 与原 owner，外层明确未开始时保留既有重试。[实现与限制](../../../design/verification.md#20261130-ssh-vault-local-denial)。
-- [ ] 由用户安排的执行方按[专项测试单](../../../test/codex-wont-do/20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial.json)验证故障顺序、真实 lease 的拒绝及重试；独立 operation JNI、native borrow 和整链清理继续分别处理。
-- [x] 单独处理 `VaultOperation.cancel()` 的 begin 未知及重入：该分支不再重复 JNI，未确认 owner 与登记项保留；见上方新切片。仍须由执行方验证运行时顺序，并检查 `retire()` 和其他清理入口。[实现](../../../design/verification.md#20261130-ssh-operation-cancel-ownership)。
+- [x] 对原真实 `SshPublicFileLease` 增加单向本地拒绝；未知外层失效／附着撤销后保留 token 与原 owner，外层明确未开始时保留既有重试。[实现与限制](../../../../../design/verification.md#20261130-ssh-vault-local-denial)。
+- [ ] 由用户安排的执行方按[专项测试单](../../../../../test/codex-wont-do/20261130T021243Z-gpt-6-ssh-vault-unknown-local-denial.json)验证故障顺序、真实 lease 的拒绝及重试；独立 operation JNI、native borrow 和整链清理继续分别处理。
+- [x] 单独处理 `VaultOperation.cancel()` 的 begin 未知及重入：该分支不再重复 JNI，未确认 owner 与登记项保留；见上方新切片。仍须由执行方验证运行时顺序，并检查 `retire()` 和其他清理入口。[实现](../../../../../design/verification.md#20261130-ssh-operation-cancel-ownership)。
 
 ## 2026-11-30 接续：跳板 STOP 快照读取（实现待测）
 
-- [x] 移除 `liveForJumpEffect()` 对 Cancellation 监视器的等待，保留原子 STOP 时点读取与后续独立效果准入；独立静态复核调用点。[实现及限制](../../../design/verification.md#20261130-ssh-jump-stop-snapshot)。
-- [ ] 由用户安排的执行方按[测试单](../../../test/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness.json)验证监视器持有、STOP 已发布和后续 effect admission 的确定性顺序；不将纯 JVM 监视器屏障当成完整 JNI／设备验证。
+- [x] 移除 `liveForJumpEffect()` 对 Cancellation 监视器的等待，保留原子 STOP 时点读取与后续独立效果准入；独立静态复核调用点。[实现及限制](../../../../../design/verification.md#20261130-ssh-jump-stop-snapshot)。
+- [ ] 由用户安排的执行方按[测试单](../../../../../test/codex-wont-do/20261130T020256Z-gpt-6-ssh-jump-stop-liveness.json)验证监视器持有、STOP 已发布和后续 effect admission 的确定性顺序；不将纯 JVM 监视器屏障当成完整 JNI／设备验证。
 
 ## 2026-11-30 接续：测试审核
 
-- [x] 独立审核执行方的 181 项定向 JVM XML 与两份历史报告补证；保留 fake Port 证据并区分旧快照。[审核记录](../../../design/verification.md#20261130-ssh-handoff-review)。
+- [x] 独立审核执行方的 181 项定向 JVM XML 与两份历史报告补证；保留 fake Port 证据并区分旧快照。[审核记录](../../../../../design/verification.md#20261130-ssh-handoff-review)。
 - [ ] 等待竞态报告补充首次 4 项失败、夹具迭代和缺失构建输入，并按真实覆盖范围修正案例；真实 session/JNI 多跳、connector 与 owner 预算仍未验证。
-- [ ] 在不把外部 STOP 或未知 native 结果当作可重试的前提下，继续处理 factory 自行 STOP 后清理失败可能永久保留 owner 的限制；先确认可恢复的实际资源路径及绑定回执／独立锁库顺序。[研究](../../../design/ssh-factory-close-recovery.md)。
+- [ ] 在不把外部 STOP 或未知 native 结果当作可重试的前提下，继续处理 factory 自行 STOP 后清理失败可能永久保留 owner 的限制；先确认可恢复的实际资源路径及绑定回执／独立锁库顺序。[研究](../../../../../design/ssh-factory-close-recovery.md)。
 
 ## 2026-11-27 接续：首次取消与在途关闭（实现待测）
 
-- [x] 对 terminal／session 首次取消与已准入关闭建立精确等待、未知结果保留及关闭完成与共享 STOP 的原子顺序；静态复核补齐端口层竞争。已确认关闭不得重复，独立 session／child 所有权保留。[合同及边界](../../../design/verification.md#20261127-ssh-first-cancel-close)。
+- [x] 对 terminal／session 首次取消与已准入关闭建立精确等待、未知结果保留及关闭完成与共享 STOP 的原子顺序；静态复核补齐端口层竞争。已确认关闭不得重复，独立 session／child 所有权保留。[合同及边界](../../../../../design/verification.md#20261127-ssh-first-cancel-close)。
 - [ ] 由用户安排的执行方以确定性屏障验证两个顺序、在途异常及回调／资源关闭、owner 释放和多跳混合；真实 Android Service 与设备另行授权、验证。
 - [ ] 解决普通工厂关闭自行发布 STOP 后、资源清理失败也可能永久保留 owner 的恢复限制；不能以当前两层本地准入推断其他 callback／lease、创建期或整链清理已完成。
 
 ## 2026-11-27 接续：测试报告审核
 
-- [x] 独立核对执行方的 release 与 host JNI 报告，记录可核实的 JVM、日志及摘要，并将输入证据不完整或日志描述不符的两份报告退回；不把局部证据当作整份报告批准。[审核记录](../../../design/verification.md#20261127-ssh-handoff-report-review)。
-- [x] 11-30 接受历史 host JNI 报告更正，并将无法补全原 APK 输入身份的 release 补证作为 `inconclusive` 报告接受；不将该报告的接受等同于产品通过。[后续审核](../../../design/verification.md#20261130-ssh-handoff-review)。
+- [x] 独立核对执行方的 release 与 host JNI 报告，记录可核实的 JVM、日志及摘要，并将输入证据不完整或日志描述不符的两份报告退回；不把局部证据当作整份报告批准。[审核记录](../../../../../design/verification.md#20261127-ssh-handoff-report-review)。
+- [x] 11-30 接受历史 host JNI 报告更正，并将无法补全原 APK 输入身份的 release 补证作为 `inconclusive` 报告接受；不将该报告的接受等同于产品通过。[后续审核](../../../../../design/verification.md#20261130-ssh-handoff-review)。
 - [ ] 验证真实 owner 停止预算；native 在途效果仍需额外 hook。父任务仍为 `in_progress`。
 
-当前测试由用户安排的其他 agent／session 执行，Codex 负责交接和独立审核；[测试单与协议](../../../design/agent-test-handoff.md)。后续实现继续沿本父任务推进，计划中的能力不视为已通过测试。
+当前测试由用户安排的其他 agent／session 执行，Codex 负责交接和独立审核；[测试单与协议](../../../../../design/agent-test-handoff.md)。后续实现继续沿本父任务推进，计划中的能力不视为已通过测试。
 
 ## 2026-11-27 接续：终端接续明确未开始的会话撤销（局部完成）
 
 - [x] 接续原 session 已确认 native 撤销未开始时的端口取消：在原会话与 terminal owner 之间传递可证明的重试状态，按原所有权调度有界重试，成功后继续正常关闭。
 - [x] 实现限于 `SshNativeSession` 的取消／逐跳聚合、`SshTerminalSession` 的端口取消与关闭调度及必要测试；JNI 抛错或混合未知结果不能按未开始重试，已开始的 close、callback-only 清理与其他 owner 各自保留原约束。自动重试耗尽后保留原 owner，并允许后续明确 Stop 再次尝试；内部 `stop()` 不重置同一次外部 Stop 的预算。
-- [x] 定向 JVM 和真实 host JNI 故障注入检查明确未开始、重复明确未开始、未知 begin／end、后续独立取消在途和多跳混合结果。[验证](../../../design/verification.md#20261127-ssh-terminal-session-cancel-retry)。首次取消与已准入 close 的竞争仍保留原有未确认处理；此切片不开放逐跳首次信任，不推定 Android 生命周期或设备结果。
+- [x] 定向 JVM 和真实 host JNI 故障注入检查明确未开始、重复明确未开始、未知 begin／end、后续独立取消在途和多跳混合结果。[验证](../../../../../design/verification.md#20261127-ssh-terminal-session-cancel-retry)。首次取消与已准入 close 的竞争仍保留原有未确认处理；此切片不开放逐跳首次信任，不推定 Android 生命周期或设备结果。
 
 ## 2026-11-23 接续：逐跳首次信任（进行中）
 
-- [x] 将原连接 shared STOP 接入选定 Java／JNI 凭据复制及 native 认证、签名和传输效果；逐跳效果仍保留原生 generation。独立撤销、信任写入及整链清理未由此完成。[实现](../../../design/verification.md#20261127-ssh-native-stop-effects)／[本地验证](../../../design/verification.md#20261127-ssh-shared-stop-verification)。
-- [x] 为密码／口令／KBI 邮箱及主机指纹审阅的票据、答复和 owner 转交，以及配置凭据 mutation context、自动保存 context／字节接管增加共享 STOP 局部准入；共享 effect fence 撤销异常时仅擦除连接器仍独占的排队字节并取消提示。[实现](../../../design/verification.md#20261127-ssh-prompt-mutation-stop)／[本地验证](../../../design/verification.md#20261127-ssh-shared-stop-verification)。
-- [x] 为选定已启动材料、延迟 key phrase 和自动保存安装加入 shared STOP 局部准入，并按精确 owner 清理不确定回执对应的预览；处理旧 owner 撤销未知时已锁屏的新请求结果。实施时停止测试，后续已做本地回归，Android 生命周期仍未验证。[实现](../../../design/verification.md#20261127-ssh-started-material-preview)／[本地验证](../../../design/verification.md#20261127-ssh-shared-stop-verification)。
-- [x] 服务在同步取消回调前发布精确 owner，创建结果结算不被屏锁／服务拒绝抢先覆盖；bridge 对实际结果最多尝试一次回复，并保留已知不确定回执。[合同](../../spec/backend/ssh-stop-ownership.md)／[验证与限制](../../../design/verification.md#20261127-ssh-result-delivery)。
-- [x] 将未启动 connector 的材料退役与真正 create／共享 STOP 准入排序，保留已接管 factory 的原 owner；覆盖构造器和同步 attach 失败。[合同](../../spec/backend/ssh-stop-ownership.md)／[最终验证与边界](../../../design/verification.md#20261127-ssh-connector-retirement)。
-- [x] 锁库、后台及 trust epoch 失效失败时擦除 Java key 并保留未确认 lease；真实 lease destroy 失败向 shared owner 报告，保存不确定回执不会被锁库清理异常覆盖。[合同](../../spec/backend/ssh-stop-ownership.md)／[验证与边界](../../../design/verification.md#20261127-ssh-vault-revocation)。
-- [x] 共享停止及首因先于 native 撤销可见；未附着 owner 清理、终端连接结果和 connector handoff 与停止排序，未确认时保留原 owner，普通可重试关闭仍按原合同等待。[验证及限制](../../../design/verification.md#20261125-ssh-stop-owner-delivery)。
-- [x] 增加 terminal 本地停止准入：native 撤销异常时拒绝新的 terminal I/O 和输出、擦除排队输入并保留未确认的 terminal owner；已准入操作可能稍后完成。[合同](../../spec/backend/ssh-stop-ownership.md)。
-- [x] 为 session 自身及 shared view 的撤销、callback／revoke 和 close 增加独立确认状态；明确未开始可按原对象重试，未知结果保留原 owner。[会话合同](../../spec/backend/ssh-stop-ownership.md)／[视图合同](../../spec/backend/ssh-stop-ownership.md)。
-- [x] 信任回执确认按停止请求排序，避免 native 撤销仍等待或异常时误确认可能已写入的 NEW／CHANGED 回执；已确认的先前回执保持原结果。[合同](../../spec/backend/ssh-trust.md)／[验证](../../../design/verification.md#20261125-ssh-trust-stop-order)。
-- [ ] 完成跨层取消异常修复：host-review 后的信任写入、其余 mutation／operation、已准入材料后续清理、独立 callback／session／vault 撤销与其他 native 效果、其他显式 operation 移除、vault begin 失败后的独立 lease／role、创建期内部 session 与整链释放仍需统一处理；terminal 首次取消与已准入 close 的新实现仍待测试并保留工厂关闭失败的恢复限制。bridge 至多尝试一次回复，不能证明实际送达。局部门禁不是创建期或持久化保护。[当前实现与边界](../../../design/verification.md#20261127-ssh-first-cancel-close)。
-- [x] 补充 `StrictHostKeyChecking ask` 下真实双 sshd 的未知跳板／未知目标拒绝基线，分别确认认证前无密码、无信任写入；模拟 UI 覆盖两跳指纹和密码的实际 endpoint 顺序。[验证](../../../design/verification.md#20261123-ssh-jump-product-open)。
+- [x] 将原连接 shared STOP 接入选定 Java／JNI 凭据复制及 native 认证、签名和传输效果；逐跳效果仍保留原生 generation。独立撤销、信任写入及整链清理未由此完成。[实现](../../../../../design/verification.md#20261127-ssh-native-stop-effects)／[本地验证](../../../../../design/verification.md#20261127-ssh-shared-stop-verification)。
+- [x] 为密码／口令／KBI 邮箱及主机指纹审阅的票据、答复和 owner 转交，以及配置凭据 mutation context、自动保存 context／字节接管增加共享 STOP 局部准入；共享 effect fence 撤销异常时仅擦除连接器仍独占的排队字节并取消提示。[实现](../../../../../design/verification.md#20261127-ssh-prompt-mutation-stop)／[本地验证](../../../../../design/verification.md#20261127-ssh-shared-stop-verification)。
+- [x] 为选定已启动材料、延迟 key phrase 和自动保存安装加入 shared STOP 局部准入，并按精确 owner 清理不确定回执对应的预览；处理旧 owner 撤销未知时已锁屏的新请求结果。实施时停止测试，后续已做本地回归，Android 生命周期仍未验证。[实现](../../../../../design/verification.md#20261127-ssh-started-material-preview)／[本地验证](../../../../../design/verification.md#20261127-ssh-shared-stop-verification)。
+- [x] 服务在同步取消回调前发布精确 owner，创建结果结算不被屏锁／服务拒绝抢先覆盖；bridge 对实际结果最多尝试一次回复，并保留已知不确定回执。[合同](../../../../spec/backend/ssh-stop-ownership.md)／[验证与限制](../../../../../design/verification.md#20261127-ssh-result-delivery)。
+- [x] 将未启动 connector 的材料退役与真正 create／共享 STOP 准入排序，保留已接管 factory 的原 owner；覆盖构造器和同步 attach 失败。[合同](../../../../spec/backend/ssh-stop-ownership.md)／[最终验证与边界](../../../../../design/verification.md#20261127-ssh-connector-retirement)。
+- [x] 锁库、后台及 trust epoch 失效失败时擦除 Java key 并保留未确认 lease；真实 lease destroy 失败向 shared owner 报告，保存不确定回执不会被锁库清理异常覆盖。[合同](../../../../spec/backend/ssh-stop-ownership.md)／[验证与边界](../../../../../design/verification.md#20261127-ssh-vault-revocation)。
+- [x] 共享停止及首因先于 native 撤销可见；未附着 owner 清理、终端连接结果和 connector handoff 与停止排序，未确认时保留原 owner，普通可重试关闭仍按原合同等待。[验证及限制](../../../../../design/verification.md#20261125-ssh-stop-owner-delivery)。
+- [x] 增加 terminal 本地停止准入：native 撤销异常时拒绝新的 terminal I/O 和输出、擦除排队输入并保留未确认的 terminal owner；已准入操作可能稍后完成。[合同](../../../../spec/backend/ssh-stop-ownership.md)。
+- [x] 为 session 自身及 shared view 的撤销、callback／revoke 和 close 增加独立确认状态；明确未开始可按原对象重试，未知结果保留原 owner。[会话合同](../../../../spec/backend/ssh-stop-ownership.md)／[视图合同](../../../../spec/backend/ssh-stop-ownership.md)。
+- [x] 信任回执确认按停止请求排序，避免 native 撤销仍等待或异常时误确认可能已写入的 NEW／CHANGED 回执；已确认的先前回执保持原结果。[合同](../../../../spec/backend/ssh-trust.md)／[验证](../../../../../design/verification.md#20261125-ssh-trust-stop-order)。
+- [ ] 完成跨层取消异常修复：host-review 后的信任写入、其余 mutation／operation、已准入材料后续清理、独立 callback／session／vault 撤销与其他 native 效果、其他显式 operation 移除、vault begin 失败后的独立 lease／role、创建期内部 session 与整链释放仍需统一处理；terminal 首次取消与已准入 close 的新实现仍待测试并保留工厂关闭失败的恢复限制。bridge 至多尝试一次回复，不能证明实际送达。局部门禁不是创建期或持久化保护。[当前实现与边界](../../../../../design/verification.md#20261127-ssh-first-cancel-close)。
+- [x] 补充 `StrictHostKeyChecking ask` 下真实双 sshd 的未知跳板／未知目标拒绝基线，分别确认认证前无密码、无信任写入；模拟 UI 覆盖两跳指纹和密码的实际 endpoint 顺序。[验证](../../../../../design/verification.md#20261123-ssh-jump-product-open)。
 - [x] 为真实 child NEW 增加 native-only 临时 pin 与签名 KEX pending，禁止由其产生凭据证明、认证或 shell；默认生产路径继续拒绝 NEW。ARM64/QEMU 合成加密子连接专项及独立源码复核通过，JNI 和持久化仍未接入。
 - [x] 用测试专用 JNI hook 接入真实 Java callback、加密库和 child：核验 receiver/source/候选身份、重放和清理重试；生产 JNI 不注册 hooks，时点检查不等于写入授权。
-- [x] 修复 provider/source/receipt 嵌套 invalidation 失败时的精确 owner 清理重试；区分禁止新用、清理完成与 begin/end 结果不确定，不重复结束全局 invalidator，child 关闭未完成时也不得继续发送。已 adopted 与未 adopted 路径均经真实 JNI 故障夹具验证；旧的其他 invalidation 路径不由此推定覆盖。[结果](../../../design/verification.md#20261123-ssh-jump-provisional-new)。
-- [x] 增加受原始逐跳期限和 effect generation 约束的 native-only 保守空闲快照，以及独立的邮箱锁外轮询骨架；前者拒绝任何已观察到的 child 入站数据，后者仍使用普通 Review，二者没有接入产品或互相接通。[合同](../../spec/backend/ssh-proxyjump.md#scenario-provisional-new-idle-snapshot-and-review-waiting)。
-- [x] 在测试专用真实 child／JNI 中构造绑定原始签名候选和来源的一次性非授权审阅对象；新增独立的 AEAD 受限输入原语，可分段检查并丢弃一条合法广告的 `EXT_INFO`。该阶段两项均非产品能力，后续测试夹具接线见下条。[合同](../../spec/backend/ssh-proxyjump.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
-- [x] 测试夹具内将签名票据绑定精确 child，以原逐跳期限在 owner 线程推进父连接／relay／受限 JNI poll；同意后非 idle 继续等待，缺 poll 入口及失效状态拒绝。该切片不提交信任或交付凭据。[验证](../../../design/verification.md#20261123-ssh-jump-pending-integrated)。
-- [x] 测试夹具内在同意和提示关闭后一次性保留精确候选；provider 与候选别名的消费竞争、关闭及邮箱取消按各自锁序拒绝或撤销。保留不授予写入、凭据或跨链取消准入。[验证](../../../design/verification.md#20261123-ssh-jump-candidate-reservation)。
-- [x] 由原 provider 一次性转交已保留的测试候选正文，保持原 owner／child 约束及相关关闭时擦除；该对象仍不授予信任写入或认证能力。[验证及代次反例](../../../design/verification.md#20261125-ssh-jump-candidate-transfer)。
+- [x] 修复 provider/source/receipt 嵌套 invalidation 失败时的精确 owner 清理重试；区分禁止新用、清理完成与 begin/end 结果不确定，不重复结束全局 invalidator，child 关闭未完成时也不得继续发送。已 adopted 与未 adopted 路径均经真实 JNI 故障夹具验证；旧的其他 invalidation 路径不由此推定覆盖。[结果](../../../../../design/verification.md#20261123-ssh-jump-provisional-new)。
+- [x] 增加受原始逐跳期限和 effect generation 约束的 native-only 保守空闲快照，以及独立的邮箱锁外轮询骨架；前者拒绝任何已观察到的 child 入站数据，后者仍使用普通 Review，二者没有接入产品或互相接通。[合同](../../../../spec/backend/ssh-proxyjump.md#scenario-provisional-new-idle-snapshot-and-review-waiting)。
+- [x] 在测试专用真实 child／JNI 中构造绑定原始签名候选和来源的一次性非授权审阅对象；新增独立的 AEAD 受限输入原语，可分段检查并丢弃一条合法广告的 `EXT_INFO`。该阶段两项均非产品能力，后续测试夹具接线见下条。[合同](../../../../spec/backend/ssh-proxyjump.md#scenario-signed-new-fixture-review-and-bounded-extension-input)。
+- [x] 测试夹具内将签名票据绑定精确 child，以原逐跳期限在 owner 线程推进父连接／relay／受限 JNI poll；同意后非 idle 继续等待，缺 poll 入口及失效状态拒绝。该切片不提交信任或交付凭据。[验证](../../../../../design/verification.md#20261123-ssh-jump-pending-integrated)。
+- [x] 测试夹具内在同意和提示关闭后一次性保留精确候选；provider 与候选别名的消费竞争、关闭及邮箱取消按各自锁序拒绝或撤销。保留不授予写入、凭据或跨链取消准入。[验证](../../../../../design/verification.md#20261123-ssh-jump-candidate-reservation)。
+- [x] 由原 provider 一次性转交已保留的测试候选正文，保持原 owner／child 约束及相关关闭时擦除；该对象仍不授予信任写入或认证能力。[验证及代次反例](../../../../../design/verification.md#20261125-ssh-jump-candidate-transfer)。
 - [ ] 将用户指纹审核移到 native step／JNI 锁之外；设计 pending 期间不认证的子连接输入检查、父连接与 relay 推进和明确的审核期限。现有 child `step()` 与密码提示 poll 均不能直接用于此状态。[调用链](research/proxyjump-new-post-kex-review-20261123.md)。
 - [ ] 将测试夹具的可取消待审流程安全接到产品，并补受限解析器异常、扩展广告和 JNI 远端断开等负例；不能把时点空闲采样、单次签名就绪或普通 NEW Proof 当成写入准入。
 - [ ] 建立同一候选与签名证据的一次性信任写授权及撤销／持久化回执；评估先退役旧链再提交，不能复用已关闭的 role／view 或兼容测试入口。候选消费、逐跳期限、generation 和不确定回执须共同处理，避免将时点采样当成保留。[锁序与清理研究](research/proxyjump-new-trust-cas-retry-20261123.md)／[写入边界](research/proxyjump-new-write-boundaries-20261123.md)。
@@ -174,7 +174,7 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 ## 2026-11-23 接续：受限单跳已贯通，首次使用未完成
 
 - [x] 开放已知主机、逐跳已保存密码确认的单跳产品路线；多跳在联网前拒绝，配置列表与 `ProxyJump none` 同步。
-- [x] 在本机隔离真实 sshd 验证正式 connector、加密库与 JNI：目标 PTY、错误目标密钥、目标确认取消、多跳拒绝和清理；完整 Flutter／JVM／lint／release 构建通过。[验证](../../../design/verification.md#20261123-ssh-jump-product-open)。
+- [x] 在本机隔离真实 sshd 验证正式 connector、加密库与 JNI：目标 PTY、错误目标密钥、目标确认取消、多跳拒绝和清理；完整 Flutter／JVM／lint／release 构建通过。[验证](../../../../../design/verification.md#20261123-ssh-jump-product-open)。
 - [ ] 完成逐跳首次主机指纹核验和受保护写入；尤其目标只能经跳板访问时，不能假设用户已能预置信任。保持祖先撤销、CAS、代次、取消和可能已提交未确认的顺序。
 - [ ] 完成每跳当次输入／保存密码、逐跳私钥和 KBI，随后扩展多跳、后台生命周期与设备验证。已开放的受限切片不能代替父任务全部验收。
 
@@ -184,54 +184,54 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 
 - [x] 对精确生产路线准备接入逐跳角色、会话和清理草案；在实际保护与互通完成前，产品总门禁在联网及认证交付前拒绝跳板。
 - [x] 增加每跳已保存密码的明确确认协议及界面；单独提示真实 endpoint、只允许确认或取消，仍不代表产品跳板可用。
-- [x] 将本机 Docker 实测推进到原样生产 connector：跳板被前置拒绝、普通配置直连真实 sshd 并执行 shell。该次为中间源码快照，最终版本需重建重跑。[验证](../../../design/verification.md#20261123-ssh-jump-product-gated)。
+- [x] 将本机 Docker 实测推进到原样生产 connector：跳板被前置拒绝、普通配置直连真实 sshd 并执行 shell。该次为中间源码快照，最终版本需重建重跑。[验证](../../../../../design/verification.md#20261123-ssh-jump-product-gated)。
 - [ ] 完成并独立复核祖先取消、库和 view／role 失效与实际 secret clone、JNI 复制和密码建包的共同顺序。当前实验性失效／排空骨架尚未接入真实效果，不构成可开放许可。
 - [ ] 为每跳接入服务端方法发现和实际配置优先顺序；现有草案仅检查配置包含 password 就提前提示并直接发起认证，不能开放。修复等待用户确认期间误 step 已完成 KEX session 导致的 `SSH_SESSION_COMPLETE`；同时维持当前跳、祖先及 relay 活性。核对逐跳 `ConnectTimeout` 的起点及用户交互耗时。
 - [ ] 在不修改生产门禁或源码的前提下，验证已知主机、逐跳确认的真实跳板登录及逆序清理；再扩展首次／换键信任、当次输入、私钥、KBI、多跳和后台。列表需与最终连接策略同步开放，并覆盖 `ProxyJump none` 和原预算。
 
 ## 2026-11-18 接续：受管 ProxyJump 前置能力（进行中）
 
-1. [x] 核对现有固定 OpenSSH 解析、direct/profile 拒绝门禁和旧探针的覆盖边界。[设计](../../../design/ssh-proxyjump.md)。
+1. [x] 核对现有固定 OpenSSH 解析、direct/profile 拒绝门禁和旧探针的覆盖边界。[设计](../../../../../design/ssh-proxyjump.md)。
 2. [x] 增加只读原生有序跳板声明，复用既有解析和原始生命周期；不得视为完整逐跳连接计划或解除现有拒绝。
-3. [x] 运行实际解析器和原有连接门禁回归，记录结果与剩余逐跳配置、认证、信任和传输工作。[验证](../../../design/verification.md#20261118-ssh-proxyjump-declaration)。
-4. [x] 在同一受保护配置快照上实现原生逐跳有效配置、嵌套优先级、有限循环检查和累计预算；链构建失败不公布部分结果，清理失败可重试。[验证](../../../design/verification.md#20261118-ssh-proxyjump-route)。
-5. [x] 增加只允许已认证 JUMP 角色使用、绑定下一角色的原生 `direct-tcpip` 通道；扩容至八跳加目标的九个角色，并用双层合成 SSH 验证独立主机证明、认证与终端数据。[验证](../../../design/verification.md#20261118-ssh-proxyjump-channel)。
-6. [x] 增加由跳板通道持有的原生有界本地字节中继，覆盖背压、半关闭、取消与中继／父会话的精确清理顺序；双层 SSH 中下游服务端仍由测试驱动。[验证](../../../design/verification.md#20261118-ssh-proxyjump-relay)。
-7. [x] 增加内部原生子连接与递归祖先证明；保护已排队子端密文、callback 角色／所有权、原线程重试及 fd 复用，并用多层合成链验证。[合同](../../spec/backend/ssh-proxyjump.md)、[结果](../../../design/verification.md#20261118-ssh-proxyjump-child)。
-8. [x] 在原生客户端和实时配置求值器之间独占活跃 borrow，保留构造失败、原所有者清理重试及内部线性指针边界。[合同](../../spec/backend/ssh-stop-ownership.md)。
-9. [x] 修复现有直连 NEW／CHANGED 信任写入和 native 确认之间的取消／屏锁回执，保持凭据保存与服务错误的已有优先级。[合同](../../spec/backend/ssh-trust.md)。
-10. [x] 增加绑定真实 native child 分派回调的顺序祖先证明检查，拒绝伪造/直接调用；这是内部时点检查，不授予效果能力。ARM64 多层专项已通过。[合同](../../spec/backend/ssh-proxyjump.md)、[验证](../../../design/verification.md#20261120-ssh-callback-output)。
-11. [x] 对现有 Java 终端 data 和 replay 快照按 owner／代次与取消顺序准入；已准入 listener 的物理完成、role/view/祖先独立失效仍有明确边界。[合同](../../spec/backend/ssh-stop-ownership.md)。
+3. [x] 运行实际解析器和原有连接门禁回归，记录结果与剩余逐跳配置、认证、信任和传输工作。[验证](../../../../../design/verification.md#20261118-ssh-proxyjump-declaration)。
+4. [x] 在同一受保护配置快照上实现原生逐跳有效配置、嵌套优先级、有限循环检查和累计预算；链构建失败不公布部分结果，清理失败可重试。[验证](../../../../../design/verification.md#20261118-ssh-proxyjump-route)。
+5. [x] 增加只允许已认证 JUMP 角色使用、绑定下一角色的原生 `direct-tcpip` 通道；扩容至八跳加目标的九个角色，并用双层合成 SSH 验证独立主机证明、认证与终端数据。[验证](../../../../../design/verification.md#20261118-ssh-proxyjump-channel)。
+6. [x] 增加由跳板通道持有的原生有界本地字节中继，覆盖背压、半关闭、取消与中继／父会话的精确清理顺序；双层 SSH 中下游服务端仍由测试驱动。[验证](../../../../../design/verification.md#20261118-ssh-proxyjump-relay)。
+7. [x] 增加内部原生子连接与递归祖先证明；保护已排队子端密文、callback 角色／所有权、原线程重试及 fd 复用，并用多层合成链验证。[合同](../../../../spec/backend/ssh-proxyjump.md)、[结果](../../../../../design/verification.md#20261118-ssh-proxyjump-child)。
+8. [x] 在原生客户端和实时配置求值器之间独占活跃 borrow，保留构造失败、原所有者清理重试及内部线性指针边界。[合同](../../../../spec/backend/ssh-stop-ownership.md)。
+9. [x] 修复现有直连 NEW／CHANGED 信任写入和 native 确认之间的取消／屏锁回执，保持凭据保存与服务错误的已有优先级。[合同](../../../../spec/backend/ssh-trust.md)。
+10. [x] 增加绑定真实 native child 分派回调的顺序祖先证明检查，拒绝伪造/直接调用；这是内部时点检查，不授予效果能力。ARM64 多层专项已通过。[合同](../../../../spec/backend/ssh-proxyjump.md)、[验证](../../../../../design/verification.md#20261120-ssh-callback-output)。
+11. [x] 对现有 Java 终端 data 和 replay 快照按 owner／代次与取消顺序准入；已准入 listener 的物理完成、role/view/祖先独立失效仍有明确边界。[合同](../../../../spec/backend/ssh-stop-ownership.md)。
 12. [x] 增加仅在真实分派范围内可用的私有 JNI 时点检查，绑定精确 Java receiver、callback、原线程与环境，不重入 session 表；该原语尚不参与产品效果。
-13. [x] 用主机 JVM 将真实 JNI callback／session 锁和原生一跳、两跳加密合成链串在一起，验证 host／KEX／选中凭据回调、直接及更深祖先取消、精确 receiver 与字节擦除；测试使用自有 Java receiver 和手工 session 登记，不构成产品连接。[验证](../../../design/verification.md#20261120-ssh-callback-jni-multihop)。
-14. [x] 增加已建立子端后的原生跳板逐跳晋升、双向链证明和认证权限退役；受管视图撤销与最终借用释放共同排序，发布前复核角色期限。该原语没有共享 Java 租约或产品后台 owner。[合同](../../spec/backend/ssh-proxyjump.md)、[验证](../../../design/verification.md#20261120-ssh-jump-retain)。
+13. [x] 用主机 JVM 将真实 JNI callback／session 锁和原生一跳、两跳加密合成链串在一起，验证 host／KEX／选中凭据回调、直接及更深祖先取消、精确 receiver 与字节擦除；测试使用自有 Java receiver 和手工 session 登记，不构成产品连接。[验证](../../../../../design/verification.md#20261120-ssh-callback-jni-multihop)。
+14. [x] 增加已建立子端后的原生跳板逐跳晋升、双向链证明和认证权限退役；受管视图撤销与最终借用释放共同排序，发布前复核角色期限。该原语没有共享 Java 租约或产品后台 owner。[合同](../../../../spec/backend/ssh-proxyjump.md)、[验证](../../../../../design/verification.md#20261120-ssh-jump-retain)。
 15. [x] 用真实加密库的基础测试确认第一次信任提交推进 epoch、使旧请求失效，并拒绝新请求携带的旧内容摘要；夹具使用兼容测试入口和内存 Store，不等同产品多跳。
-16. [x] 用同一真实 native 受管句柄和三个独立 borrow 运行三层 SSH／目标 JNI 合成链，覆盖逐跳晋升、统一撤销、回调内撤销及确认句柄最终释放；Java 共享 lease 和实际信任效果仍未实现。[验证](../../../design/verification.md#20261120-ssh-shared-view-native)。
-17. [ ] 沿[连接主线](../../../design/ssh-proxyjump.md#连接主线与阻塞顺序2026-11-20)完成产品链，而不是继续把孤立前置测试视为交付：
-    - [ ] 实现并接入精确 Java 共享租约的链 owner：各 native 借用独立退役，未完成的借用阻止普通关闭；锁屏／取消立即撤销，清理失败由原 owner 重试。内部 owner 和会话打开重载已实现并经分层验证；产品连接器、真实跳板晋升及其他 native owner 的完整清理尚未接入。[结果](../../../design/verification.md#20261120-ssh-shared-java-view)。
-    - [ ] 接入生产 JNI 父子会话与逐跳角色编排，保留完整的失败清理所有权；先保持产品拒绝门禁。内部 Java／JNI 子会话 owner、跳板状态／中继／晋升及失败清理已实现；产品连接器、真实角色链和后台 owner 尚未调用。[结果](../../../design/verification.md#20261120-ssh-jump-jni-owner)。
+16. [x] 用同一真实 native 受管句柄和三个独立 borrow 运行三层 SSH／目标 JNI 合成链，覆盖逐跳晋升、统一撤销、回调内撤销及确认句柄最终释放；Java 共享 lease 和实际信任效果仍未实现。[验证](../../../../../design/verification.md#20261120-ssh-shared-view-native)。
+17. [ ] 沿[连接主线](../../../../../design/ssh-proxyjump.md#连接主线与阻塞顺序2026-11-20)完成产品链，而不是继续把孤立前置测试视为交付：
+    - [ ] 实现并接入精确 Java 共享租约的链 owner：各 native 借用独立退役，未完成的借用阻止普通关闭；锁屏／取消立即撤销，清理失败由原 owner 重试。内部 owner 和会话打开重载已实现并经分层验证；产品连接器、真实跳板晋升及其他 native owner 的完整清理尚未接入。[结果](../../../../../design/verification.md#20261120-ssh-shared-java-view)。
+    - [ ] 接入生产 JNI 父子会话与逐跳角色编排，保留完整的失败清理所有权；先保持产品拒绝门禁。内部 Java／JNI 子会话 owner、跳板状态／中继／晋升及失败清理已实现；产品连接器、真实角色链和后台 owner 尚未调用。[结果](../../../../../design/verification.md#20261120-ssh-jump-jni-owner)。
     - [ ] 使每跳 native 主机分类和 Java trust CAS 使用同一份当前受保护信任来源。内部 fresh Java/JNI owner 已绑定同次真实库读取的 child receipt／wire，逐类 host evidence 复核 base digest；fresh 敏感效果在真正的祖先 guard 实现前主动拒绝，原租约继续负责撤销。真实 vault／生产 Java callback／JNI 尚未同次贯通，own CAS 后的更新来源及最终效果仍待实现；旧无来源 child 入口仅供 fake view／fake native 测试，受管 lease 或生产 JNI binding 会被拒绝。
     - [ ] 分离整条链的共同身份与每跳账号身份，保持旧角色格式兼容；逐跳保存凭据各自按 host／port／username／key 精确绑定。内部 v2 已区分 chain／target 且拒绝混版本。每跳 trust provider 现在独占一次性 receipt，共享取消并聚合未确认写入；下一跳须消费已认证 parent session 的精确 `JumpAdmission`。该准入只顺序检查 Java 祖先，不是 native 效果原子 guard；产品 factory 尚未发行逐跳角色，同一 hop 的多笔写入另需设计。
     - [ ] 让逐跳认证及审阅展示实际 endpoint／账号。密码、私钥口令和 KBI 提示及 NEW／CHANGED 审阅已携带实际角色的 endpoint／hop，审阅分别等待每笔确认；排队后的失效 NEW 在发布前复查，但检查与发送非原子。产品多跳 factory、各跳密钥选择及可信路由绑定后的跳板换键审阅仍未完成。
     - [ ] 将实际祖先撤销、信任提交、秘密最终复制及输出发布建立共同顺序，处理持久化结果不确定及清理重试；用真实 Java／秘密库／JNI 联合验证一条单跳链。
-    - [ ] 完成多跳、后台 owner、界面及真实服务器互通；当前语法循环检查不证明实际端点无循环。实际终端 NativePort 已能冻结并调度内部父子链、逐跳保留和逆序清理，但产品 factory、真实效果及后台端到端仍未完成。[设计](../../../design/ssh-proxyjump.md#java-终端的跳板链调度)。全部门禁及授权范围内验证完成后才考虑开放产品连接。
-18. [x] 按用户授权创建可重建的本机隔离 Docker 测试环境，贯通真实 sshd 上的原生单跳正向和错误目标密钥拒绝；生产 Java／JNI／vault 产品链及多跳仍在第 17 项。[环境](../../../design/ssh-proxyjump.md#本机隔离-openssh-跳板测试环境)、[验证](../../../design/verification.md#20261120-ssh-jump-docker-interop)。
+    - [ ] 完成多跳、后台 owner、界面及真实服务器互通；当前语法循环检查不证明实际端点无循环。实际终端 NativePort 已能冻结并调度内部父子链、逐跳保留和逆序清理，但产品 factory、真实效果及后台端到端仍未完成。[设计](../../../../../design/ssh-proxyjump.md#java-终端的跳板链调度)。全部门禁及授权范围内验证完成后才考虑开放产品连接。
+18. [x] 按用户授权创建可重建的本机隔离 Docker 测试环境，贯通真实 sshd 上的原生单跳正向和错误目标密钥拒绝；生产 Java／JNI／vault 产品链及多跳仍在第 17 项。[环境](../../../../../design/ssh-proxyjump.md#本机隔离-openssh-跳板测试环境)、[验证](../../../../../design/verification.md#20261120-ssh-jump-docker-interop)。
 
 ## 2026-11-18 隔离 OpenSSH 互通（指定板端到端通过）
 
 1. [x] 在无网络的临时 OpenSSH／PAM 服务器上验证 ARM64 原生 KBI 首方法、密码 PARTIAL 后同连接 KBI、拒绝与 PTY shell。
 2. [x] 验证默认 Flutter 表单的主机指纹、服务器问题、隐藏回答及零问题轮次；该测试使用模拟桥接。
-3. [x] 用户授权后执行指定板隔离 UI 仪器测试，串起默认表单、Android JNI 和标准 OpenSSH；两条路径通过，测试资源已清理。[设备验证](../../../design/verification.md#20261118-ssh-openssh-android-ui)。
-4. [x] 核对旧入口与 config 自动顺序的差异，决定暂时保留独立 KBI；它仍可直接选择配置允许的 KBI，避免先询问排序更前的密码。[决定](../../../design/ssh-server-driven-authentication.md#独立交互认证入口)。
-5. [x] 记录具体结果、失败重试和未测范围；父 1008 保持进行中。[本地验证](../../../design/verification.md#20261118-ssh-openssh-interop)。
+3. [x] 用户授权后执行指定板隔离 UI 仪器测试，串起默认表单、Android JNI 和标准 OpenSSH；两条路径通过，测试资源已清理。[设备验证](../../../../../design/verification.md#20261118-ssh-openssh-android-ui)。
+4. [x] 核对旧入口与 config 自动顺序的差异，决定暂时保留独立 KBI；它仍可直接选择配置允许的 KBI，避免先询问排序更前的密码。[决定](../../../../../design/ssh-server-driven-authentication.md#独立交互认证入口)。
+5. [x] 记录具体结果、失败重试和未测范围；父 1008 保持进行中。[本地验证](../../../../../design/verification.md#20261118-ssh-openssh-interop)。
 
 ## 2026-11-18 自动凭据保存和复用（已安装并通过合成账户实测）
 
 1. [x] 记录用户对已安装自动认证候选的逻辑验收，沿现有 1008／R10 处理保存与复用。
 2. [x] 扩展原受保护提示，在同一连接与尝试内处理本次输入、明确保存和使用已保存项。
 3. [x] 复用同库精确身份读写与原有取消合同，覆盖拒绝后续接、shell 成败、前后台及迟到结果。
-4. [x] 执行跨层复核、Flutter/JVM 回归和 APK 构建验签。[本地和候选证据](../../../design/verification.md#20261118-ssh-automatic-credentials-local)。
-5. [x] 保留数据安装候选，在指定板用隔离应用完成密码 Flutter 界面和私钥口令 Android 桥接／JNI 的合成账户测试。[安装与实测](../../../design/verification.md#20261118-ssh-automatic-credentials-device)。
+4. [x] 执行跨层复核、Flutter/JVM 回归和 APK 构建验签。[本地和候选证据](../../../../../design/verification.md#20261118-ssh-automatic-credentials-local)。
+5. [x] 保留数据安装候选，在指定板用隔离应用完成密码 Flutter 界面和私钥口令 Android 桥接／JNI 的合成账户测试。[安装与实测](../../../../../design/verification.md#20261118-ssh-automatic-credentials-device)。
 6. [ ] 真实服务器验证。
 
 ## 2026-11-16 服务器驱动的认证流程（进行中）
@@ -251,7 +251,7 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
    中使用，设备端实际链路和人工体验尚待验证。
 5. [ ] 同步设计、规范、验证和接管；设备、实际 Android JNI 与真实服务器分别按当前
    授权验证，完整 1008 父任务仍开放。
-   本地结果及失败重试见[验证](../../../design/verification.md#20261116-ssh-server-driven-auth)。
+   本地结果及失败重试见[验证](../../../../../design/verification.md#20261116-ssh-server-driven-auth)。
 
 ## 2026-11-16 认证启动主机证明失败诊断（本地验证）
 
@@ -262,7 +262,7 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 3. [x] 用真实 Java 凭据回调和跨角色证明构造合成拒绝，测试两种方法、一次读取门禁、
    timeout、取消、视图失效、持久写入及无关异常；完整 JVM、lint 和必要 Flutter 检查。
 4. [x] 同步规格、设计、验证与接管，保持父任务进行中，区分 JNI／设备／真实服务证据。
-   [结果与首次断言失败](../../../design/verification.md#20261116-ssh-auth-proof-diagnostic)。
+   [结果与首次断言失败](../../../../../design/verification.md#20261116-ssh-auth-proof-diagnostic)。
 
 ## 2026-11-16 KEX 主机证明失败诊断（本地验证）
 
@@ -273,7 +273,7 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 3. [x] 覆盖实际 Java 回调到连接器的合成链、取消／锁屏／超时／视图失效、非证明错误、
    无重复 native 调用和写入不确定优先级；执行相应 JVM、lint 和必要构建检查。
 4. [x] 同步设计、规格和分层验证证据；父任务继续，设备及真实服务器不由本地合成
-   测试推定。[实际结果](../../../design/verification.md#20261116-ssh-host-proof-diagnostic)。
+   测试推定。[实际结果](../../../../../design/verification.md#20261116-ssh-host-proof-diagnostic)。
 5. [x] 认证启动回调还会复查主机证明：后续已按原认证期限、一次凭据读取和写入
    不确定合同覆盖错误传播，见本文件顶部的认证启动增量。
 
@@ -281,7 +281,7 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 
 1. [x] 对照 R6／AC3、当前 strict config gate、固定 OpenSSH 10.6p1 与现有 session
    owner；确认 `./hako flutter --version` 可用。确切范围见
-   [研究](research/server-alive-20261116.md)与[设计](../../../design/ssh-server-alive.md)。
+   [研究](research/server-alive-20261116.md)与[设计](../../../../../design/ssh-server-alive.md)。
 2. [x] 扩展 native effective config 和 direct/profile 计划 wire；默认、优先级、边界和
    旧版本解析测试通过。只开放这两个实际消费的选项。
 3. [x] 连接器将受保护配置快照冻结到原 native 会话；手动及未配置连接禁用，覆盖
@@ -293,12 +293,12 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 6. [x] 用户授权后备份旧公开 APK、保留数据更新并启动；进一步授权直接修改测试 Host，
    回读确认原内容完整。指定板经实际 JNI／加密 SSH 与合成服务完成认证并发送 69 次
    保活请求，结束时精确清理本次终端、服务和专用 ADB。
-   [设备证据及重试](../../../design/verification.md#20261116-ssh-server-alive-device)。
+   [设备证据及重试](../../../../../design/verification.md#20261116-ssh-server-alive-device)。
 7. [x] 已授权候选在指定板通过受限合成服务的设备无应答、后台及锁屏清理验证；
-   [真实结果与失败重试](../../../design/verification.md#20261116-ssh-screen-lock-and-early-output)。
+   [真实结果与失败重试](../../../../../design/verification.md#20261116-ssh-screen-lock-and-early-output)。
 8. [x] 修复验证中发现的 shell 提前输出时序问题；本地协议回归及候选构建完成。
    用户授权后保留数据更新指定板，提前输出时序与终端显示复测通过。
-   [证据](../../../design/verification.md#20261116-ssh-early-output-device)。
+   [证据](../../../../../design/verification.md#20261116-ssh-early-output-device)。
 9. [ ] 用户本人体验、真实服务器及其他环境另行验证；不据这些合成路径推定完整
    1008 父任务验收。
 
@@ -306,12 +306,12 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 
 1. [x] 恢复当前父任务，核对候选摘要、签名和上次冻结的 7 个 Java 文件。
 2. [x] 从任务会话恢复合成夹具，移除测试口令输出并完成本机回环自检；记录沙箱限制
-   和当前本机地址／端口检查。[结果](../../../design/verification.md#20261116-ssh-resume)。
+   和当前本机地址／端口检查。[结果](../../../../../design/verification.md#20261116-ssh-resume)。
 3. [x] 用户回复“授权”后核对指定板和候选，备份旧公开 APK，保留数据更新并启动；
-   合成服务已限时开启并提供公开指纹。[交付记录](../../../design/verification.md#20261116-ssh-auto-question-delivery)。
+   合成服务已限时开启并提供公开指纹。[交付记录](../../../../../design/verification.md#20261116-ssh-auto-question-delivery)。
 4. [ ] 用户对本轮体验回复“正常了”，并询问是否移除独立交互认证入口；当前只读核对
    显示该入口仍覆盖独立首方法。具体测试分支及后续首方法发现方案按反馈继续，
-   不据整体反馈推断完整父验收。[记录](../../../design/verification.md#20261116-ssh-interactive-entry-feedback)。
+   不据整体反馈推断完整父验收。[记录](../../../../../design/verification.md#20261116-ssh-interactive-entry-feedback)。
 
 ## 2026-11-13 连接心智模型重整（用户要求继续实施）
 
@@ -331,7 +331,7 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 
 源码与本地候选 `1260aae3…` 已完成；首方法前的自动发现未实现，KBI-only 首方法仍
 用独立入口。完整检查、录像事实、证据层级和安装边界见
-[本次验证](../../../design/verification.md#20261113-ssh-auto-question-local)。
+[本次验证](../../../../../design/verification.md#20261113-ssh-auto-question-local)。
 
 ## 本机任务共享资料（2026-11-13）
 
@@ -353,7 +353,7 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 8. [x] 收集 config 私钥续接人工反馈：用户回复“功能通过”。源码增加部分成功的针对性
    提示和弹窗按钮圆角，该源码尚未安装，不能扩写为修正后视觉验收。
 9. [ ] 继续研究被回调取消覆盖的证明错误精确诊断；不得改变真实取消／超时及写入不确定
-   结果的优先级。[当前限制](../../../design/verification.md#20261113-ssh-proof-errors)。
+   结果的优先级。[当前限制](../../../../../design/verification.md#20261113-ssh-proof-errors)。
 10. [x] 按用户审阅批准的方案实现指纹变化的一次核对、显式信任并继续，以及配置主机
     快捷入口；本地分层核实信任来源、签名、事务、受保护记录和生命周期。设备验收另列。
 
@@ -373,9 +373,9 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 5. [x] 运行 native 实际加密协议／签名失败／源冲突／受限记录、JVM 生命周期和
    Flutter 点击／布局回归及全量检查与候选构建；独立复核并同步规范、设计及实际证据。
 6. [x] 用户单独授权后，备份旧公开 APK，保留数据更新指定板并启动；核对实际 APK、
-   签名及公开应用身份。[安装记录](../../../design/verification.md#20261113-ssh-changed-one-decision-install)。
+   签名及公开应用身份。[安装记录](../../../../../design/verification.md#20261113-ssh-changed-one-decision-install)。
 7. [ ] 用户在限时合成服务上验证真实 JNI／SSH 换键连接及人工视觉体验；提交和父任务
-   结束不能由本地或安装通过推定。[本地记录](../../../design/verification.md#20261113-ssh-changed-one-decision)。
+   结束不能由本地或安装通过推定。[本地记录](../../../../../design/verification.md#20261113-ssh-changed-one-decision)。
 
 ## 2026-11-13 连接界面与冲突恢复
 
@@ -396,7 +396,7 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 - [x] 独立23组原始回执／实际APK及来源复核通过，只关闭本次更新／启动交付范围。
 - [ ] 收集新增MFA／config密码流程人工体验；提交及完整父任务归档仍待对应授权／验收。
 
-[实际交付与限制](../../../design/verification.md#20261106-ssh-mfa-formal-install)。下方不可达步骤为历史。
+[实际交付与限制](../../../../../design/verification.md#20261106-ssh-mfa-formal-install)。下方不可达步骤为历史。
 
 ## 2026-11-05 已授权正式交付，等待设备恢复可达
 
@@ -406,13 +406,13 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 3. [x] 执行只读预检及一次同址重试；均为`No route to host`，未进入备份／安装／启动。
    私有ADB已清理，独立原始回执复核确认安全停止。
 4. [ ] 待设备恢复可达或用户提供当前入口，沿现有授权重新核对身份并交付；随后收集人工体验。
-   [证据及限制](../../../design/verification.md#20261105-ssh-mfa-formal-install)。提交／父任务归档仍未授权。
+   [证据及限制](../../../../../design/verification.md#20261105-ssh-mfa-formal-install)。提交／父任务归档仍未授权。
 
 ## 2026-11-04 接续：MFA方法串联已批准
 
 1. [x] 恢复原1008父任务current，核对`bc933b5`及保留现有工作区修改。
 2. [x] 核对native／Java／callback／config／UI方法边界及RFC4252/4256；
-   写入[范围／设计／MFA1–MFA6建议](../../../design/ssh-mfa-authentication.md)。本步无运行验证。
+   写入[范围／设计／MFA1–MFA6建议](../../../../../design/ssh-mfa-authentication.md)。本步无运行验证。
 3. [x] 用户回复“开始”，批准两条链、显式默认关闭的续接选项、手动／config覆盖及首方法直接SUCCESS语义。
 4. [x] 细化严格计划／阶段／结果wire与config实际顺序，整理implement/check上下文后分派
    trellis-implement；保留原期限／证明／一次秘密消费与SUCCESS-only服务交接。
@@ -421,7 +421,7 @@ OpenCode 的独立测试和证据缺口、17 张现有测试单状态及恢复�
 6. [x] trellis-check独立复核；修正缺失User时重选key清空显式用户名，完整396及字体重验。
    最终JVM856／native2687087（含287236）严格64KiB、config7995、36PNG与两变体lint／
    三APK源／签名／JNI隔离审计通过。随机临时路径产物差异以21冻结输入与最终归档重跑收口。
-   spec／设计／验证已同步；[详细证据](../../../design/verification.md#20261104-ssh-mfa-local)。
+   spec／设计／验证已同步；[详细证据](../../../../../design/verification.md#20261104-ssh-mfa-local)。
 7. [x] 用户回复“授权”后，驱动／12纯测试／独立静态复核后实际执行：
    精确方法10.415秒、5auth／5PTY与取消／重放／配置禁用／保存保持通过，11项清理及
    独立原始运行复核PASS。首轮安装前缺包rc1空输出的驱动失败保留，应用／APK未改；
@@ -458,7 +458,7 @@ CSAPv1、CSCP/CSPPv3相对顺序能力，以及真正configPassword路径。前�
 
 ## 2026-11-02 当前增量：KBI实施
 
-[KBI合同](../../../design/ssh-keyboard-interactive.md)与
+[KBI合同](../../../../../design/ssh-keyboard-interactive.md)与
 [源码研究](research/next-increment-20261102.md)已准备，原1008继续in_progress。
 用户“可以”已批准入口覆盖与MFA拆分；本轮按冻结合同分派本地实现，不扩展设备权限。
 
@@ -469,7 +469,7 @@ CSAPv1、CSCP/CSPPv3相对顺序能力，以及真正configPassword路径。前�
 4. [x] 专项及相关全量回归、实际字体布局、normal/fixture构建lint/签名/来源审计；
    trellis-check独立复核、spec/设计/证据更新。设备/真实账号只按当轮授权。
    本地374 Flutter/846 JVM、reviewed2399629 native/7115config及28字体布局/三APK审计通过，
-   独立源码/产物/文档复核PASS，设备驱动仅准备；[实际证据](../../../design/verification.md#20261102-ssh-keyboard-interactive)。
+   独立源码/产物/文档复核PASS，设备驱动仅准备；[实际证据](../../../../../design/verification.md#20261102-ssh-keyboard-interactive)。
 5. [x] 用户另回复“授权”后，实际运行KBI桥接3/0/1、双信任组/取消/NEW/KNOWN/
    config/PTY及完整资源清理，8.348秒通过；正式5e70公开身份保持。
    重连只检查RAM目标mode/keyset/configAlias，未操作Android Flutter点击重连。
@@ -482,7 +482,7 @@ CSAPv1、CSCP/CSPPv3相对顺序能力，以及真正configPassword路径。前�
 状态：本地与指定板隔离JNI3/真实换键KEX/PTY及独立检查通过；用户“通过；可以继续；”
 确认新增页面人工体验通过，沿原1008核对下一增量。
 原task保持current/in_progress，不新建/提交/归档；正式更新已另获授权并完成，不操作真实账号。合同见
-[主机信任管理](../../../design/ssh-host-trust-management.md)，验收HT1–HT8。
+[主机信任管理](../../../../../design/ssh-host-trust-management.md)，验收HT1–HT8。
 
 1. [x] 恢复最后已选增量，核对双对象、真实lookup、parser上限、原拒绝与现有票据。
 2. [x] 补齐PRD/设计/执行顺序/上下文：分组查询与忘记、受保护政策阻断、原字节保留。
@@ -515,7 +515,7 @@ CSAPv1、CSCP/CSPPv3相对顺序能力，以及真正configPassword路径。前�
 
 native入口 `android/ssh/android-material-inspector-build.sh --output <新目录>` 已补
 `--host-trust-test` / `--static-host-trust-test`；最终静态trust及旧pair/private/certificate
-均已构建并由QEMU运行，[命令/数量/产物与限制](../../../design/verification.md#20261102-ssh-host-trust)。
+均已构建并由QEMU运行，[命令/数量/产物与限制](../../../../../design/verification.md#20261102-ssh-host-trust)。
 ARM C-only/QEMU、Android JNI、真实KEX和人工体验分列。临时证据用独立
 `/tmp/ctos-ssh-host-trust-*`；已授权隔离安装并清理，正式APK已另授权install-r更新，
 不替换dist、不访问真实key/账号，不提交/归档。
@@ -529,7 +529,7 @@ ARM C-only/QEMU、Android JNI、真实KEX和人工体验分列。临时证据用
 
 ## 2026-11-02 当前修正：config-first与显式key
 
-用户已批准本轮行为，[合同](../../../design/ssh-config-identity-selection.md)及研究已冻结；
+用户已批准本轮行为，[合同](../../../../../design/ssh-config-identity-selection.md)及研究已冻结；
 不再停留于移除目录。原配置／用户key／真实账号不修改；诊断仅保留脱敏结构。
 
 - [x] 产品原生IdentityFile-hint审计／direct类型与旧严格模式隔离；真实native及新wire回归。
@@ -913,7 +913,7 @@ implement，独立 check 复核。下方密码保存切片是已完成本地验�
 
 ## 父子执行顺序
 
-父 task 维护源需求/依赖/集成，不作为实施入口。最终规划批准后，先执行 [公共认证底座](../10-08-app-authentication/implement.md)，交付独立可验收接口，再执行 [SSH 接入](../archive/2026-10/10-08-ssh-terminal-client/implement.md)。下文为 SSH 主体清单，供子任务引用。
+父 task 维护源需求/依赖/集成，不作为实施入口。最终规划批准后，先执行 [公共认证底座](../10-08-app-authentication/implement.md)，交付独立可验收接口，再执行 [SSH 接入](../../2026-10/10-08-ssh-terminal-client/implement.md)。下文为 SSH 主体清单，供子任务引用。
 
 ## 1. 客户端与协议探针
 

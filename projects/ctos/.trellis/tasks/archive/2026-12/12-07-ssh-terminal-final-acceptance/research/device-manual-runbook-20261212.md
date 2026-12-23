@@ -86,7 +86,7 @@ docker run -d --name ctos-device-sshd -p 22225:22225 -p 22226:22226 \
 
 详细范围与验收标准见 [P3 基线](p3-cross-device-baseline-20261215.md)。只在当次授权下执行；只用合成数据。
 
-2026-12-16：步骤 1–3（导出、错误口令、取消、空／非空目标提交与重开）、TOTP 覆盖 SSH 目标的审阅与提交（步骤 6 的库部分）以及步骤 6–7 的两业务设置／会话可执行部分已执行；随后在既有隔离用户 10 与合成 sshd 上执行步骤 4–5（恢复后实际 SSH 连接、KNOWN 通过、CHANGED 审阅与拒绝／接受）。步骤 8（生命周期／Doze）未执行。结果见 [验证记录](../../../../design/verification.md#20261216-p3a-cross-install-restore) 与 [P3b 记录](../../../../design/verification.md#20261216-p3b-post-restore-ssh)，不在此重复。
+2026-12-16：步骤 1–3（导出、错误口令、取消、空／非空目标提交与重开）、TOTP 覆盖 SSH 目标的审阅与提交（步骤 6 的库部分）以及步骤 6–7 的两业务设置／会话可执行部分已执行；随后在既有隔离用户 10 与合成 sshd 上执行步骤 4–5（恢复后实际 SSH 连接、KNOWN 通过、CHANGED 审阅与拒绝／接受）。步骤 8（生命周期／Doze）未执行。结果见 [验证记录](../../../../../../design/verification.md#20261216-p3a-cross-install-restore) 与 [P3b 记录](../../../../../../design/verification.md#20261216-p3b-post-restore-ssh)，不在此重复。
 
 前置：
 - 冻结同一 arm64 候选 APK（记录 SHA-256／签名／源码 commit），A／B 两个独立安装环境；B 必须能运行 SSH native。

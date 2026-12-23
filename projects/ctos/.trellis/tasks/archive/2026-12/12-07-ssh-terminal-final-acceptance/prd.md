@@ -1,6 +1,6 @@
 # SSH 终端设备与父任务综合验收
 
-2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
+2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
 
 ## Goal
 
@@ -8,7 +8,7 @@
 
 ## Background
 
-无 Root SSH、终端交互、部分设备 Service／锁屏、多跳和转发已有按版本限定的结果；2026-12-07 最新直连首次信任与保存密码在隔离设备通过，不能据此推定最新 APK 的全部转发、后台或完整父验收通过。[最新验证](../../../design/verification.md#20261207-ssh-first-trust-save-retry)／[父验收](../10-08-ssh-terminal/prd.md)。
+无 Root SSH、终端交互、部分设备 Service／锁屏、多跳和转发已有按版本限定的结果；2026-12-07 最新直连首次信任与保存密码在隔离设备通过，不能据此推定最新 APK 的全部转发、后台或完整父验收通过。[最新验证](../../../../../design/verification.md#20261207-ssh-first-trust-save-retry)／[父验收](../10-08-ssh-terminal/prd.md)。
 
 ## Requirements
 

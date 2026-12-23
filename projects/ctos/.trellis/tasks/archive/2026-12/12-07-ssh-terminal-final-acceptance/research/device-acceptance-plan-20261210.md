@@ -1,12 +1,12 @@
 # 设备／服务器验收计划（2026-12-10）
 
-2026-12-16 [P3d 补验](../../../../design/verification.md#20261216-p3d-followup) 更新 AC6。候选 `bdeb9ef0…` 通知停止、双击后的清理及 Doze 退出后原连接交互通过。未核实双请求送达、FD／子进程及待机期间输入，AC6 保持部分通过。
+2026-12-16 [P3d 补验](../../../../../../design/verification.md#20261216-p3d-followup) 更新 AC6。候选 `bdeb9ef0…` 通知停止、双击后的清理及 Doze 退出后原连接交互通过。未核实双请求送达、FD／子进程及待机期间输入，AC6 保持部分通过。
 
 本文件对应 [执行计划](../implement.md) 的第二步：只为 [AC 矩阵](ac-matrix-20261210.md) 中的实际缺口制定测试需求、前置条件、资源和验收标准。**只有用户当次明确授权后才执行**；历史设备、账号或安装授权不延续。执行时按项目约束确认设备身份、显式指定目标、记录证据并清理。
 
 已按测试管理格式创建的 blocked 任务单：
-- [20261210T114339Z-opencode-ssh-config-device-drift-boundary](../../../../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)（配置导入的外部源变化、SAF 取消／冲突与设备执行边界）；
-- [20261210T114720Z-opencode-mixed-vault-restore](../../../../test/codex-wont-do/20261210T114720Z-opencode-mixed-vault-restore.json)（混合 SSH／TOTP 库导出、恢复与换代）。
+- [20261210T114339Z-opencode-ssh-config-device-drift-boundary](../../../../../../test/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary.json)（配置导入的外部源变化、SAF 取消／冲突与设备执行边界）；
+- [20261210T114720Z-opencode-mixed-vault-restore](../../../../../../test/codex-wont-do/20261210T114720Z-opencode-mixed-vault-restore.json)（混合 SSH／TOTP 库导出、恢复与换代）。
 
 ## 1. 需要的当次授权
 
@@ -77,11 +77,11 @@
 
 详细基线、候选身份、混合库内容和授权清单见 [P3 跨设备准备基线](p3-cross-device-baseline-20261215.md)。本节只追加可执行场景。
 
-2026-12-16 执行状态（P3a／P3c）：在 AIO-3568J 同板两个独立用户（10／11）上以候选 arm64 产品包执行了 D10 的恢复核心（空／非空目标、错误口令、取消、覆盖、旧口令拒绝、TOTP 覆盖 SSH 目标的审阅与提交）与 D12 的可执行部分（同一设置页、后台保留同步、页面级会话、手动锁定／0 秒后台／进程重启、敏感窗口标志）。D11、D12 的已建立连接部分、D13 生命周期与 D1／D6／D7／D8／D9 未执行。结果与边界见 [验证记录](../../../../design/verification.md#20261216-p3a-cross-install-restore)；同硬件两用户不记为跨物理设备。
+2026-12-16 执行状态（P3a／P3c）：在 AIO-3568J 同板两个独立用户（10／11）上以候选 arm64 产品包执行了 D10 的恢复核心（空／非空目标、错误口令、取消、覆盖、旧口令拒绝、TOTP 覆盖 SSH 目标的审阅与提交）与 D12 的可执行部分（同一设置页、后台保留同步、页面级会话、手动锁定／0 秒后台／进程重启、敏感窗口标志）。D11、D12 的已建立连接部分、D13 生命周期与 D1／D6／D7／D8／D9 未执行。结果与边界见 [验证记录](../../../../../../design/verification.md#20261216-p3a-cross-install-restore)；同硬件两用户不记为跨物理设备。
 
-2026-12-16 第二轮（P3b）：临时用户 11 已按约定删除，使用既有隔离用户 10 与合成 sshd 完成 D11（恢复后实际 SSH／主机信任／保存复用忘记／失败保持／重启持久化）及 D12 的 transport 部分（后台锁库不主动断开已建立会话）。D13 生命周期、D1／D6／D7／D8／D9 仍未执行。结果见 [验证记录](../../../../design/verification.md#20261216-p3b-post-restore-ssh)。
+2026-12-16 第二轮（P3b）：临时用户 11 已按约定删除，使用既有隔离用户 10 与合成 sshd 完成 D11（恢复后实际 SSH／主机信任／保存复用忘记／失败保持／重启持久化）及 D12 的 transport 部分（后台锁库不主动断开已建立会话）。D13 生命周期、D1／D6／D7／D8／D9 仍未执行。结果见 [验证记录](../../../../../../design/verification.md#20261216-p3b-post-restore-ssh)。
 
-2026-12-16 第三轮（P3d）：在候选 `bdeb9ef0…` 上执行 D2／D3／D5 的适用部分：Activity 旋转重建保持会话、前台 Service／通知、熄屏＋真实锁屏结束会话并显示重连入口、停止后无 Service／TCP 残留通过；Doze（D4）未能判定（`force-idle` 成功但 idle 期间命令未出现）；通知 Stop 未执行。结果见 [验证记录](../../../../design/verification.md#20261216-p3d-lifecycle)。
+2026-12-16 第三轮（P3d）：在候选 `bdeb9ef0…` 上执行 D2／D3／D5 的适用部分：Activity 旋转重建保持会话、前台 Service／通知、熄屏＋真实锁屏结束会话并显示重连入口、停止后无 Service／TCP 残留通过；Doze（D4）未能判定（`force-idle` 成功但 idle 期间命令未出现）；通知 Stop 未执行。结果见 [验证记录](../../../../../../design/verification.md#20261216-p3d-lifecycle)。
 
 前置：
 - 一个在 HEAD 重新构建并冻结身份的 arm64 候选包（`ctosMixedRestoreCandidate=true`），或经用户确认复用已记录身份的预备候选。

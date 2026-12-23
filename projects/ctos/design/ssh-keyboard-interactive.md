@@ -6,7 +6,7 @@ KBI 首方法的服务器仍使用本页的独立认证入口，当前不声称�
 新版检查、设备安装与人工体验须分开记录。
 
 日期：2026-11-02；验收更新：2026-11-04。状态：**独立KBI及三处界面修正人工验收通过，获准提交**。
-沿原[1008父任务](../.trellis/tasks/10-08-ssh-terminal/prd.md)的R7/AC5推进，不新建任务。
+沿原[1008父任务](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/prd.md)的R7/AC5推进，不新建任务。
 用户在正式50614体验后反馈“其他体验认证通过”，并要求统一保存密码区域状态、
 认证方式改为单选择框弹窗且说明下移、私钥卡片操作协调。本轮只调整这些UI，
 原协议/存储/生命周期及删除确认保持；377 Flutter/analyze、42张实际字体截图及正常
@@ -14,7 +14,7 @@ KBI 首方法的服务器仍使用本页的独立认证入口，当前不声称�
 [本轮修正和交付](verification.md#20261103-ssh-ui-feedback)后，用户于2026-11-04反馈
 “验收通过；可以提交”，[人工验收及提交授权](verification.md#20261104-ssh-kbi-human-acceptance)
 已记录；不推断完整父AC通过。
-[当前源码研究](../.trellis/tasks/10-08-ssh-terminal/research/next-increment-20261102.md)
+[当前源码研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/next-increment-20261102.md)
 记录本轮开始时generic credential kind与真实协议/产品入口间的缺口；当前实现见下方合同与验证。
 
 ## 目标与已批准范围

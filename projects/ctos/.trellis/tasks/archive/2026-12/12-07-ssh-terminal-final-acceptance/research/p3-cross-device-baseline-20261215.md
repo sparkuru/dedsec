@@ -4,7 +4,7 @@
 
 **边界**：本轮没有设备操作、没有安装 APK、没有连接真实服务、没有重新运行完整测试套件。P3 技术准入按用户 2026-12-15 结论为 **Go**；P3 执行仍需要当次设备与库授权。强生物真机验收和普通构建正式发布启用不是 P3 的技术前置条件，但仍是各自记录的约束，不能由本文件代为接受或解除。
 
-来源：父任务 [PRD](../../10-08-ssh-terminal/prd.md) 与 Task Map、[AC 矩阵](ac-matrix-20261210.md)、[设备计划](device-acceptance-plan-20261210.md)、[设备 runbook](device-manual-runbook-20261212.md)、[BASE 证据矩阵](../../10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)、[独立审核](../../10-08-app-authentication/check.md)、[验证记录](../../../../design/verification.md) 及各归档子任务证据矩阵。
+来源：父任务 [PRD](../../10-08-ssh-terminal/prd.md) 与 Task Map、[AC 矩阵](ac-matrix-20261210.md)、[设备计划](device-acceptance-plan-20261210.md)、[设备 runbook](device-manual-runbook-20261212.md)、[BASE 证据矩阵](../../10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)、[独立审核](../../10-08-app-authentication/check.md)、[验证记录](../../../../../../design/verification.md) 及各归档子任务证据矩阵。
 
 ## 1. 七个子任务的真实状态
 

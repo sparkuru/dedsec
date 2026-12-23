@@ -1,6 +1,6 @@
 # App 统一秘密库与公共认证底座
 
-2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
+2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
 
 2026-12-07：复用本任务作为 [1008 六项剩余工作](../10-08-ssh-terminal/prd.md#task-map) 中的公共秘密库／认证子任务，保持 `in_progress` 与既有 BASE-01–15 合同。继续负责公共底座独立验收及 SSH／TOTP 混合库、设备认证和跨设备恢复的适用部分；跨业务最终结果由综合验收汇总，不新建重复底座。
 
@@ -10,23 +10,23 @@
 
 2026-12-14 混合恢复 P2：用户授权使用 `lab-aio` 的 `/opt/android-qemu/` 隔离 Android 模拟器，仅以专用 fixture 和合成数据完成设备验收。API30 x86_64 AOSP 上四项 fixture 流程通过（非空/空目标、纯 TOTP 覆盖 SSH 目标、错误口令/取消保持、内容读回、导入后快捷重登记、非空混合库改口令），并修复 import 最终 guard 在 `AtomicFile` 写事务中读库导致恢复提交 `VAULT_IO` 的宿主缺陷。生产 reviewer 仍未挂载；真实 arm64 validator、真实 picker 交互、跨设备与实际连接仍未验。结果与边界见 [research/mixed-restore-product-convergence-20261214.md](research/mixed-restore-product-convergence-20261214.md) 第 11 节及 [check](check.md)。
 
-2026-12-15 混合恢复 P2b：用户授权开发板 `192.168.9.14:5555` 的隔离用户 10，仅以 fixture 和合成数据补充 arm64 验收。真实 `SshPasswordManifestValidator` 下的核心混合恢复（错误口令/取消保持、提交、内容读回、旧目标口令拒绝、改口令）通过；真实 DocumentsUI 端到端通过；混合恢复 UI 空/非空目标与 TOTP 覆盖 SSH 目标通过（UI validator 仍为 shape-only）。BASE-11.4 快捷重登记因测试用户无锁屏凭据阻塞。生产挂载未变，任务保持 `in_progress`。详见 [verification](../../../design/verification.md#20261215-mixed-restore-arm64)。
+2026-12-15 混合恢复 P2b：用户授权开发板 `192.168.9.14:5555` 的隔离用户 10，仅以 fixture 和合成数据补充 arm64 验收。真实 `SshPasswordManifestValidator` 下的核心混合恢复（错误口令/取消保持、提交、内容读回、旧目标口令拒绝、改口令）通过；真实 DocumentsUI 端到端通过；混合恢复 UI 空/非空目标与 TOTP 覆盖 SSH 目标通过（UI validator 仍为 shape-only）。BASE-11.4 快捷重登记因测试用户无锁屏凭据阻塞。生产挂载未变，任务保持 `in_progress`。详见 [verification](../../../../../design/verification.md#20261215-mixed-restore-arm64)。
 
 2026-12-15 BASE-03.7：用户确认方案 B。重复 requestId 的正式合同为：活动请求期间重复提交返回 `BUSY`；已终态 requestId 再次提交返回 `PARAMETERS`；原请求保持至多一次终态完成；不实现结果复用、请求合并或额外缓存语义。现有 `VaultRequestAdmission`／`AppAuthentication` 实现及已执行测试符合该合同，不改产品代码；详见 [平台验收](research/platform-compat-lifecycle-acceptance-20261215.md)。
 
 2026-12-15 BASE-13 收尾：在 API34 完成当前源码真实 DocumentsUI SAF 往返与具名阶段逐帧截图，并在 API34／API28 TOTP UI 流程中做连续帧取证；API29 阶段矩阵通过。BASE-13.2／13.3 转充分（13.3 限原合同内，其他 ROM／不安全显示仍为扩展项）。同日收敛 01.4／03.5／12.6 的真实硬件最小验收清单；强生物与硬件支持的 Keystore 真机分支仍开放，任务保持 `in_progress`。详见 [平台验收](research/platform-compat-lifecycle-acceptance-20261215.md)第 13 节。
 
-2026-12-15 第四轮回归：快捷重登记的“未完成”定位为测试驱动的错误预期（等待了父流程回执、并误设会话应保持解锁），不是产品、异步交互或平台缺陷；只修正测试后，API29 完成改口令→系统认证→新 wrapper→快捷解锁，BASE-11.4／12.5 闭环。arm64 候选 fixture 在开发板隔离用户 10 完成 8 项恢复回归（真实 owner／validator／reviewer／approval、真实 Flutter 入口、真实 DocumentsUI 返回与选择、空／非空／TOTP 覆盖 SSH 目标、核心改口令）；API29 完成候选 owner／UI 恢复、中断源读取保持与进程死亡后完整旧代次恢复。强生物／硬件 Keystore、正式发布启用与跨设备／实际连接仍开放，任务保持 `in_progress`。详见 [verification](../../../design/verification.md#20261215-app-auth-arm64-rekey-interruption)。
+2026-12-15 第四轮回归：快捷重登记的“未完成”定位为测试驱动的错误预期（等待了父流程回执、并误设会话应保持解锁），不是产品、异步交互或平台缺陷；只修正测试后，API29 完成改口令→系统认证→新 wrapper→快捷解锁，BASE-11.4／12.5 闭环。arm64 候选 fixture 在开发板隔离用户 10 完成 8 项恢复回归（真实 owner／validator／reviewer／approval、真实 Flutter 入口、真实 DocumentsUI 返回与选择、空／非空／TOTP 覆盖 SSH 目标、核心改口令）；API29 完成候选 owner／UI 恢复、中断源读取保持与进程死亡后完整旧代次恢复。强生物／硬件 Keystore、正式发布启用与跨设备／实际连接仍开放，任务保持 `in_progress`。详见 [verification](../../../../../design/verification.md#20261215-app-auth-arm64-rekey-interruption)。
 
-2026-12-15 混合恢复候选接入与回归：用户确认 P2 隔离验收结束并授权进入生产候选接入阶段，同时明确不授权正式发布、分发或真实用户启用；D1–D4 不变，不新增用户实验开关。`AppSecretsOwner` 只在构建属性 `ctosMixedRestoreCandidate=true` 的候选构建挂载 `ctos-ssh` v1 的真实 reviewer／approval，普通发布构建保持不挂载。API30 候选 fixture 以真实 owner 完成混合恢复及真实 DocumentsUI 返回／选择；API28 发现并修复旧 `AtomicFile` 语义下 guard 必须读 `.bak` 的兼容缺陷。BASE-11.4／12.5 的改口令后设备重登记仍未通过，arm64 候选包仅构建记录身份，正式发布保持 No-Go。详见 [verification](../../../design/verification.md#20261215-mixed-restore-candidate)。
+2026-12-15 混合恢复候选接入与回归：用户确认 P2 隔离验收结束并授权进入生产候选接入阶段，同时明确不授权正式发布、分发或真实用户启用；D1–D4 不变，不新增用户实验开关。`AppSecretsOwner` 只在构建属性 `ctosMixedRestoreCandidate=true` 的候选构建挂载 `ctos-ssh` v1 的真实 reviewer／approval，普通发布构建保持不挂载。API30 候选 fixture 以真实 owner 完成混合恢复及真实 DocumentsUI 返回／选择；API28 发现并修复旧 `AtomicFile` 语义下 guard 必须读 `.bak` 的兼容缺陷。BASE-11.4／12.5 的改口令后设备重登记仍未通过，arm64 候选包仅构建记录身份，正式发布保持 No-Go。详见 [verification](../../../../../design/verification.md#20261215-mixed-restore-candidate)。
 
 2026-10-12：按用户授权恢复active；安全锁屏板API30真实凭证快捷登记/解锁/关闭保护/回退通过，主包71d00e7c已安装，用户现有库快捷实测成功。仅补齐该平台分支，不勾选完整跨平台/业务AC；后续边界见 [check](check.md)。
 
-状态：in_progress / 2026-10-10 最新完整规划摘要后用户回复“批准”；公共底座实施及前置 SSH 内存文件访问探针已启动。用户随后指定配置 B，已授权并完成该目标的APK安装、部分隔离平台验收及独立UID实际release UI空库管理/导出/恢复完整E2E，结果见 [check](check.md) 和 [验证记录](../../../design/verification.md)。完整底座验收仍开放；真实账号操作、其他设备及系统安全配置变更未获授权。
+状态：in_progress / 2026-10-10 最新完整规划摘要后用户回复“批准”；公共底座实施及前置 SSH 内存文件访问探针已启动。用户随后指定配置 B，已授权并完成该目标的APK安装、部分隔离平台验收及独立UID实际release UI空库管理/导出/恢复完整E2E，结果见 [check](check.md) 和 [验证记录](../../../../../design/verification.md)。完整底座验收仍开放；真实账号操作、其他设备及系统安全配置变更未获授权。
 
 ## Goal
 
-形成一个主口令、一个可移植加密秘密库、一套可选设备快捷解锁和迁移流程，供 Authenticator 与 SSH 复用，减少不同实现的理解/维护成本。源需求仍承接 [SSH 父任务](../10-08-ssh-terminal/prd.md) R11 / AC10，统一契约权威入口为 [App 秘密库与公共认证](../../../design/app-authentication.md)。
+形成一个主口令、一个可移植加密秘密库、一套可选设备快捷解锁和迁移流程，供 Authenticator 与 SSH 复用，减少不同实现的理解/维护成本。源需求仍承接 [SSH 父任务](../10-08-ssh-terminal/prd.md) R11 / AC10，统一契约权威入口为 [App 秘密库与公共认证](../../../../../design/app-authentication.md)。
 
 ## Requirements
 - BASE-01：统一首次设置/导入、主口令派生、认证加密文件、内存库会话、设备快捷解锁的开启/关闭、加密导出/确认覆盖；主口令与明文库不落盘，源口令可在新设备恢复，不依赖原设备 Keystore。
@@ -67,7 +67,7 @@
 
 ## Scope and Dependencies
 
-此 task 是两个业务 task 的先行共享底座，不依赖 SSH 客户端或 TOTP 页面代码；可用两个受限测试 adapter 独立验收。现有父子结构保留不代表仅供 SSH 使用；实施顺序先底座，再 [Authenticator](../archive/2026-10/10-08-authenticator/prd.md) / [SSH 接入](../archive/2026-10/10-08-ssh-terminal-client/prd.md)。初次库 UI/设置/加密迁移归底座，两业务仅接入入口和受限操作。
+此 task 是两个业务 task 的先行共享底座，不依赖 SSH 客户端或 TOTP 页面代码；可用两个受限测试 adapter 独立验收。现有父子结构保留不代表仅供 SSH 使用；实施顺序先底座，再 [Authenticator](../../2026-10/10-08-authenticator/prd.md) / [SSH 接入](../../2026-10/10-08-ssh-terminal-client/prd.md)。初次库 UI/设置/加密迁移归底座，两业务仅接入入口和受限操作。
 
 验收分层（2026-10-10 消除循环）：本 task 先验证公共容器、类型化/审批接口、图事务、会话、管理流程及适用独立平台关卡。上述 AC 中真实 SSH transport 锁库存续、生产配置/信任解析、另一设备恢复后可连接和双方业务导航，保留原目标并在客户端接入后的联合验收补证据，统一追踪于 SSH 父任务及各业务 task；不要求尚不存在的消费者先通过这些场景，才允许开发消费者。公共接口具备接入条件不等于这些联合 AC 已通过，本 task 当前不据此标 completed；消费者实施仍需底座适用独立关卡审阅与既有任务授权，真实设备/账号另按当前授权。
 

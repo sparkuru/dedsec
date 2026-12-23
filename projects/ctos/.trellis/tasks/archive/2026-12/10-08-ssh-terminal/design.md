@@ -23,12 +23,12 @@
 按用户新描述，连接页只要求目标和可选的明确私钥；指纹核验后随实际服务器答复
 请求密码或展示认证问题。服务器只允许公钥而用户没有提供或提供的密钥被拒绝时，
 清楚失败；真实 PARTIAL、最终 SUCCESS 和 `none` 成功保持不同语义。
-[实现边界、顺序及验收](../../../design/ssh-server-driven-authentication.md)。
+[实现边界、顺序及验收](../../../../../design/ssh-server-driven-authentication.md)。
 
 原配置计划只有各方法启用及两条 KBI 续接布尔值，缺少自动选择所需的完整首方法
 优先次序；现在已接入固定 OpenSSH 实际有效顺序、同一连接的认证状态机及受保护动态
 提示并完成本地分层回归。旧显式入口在设备端到端完成之前保持可用；自动提示的保存／
-复用仍待实现。[验证及范围](../../../design/verification.md#20261116-ssh-server-driven-auth)。
+复用仍待实现。[验证及范围](../../../../../design/verification.md#20261116-ssh-server-driven-auth)。
 
 配置首步采用 CSCP／CSPP v5：保留 v4 字段，在保活次数后增加一个 u32；低 24 位
 依次存放最多三个非零方法码（1 公钥、2 keyboard-interactive、3 密码），左对齐、
@@ -131,7 +131,7 @@ native owner 配置一次。native shell pump 在无服务器输入的实际间�
 
 当前尚无其他客户端 global request；未来 TCP 转发必须引入共享有序答复关联，不得将
 所有 global reply 误归保活。当前不实现首认证自动发现、ProxyJump 或转发，其他未消费
-配置继续拒绝。分层边界见 [设计](../../../design/ssh-server-alive.md)与
+配置继续拒绝。分层边界见 [设计](../../../../../design/ssh-server-alive.md)与
 [研究](research/server-alive-20261116.md)。
 
 ## 2026-11-13 连接目标、认证与后续问题的统一流程（用户要求继续实施）
@@ -185,7 +185,7 @@ CSASv3/CSAP、同 socket/role/KEX、一次密钥读取和 KBI 票据；普通 RE
 用户审阅该目标及完整范围后选择“按方案实施”。本地分层测试已覆盖 native 证据、
 实际秘密库提交和生命周期；JNI 与设备端到端仍待单独验证。与旧“忘记后由用户手动
 重连”约束的差异仅限本轮显式信任并继续的交互。
-[背景和证据](../../../design/ssh-host-trust-management.md#2026-11-13-换键后继续连接本地实现)。
+[背景和证据](../../../../../design/ssh-host-trust-management.md#2026-11-13-换键后继续连接本地实现)。
 
 初步执行边界：使用不具备凭据权限的独立 provisional 审核／签名事实，绑定实际单一
 受管来源、旧记录、新 key、原 role/owner/view、期限及配置快照；不能把它包装成正式
@@ -206,7 +206,7 @@ epoch 已分别由同 socket 合成协议和 JVM 实际秘密库测试；失败�
 不自动重试、不改变后续方法或 shell 准入。换键与忘记确认的文本按钮采用现有 12dp
 圆角状态层，保留颜色、触控范围和受保护确认。用户手动及 config 私钥续接均反馈通过；
 本轮修正后的设备视觉验收仍开放。
-[验证](../../../design/verification.md#20261113-ssh-key-config-dialog-feedback)。
+[验证](../../../../../design/verification.md#20261113-ssh-key-config-dialog-feedback)。
 
 ## 2026-11-13 接续：区分主机证明失败与换键
 
@@ -226,9 +226,9 @@ epoch 已分别由同 socket 合成协议和 JVM 实际秘密库测试；失败�
 不得将缺失测试服务误判为应用认证通过或失败。合成服务须有可核对的生命周期和结束原因。
 已为 `SSH_SESSION_STEP` 增加协商／通信失败提示；确认和终态回执要求真实按钮，覆盖／
 伪造路由结果不能沿用授权。实际两种认证的隔离界面及正式更新结果见
-[验证](../../../design/verification.md#20261113-ssh-feedback-direct-recovery)，后续人工反馈见下。
+[验证](../../../../../design/verification.md#20261113-ssh-feedback-direct-recovery)，后续人工反馈见下。
 用户随后反馈“可以；目前能够接受了”，本轮体验按该范围记录为可接受，详见
-[人工反馈](../../../design/verification.md#20261113-ssh-feedback-human-acceptance)。
+[人工反馈](../../../../../design/verification.md#20261113-ssh-feedback-human-acceptance)。
 
 ## 2026-11-13 连接表单与主机密钥变化恢复
 
@@ -253,17 +253,17 @@ UI/UX Pro Max Flutter与UX检索支持按约束布局、清晰错误恢复、确
 
 11-06最新状态：用户报告恢复并要求继续，已沿既有授权保留数据更新正常418f6d13…并启动。
 实际APK／签名、保留身份及MainActivity核对通过，自有ADB已清理；
-[交付记录](../../../design/verification.md#20261106-ssh-mfa-formal-install)。人工体验／提交／完整父AC仍开放。
+[交付记录](../../../../../design/verification.md#20261106-ssh-mfa-formal-install)。人工体验／提交／完整父AC仍开放。
 下方不可达为11-05历史。
 
 11-05最新交付状态：用户另授权同板保留数据更新正常418f6d13…并启动，准备及独立复核完成；
 指定板连接返回`No route to host`，未备份／安装／启动，自有ADB已清理。
-现有授权保留，等待设备恢复可达；[执行记录](../../../design/verification.md#20261105-ssh-mfa-formal-install)。
+现有授权保留，等待设备恢复可达；[执行记录](../../../../../design/verification.md#20261105-ssh-mfa-formal-install)。
 下方未获正式更新授权仅描述11-04隔离阶段，真实账号／提交／完整父AC仍开放。
 
 ## 2026-11-04 已批准增量：方法串联
 
-[已批准设计](../../../design/ssh-mfa-authentication.md)约定password／publickey→KBI单次续接。
+[已批准设计](../../../../../design/ssh-mfa-authentication.md)约定password／publickey→KBI单次续接。
 现有native丢弃后续方法列表且partial进入终态，Java／callback为一次冻结选择；必须显式
 区分方法完成与全部认证完成，绑定同一计划／host／KEX／原期限及独立阶段收据，不能放宽
 单方法一次消费。config需消费实际方法顺序，UI保留单选择框并加默认关闭的续接选项。
@@ -287,7 +287,7 @@ UI/UX Pro Max Flutter与UX检索支持按约束布局、清晰错误恢复、确
 
 ## 2026-11-02 当前实施：keyboard-interactive
 
-[本轮合同](../../../design/ssh-keyboard-interactive.md)实现手动/config显式KBI，
+[本轮合同](../../../../../design/ssh-keyboard-interactive.md)实现手动/config显式KBI，
 多提示/多轮与默认当次回答；保留host/KEX、原deadline和partial无shell，MFA串联另行。
 需要独立method-aware协议状态、选定方法证明、严格JNI/Java挑战wire、原轮次一次响应、
 typed受保护表单和清理回执。用户“可以”已批准入口/MFA拆分，wire和具体资源上限
@@ -297,7 +297,7 @@ typed受保护表单和清理回执。用户“可以”已批准入口/MFA拆�
 
 ## 2026-11-02 接续：主机信任管理已批准实施
 
-[本轮合同](../../../design/ssh-host-trust-management.md)补齐R5/AC5窄恢复：实际host+port
+[本轮合同](../../../../../design/ssh-host-trust-management.md)补齐R5/AC5窄恢复：实际host+port
 查询两种精确对象，按组预览/忘记全部普通单目标旧记录；共享/通配和匹配CA/吊销/
 不支持记录整组拒绝。忘记不批准新键或恢复连接。固定parser+原byte spans生成单对象
 source-bound replacement，保留无关字节、原context/期限与一次bundle事务。独立wire/
@@ -313,7 +313,7 @@ normal/fixture构建审计与指定板JNI3/真实CHANGED→忘记→NEW/Known/PT
 ## 2026-11-02 当前：配置身份路径只作提示
 
 用户已明确批准先导入Host连接项、连接时选受管私钥。实施合同为
-[SSH配置连接项与显式私钥选择](../../../design/ssh-config-identity-selection.md)，研究为
+[SSH配置连接项与显式私钥选择](../../../../../design/ssh-config-identity-selection.md)，研究为
 `research/config-independent-identity-20261102.md`。新增受限产品原生hint／direct结果，
 原generic模式严格；保留旧可证明STATIC身份边而不是迁移或关闭图校验。前后端接口增加
 有界identityHints，keyIds列当前可用key，连接两处准备均绑定显式key；原schema／CSAS／
@@ -330,18 +330,18 @@ KEX不放宽。UI沿现有受保护选择弹窗，单key也明确点选，路径
 配置入口简化为“导入配置”，说明一个config可有多个连接；UI/UX Pro Max Flutter检索已核对现有Form／Semantics／大字规范，不新设计迁移交互或主题。
 目录合同转为历史记录，原授权未包含本轮设备安装／真实账号或提交。
 
-2026-10-30 当前接续：[direct资料目录导入](../../../design/ssh-directory-import.md)，
+2026-10-30 当前接续：[direct资料目录导入](../../../../../design/ssh-directory-import.md)，
 一次树快照、明确选择／逐密钥解锁、严格引用闭包与整批原子提交。固定120秒原票据，
 来源信任／证书等必须阻断或由用户明确排除，不以目录picker代替交付。
 
-2026-10-30 私钥删除接续：按 [合同](../../../design/ssh-key-deletion.md) 实现精确预览／
+2026-10-30 私钥删除接续：按 [合同](../../../../../design/ssh-key-deletion.md) 实现精确预览／
 原子删除，保留用户 CONFIG 和外部原文件，所有有效缺失身份阻断连接，重导入修复引用。
 已有加密私钥增量保留；删除已过799 JVM／317 Flutter及指定板隔离42.572秒、独立PASS。
 隔离阶段正式f26a保持；随后获用户允许，正式0e8e已保留数据安装并启动，待人工体验。
 
 ## 2026-10-30 当前：加密私钥与口令保存
 
-用户已选择继续 [加密私钥合同](../../../design/ssh-encrypted-key-connect.md)，先扩展真实原生
+用户已选择继续 [加密私钥合同](../../../../../design/ssh-encrypted-key-connect.md)，先扩展真实原生
 口令公钥导出，再实现原始加密文件／真实公钥关联、临时或已存口令交付及原子保存忘记，
 接现有敏感页面。默认不保存，不要求通用操作解密全部私钥，不开放不完整恢复校验。
 界面沿 Material Form、口令遮蔽／禁建议／默认不保存、异步忙态／就地错误／明确取消；
@@ -349,7 +349,7 @@ KEX不放宽。UI沿现有受保护选择弹窗，单key也明确点选，路径
 
 2026-10-30 当前：统一锁屏断开/实际一键重连已在用户指定开发板70.244秒通过，同一
 源码/隔离包且原后台/重建/通知回归保持；不新增分版本模型或强制手机门槛。
-[实测与清理](../../../design/verification.md#20261030-ssh-lock-disconnect-board)，正式包未更新。
+[实测与清理](../../../../../design/verification.md#20261030-ssh-lock-disconnect-board)，正式包未更新。
 
 2026-10-28 当前获批方向：锁屏结束SSH，用户回来点“重新连接”，复用现有受保护连接
 入口和全新认证/主机信任上下文。保留普通Home后台、重建与独立服务所有权；不承诺冻结
@@ -357,16 +357,16 @@ KEX不放宽。UI沿现有受保护选择弹窗，单key也明确点选，路径
 重新连接提示只可保留RAM中的公开端点和选择ID/别名，不能保留秘密、旧binding、票据或
 Activity闭包；当前配置/密钥失效须提示重选，不静默切换密码或不同目标。下方锁屏保活
 描述为历史，不再作为当前验收目标。已实现并过本地293 Flutter/775 JVM及构建lint/v2；
-手机ADB离线，新版未安装，[实机待入口](../../../design/verification.md#20261028-ssh-lock-disconnect)。
+手机ADB离线，新版未安装，[实机待入口](../../../../../design/verification.md#20261028-ssh-lock-disconnect)。
 
 2026-10-26 当前切片：用户选择后台会话与通知 Stop，实施合同见
-[后台生命周期](../../../design/ssh-background-session.md)。服务拥有原 owner；实际 SUCCESS
+[后台生命周期](../../../../../design/ssh-background-session.md)。服务拥有原 owner；实际 SUCCESS
 后的 shell 与库解锁期限分离，认证/秘密读取保留原准入；不增加重连/跳板/转发。
 
 ## 当前直接实施：config / 无口令私钥
 
 用户最新反馈取代继续密码保存设备验收的优先级，以真正的 publickey-only 连接为目标。
-当前合同为 [config 与私钥连接](../../../design/ssh-key-config-connect.md)，研究依据见
+当前合同为 [config 与私钥连接](../../../../../design/ssh-key-config-connect.md)，研究依据见
 research/private-key-connection-path.md 与 research/config-key-import-connection.md。
 先扩展真实 native 公钥导出/effective plan 和原子 metadata，再接宿主导入/validator/connector
 与受保护界面。保留此前修改与完整父范围；这是同一正式模型扩展，不另起格式/客户端。
@@ -395,7 +395,7 @@ UI 决策遵循现有主题与 Form，使用可读标签的原生复选控件、
 已按 UI/UX Pro Max Flutter 查询核对 Form/Semantics/辅助技术建议；覆盖窄屏、横屏、大字、
 后台/迟到及失败重输。设备安装/真实账号不由本轮选择推定授权。
 
-2026-10-08，planning。用户已选择含 Include / ProxyJump 的兼容范围 B，要求基础及主要功能与 OpenSSH 相似；存储管理选择 A，用户主动导入后使用 App 内部私有副本；首版按建议拒绝配置驱动的本地命令执行，保留受管 ProxyJump；允许用户选择长期加密保存密码/私钥口令。生物/系统锁屏凭证验证已选择公共组件，其他内部服务可复用；config 基础 TCP 转发及默认 loopback、显式对外监听连接前确认已确定；用户已确认 config 不得绕过主机指纹核验；本设计因剩余确定范围整理完成，待共同最终审阅。依赖候选未安装或实测。需求权威见 [prd.md](prd.md)，项目入口见 [SSH 终端规划](../../../design/ssh-terminal.md)。
+2026-10-08，planning。用户已选择含 Include / ProxyJump 的兼容范围 B，要求基础及主要功能与 OpenSSH 相似；存储管理选择 A，用户主动导入后使用 App 内部私有副本；首版按建议拒绝配置驱动的本地命令执行，保留受管 ProxyJump；允许用户选择长期加密保存密码/私钥口令。生物/系统锁屏凭证验证已选择公共组件，其他内部服务可复用；config 基础 TCP 转发及默认 loopback、显式对外监听连接前确认已确定；用户已确认 config 不得绕过主机指纹核验；本设计因剩余确定范围整理完成，待共同最终审阅。依赖候选未安装或实测。需求权威见 [prd.md](prd.md)，项目入口见 [SSH 终端规划](../../../../../design/ssh-terminal.md)。
 
 ## 现有边界及复用
 
@@ -457,9 +457,9 @@ UI 决策遵循现有主题与 Form，使用可读标签的原生复选控件、
 
 ## 公共认证与父子交付
 
-用户最新明确把 Authenticator 主口令/便携库/设备快捷解锁模型应用到 SSH。统一契约见 [App 秘密库与公共认证](../../../design/app-authentication.md)；公共底座持有 KDF/加密文件/库会话/设备包装，SSH 只提供类型化身份 adapter 与受管 native 通道，不另建认证 UI/加密库。现有宿主尚无此实现。
+用户最新明确把 Authenticator 主口令/便携库/设备快捷解锁模型应用到 SSH。统一契约见 [App 秘密库与公共认证](../../../../../design/app-authentication.md)；公共底座持有 KDF/加密文件/库会话/设备包装，SSH 只提供类型化身份 adapter 与受管 native 通道，不另建认证 UI/加密库。现有宿主尚无此实现。
 
-先交付 [统一秘密库底座](../10-08-app-authentication/design.md)，独立验证格式/会话/两消费者及平台认证，再交付 [SSH 接入](../archive/2026-10/10-08-ssh-terminal-client/design.md)；Authenticator 也依赖此底座但不依赖 SSH。父任务只管理源需求/依赖/集成；公共接口默认 App 内部复用，不导出跨 App 服务，不自动改变既有 Root/HFTP 策略。
+先交付 [统一秘密库底座](../10-08-app-authentication/design.md)，独立验证格式/会话/两消费者及平台认证，再交付 [SSH 接入](../../2026-10/10-08-ssh-terminal-client/design.md)；Authenticator 也依赖此底座但不依赖 SSH。父任务只管理源需求/依赖/集成；公共接口默认 App 内部复用，不导出跨 App 服务，不自动改变既有 Root/HFTP 策略。
 
 ## 建议模块与数据流
 

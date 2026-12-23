@@ -1,6 +1,6 @@
 # SSH 终端综合验收设计边界
 
-本任务不替代父任务的需求或签收决定。需求以 [父 PRD](../10-08-ssh-terminal/prd.md) 为准；设备与测试交接以 [测试交接设计](../../../design/agent-test-handoff.md) 和 [测试管理](../../../design/codex-test-management.md) 为准。
+本任务不替代父任务的需求或签收决定。需求以 [父 PRD](../10-08-ssh-terminal/prd.md) 为准；设备与测试交接以 [测试交接设计](../../../../../design/agent-test-handoff.md) 和 [测试管理](../../../../../design/codex-test-management.md) 为准。
 
 - 依赖：转发、ProxyJump、信任／Stop、配置导入和 [公共认证底座](../10-08-app-authentication/prd.md) 各自产出可审核结果；各子任务可独立推进，本任务最终综合验收依赖这些结果。
 - 建立 AC → 场景 → 执行方／快照／产物 → 结果／限制 → 审核的可追溯映射；失败、阻塞与不确定均保留。

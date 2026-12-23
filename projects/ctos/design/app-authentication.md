@@ -8,11 +8,11 @@ P2 隔离验收已由用户正式结束，并授权进入生产候选接入与�
 
 ## 2026-12-14 混合恢复专项：D1–D5 已确认，P1 合同已实现
 
-[混合恢复收敛研究](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 只处理 BASE-05／09／10。用户已确认：D1 混合恢复为本版目标，但验收完成前生产保持不挂载、不增加用户实验开关，生产启用另行决定；D2 v1 采用文件级 `TRUST` 冲突审阅并在 UI 明示粒度，不扩展 known_hosts 解析器；D3 采用显式 `KEY_BINDING`／`ACCOUNT` coverage，只展示最小必要非秘密字段；D4 沿用现有预览页、显式确认和覆盖确认，有界 native approval 不构成第二个身份因素；D5 设备验收留 P2。P1 已实现 metadata coverage 与 `SshRestoreApproval`，完整 JVM／Flutter 证据见 [验证](verification.md#20261214-mixed-restore-p1)。生产 `AppSecretsOwner` 仍未挂载 reviewer，真实 SAF、跨设备与实际连接仍未验收。
+[混合恢复收敛研究](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 只处理 BASE-05／09／10。用户已确认：D1 混合恢复为本版目标，但验收完成前生产保持不挂载、不增加用户实验开关，生产启用另行决定；D2 v1 采用文件级 `TRUST` 冲突审阅并在 UI 明示粒度，不扩展 known_hosts 解析器；D3 采用显式 `KEY_BINDING`／`ACCOUNT` coverage，只展示最小必要非秘密字段；D4 沿用现有预览页、显式确认和覆盖确认，有界 native approval 不构成第二个身份因素；D5 设备验收留 P2。P1 已实现 metadata coverage 与 `SshRestoreApproval`，完整 JVM／Flutter 证据见 [验证](verification.md#20261214-mixed-restore-p1)。生产 `AppSecretsOwner` 仍未挂载 reviewer，真实 SAF、跨设备与实际连接仍未验收。
 
 ## 2026-12-14 BASE-01–15 结项审计（未归档）
 
-子项证据矩阵见 [app-authentication research](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)，详细记录见 [验证](verification.md#20261214-app-authentication-audit)。当前快照公共库 200 JVM／92 Flutter 通过；API28/29/30/34 模拟器的会话、锁屏、进程死亡与系统认证框架流程已执行（[平台验收 20261215](../.trellis/tasks/10-08-app-authentication/research/platform-compat-lifecycle-acceptance-20261215.md)）；BASE-13.2／13.3 已于 2026-12-15 收尾（真实 SAF 返回、逐帧转场、分平台记录），13.3 的其他 ROM／不安全显示仍为合同外扩展项；生产 SSH 恢复 reviewer 仍未挂载，混合恢复保持 fail-closed；强生物、硬件支持的 Keystore 与目标板真实设备行为仍缺验证，最小真机清单见平台验收第 13.6 节。任务保持 `in_progress`，不改变本契约的任何语义。
+子项证据矩阵见 [app-authentication research](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)，详细记录见 [验证](verification.md#20261214-app-authentication-audit)。当前快照公共库 200 JVM／92 Flutter 通过；API28/29/30/34 模拟器的会话、锁屏、进程死亡与系统认证框架流程已执行（[平台验收 20261215](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/platform-compat-lifecycle-acceptance-20261215.md)）；BASE-13.2／13.3 已于 2026-12-15 收尾（真实 SAF 返回、逐帧转场、分平台记录），13.3 的其他 ROM／不安全显示仍为合同外扩展项；生产 SSH 恢复 reviewer 仍未挂载，混合恢复保持 fail-closed；强生物、硬件支持的 Keystore 与目标板真实设备行为仍缺验证，最小真机清单见平台验收第 13.6 节。任务保持 `in_progress`，不改变本契约的任何语义。
 
 ## 2026-11-30 SSH 文件视图与 operation 测试后的待办
 
@@ -81,7 +81,7 @@ normal92全重跑/lint/Release通过，[验证](verification.md#20261022-bundle-
 
 2026-10-11：用户要求暂停本任务，改为推进 [主页双返回退出](../.trellis/tasks/archive/2026-10/10-10-home-double-back-exit/prd.md)。保留既有实现、`in_progress` 状态及全部未完成关卡，task metadata 记录 `execution_state=paused`；暂停不等于完成，待用户要求恢复后继续。下文实施/设备授权均按其记录日期与原任务范围解释。
 
-2026-10-10，最新完整规划已获用户“批准”；[app-authentication](../.trellis/tasks/10-08-app-authentication/prd.md) 已进入 in_progress，先实施公共底座并前置协调 SSH 内存文件访问探针，完整产品验收仍开放。公共秘密模型权威入口为本文件。[Authenticator](authenticator.md) 与 [SSH](ssh-terminal.md) 为两个业务调用方，完整接入仍依赖底座验收。随后用户指定配置 B，当前 APK 安装及隔离设备验证已授权；最终 17 平台/真实 provider1六阶段通过，104 JVM 通过及限制见 [验证记录](verification.md)。真实账号操作未授权。
+2026-10-10，最新完整规划已获用户“批准”；[app-authentication](../.trellis/tasks/archive/2026-12/10-08-app-authentication/prd.md) 已进入 in_progress，先实施公共底座并前置协调 SSH 内存文件访问探针，完整产品验收仍开放。公共秘密模型权威入口为本文件。[Authenticator](authenticator.md) 与 [SSH](ssh-terminal.md) 为两个业务调用方，完整接入仍依赖底座验收。随后用户指定配置 B，当前 APK 安装及隔离设备验证已授权；最终 17 平台/真实 provider1六阶段通过，104 JVM 通过及限制见 [验证记录](verification.md)。真实账号操作未授权。
 
 ## 用户已确认的统一模型
 
@@ -129,7 +129,7 @@ AppSecrets：统一密文库、KDF、主口令管理、设备包装、库代次�
 
 ### OpenSSH 使用加密文件的技术关卡
 
-2026-10-10 实施探针：[固定 OpenSSH 宿主研究及复现](../.trellis/tasks/10-08-app-authentication/research/ssh-memory-results.md) 已通过六组真实源码检查，主会话另以新目录独立重放通过。该证据覆盖文件访问形状，尚不覆盖 Android/Bionic/16 KiB、完整登录、每跳私钥授权、库写回事务或已建立连接锁库后的行为；研究适配器不作为生产授权边界。
+2026-10-10 实施探针：[固定 OpenSSH 宿主研究及复现](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/ssh-memory-results.md) 已通过六组真实源码检查，主会话另以新目录独立重放通过。该证据覆盖文件访问形状，尚不覆盖 Android/Bionic/16 KiB、完整登录、每跳私钥授权、库写回事务或已建立连接锁库后的行为；研究适配器不作为生产授权边界。
 
 持久权威数据是公共库中的密文文件对象；原“稳定私有 SSH 目录”现在指稳定逻辑结构和加密受管副本，不另存普通文件形式的长期明文副本。查看/编辑 config、主机列表求值和连接均经有效公共库会话；Flutter 只获得必要的已解锁配置编辑内容/展示结果，私钥内容不默认展示。
 
@@ -223,7 +223,7 @@ SSH 已建立连接可继续后台保留及手动 Stop；库锁定不主动断�
 
 继续任务的本地修复：typed manifest 最终存储guard再次检查操作期限；SSH最后host-key gate之后复核会话/取消/期限，再向接收端释放凭据或私钥。106 JVM/138 Flutter重新执行通过、analyze无问题、lint0错误/3既有警告；手动安全锁屏认证夹具只做本地准备，尚无成功系统认证实测，原ca85设备包不含本轮修复。详情见 [最新验证](verification.md#2026-10-10-继续任务本地效果边界修复与手动认证夹具)。
 
-已实现公共宿主、类型化 TOTP/SSH adapter、单一设置/初始化/解锁/管理流程、设备包装与安全窗口协调，独立审查修复了 API 28 集合兼容、主线程阻塞、重试请求 ID、提交后迟到解锁和快照/材料代次等问题。本地测试及产物见 [验证记录](verification.md) 和 [task check](../.trellis/tasks/10-08-app-authentication/check.md)，不表示 BASE-01..15 全部验收。
+已实现公共宿主、类型化 TOTP/SSH adapter、单一设置/初始化/解锁/管理流程、设备包装与安全窗口协调，独立审查修复了 API 28 集合兼容、主线程阻塞、重试请求 ID、提交后迟到解锁和快照/材料代次等问题。本地测试及产物见 [验证记录](verification.md) 和 [task check](../.trellis/tasks/archive/2026-12/10-08-app-authentication/check.md)，不表示 BASE-01..15 全部验收。
 
 - BASE-08：Bridge 关闭撤销自身后台计时、进入非前台并锁库，迟到文件选择器回调不再向已关闭 executor 提交。0 秒后台锁定立即清理失效预览和操作，保留从当前锁定 epoch 新建的有效管理请求。配置 B 新主包 `ca85ec00…` 的6项独立库生命周期实测通过，包含真实 HOME/返回；旧回调调用、队列排序注入和 core 重建分别说明，不替代真实锁屏或进程死亡。生产库前后未创建、后台仍30秒，详见 [追加验证](verification.md#2026-10-10-配置-b-追加bridge-生命周期与独立-uid-ui-探针)。
 

@@ -56,7 +56,7 @@
 
 ## 2026-12-07 1008 剩余工作拆分
 
-父任务将剩余工作分为转发、ProxyJump、信任／Stop、配置导入安全、公共秘密库／认证与终端设备综合验收六项；公共认证复用原进行中子任务，其余五项为新规划子任务。综合验收汇总其他五项的可审核证据，父任务保留原 AC1–AC10 与最终签收。[任务地图及依赖](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)。
+父任务将剩余工作分为转发、ProxyJump、信任／Stop、配置导入安全、公共秘密库／认证与终端设备综合验收六项；公共认证复用原进行中子任务，其余五项为新规划子任务。综合验收汇总其他五项的可审核证据，父任务保留原 AC1–AC10 与最终签收。[任务地图及依赖](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/prd.md#task-map)。
 
 ## 2026-12-07 首次信任 + 保存密码的可重试取消
 
@@ -64,11 +64,11 @@
 
 ## 2026-12-07 配置驱动转发的产品接线
 
-配置目标现在可在终端会话之外启动 `LocalForward`、`DynamicForward` 和固定目标 `RemoteForward`。转发 manager 由 SSH 前台服务持有，随 Stop/屏锁/服务释放关闭；每个本地通道使用已保存密码、已保存私钥口令或无口令受管私钥重新认证，临时凭据/KBI 被明确拒绝。非 loopback 与远端暴露在连接前按当前请求确认。真实 sshd 已验证终端 + LocalForward + DynamicForward；设备后台、屏锁/Doze、外部地址可达性、RemoteForward 服务器策略与真实账号仍开放。[验证](verification.md#20261206-ssh-forward-plan)／[研究](../.trellis/tasks/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)。
+配置目标现在可在终端会话之外启动 `LocalForward`、`DynamicForward` 和固定目标 `RemoteForward`。转发 manager 由 SSH 前台服务持有，随 Stop/屏锁/服务释放关闭；每个本地通道使用已保存密码、已保存私钥口令或无口令受管私钥重新认证，临时凭据/KBI 被明确拒绝。非 loopback 与远端暴露在连接前按当前请求确认。真实 sshd 已验证终端 + LocalForward + DynamicForward；设备后台、屏锁/Doze、外部地址可达性、RemoteForward 服务器策略与真实账号仍开放。[验证](verification.md#20261206-ssh-forward-plan)／[研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)。
 
 ## 2026-12-06 转发计划层与产品接线边界
 
-配置求值现已允许最终目标的 `LocalForward`／`DynamicForward`／固定目标 `RemoteForward`，并以 v6 计划导出监听与目标端点、`ExitOnForwardFailure`、`GatewayPorts` 与 `ClearAllForwardings`；ProxyJump 中间 hop 的转发仍拒绝。主机列表随行返回转发条目与暴露摘要。监听器、服务生命周期、暴露确认对话框和凭据复用规则仍是下一增量，见[研究](../.trellis/tasks/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)与[验证](verification.md#20261206-ssh-forward-plan)。
+配置求值现已允许最终目标的 `LocalForward`／`DynamicForward`／固定目标 `RemoteForward`，并以 v6 计划导出监听与目标端点、`ExitOnForwardFailure`、`GatewayPorts` 与 `ClearAllForwardings`；ProxyJump 中间 hop 的转发仍拒绝。主机列表随行返回转发条目与暴露摘要。监听器、服务生命周期、暴露确认对话框和凭据复用规则仍是下一增量，见[研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)与[验证](verification.md#20261206-ssh-forward-plan)。
 
 ## 2026-12-02 收尾状态
 
@@ -568,9 +568,9 @@ inbound NEWKEYS/JNI proof，详见任务 [阻塞记录](../.trellis/tasks/archiv
 
 | 规划产物 | 内容 |
 | --- | --- |
-| [任务 PRD](../.trellis/tasks/10-08-ssh-terminal/prd.md) | 用户目标、现有证据、需求与验收、完整交付边界 |
-| [技术设计](../.trellis/tasks/10-08-ssh-terminal/design.md) | APK 能力边界、客户端比较、配置/凭据/信任、共享终端及生命周期 |
-| [实施计划](../.trellis/tasks/10-08-ssh-terminal/implement.md) | 收敛门槛、实施顺序、验证矩阵及回退 |
+| [任务 PRD](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/prd.md) | 用户目标、现有证据、需求与验收、完整交付边界 |
+| [技术设计](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/design.md) | APK 能力边界、客户端比较、配置/凭据/信任、共享终端及生命周期 |
+| [实施计划](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/implement.md) | 收敛门槛、实施顺序、验证矩阵及回退 |
 
 2026-10-08 用户选择 B：Include / ProxyJump 进入首版，基础及主要行为参照 OpenSSH。技术主方案为 APK 内置真实 OpenSSH 客户端，复用 Portable 和 JNI PTY；尚未固定版本、构建或验证 Android 可行性。
 

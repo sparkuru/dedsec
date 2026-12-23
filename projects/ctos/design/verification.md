@@ -287,7 +287,7 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 - 逐帧结论：所有受保护阶段截图均为黑帧，无应用内容；只有保护建立前的启动器／工作台、系统权限对话框和保护释放后的工作台可见。API34 最近任务保护卡空白；API29 对比不可区分，记不可观测；API30 目标板此前为空卡。转场首帧存在截图管线单帧延迟，方向安全。
 - 平台截图行为：API28 敏感窗口为全黑 PNG；API34 全黑位图（此前 `screencap` 0 字节）；API30 目标板无可用 PNG、录屏 App 区黑。普通页均可正常截图。其他厂商 ROM 与不安全显示仍为原合同外扩展项。
 - BASE-13.2、13.3 转充分；01.4／03.5／12.6 真实硬件最小验收清单已收敛（强生物与硬件支持的 Keystore 真机仍阻塞）。StrongBox attestation、所有厂商 ROM、所有认证硬件型号不作为默认归档门槛。任务保持 `in_progress`。
-- 详见 [平台验收 20261215](../.trellis/tasks/10-08-app-authentication/research/platform-compat-lifecycle-acceptance-20261215.md) 第 13 节与 [BASE 矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)。
+- 详见 [平台验收 20261215](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/platform-compat-lifecycle-acceptance-20261215.md) 第 13 节与 [BASE 矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)。
 
 <a id="20261214-mixed-restore-p2"></a>
 ## 2026-12-14 公共库：混合恢复 P2 隔离设备验收（API30 模拟器）
@@ -316,7 +316,7 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 - **混合恢复 UI（shape-only validator）**：`mixedRestoreEmptyTargetFlow`／`mixedRestoreNonEmptyTargetFlow`／`mixedRestoreTotpOverSshTargetFlow` 分别 `OK (1 test)`、24.6／81.7／39.0 秒。覆盖审阅分组、metadata 行、文件级信任说明、错误口令/取消保持、提交后内容、旧目标口令拒绝、非空混合库改口令，以及 TOTP 覆盖 SSH 目标的移除行。reviewer／approval 为真实产品类；validator 是 fixture 的 shape 检查，不据此声明 arm64 validator 通过。
 - **BASE-11.4／MR-40 阻塞**：隔离用户 10 没有锁屏凭据（`cmd lock_settings verify --user 10` 以空凭据成功）。创建或修改测试用户锁屏凭据不在本轮授权内，因此“改口令→系统认证→快捷重登记”未执行。当前生产快捷登记机制仍由 D-QA（user 0 安全锁屏板，2026-10-12）和 D-EMU 模拟器证据支持，不延伸到 arm64 本轮。
 - 长预览期间观察到一次无障碍 CLICK 被延迟重放，产生第二个导入表单，随后一次性 import provider 拒绝第二次读取。该现象只出现在无障碍驱动的 UI 流程，未定位根因；真实 picker 流程和核心恢复流程不受影响，未据此修改产品代码，也不记为产品失败。
-- 证据日志 `/tmp/opencode/ctos-arm64-{production-validator-core,fresh-e2e,mixed-empty,mixed-nonempty,mixed-totp-over-ssh}.log`；任务文件与 [MR 矩阵](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 第 12 节、[BASE 矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md) 同步记录。
+- 证据日志 `/tmp/opencode/ctos-arm64-{production-validator-core,fresh-e2e,mixed-empty,mixed-nonempty,mixed-totp-over-ssh}.log`；任务文件与 [MR 矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 第 12 节、[BASE 矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md) 同步记录。
 
 
 <a id="20261215-mixed-restore-p2-closeout"></a>
@@ -327,13 +327,13 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 - 设备尝试：`freshFixtureManualSecureQuickAuthenticationFlow` 与新增的 `freshFixtureSecureQuickRekeyFlow` 在虚拟指纹被系统接受后均收到 Keymaster `getAuthToken failed: -3`，wrapper 未持久化；三次重试和一次模拟器重启仍复现。BiometricPrompt 显示期间 `uiautomator` 取不到节点，PIN 回退无法由 adb 自动驱动。没有据此修改产品代码。
 - MR-40 不降级：D-EMU（2026-12-14，真实系统 PIN 完成恢复后快捷重登记）与 2026-12-15 API30 手动快捷认证（26.431 秒）仍是有效证据；本轮只缺“改口令后重登记”的新设备证据。
 - BASE-11.4 保持 2；12.5 保持 2 但范围收窄（并发 `BUSY`／取消／迟到回调／JVM 换代清 wrapper 已有，设备换版重登记待 Keymaster 正常的环境）。
-- 生产挂载决策：候选构建挂载 **Go**；生产发布启用 **No-Go**。A–E 分类表与理由见 [混合恢复收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 第 13 节。
+- 生产挂载决策：候选构建挂载 **Go**；生产发布启用 **No-Go**。A–E 分类表与理由见 [混合恢复收敛](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 第 13 节。
 
 
 <a id="20261214-mixed-restore-p1"></a>
 ## 2026-12-14 公共库：混合恢复 P1（metadata coverage、有界 approval）
 
-- 产品决定 D1–D5 已确认，正式记录见 [收敛文件](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 第 6 节、[BASE 矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md) 第 5 节与 [公共契约](app-authentication.md)。已确认的是产品语义，不是生产能力：生产 reviewer／approval 未挂载。
+- 产品决定 D1–D5 已确认，正式记录见 [收敛文件](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md) 第 6 节、[BASE 矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md) 第 5 节与 [公共契约](app-authentication.md)。已确认的是产品语义，不是生产能力：生产 reviewer／approval 未挂载。
 - 实现：`SshRestoreReview` 增加 `KEY_BINDING`／`ACCOUNT` coverage kind 和域分隔摘要；`SshManifestRestoreReviewer` 对来源与目标生成完整 metadata 行及同 ID 变化、目标移除冲突；新增有界 `SshRestoreApproval`（只检查 review open、consent 与 review 的 binding／provider／快照摘要一致及 consent 结构，不解析文件、不访问磁盘、不拉起系统 UI）；`AppSecrets.preview` 不再在 reviewer 前拒绝 metadata。
 - 最小披露：metadata 行只含类型、对象 ID、逻辑路径／目标、身份和摘要；对条目只绑定 ID／类型／身份，不嵌入密码或口令的秘密摘要。Flutter 审阅页显示“密钥绑定／账号”分组并明确 known_hosts 为文件级审阅。
 - MR：MR-04/07/09/28/34 取得 JVM/Flutter 定向证据；真实设备、SAF、快捷重登记与跨设备仍未验。
@@ -343,7 +343,7 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 <a id="20261214-app-authentication-audit"></a>
 ## 2026-12-14 公共库：BASE-01–15 结项审计（未归档）
 
-- 范围：逐项复核 [app-authentication](../.trellis/tasks/10-08-app-authentication/prd.md) 的 BASE-01–15、父任务 AC9/AC10、已归档 Authenticator、公共契约与最新设备/JVM 记录。完整矩阵见 [research/base-ac-evidence-matrix-20261214.md](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)。
+- 范围：逐项复核 [app-authentication](../.trellis/tasks/archive/2026-12/10-08-app-authentication/prd.md) 的 BASE-01–15、父任务 AC9/AC10、已归档 Authenticator、公共契约与最新设备/JVM 记录。完整矩阵见 [research/base-ac-evidence-matrix-20261214.md](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)。
 - 当前快照实跑：公共库 **190 JVM**（Vault43／Session21／Operation4／Manifest28／ManifestLifecycle25／ExportTransaction26／ExportWriter5／Restore18／Reviewer4／Bundle16），0 失败/错误/跳过；Flutter **92 项**（secrets_ui／settings_navigation／authenticator）通过。命令 `./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain --tests …'` 与 `./hako bash -lc 'cd /app && flutter test --no-pub test/secrets_ui_test.dart test/settings_navigation_test.dart test/authenticator_test.dart'`；日志 `/tmp/opencode/ctos-appauth-{jvm,flutter}-20261214.log`。
 - 设备证据快照：快捷认证主包 `71d00e7c…`（2026-10-12），`AppAuthentication.java` SHA-256 `337c3fde…` 与当时冻结值一致；空库 UI/SAF E2E fixture `f3582423…`/`83e6302e…`（2026-10-10）；Authenticator `3bc762d9…`（2026-10-13）。这些设备结果不被本轮 JVM 替代，也不自动代表当前 APK。
 - 生产恢复 reviewer：`SshManifestRestoreReviewer` 已实现并有 JVM 编排证据，但 `AppSecretsOwner` 未挂载；含 keyBindings/accounts 的清单当时仍被 `requireReviewedMetadata` 拒绝（P1 2026-12-14 后续已改为显式 metadata coverage，见[上方 P1 记录](#20261214-mixed-restore-p1)）。mixed 导入保持 fail-closed。
@@ -352,7 +352,7 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 <a id="20261214-mixed-restore-convergence"></a>
 ## 2026-12-14 公共库：混合 SSH/TOTP 恢复合同收敛与专项验收准备
 
-- 范围：只处理 [app-authentication](../.trellis/tasks/10-08-app-authentication/prd.md) BASE-05／09／10 的混合恢复缺口，不重审已充分子项。完整 D1–D4 评估、最小 v1 范围、43 行验收矩阵（MR-01–43）、证据复用、剩余决定与 P0–P4 阶段见 [mixed-restore-product-convergence-20261214](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)。
+- 范围：只处理 [app-authentication](../.trellis/tasks/archive/2026-12/10-08-app-authentication/prd.md) BASE-05／09／10 的混合恢复缺口，不重审已充分子项。完整 D1–D4 评估、最小 v1 范围、43 行验收矩阵（MR-01–43）、证据复用、剩余决定与 P0–P4 阶段见 [mixed-restore-product-convergence-20261214](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)。
 - 产品结论（P0 当时）：D1–D4 均**未获用户确认**；建议为：验收前生产不挂载（默认关闭，不增加用户可见实验开关）；v1 接受文件级 `TRUST` 冲突并在 UI 明示「不列逐主机」；keyBindings/accounts 以显式 `KEY_BINDING`／`ACCOUNT` coverage 行审阅；沿用现有预览页与一次确认，native `ExactRestoreApproval` 只做有界复核。合同依据见研究第 2 节。**P1 后续（2026-12-14）：D1–D5 已确认并按此实现，见[上方 P1 记录](#20261214-mixed-restore-p1)。**
 - 非敏感实现：恢复审阅展示按来源/现有分组，冲突行把 object ID 解析为类型/路径，明确文件级信任限制；仅在确有来源信任记录时显示该列表；补充 `VAULT_SSH_REVIEW_REQUIRED`／`VAULT_TRUST_REVIEW` 拒绝文案；`SshManifestRestoreReviewer` 的 `Map.of`/`List.of` 改为 API28 兼容集合。
 - 测试：`SshRestoreTest` 新增纯 SSH→空目标、生产 reviewer 下纯 TOTP→SSH 目标移除、metadata 仍要求审阅投影三项。`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --offline --console=plain'` 退出 0，全 Android 单测 **1264 项，0 失败/错误/跳过**；公共库十类 **193 项**（Vault43／Session21／Operation4／Manifest28／ManifestLifecycle25／ExportTransaction26／ExportWriter5／Restore21／Reviewer4／Bundle16）。`./hako flutter analyze --no-pub` 无问题；`./hako flutter test --no-pub test/secrets_ui_test.dart test/settings_navigation_test.dart test/authenticator_test.dart` **92 项通过**；`:app:lintRelease` 通过，**0 errors / 3 既有 warnings**。
@@ -367,7 +367,7 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 - 真实 sshd：主 agent 自测 `build/product-jump-20261214-forwarding-ac23b` 与独立 attempt 的 `product-jump/` 均退出 0。转发七模式 `local-forward`、`dynamic-forward`、`remote-forward`、`config-forward`、`config-forward-duplicate`、`config-forward-failures`、`config-remote-forward` 全部 `cleanup=pass peer=real-sshd platform=host-jni`；`config-remote-forward` 现为 `config-remote-forward-banner-failure-stop`；`REFERENCE_COMPARE comparisons=78 differences=0`、`FIXTURE checks=pass network=none temporary-account=container-only`、`PRODUCT_HOST_INPUTS unchanged=pass`。同轮也运行了 ProxyJump 模式，但那些结果不属于本子任务结论。
 - 本轮补齐的定向断言：远端端口被占用时一条 RemoteForward 失败被隔离、另一条继续服务；`ExitOnForwardFailure yes` 时整组停止并回收；空／旧暴露 digest 在任何 listener 之前被 `SSH_FORWARD_EXPOSURE` 拒绝；`GatewayPorts` 非零时默认本地监听的分类与实际绑定同为 wildcard；Local／Dynamic 两个同时活动连接在 Stop 时全部取消。Remote 启动失败原先被 `ExecutionException` 包装并丢失原错误码，`SshForwardManager` 现解包并抛出 listener 自己的失败。
 - 独立复验：测试单 [20261214T070252Z-subq-savant-ssh-forwarding-closeout](../../test/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout.json) 由独立执行方运行，主 agent 核对 pinned 输入、前后清单、命令／XML／日志与证据摘要后 `approved`。证据在 `build/codex-wont-do/20261214T070252Z-subq-savant-ssh-forwarding-closeout/attempt-20261214T070700Z-subq-savant/`；其中 `evidence-sha256.txt` 的自引用行无法自校验，其余条目均通过，且该文件不被任何结论引用。
-- 子任务逐项矩阵：[AC 证据矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)。AC1–AC4、AC6 已闭合；AC5 的 Android 生命周期由[综合验收设备计划](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md) D5／D6／S2 承接。未发现需扩大产品范围的缺口，任务已归档。
+- 子任务逐项矩阵：[AC 证据矩阵](../.trellis/tasks/12-07-ssh-forwarding-completion/research/ac-evidence-matrix-20261214.md)。AC1–AC4、AC6 已闭合；AC5 的 Android 生命周期由[综合验收设备计划](../.trellis/tasks/archive/2026-12/12-07-ssh-terminal-final-acceptance/research/device-acceptance-plan-20261210.md) D5／D6／S2 承接。未发现需扩大产品范围的缺口，任务已归档。
 - 边界：非 loopback 真实外部可达性未验证，综合验收计划 §8 明确排除；设备 RemoteForward、页面重建不重复监听与真实服务器转发分别由综合验收 D6／S2 负责。不得用本条宣称父 AC3 或设备生命周期通过。
 
 <a id="20261214-ssh-child-review"></a>
@@ -395,7 +395,7 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 
 **隔离模拟器前置核验**。独立执行者在 lab-aio 启动空白 Android 11 API 30，实测 `ro.product.cpu.abilist=x86_64,x86`、`ro.dalvik.vm.native.bridge=0`，实例已停止。Android 10、12–16 仅查镜像属性。现有 34 个 APK 均无 x86 系列 SSH JNI。release APK SHA-256 为 `677a77f978535dff4b2a65083d1b7b40f95829e56b6645a00ac02265c5935af7`，未确认其对应当前源码。Gradle 的 abiFilters、生产 OpenSSH 归档及 JNI 编译目标均固定 ARM64。当时未安装 APK；随后 C1–C6 改在 AIO-3568J 独立用户 10 执行（见上）。审核时核对了 `build/codex-wont-do/20261210T114339Z-opencode-ssh-config-device-drift-boundary/preflight-20261214-abi/SHA256SUMS` 及所列四份文件。隔离模拟器仍需兼容 ARM64 的环境，未扩大产品 ABI 范围。
 
-[综合矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)记录执行归属，结果回填前两项均保留 in_progress。
+[综合矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)记录执行归属，结果回填前两项均保留 in_progress。
 
 后续：信任第 2、3 项由 [owner 链回执](#20261214-ssh-owner-chain) 补证；其中写后撤权的原不确定预期经审核修正。配置第 5 项的设备矩阵已在 AIO-3568J 用户 10 执行；连接观测、uid 级归因、读取失败注入与进程内存观测转入综合验收矩阵。
 
@@ -420,7 +420,7 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 - 当前产品二进制的真实 sshd 整轮矩阵：`build/product-jump-20261214-forwarding/`（HEAD `8734e10`＋转发工作树改动，由转发结项会话执行，本会话审计 ProxyJump 部分）。`fixture.log` 中 **50 个 `PRODUCT_DOCKER mode=` 全部 `cleanup=pass`／`peer=real-sshd`／`platform=host-jni`**，无 FAIL／ERROR；`PRODUCT_PROFILES … cycle=rejected over-limit=closed sockets=0`；`FIXTURE checks=pass network=none temporary-account=container-only`。前后输入清单一致；`libctos_ssh_files.so` `4c2d64d9…`、`libctos_host_compat.so` `8f6e51ef…`、`SshPasswordConnector.class` `03fce801…`、`SshNativeSession.class` `b2da3541…`、`SshNativeCallbackAdapter.class` `d99cae0a…` 与 12-10 记录一致。该运行不是 ProxyJump 的独立验收。
 - 独立报告：三份 2026-12-02 approved 的报告（`proxyjump-auth-modes`、`proxyjump-first-trust-reconnect`、`proxyjump-multihop-route`）在 HEAD `d281fb5b` 由 `ses_dcb1989…` 执行、`codex-main` 独立审核。前两份覆盖跳板三方法、跳板 NEW 与重连；第三份 route-binding 通过，ancestor-stop／cleanup-and-cycle 为 `inconclusive`，保持原文。12-14 的 owner 链由独立 session 执行并审核；12-04 至 12-10 的 ProxyJump 扩展由实现会话直接运行，属开发证据。
 - AC4 覆盖：信任／Stop 子任务（已归档）提供共享 Stop 写入准入、回执确认与 owner 保留；[owner 链](#20261214-ssh-owner-chain) 补齐真实 `SshSessionOwner.stop` 逆序 `2,1,0`、一次释放、未开始同 owner 重试与未知保留。它不覆盖 Android 服务／屏锁／Doze，这些由综合验收 D5 负责。
-- 设备双跳停止原因：约 75 轮后停止。显式密码模式下 `prepareJumpRoute serverDriven=false` 被“跳板需要服务器驱动认证”拒绝；自动模式下已保存的跳板凭据未被选中（`SSH_JUMP_PASSWORD_MISSING`）。integration test 每轮卸载主包并清空库，adb 路径也无法展开跳板凭据控件。结论是表单状态／自动化操作问题，尚未证明产品缺陷；双跳终端未建立，测试保持 skip 的 WIP。设备场景由综合验收 D7／[runbook §1](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/device-manual-runbook-20261212.md) 承接。
+- 设备双跳停止原因：约 75 轮后停止。显式密码模式下 `prepareJumpRoute serverDriven=false` 被“跳板需要服务器驱动认证”拒绝；自动模式下已保存的跳板凭据未被选中（`SSH_JUMP_PASSWORD_MISSING`）。integration test 每轮卸载主包并清空库，adb 路径也无法展开跳板凭据控件。结论是表单状态／自动化操作问题，尚未证明产品缺陷；双跳终端未建立，测试保持 skip 的 WIP。设备场景由综合验收 D7／[runbook §1](../.trellis/tasks/archive/2026-12/12-07-ssh-terminal-final-acceptance/research/device-manual-runbook-20261212.md) 承接。
 - 设计决定：child hop 方法续接保持不支持（决定 A，2026-12-11），PARTIAL 失败关闭已有真实夹具；用户可改为 B／C。9 跳整表 `SSH_CONFIG_LIMIT` 已固定断言，逐 host 诊断仍待产品语义决定，不是合同缺口。
 - 结论：未发现分类 3 的产品实现缺口；原始 AC 的 H-JVM／H-JNI 项证据充分，设备／真实服务／人工层明确移交综合验收，不据此宣称父 AC3／AC5／AC9 通过。
 
@@ -443,7 +443,7 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 ## 2026-12-12 公共库：生产形态 SSH 恢复 reviewer（选项 C，未挂载）
 
 - 新增 `SshManifestRestoreReviewer`：对来源与目标清单给出**完整 coverage**（全部文件与非 TOTP 条目）；known_hosts 以**文件级 `TRUST` 冲突**表达（导入为 `UNKNOWN_MAPPING`、内容变化为 `CONTENT_CHANGED`、目标独有为 `TARGET_REMOVED`），普通文件与凭据分别用 `FILE`／`CREDENTIAL` 冲突；**刻意不产出 `TrustChange`**（逐主机映射需要审查路径不拥有的解析器）。
-- 设计取舍与备选见[生产 SSH 恢复 hook 接入研究](../.trellis/tasks/10-08-app-authentication/research/production-ssh-restore-integration-20261210.md)。
+- 设计取舍与备选见[生产 SSH 恢复 hook 接入研究](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/production-ssh-restore-integration-20261210.md)。
 - JVM：`SshManifestRestoreReviewerTest` 4 项通过（覆盖计数与零 trust 行；trust 冲突三态；凭据冲突三态；`bind` 拒绝其它清单的投影）。`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshManifestRestoreReviewerTest --offline --console=plain'` 退出 0。
 - 边界：**未在生产挂载**（`AppSecretsOwner` 未调用 `attachSshRestoreReviewer`），mixed 导入仍按 fail-closed 处理；挂载与否是待 P2 设备验收后另行决定的产品决定。含 `keyBindings`／`accounts` 的清单当时仍被 `requireReviewedMetadata` 拒绝（P1 后续已改为显式 metadata coverage，见[上方 P1 记录](#20261214-mixed-restore-p1)）。
 - 生产 reviewer 的完整编排：`SshRestoreTest.productionManifestReviewerCoversObjectsAndCommits` 用真实 `SshManifestRestoreReviewer` 与一个只复核 `review.requireOpen()` 和 consent binding 的 approval，完成 preview → 校验 review 映射（coverage 非空、零 trust 行、known_hosts 为 trust 冲突）→ commit → 内容与来源一致的恢复。`./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest --tests im.majo.ctos.SshRestoreTest --offline --console=plain'` 退出 0，XML `tests=18 failures=0 errors=0 skipped=0`。这证明挂载所需的 Java 编排可用；仍未挂载。
@@ -922,7 +922,7 @@ OpenCode／SubQ 在 AIO-3568J API30 用户 10 复核已安装候选 `bdeb9ef0067
 - Stop/并发：`SshDynamicForwardService` 与 `SshLocalForwardService` 改为跟踪全部活动 socket；`close()` 关闭监听器与全部已接受 socket，再由每个 worker 在自己创建 native 会话的线程上取消 channel，最后 shutdown workers。此前只保留单个 `activeSocket`／`activeChannel` 的静态疑虑已在两个服务修正；动态未完成握手会在 Stop 时被关闭解阻，而不必等待握手超时。夹具复跑发现直接在 Stop 调用线程取消 LocalForward channel 会因 native 会话的线程亲和性偶发留下 transferred socket；改为 worker 线程自取消后修复。
 - JVM：`SshDynamicForwardServiceTest` 新增 SOCKS4 IPv4、SOCKS4a 域名、BIND 拒绝与握手中 Stop 解阻断言；与 `SshLocalForwardServiceTest` 合计 **10 项通过**（JDK 17 + JUnit 4.13.2，release 类路径）。另用同源码 + fake channel 的独立 JDK harness 覆盖 SOCKS4/4a/5 与 Stop 解阻，输出 `HARNESS_PASS`。
 - 真实 sshd：扩展 `SshProductDockerTest` 的 `dynamic-forward` 用例，在同一监听器先走 SOCKS5、再走 SOCKS4 到目标 22 端口并读取 `SSH-` banner。`bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-socks4-20261209092900 --expect-jump-open` 退出 0：`local-forward`、`dynamic-forward`、`remote-forward`、`config-forward` 均 `cleanup=pass`，`FIXTURE checks=pass network=none temporary-account=container-only`，`PRODUCT_HOST_INPUTS unchanged=pass`。native `libctos_ssh_files.so` SHA-256 `8329b35d03a71cb6ec74a8c496be2db6075eaa86fd97cd111139e7db905ccc5e`，`libctos_host_compat.so` `8f6e51ef5d4a5d7642391b5be4c5547557cb9ca7ceb08e7bf6a9be6e36435ffb`。
-- 未覆盖：非 loopback／通配监听的真实外部可达性、Android Service／屏锁／Doze／通知 Stop 的设备证据，以及真实账号与远端服务器。这些仍由[综合验收](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/prd.md)和当次授权处理；本记录不将其记为通过。SOCKS4 未新增独立外部客户端夹具，真实传输证据来自产品监听器自身连接真实 sshd。
+- 未覆盖：非 loopback／通配监听的真实外部可达性、Android Service／屏锁／Doze／通知 Stop 的设备证据，以及真实账号与远端服务器。这些仍由[综合验收](../.trellis/tasks/archive/2026-12/12-07-ssh-terminal-final-acceptance/prd.md)和当次授权处理；本记录不将其记为通过。SOCKS4 未新增独立外部客户端夹具，真实传输证据来自产品监听器自身连接真实 sshd。
 - 后续复核：为跳板口令夹具复跑时发现，Stop 直接在调用线程取消 LocalForward 的 native channel 会违反会话线程亲和性并偶发留下 transferred socket；已改为关闭已接受 socket 后由各 worker 在创建线程上取消，最终夹具 `/tmp/ctos-product-jump-jumppass5-20261209101801` 中 `local-forward`／`dynamic-forward`／`remote-forward`／`config-forward` 再次 `cleanup=pass`，`PRODUCT_HOST_INPUTS unchanged=pass`。
 
 <a id="20261207-ssh-first-trust-save-retry"></a>
@@ -1423,7 +1423,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 - 用户明确要求停止当前测试并且不再测试，后续没有运行完整 Gradle、Android lint、release 构建或端到端验证。下述仅为停止前已完成的局部结果，**不是最终整体源码的完整验证**；最后补充的 service 组合异常处理和 runner 场景未重跑。
 - 材料宿主定向检查报告 **26 项通过**，覆盖安装先／STOP 先、key close 竞争和原 owner；临时移除准入后对应回归失败。另两场独立宿主 JNI 使用真实共享取消和 connector 安装 helper，分别在原生 effect 排空中及注入 begin 异常后观察到候选被拒绝并擦除；使用旧测试 JNI 库与本轮临时编译的类，不是真实 SSH 会话或设备。首次临时编译因宿主替身类路径次序错误失败，调整次序后两场通过。
 - 预览与 operation 定向检查报告 **14 项通过**，另有原有 VaultSession／Vault／bridge **75 项通过**；测试使用加密内存夹具及 fake invalidator，并包含同线程重入、其他线程在用、预览替换和未确认撤销。它们不证明真实 JNI、Android 或生产存储。service 初稿的 **8 场**隔离宿主 JNI 曾通过，Android Context／Handler／Looper 为替身、在途 trust 回执为合成；其后补充了原生未知同时发生派发失败的处理，按用户要求没有重跑。
-- 本轮在独立宿主实验中控制真实 Java STOP 与 native generation 的先后，观察到 STOP 已发布但 native effect 测试许可仍可获得；未建立 SSH 连接、发送凭据或访问网络。[反例与源码范围](../.trellis/tasks/10-08-ssh-terminal/research/ssh-stop-native-permit-window-20261127.md)。两次子代理调用被工具提示可能涉及网络安全风险而中断；用户随后要求停止测试，未再继续验证。
+- 本轮在独立宿主实验中控制真实 Java STOP 与 native generation 的先后，观察到 STOP 已发布但 native effect 测试许可仍可获得；未建立 SSH 连接、发送凭据或访问网络。[反例与源码范围](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/ssh-stop-native-permit-window-20261127.md)。两次子代理调用被工具提示可能涉及网络安全风险而中断；用户随后要求停止测试，未再继续验证。
 - **仍未完成**：mailbox／mutation context 的安装、已先准入材料后续清理、原生 credential／认证效果和整链生命周期仍需处理；上述 permit 窗口尚无修复，不能把本轮局部材料排序当作完整取消保护。预览 in-use／native drain 可令结果同步等待，其他显式 operation 移除路径也未被统一证明。真实 Android service／Handler／设备、生产存储和真实账号未验证。父任务保持 `in_progress`；未安装、提交或归档。
 
 <a id="20261127-ssh-result-delivery"></a>
@@ -1532,7 +1532,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 
 以下是新增[终端停止准入](#20261125-ssh-terminal-stop-intent)之前的结果；旧复现源码故意断言当时缺陷，不再作为当前通过测试。
 
-在 host JVM 中，同一线程用真实测试 JNI 的 `armLegacyEffectInvalidationFailure()` 注入原生失效开始前异常，然后调用真实 `SshTerminalSession.requestCancel()`。异常发生后，共享取消状态仍未置位；继续推进模拟调度器时，一条先前排队的输入到达模拟 `Port.write()`，`Port.step()` 也再次执行。复现程序退出 0 并输出 `REPRODUCED`；主会话使用最终 release classes 和最终测试 JNI 独立重跑结果一致。[复现源码](../.trellis/tasks/10-08-ssh-terminal/research/CancelFailurePumpRepro.java)故意断言当前缺陷，不属于正常通过的回归测试；修复后应改为验证取消阻断新准入的测试。[复现命令与分析](../.trellis/tasks/10-08-ssh-terminal/research/ssh-cancel-invalidation-failure-20261125.md)。
+在 host JVM 中，同一线程用真实测试 JNI 的 `armLegacyEffectInvalidationFailure()` 注入原生失效开始前异常，然后调用真实 `SshTerminalSession.requestCancel()`。异常发生后，共享取消状态仍未置位；继续推进模拟调度器时，一条先前排队的输入到达模拟 `Port.write()`，`Port.step()` 也再次执行。复现程序退出 0 并输出 `REPRODUCED`；主会话使用最终 release classes 和最终测试 JNI 独立重跑结果一致。[复现源码](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/CancelFailurePumpRepro.java)故意断言当前缺陷，不属于正常通过的回归测试；修复后应改为验证取消阻断新准入的测试。[复现命令与分析](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/ssh-cancel-invalidation-failure-20261125.md)。
 
 测试只在 host JVM 使用真实测试 JNI 和 fake port／scheduler，既没有运行 Android ART 或真实 SSH 会话，也没有证明排队输入实际到达远端。注入点是 native begin 前的异常；begin／end 前后结果不明确及跨线程、创建期和多跳故障仍须分别验证。现有源码还显示 terminal 的 `NativePort.close()` 先关闭 chain，而 `SshNativeSession.openManaged()` 的失败清理可能发生在外层接管前；不能仅在外层捕获异常后就声称所有原生 owner 已安全保留。
 
@@ -1548,7 +1548,7 @@ terminal 对整个 port／factory close 与首次 port 取消增加短锁准入�
 - 对最终 fixture 的模式 72、73、75–78 分别在独立 JVM 以 `-Xcheck:jni` 重跑，**6 场通过**；模式 87 以只重命名测试 poll JNI 导出的隔离库和最终类独立重跑，验证展示并批准后仍拒绝缺符号、保留原 owner，清理通过。这些均为主机夹具，不代表 Android ART 或产品首次信任。
 - `bash android/ssh/host-product-jump-test.sh --output /tmp/ctos-product-jump-candidate-reservation-20261123` 在本机 `--network none` 双 sshd 通过已知单跳、逐跳密码确认、目标 PTY、未知跳板／目标、换键与取消拒绝、直连及多跳联网前拒绝；输入和 release classes 前后清单一致，host 生产 JNI 库 SHA-256 `61243949605bd8d970643cf36b08eb9f42484aa662ddaf99d32976f8f30eda64`。这是已知主机产品回归，不证明首次信任已开放。
 - `./hako bash -lc 'cd android && ./gradlew :app:testSshCallbackJniHost :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease --offline --console=plain'` 通过，JVM **1,099 项／66 套**、0 失败／错误／跳过；lint 0 错误／3 条既有警告。APK SHA-256 `aab3e7f702d42b786632686d3d96afbd5adeeaf404f8dbe0c81a4cf49a361dcb`，v2 签名通过，未安装；APK 内 arm64 SSH 库 SHA-256 `1997a32414bec8a005ae9d3afc7331247a817e0ef5c5f4f4aa536ff44bceb437` 与 strip 产物一致。动态表无测试 JNI、测试钩子或受限读取导出；受限原生函数为 local hidden。源码冻结清单和 `git diff --check` 通过。
-- 首跳 NEW 仍由产品拒绝，目标 child 预留也未接入产品。首跳使用单独 JUMP 角色及信任来源，普通直连同步审核／CAS 不能直接代替签名后的非授权待审路径；逐跳期限、revision、自身写入失效和新请求清理仍待处理。[首跳研究](../.trellis/tasks/10-08-ssh-terminal/research/proxyjump-root-new-trust-20261123.md)。上轮 JNI 联合远端 EOF、异常报文和扩展广告负例仍未验证，详见[上一检查点](#20261123-ssh-jump-pending-integrated)。未连接设备、安装应用、使用真实账号或提交。
+- 首跳 NEW 仍由产品拒绝，目标 child 预留也未接入产品。首跳使用单独 JUMP 角色及信任来源，普通直连同步审核／CAS 不能直接代替签名后的非授权待审路径；逐跳期限、revision、自身写入失效和新请求清理仍待处理。[首跳研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/proxyjump-root-new-trust-20261123.md)。上轮 JNI 联合远端 EOF、异常报文和扩展广告负例仍未验证，详见[上一检查点](#20261123-ssh-jump-pending-integrated)。未连接设备、安装应用、使用真实账号或提交。
 
 <a id="20261123-ssh-jump-pending-integrated"></a>
 ## 2026-11-23 SSH ProxyJump：测试夹具中的待审调度（进行中）
@@ -2403,7 +2403,7 @@ request。默认间隔为 0、次数为 3；连续未答复达到次数后，到
 不会自动切换。独立交互认证作为首方法仍由第三个入口发起，当前没有首方法前的 `none`
 认证方式发现；只接受该首方法的服务器不能因已有自动续接而去掉入口。
 后续若要移除入口，应先设计并验证首方法发现和配置策略等边界，见
-[既有研究](../.trellis/tasks/10-08-ssh-terminal/research/ssh-auth-method-discovery-20261113.md)。
+[既有研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/ssh-auth-method-discovery-20261113.md)。
 本次未更改认证代码或入口，也未对新增方案作用户决定。
 
 <a id="20261116-ssh-auto-question-delivery"></a>
@@ -3777,7 +3777,7 @@ CONFIG／Include、普通或加密私钥与匹配公钥，以及来源信任／�
 
 新证据 `/tmp/ctos-ssh-resume-20261102.Mtii8sL0` 含两份执行日志、两套JUnit XML、12项当前
 来源哈希与三个APK哈希。它记录当前检查输入，不能补回历史42项来源冻结表或原始设备日志。
-下一步R5主机信任恢复仅做[源码研究](../.trellis/tasks/10-08-ssh-terminal/research/trust-recovery-20261102.md)，
+下一步R5主机信任恢复仅做[源码研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/trust-recovery-20261102.md)，
 已核实两种合法信任对象、固定parser及原bundle事务接点；stock整行删除不满足精确保留要求。
 尚未选择或实现该增量；已按用户反馈暂停该方向，优先完成上方导入范围收敛；父完整AC仍开放。
 
@@ -8782,7 +8782,7 @@ Review：**human-required**，因为本轮没有实际设备观感、系统返�
 
 冻结源码 SHA256：AppAuthentication `337c3fdec4a7b8a12934218a8c16b1742c48de2caa379b3714619289ebccb739`，新增 SecretsQuickAuthDiagnosticsTest `53c1e050c7d42105897c37a897cec679fd582516e4a5c3ed736b74da99dd8d89`。修复 fixture main `437628efffcbe3cfc27f20386cc06967b1e28f1e3cd631b99465620a6b5c49d4`，test `5eb968245e9221b696452c0a1c9729da3b3bcfcfa6f958ebb5b38ffed197db6f`。证据 `/tmp/ctos-secure-board-20261012/`：`manual-auth-e2e.log`、`fixed-auth-e2e.log`、`fixed-auth-continuous.log`、两轮 `*-fixture-own-state*`、`production-public-ui-result.json`；本地日志 `/tmp/ctos-auth-aad-order-{normal-check,analyze,fixture-build,fixture-apk-check}.log` 与 `/tmp/ctos-auth-aad-current-release-{build,apk-check}.log`。临时证据不保证跨环境持久。系统认证安全截图未产出可用图像，不计新截图验收。
 
-范围：**本板 API30 系统凭证分支**的真实成功快捷认证已实测；生物识别、API28/29、真实锁屏事件/进程死亡、非空混合恢复、权限撤销/云 provider 及 TOTP/SSH/native 业务联合验收仍开放。不关闭整个 BASE 或启动两个新业务 task，不提交/归档/替换 dist；后续按 [task check](../.trellis/tasks/10-08-app-authentication/check.md) 的剩余验收继续。
+范围：**本板 API30 系统凭证分支**的真实成功快捷认证已实测；生物识别、API28/29、真实锁屏事件/进程死亡、非空混合恢复、权限撤销/云 provider 及 TOTP/SSH/native 业务联合验收仍开放。不关闭整个 BASE 或启动两个新业务 task，不提交/归档/替换 dist；后续按 [task check](../.trellis/tasks/archive/2026-12/10-08-app-authentication/check.md) 的剩余验收继续。
 
 ## 2026-10-11 退出提示移至下方
 
@@ -8836,7 +8836,7 @@ adb -s "$SECURE_ADB_SERIAL" shell am instrument -w -r \
   im.majo.ctos.secretsfixture.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-源码冻结SHA：AppSecrets `652d69514652090c02a7d2e962cbf5d648086474918769262ca7c81e2d9d73ea`、SshVaultAdapter `3c942effa0d3ecaa9b919814694668b68d626a555fbf909dd01504264fe443cc`、VaultTest `9a721d1763243a0afa3144f97a9fa539adbfca071e5b9ccca7500a765a8d618d`、UI test `05b7a75941525eeb80424111c579e87fa93c1bd272b6c18421f5a738c4a93904`。主agent独立核对红灯、最终XML/lint/Flutter日志、源码、包SHA及验签/target；临时原始日志 `/tmp/ctos-secrets-check-{red,android,fixture-package,fixture-identity,fixture-test-manifest,androidtest-final}.log` 与 `/tmp/ctos-secrets-check-flutter-{analyze,full}.log`，持久结论为本节和 [task check](../.trellis/tasks/10-08-app-authentication/check.md)。
+源码冻结SHA：AppSecrets `652d69514652090c02a7d2e962cbf5d648086474918769262ca7c81e2d9d73ea`、SshVaultAdapter `3c942effa0d3ecaa9b919814694668b68d626a555fbf909dd01504264fe443cc`、VaultTest `9a721d1763243a0afa3144f97a9fa539adbfca071e5b9ccca7500a765a8d618d`、UI test `05b7a75941525eeb80424111c579e87fa93c1bd272b6c18421f5a738c4a93904`。主agent独立核对红灯、最终XML/lint/Flutter日志、源码、包SHA及验签/target；临时原始日志 `/tmp/ctos-secrets-check-{red,android,fixture-package,fixture-identity,fixture-test-manifest,androidtest-final}.log` 与 `/tmp/ctos-secrets-check-flutter-{analyze,full}.log`，持久结论为本节和 [task check](../.trellis/tasks/archive/2026-12/10-08-app-authentication/check.md)。
 
 手动夹具限定空库，不证明非空业务、强生物专门分支、API28/29、真实锁屏/kill/跨设备恢复或SSH生产集成；成功系统认证等关卡继续开放。任务仍in_progress，未提交/归档或替换dist；生产release APK没有为本轮修复重建/安装，历史ca85仅覆盖旧源码和原场景。
 
@@ -8854,13 +8854,13 @@ adb -s "$SECURE_ADB_SERIAL" shell am instrument -w -r \
 
 本轮最终独立UID实际release Flutter/Main/Bridge空库完整E2E **1项通过，235.79秒，0失败/跳过**。测试包 `83e6302e5a2e50a118e1edd99000f8c9800566a7bcaed6365e9d27b6831af2c3`、Java `9e731e466acc3437544ee6db98f3a98b36813737006e017b89a8365c1692563a`，fixture main仍f358/UID10142、testUID10143；编译10秒/v2同证书/设备读回一致。run `aa14c7a8-5274-4db3-87a6-d67af20fa38c` 的连续原始TAG覆盖16:58:59–17:02:54全部阶段：创建/取消/手动锁/错误及正确口令/改口令；真实系统exact叶目录授权、新导出、同名取消保留旧字节、明确覆盖并仅一个final；错误来源与目标口令拒绝、取消预览保留目标密文；确认后两侧完整有效manifest认证相同、新UUID/gen1/nonce/material及无wrapper、锁定、旧目标口令拒绝与来源Latest实际UI解锁。最后精确备份/空UUID叶目录删除和treegrant回收的测试终态均通过。原始证据 `/tmp/ctos-config-b-20261010/secrets-ui-import-generation-e2e-3f7c6a55-d0f6-459c-a580-29d7ffd02df3`；不把以下历史失败合成为通过，也不外推非空/mixed/真实认证。
 
-终态后独立genericreadonly **0.175秒**确认own库/marker已知存在、journal各恢复变体不存在/persisted0，旧测试进程退出；shell只核精确备份与叶目录均不存在、ctos parent保留、fixture grant投影空。仅卸载本轮fresh fixture两包，实际Success且pm path/包列表均空（此板不存在包的pm path退出1，按stdout/列表核对，未误作测试失败或重复卸载）。生产APK设备读回仍ca85/UID10131，主会话查看最终设置图，公开尚未创建、快捷不可用未开、后台30保持；正常Main原Root/alias维护作用按报告边界记录。最终14项源码SHA（fixture5/export4/真实SAF3/Bridge2）保持，未替换dist/提交/归档。持久 [完整UI报告](../.trellis/tasks/10-08-app-authentication/research/flutter-ui-config-b.md) 与以下历史阶段分列。
+终态后独立genericreadonly **0.175秒**确认own库/marker已知存在、journal各恢复变体不存在/persisted0，旧测试进程退出；shell只核精确备份与叶目录均不存在、ctos parent保留、fixture grant投影空。仅卸载本轮fresh fixture两包，实际Success且pm path/包列表均空（此板不存在包的pm path退出1，按stdout/列表核对，未误作测试失败或重复卸载）。生产APK设备读回仍ca85/UID10131，主会话查看最终设置图，公开尚未创建、快捷不可用未开、后台30保持；正常Main原Root/alias维护作用按报告边界记录。最终14项源码SHA（fixture5/export4/真实SAF3/Bridge2）保持，未替换dist/提交/归档。持久 [完整UI报告](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/flutter-ui-config-b.md) 与以下历史阶段分列。
 
 - **本地**：修复后实际执行104 JVM，XML 2026-10-10T06:07:32–49Z，0 failure/error/skipped；最后测试归属 guard 改动复用未变 JVM 结果。lint0 errors/5既有warnings；Flutter analyze及35定向通过，未重跑此前未变138全量；arm64 release/测试APK编译及v2同证书通过。
 - **产物**：主包 `ca85ec00dd7eb737454d4380e03fc6c6ae45343e3faac9fc68ab77b372116f3e`、测试包 `577d54687631df40bc40b8d70ca08944aa7c83a2fb7f3177910365d2556a1757` 在 B 安装读回一致。固定副本与日志 `/tmp/ctos-lifecycle-final.9RFwueDn/`，此前候选 d448/7bc 未安装。
 - **实机6项通过，53.408秒，无失败/跳过**：真 HOME/返回的宽限与期限、两 typed consumer、手动锁/迟到解锁一次回调、关闭/旧 timer/旧 onStop、真实排队 late picker、独立 core 重建只恢复设置，以及0秒真后台后预览 key/plain/seed 擦除与 fresh locked 请求反例。直接旧回调/重建和主队列排序注入另标，不称真实 SCREEN_OFF、进程死亡或生产 SSH 语义。
-- **主 App 状态/清理**：公开库前后 missing、快捷未启用且不可用、后台30秒；所有 own worker 退出后 target UID 精确删除6套自有文件/偏好成功。Shell stat 私有路径被拒，不能当独立不存在回读，没有用 su 绕过。测试包已卸载、临时XML精确删除、相关URI grant投影为空，主ca85保留。正常 Main 启动 `root_auto=true/root_active=true` 且有模块alias维护；没有新su授权操作，不称整轮Root/Keystore-free。完整 [生命周期报告](../.trellis/tasks/10-08-app-authentication/research/bridge-lifecycle-config-b.md)。
-- **独立 UI 探针1项通过，4.123秒**：显式 opt-in `ctosSecretsUiFixture=true` 构建固定独立包 `im.majo.ctos.secretsfixture`/`.test`，实际UID10142/10143，生产10131。fixture Application确认自身包后仅对自己的 Root 自动启动设置同步关闭；测试 manifest 不包含旧固定authority/授予生产包的组件。主fixture `f3582423561734c1bbaa5f709cdc323cf4f159ef0fc1251d259b786da898cd83`、probe test `894938650e20bc22cb5f85f91ca8b98e584c8ebc01d895c712eb80b8b65556bd` v2/安装读回一致。真实导航及取消成功，两字段SET_TEXT返回成功；后续诊断发现未聚焦时该返回可仅更新Android预测缓存，因此探针不证明Dart控制器收到输入。fixture库与journal前后不存在，未打开文件picker；两fixture包暂保留供本轮后续验证。完整 [UI报告](../.trellis/tasks/10-08-app-authentication/research/flutter-ui-config-b.md)。
+- **主 App 状态/清理**：公开库前后 missing、快捷未启用且不可用、后台30秒；所有 own worker 退出后 target UID 精确删除6套自有文件/偏好成功。Shell stat 私有路径被拒，不能当独立不存在回读，没有用 su 绕过。测试包已卸载、临时XML精确删除、相关URI grant投影为空，主ca85保留。正常 Main 启动 `root_auto=true/root_active=true` 且有模块alias维护；没有新su授权操作，不称整轮Root/Keystore-free。完整 [生命周期报告](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/bridge-lifecycle-config-b.md)。
+- **独立 UI 探针1项通过，4.123秒**：显式 opt-in `ctosSecretsUiFixture=true` 构建固定独立包 `im.majo.ctos.secretsfixture`/`.test`，实际UID10142/10143，生产10131。fixture Application确认自身包后仅对自己的 Root 自动启动设置同步关闭；测试 manifest 不包含旧固定authority/授予生产包的组件。主fixture `f3582423561734c1bbaa5f709cdc323cf4f159ef0fc1251d259b786da898cd83`、probe test `894938650e20bc22cb5f85f91ca8b98e584c8ebc01d895c712eb80b8b65556bd` v2/安装读回一致。真实导航及取消成功，两字段SET_TEXT返回成功；后续诊断发现未聚焦时该返回可仅更新Android预测缓存，因此探针不证明Dart控制器收到输入。fixture库与journal前后不存在，未打开文件picker；两fixture包暂保留供本轮后续验证。完整 [UI报告](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/flutter-ui-config-b.md)。
 - **首轮完整 UI 尝试失败**：仅更新fixture测试包为 `974b2cd59cdb131ce03959ed8ccfa5b586fe52eeea45c61eec71f2c12551be01`，单项E2E实跑13.018秒在首个“两次口令不一致”提示检查失败；没有创建成功stage、没有打开文件picker。公开fixture仍未创建，但私有journal需由同UID只读诊断确认，不由公开UI或shell权限拒绝推断不存在。保留自有marker及两包，未清空以丢失证据；正在修正测试字段/按钮/提示定位，不能由此声称生产校验存在缺陷。
 - 修正前的失败逐版本记录：c4c2未聚焦字段调用无广告SET_TEXT，13.948秒失败；a0d1聚焦后真实mismatch/创建密文认证/取消保留通过，在重试焦点缓存处19.637秒失败；37af创建/取消通过，21.337秒在锁定可见状态检查失败；d99键盘遮挡与集合类名限制14.959秒失败；2e5真实创建后因lazy顶部锚点脱树，36.201秒未找到创建回执。均未进SAF。按实际Dart/Android SDK来源只修测试驱动；targetUID只读诊断及exact授权/旧PID证据单列，仅在明确归属及无未决journal/grant后重置本轮自建fixture，不计为产品验收。
 - **完整管理1项通过，29.272秒，无失败/跳过**：测试包 `a7c73fee1c1631add2752b995571680278ee2419ac173b738a906811d6641b81` 编译10秒/v2同证书/安装读回一致，mainfixture f358及UID10142/10143未变。当前驱动按准确标签重新聚焦且检查广告输入动作，业务控件用自身精确CLICK并绑定activewindow；实际垂直集合有明确metadata，固定AppBar标题在lazy子项脱树后仍能定位唯一容器，已撤掉可选键盘BACK。真实mismatch/创建及原口令KDF/GCM、管理取消cipher完整保留、手动锁/错误口令/正确重试、改口令新口令成功与旧口令AUTH拒绝均通过。证据 `/tmp/ctos-config-b-20261010/secrets-ui-toolbar-management-0b589436-324a-4369-afac-473007513930`，管理项未调用SAF；后续完整导出/恢复另跑。
@@ -8881,7 +8881,7 @@ adb -s "$SECURE_ADB_SERIAL" shell am instrument -w -r \
 - **真实 ExternalStorageProvider 1 项通过，59.838 秒**，包含首次新建、拒绝覆盖、确认覆盖、取消预览、stage 中段写入失败和 final 中段写入失败六阶段。每次真实私有 AtomicFile journal save 都 fresh load 校对，密文完整读回并实际 GCM 认证/0与1 typed TOTP 条目核对；`path_id_reused=true` 实际确认历史路径 ID 复用。两种 partial IOException 是测试 wrapper 在真实写入中段主动注入，不声称实遇磁盘故障。旧内容恢复及本次部分清理均通过，不按名字或前缀猜身份。
 - 真实首跑在跨 UID ResultReceiver 中反序列化测试匿名类时崩溃，未进入导出，外部叶目录为空；测试专属回调修为 framework base Parcelable，增加 target UID exact tree 撤权、已知路径 marker 及有界元数据诊断。修订测试 APK **`b7c90f2b700a47b0ea0de39ca092fa07832677c3716435d7aed7a3e87c403021`** 编译/lint/v2 验签、安装读回一致，承载真实六阶段通过；主 APK/17 项无需重复。独立 preflight1 撤权通过，0.055 秒，不混入产品验收计数。
 - **最终清理完成**：正常真实测试的私有库/Journal/marker 清理及 helper release ACK 通过，exact tree grant 投影为空、外部叶目录为空且已 rmdir；只保留本轮新建空 `/sdcard/Download/ctos` parent，临时 XML 已删除。首跑唯一 217-byte 私有加密缓存按唯一 producer/执行时间/canonical 路径/固定结构确认归属；专属清理包 **`c4e8170ed0e053fefa3e5a82efef94015f25e7ae1ded47b3775923fbcf3a9cc5`** 编译/lint/v2 签名及安装读回一致，cleanup1 通过、0.06 秒，删除前再次严格核对唯一文件/大小/mtime/公共头/零 wrapper，不读取密文；仅 exact file/空目录删除并回读。诊断入口与六阶段方法分离，不重复17/真实1、不把两项诊断计为产品验收。
-- 测试包已卸载、`pm path` 为空，fixture authority 与 exact external tree 权限投影均为空；主 `a309bd9d…` 保留，生产库未创建或修改、后台设置 30 秒保持，没有真实账号/系统安全配置操作。持久完整结果见 [设备记录](../.trellis/tasks/10-08-app-authentication/research/device-config-b-validation.md)。
+- 测试包已卸载、`pm path` 为空，fixture authority 与 exact external tree 权限投影均为空；主 `a309bd9d…` 保留，生产库未创建或修改、后台设置 30 秒保持，没有真实账号/系统安全配置操作。持久完整结果见 [设备记录](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/device-config-b-validation.md)。
 - 此项证明 native 事务与当前真实本机 provider 六阶段，不是生产 Flutter 导出口令全流程；生产库保持 missing。已有锁屏设备的成功快捷认证、API 28/29、真实权限撤销中断/进程死亡/云 provider、完整生产会话及 SSH 业务/native 接入仍开放，不据 17+1 通过关闭全部 BASE。
 - 原始本地日志 `/tmp/ctos-real-saf-{journal-final,release-build,apk-signatures}.log`，源码核对 `/tmp/ctos-path-id-source-sha256.txt` 和 `/tmp/ctos-real-saf-source-sha256.txt`。初轮 13 项及 `6c0f00e6…` 包按下节历史范围解释。
 
@@ -8896,7 +8896,7 @@ adb -s "$SECURE_ADB_SERIAL" shell am instrument -w -r \
 - **设备认证边界**：实测 `Keyguard.isDeviceSecure=false`，快捷路径在 worker/store/认证 key 操作前返回不可用，未跳过；没有设置临时 PIN/生物登记。真实凭证/强生物成功 CryptoObject、Keystore 登记/解封/撤销/失效、API 28/29 仍待已有安全锁屏设备验证。
 - 上述“认证 key 操作前返回”仅指独立不可用实例；真实 MainActivity 正常启动会初始化生产 bridge、读取状态，并排入既有 `cleanupDisabledKeys()`，可能枚举和回收模块孤立 alias。未据此断言本轮删除了 alias，也不把整套 UI/instrumentation 称为无 Keystore 操作。
 - **清理与未完成项**：测试 APK 已卸载，fixture grant 回收，仅精确删除本轮四个视频和一个 UI XML；主 App 保留，公开库状态前后“尚未创建”、后台 30 秒，未更改生产库或偏好、未创建外部备份。真实存储 SAF 的覆盖/取消/权限撤销/进程死亡、生产解锁会话完整生命周期及正式 SSH validator/reviewer/native/双方业务联合验收仍开放；隔离 provider 不替代真实存储 provider。
-- 主 agent 独立核对最终日志/包哈希并查看敏感录屏、普通对照及最终设置图片。仅测试源码重编译/lint 通过，0 errors/5 既有 warnings；未变生产 JVM/Flutter 不重复。原始证据 `/tmp/ctos-config-b-20261010/`，持久详情为 [设备验收记录](../.trellis/tasks/10-08-app-authentication/research/device-config-b-validation.md)。以下“未安装/未授权”是此前阶段历史；任务保持 in_progress，未替换 dist、提交或归档。
+- 主 agent 独立核对最终日志/包哈希并查看敏感录屏、普通对照及最终设置图片。仅测试源码重编译/lint 通过，0 errors/5 既有 warnings；未变生产 JVM/Flutter 不重复。原始证据 `/tmp/ctos-config-b-20261010/`，持久详情为 [设备验收记录](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/device-config-b-validation.md)。以下“未安装/未授权”是此前阶段历史；任务保持 in_progress，未替换 dist、提交或归档。
 
 ## 2026-10-10 公共文件图与导出/恢复审阅：最终本地检查
 
@@ -8906,12 +8906,12 @@ adb -s "$SECURE_ADB_SERIAL" shell am instrument -w -r \
 - **导出结果**：同名需明确确认；新 stage/final 写入关闭及完整密文读回，旧对象从不以写流打开；失败精确补偿，已验证 final 后旧删除失败保留 final。journal 的 silent finalize/readback/finish 后失败分支有真实 AtomicFile 故障注入夹具，但仅编译。恢复 ownership/version/digest 不足则保留未知位置，不能猜 ID/按前缀删除。取消/超时/session 变更/close、系统 recovery picker 取消与 exact cached receipt 保留真实残留；坏 journal 只阻止导出/恢复，不阻止普通库使用。120 秒限制提交权限，不能保证任意阻塞 provider 的 I/O/补偿按时完成。
 - **界面**：实际 CJK/Material 字体渲染检查 1 项通过；320 dp/2 倍文字与键盘、同名确认/取消、成功但残留、重新选择目录恢复、完整来源/目标恢复审阅可滚动到达。主 agent 与独立 reviewer 实看图片，信任状态中文化、opaque credential binding 不展示为正文。图片位于忽略目录 `.devhome/secrets-ui-visual/`；这不是目标 ROM 屏幕保护实测。
 - **最新产物**：`./hako flutter build apk --release --target-platform android-arm64` 构建成功，32.5 秒、32.2 MB；`build/app/outputs/flutter-apk/app-release.apk` SHA-256 **`6c0f00e61f7ad90bcd2e31b675027e619987cd191ec302c1c589946d55d8739b`**。`apksigner verify --verbose --print-certs` 核验 v2 签名通过，开发证书 SHA-256 `8d36c8be418174cb4cda0b897ff3e32b2da6f84032819726e8e5671872df52ef`。测试 APK SHA-256 `5517df88df8ba054c069d7092770ca246c42f2df9cdd3ee294f62fdc80efd16d`。未安装、未替换 dist、未提交/归档。
-- **证据与剩余范围**：临时日志 `/tmp/ctos-export-{analyze,focused,full,visual,android-final}.log`、源码清单 `/tmp/ctos-export-source-sha256.txt`；持久结果为本节、[task check](../.trellis/tasks/10-08-app-authentication/check.md)、测试源及 [导出研究](../.trellis/tasks/10-08-app-authentication/research/export-transaction-plan.md)。最终 review 无遗留必须修复项。当前真实 SAF/provider 授权/覆盖/中断恢复、API 28/29 与 30+ Keystore、安全窗口/最近任务及 KDF 性能未验；生产 SSH validator/reviewer/native 缺位仍拒绝相关导入，不以 synthetic tests 标 BASE 或联合业务验收通过。
+- **证据与剩余范围**：临时日志 `/tmp/ctos-export-{analyze,focused,full,visual,android-final}.log`、源码清单 `/tmp/ctos-export-source-sha256.txt`；持久结果为本节、[task check](../.trellis/tasks/archive/2026-12/10-08-app-authentication/check.md)、测试源及 [导出研究](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/export-transaction-plan.md)。最终 review 无遗留必须修复项。当前真实 SAF/provider 授权/覆盖/中断恢复、API 28/29 与 30+ Keystore、安全窗口/最近任务及 KDF 性能未验；生产 SSH validator/reviewer/native 缺位仍拒绝相关导入，不以 synthetic tests 标 BASE 或联合业务验收通过。
 
 - `SshBundleProposal`/typed `SSH_BUNDLE_WRITE` 已补共同原子新增/替换/删除：完整对象 CAS、exact approval 默认拒绝、候选图/正式 validator 必须存在（即便删最后 SSH 对象）、最终 beforeCommit 权限/期限/open 复核、保留无关数据及包装材料。16 项新测试使用明确 synthetic reviewer/validator，证明公共合同，不证明生产 OpenSSH 配置/信任/native 恢复。
 - `./hako bash -lc 'cd android && ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleReleaseAndroidTest --console=plain'` 冻结 bundle 版退出 0、25 秒；主 agent 核对 XML timestamp 2026-10-10T02:48:17–20Z：**61 项 JVM 通过**（35 Vault/7 Session/3 Export/16 Bundle）零失败/错误/跳过；lint 0 errors、5 既有 warnings、instrumentation APK 编译通过。独立 review 无必须修复残项；临时日志 `/tmp/ctos-host-bundle-frozen-check.log`。此后导出/恢复接口继续变化，最终全范围结果待冻结另记。
-- [验收边界调查](../.trellis/tasks/10-08-app-authentication/research/base-acceptance-boundary.md) 识别底座与完整 SSH 相互等待，文档按公共合同/独立平台、客户端接入后的联合证据分层；所有完整目标保留，未宣布 BASE-09 通过或自动授权设备/业务。
-- 用户导出决定对应的 [事务方案](../.trellis/tasks/10-08-app-authentication/research/export-transaction-plan.md) 采用 create-new final，禁止直接截断旧 URI；角色明确的 stage/final/confirmed old/rollback 和成功后的旧清理分阶段。provider 拒绝清理/恢复或效果不明会显示位置及恢复状态，不能称已清理。以下为实施期间证据，最终本地检查见上，未做真实 provider 测试。
+- [验收边界调查](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-acceptance-boundary.md) 识别底座与完整 SSH 相互等待，文档按公共合同/独立平台、客户端接入后的联合证据分层；所有完整目标保留，未宣布 BASE-09 通过或自动授权设备/业务。
+- 用户导出决定对应的 [事务方案](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/export-transaction-plan.md) 采用 create-new final，禁止直接截断旧 URI；角色明确的 stage/final/confirmed old/rollback 和成功后的旧清理分阶段。provider 拒绝清理/恢复或效果不明会显示位置及恢复状态，不能称已清理。以下为实施期间证据，最终本地检查见上，未做真实 provider 测试。
 - 恢复审阅核心已暂冻结并独立源码审查：来源/已认证目标任一含 SSH 都需完整对象 coverage、provider revision、exact native approval 和同一 reviewBinding；纯 TOTP 覆盖目标 SSH 也要求审阅。公开 credential binding 使用本次随机 HMAC opaque token，避免暴露口令猜测验证器；provider loan 用后擦除。中间 JVM 退出 0、31 秒，XML 2026-10-10T03:05:14–28Z 的 **91 项**全部通过（新增 17 Restore/13 初稿 ExportTransaction），主 agent 核对日志和 XML。导出与 UI 随后继续修改，这不是最终 APK 检查；synthetic reviewer 只验证公共编排，生产 SSH 语义/信任提供者仍缺位并拒绝相关导入。
 - 发现 TOTP 来源覆盖现有 SSH 也会移除目标信任，正在补 source/target 审阅快照与绑定，生产缺正式 reviewer/validator 的 mixed 路径仍失败关闭。没有读取个人配置/账号/设备，未安装、提交或归档。
 
@@ -8934,11 +8934,11 @@ adb -s "$SECURE_ADB_SERIAL" shell am instrument -w -r \
 - **最终 Flutter**：`./hako flutter analyze` 无问题；28 项秘密库定向、`./hako flutter test --reporter expanded` **131 项全通过**，主 agent 核对最终日志末行。包括取消后等待宿主完成/不确定结果及 acknowledgement、导入传递不确定、错口令重试、安全路由移除，以及 320 dp/2 倍文字/240 px 键盘 inset 下回执确认按钮可达且至少 48 dp。临时日志 `/tmp/ctos-secrets-review-flutter.log`。前一轮 24/127 为修复前历史。
 - **最终可审阅 APK**：冻结后的 `./hako flutter build apk --release --target-platform android-arm64` 成功（30.2 秒、32.1 MB），文件 `build/app/outputs/flutter-apk/app-release.apk`，SHA-256 **`36d3985d3b2cc6f32688fc62afb04a82375dce45dfe710c8288a249479bef3bb`**。`apksigner verify --verbose --print-certs` 退出 0、v2 签名通过，开发证书 SHA-256 `8d36c8be418174cb4cda0b897ff3e32b2da6f84032819726e8e5671872df52ef`。测试 APK SHA-256 `d8e400f9f9c4604ee6e4a34eec66d59fc906677f678d04f9047d7dfc861f5fc9`。未替换 `dist/ctos-current-arm64.apk`、未安装；这些 build 目录是可重建的忽略产物。
 - **真实 Flutter 渲染**：忽略目录 `.devhome/secrets-ui-visual/` 的 7 张 320 dp CJK/Material 图片覆盖设置上部/时间/备份、改口令/键盘、导入/信任；另生成 2 张 320 dp/2 倍文字/键盘的最终不确定回执 top/return 图片。两项独立渲染测试通过，检查代理实际查看可读性和下部动作，主 agent 再看回执返回图，按钮可达、正文竖向滚动且不横向裁切；这是本地 widget 渲染，不是安全窗口/设备/人工观感验收。
-- **固定 Linux native 研究**：主 agent 独立运行 `research/ssh-memory-run.py`，官方 OpenSSH 10.0p2 archive SHA-256 `021a2e709a0edf4250b1256bd5a9e500411a90dddabea830ed59cef90eb9d85c`，实际 **6 PASS**。覆盖真实 config/Include/glob、stock FD 继承反例、私钥/known_hosts 文件形状、ProxyJump exec 临时视图、owned 取消回收及缺失/遍历/撤销读写。持久 [研究报告](../.trellis/tasks/10-08-app-authentication/research/ssh-memory-results.md) 和原始 `ssh-memory-validation.log` 记来源/哈希/边界。只用合成秘密/loopback，不落普通磁盘明文；不证明 Android/Bionic/16 KiB、完整登录、每跳受限释放或正式生产 native 集成。
+- **固定 Linux native 研究**：主 agent 独立运行 `research/ssh-memory-run.py`，官方 OpenSSH 10.0p2 archive SHA-256 `021a2e709a0edf4250b1256bd5a9e500411a90dddabea830ed59cef90eb9d85c`，实际 **6 PASS**。覆盖真实 config/Include/glob、stock FD 继承反例、私钥/known_hosts 文件形状、ProxyJump exec 临时视图、owned 取消回收及缺失/遍历/撤销读写。持久 [研究报告](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/ssh-memory-results.md) 和原始 `ssh-memory-validation.log` 记来源/哈希/边界。只用合成秘密/loopback，不落普通磁盘明文；不证明 Android/Bionic/16 KiB、完整登录、每跳受限释放或正式生产 native 集成。
 - **历史剪贴板核对**：Android 公开 `clearPrimaryClip()` 没有身份条件参数；read/check 与 clear 两次调用之间仍可能被其他复制替换。当时 ClipboardRaceTest 用合成数据复现反例，未访问真实设备剪贴板，第一版仅敏感标记/ID、无自动清理。随后用户撤销清理，旧探针源及设置/ID 已移除；不把它列当前阻塞或功能验证。
 - **SAF 不确定**：真实导出 writer 的 JVM provider 反例表明，完整认证标签写出后 flush 失败仍可留下有效加密包。返回 `VAULT_EXPORT_UNCERTAIN`，不能标记“失败无可用备份”通过。原子库提交无法判定时 `VAULT_COMMIT_UNCERTAIN` 锁库读回恢复；真实 provider/AtomicFile 设备分支仍待验证。
 
-生产 SSH 语义校验器没有接入，混合 SSH 包导入明确失败关闭，不把测试注入的 validator 当生产验证。真实 API 28/29 与 30+ Keystore、强生物/系统凭证、敏感截图/录屏/最近任务、SAF、崩溃恢复、性能和完整两业务接入均未验收。详细条款与当前关卡见 [task check](../.trellis/tasks/10-08-app-authentication/check.md)；不提交/归档、不沿用旧任务设备授权。
+生产 SSH 语义校验器没有接入，混合 SSH 包导入明确失败关闭，不把测试注入的 validator 当生产验证。真实 API 28/29 与 30+ Keystore、强生物/系统凭证、敏感截图/录屏/最近任务、SAF、崩溃恢复、性能和完整两业务接入均未验收。详细条款与当前关卡见 [task check](../.trellis/tasks/archive/2026-12/10-08-app-authentication/check.md)；不提交/归档、不沿用旧任务设备授权。
 
 ## 2026-10-06 两处显示文案精简
 

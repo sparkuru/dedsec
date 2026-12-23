@@ -9,9 +9,9 @@
 - [本任务 PRD](../prd.md) BASE-05／09／10 及其恢复审阅 AC。
 - [SSH 父任务 PRD](../../10-08-ssh-terminal/prd.md) AC9／AC10。
 - [综合验收 PRD](../../12-07-ssh-terminal-final-acceptance/prd.md) 与 [AC 矩阵](../../12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)。
-- [App 统一秘密库与公共认证](../../../../design/app-authentication.md) 的文件/密钥契约、信任迁移与恢复审阅段落。
+- [App 统一秘密库与公共认证](../../../../../../design/app-authentication.md) 的文件/密钥契约、信任迁移与恢复审阅段落。
 - [本任务 design](../design.md) 的恢复审阅合同（含「不解析 known_hosts 或私钥原文到 UI」）。
-- [AppSecrets 宿主规范](../../../../.trellis/spec/backend/app-secrets.md) 恢复 hook、投影字段与默认拒绝规则。
+- [AppSecrets 宿主规范](../../../../../spec/backend/app-secrets.md) 恢复 hook、投影字段与默认拒绝规则。
 
 ## 1. 当前能力与原始合同的差距
 
@@ -51,7 +51,7 @@
 
 **建议：v1 接受文件级 `TRUST` 冲突（当前选项 C 形态），但 UI 必须明确「文件级、不列逐主机指纹」，连接时仍以实际指纹核验为准。**
 
-- 合同依据：[本任务 design](../design.md) 明确「投影列明来源/目标信任条目、冲突/变化/删除/无法映射，不解析 known_hosts 或私钥原文到 UI」；[公共契约](../../../../design/app-authentication.md) 把实际信任变化语义交给 SSH provider，并要求冲突/删除不得静默。
+- 合同依据：[本任务 design](../design.md) 明确「投影列明来源/目标信任条目、冲突/变化/删除/无法映射，不解析 known_hosts 或私钥原文到 UI」；[公共契约](../../../../../../design/app-authentication.md) 把实际信任变化语义交给 SSH provider，并要求冲突/删除不得静默。
 - 文件级冲突已经能表达：来源独有（`UNKNOWN_MAPPING`）、内容变化（`CONTENT_CHANGED`）、目标独有（`TARGET_REMOVED`），并以精确 object ID 绑定。它不表达「哪个 host 的哪个指纹被新增/替换/删除」。
 - 逐主机方案需要新的 known_hosts 枚举解析器（Java 或复用 native OpenSSH 代码）、hashed host 的处理策略、通配/否定/`@cert-authority`/`@revoked`/非标准端口的语义，以及独立安全审阅。它是合同扩展，不是 v1 的必要条件。
 - 反向解释：合同中的「信任条目」也可能被读作逐 host 行。本文件不把文件级说成唯一合法解释；若用户持该解释，则当前形态不满足 D2，需要按 A 补解析器。无论哪种粒度，连接时的实际指纹核验始终是权威，审阅不能替代它。
@@ -310,7 +310,7 @@ P1 后任务继续保持 `in_progress`：P2/P3、平台关卡与综合验收未�
 
 ## 11. P2 实际完成与验证（2026-12-14 本轮）
 
-完整设备记录见 [verification.md 的 P2 条目](../../../../design/verification.md#20261214-mixed-restore-p2)。本节只记录结论。
+完整设备记录见 [verification.md 的 P2 条目](../../../../../../design/verification.md#20261214-mixed-restore-p2)。本节只记录结论。
 
 - **环境**：`lab-aio` 的 `android-11` AVD（Android 11／API30／x86_64／AOSP userdebug，Emulator 37.3.10.0，KVM，headless）。受测 fixture 主 APK `3f6f942f…`、测试 APK `7e834aae…`，以 `-Ptarget-platform=android-x64 -PctosSecretsUiFixture=true` 构建。设备临时 PIN 仅用于系统身份确认场景。
 - **隔离与真实性**：fixture UID 与合成库；生产 `AppSecretsOwner` 未挂载 reviewer。x86_64 不能加载 arm64 OpenSSH，因此 validator 是 shape-only fixture，`SshManifestRestoreReviewer` 和 `SshRestoreApproval` 为真实产品类。AOSP DocumentsUI 的目录行不暴露 accessibility CLICK，故只用 `ActivityMonitor` 替换 picker 启动结果；URI 读取、预览、确认、提交与持久化均为产品代码。

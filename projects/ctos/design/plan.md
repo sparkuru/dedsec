@@ -2,13 +2,13 @@
 
 2026-12-23 按用户确认的 SSH 可用性目标完成 1008。普通构建保留混合恢复关闭策略。[交付范围和未覆盖项](verification.md#20261223-1008-close) 优先于下方历史进度。
 
-2026-12-15：公共秘密库／认证第四轮回归：快捷重登记根因为测试驱动错误预期，API29 完成改口令后重登记与快捷解锁（BASE-11.4／12.5 闭环）；arm64 候选 fixture 在开发板完成真实 owner／picker／混合恢复回归；API29 完成候选恢复、中断读取保持与进程死亡旧代次恢复。强生物／硬件 Keystore、正式发布启用与跨设备仍开放。[验证](verification.md#20261215-app-auth-arm64-rekey-interruption)／[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
+2026-12-15：公共秘密库／认证第四轮回归：快捷重登记根因为测试驱动错误预期，API29 完成改口令后重登记与快捷解锁（BASE-11.4／12.5 闭环）；arm64 候选 fixture 在开发板完成真实 owner／picker／混合恢复回归；API29 完成候选恢复、中断读取保持与进程死亡旧代次恢复。强生物／硬件 Keystore、正式发布启用与跨设备仍开放。[验证](verification.md#20261215-app-auth-arm64-rekey-interruption)／[矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
 
-2026-12-14：公共秘密库／认证混合恢复 P1：D1–D5 已确认；实现显式 `KEY_BINDING`／`ACCOUNT` 审阅行、非秘密展示与有界 `SshRestoreApproval`，补齐 MR-04/07/09/28/34 定向场景。生产不挂载保持；设备 SAF 混合恢复留 P2。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-p1)
+2026-12-14：公共秘密库／认证混合恢复 P1：D1–D5 已确认；实现显式 `KEY_BINDING`／`ACCOUNT` 审阅行、非秘密展示与有界 `SshRestoreApproval`，补齐 MR-04/07/09/28/34 定向场景。生产不挂载保持；设备 SAF 混合恢复留 P2。[收敛](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-p1)
 
-2026-12-14：公共秘密库／认证 BASE-01–15 结项审计：结项审计快照为 190 JVM／92 Flutter 通过；混合恢复生产 reviewer 未挂载、信任投影与 keyBindings/accounts 审阅当时待产品决定；API28/29、强生物、真实锁屏/进程死亡等原合同关卡仍缺验证，任务保持 in_progress 未归档。后续 P1 已确认并实现混合恢复合同，见上条。[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-app-authentication-audit)
+2026-12-14：公共秘密库／认证 BASE-01–15 结项审计：结项审计快照为 190 JVM／92 Flutter 通过；混合恢复生产 reviewer 未挂载、信任投影与 keyBindings/accounts 审阅当时待产品决定；API28/29、强生物、真实锁屏/进程死亡等原合同关卡仍缺验证，任务保持 in_progress 未归档。后续 P1 已确认并实现混合恢复合同，见上条。[矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-app-authentication-audit)
 
-2026-12-14：混合 SSH/TOTP 恢复专项收敛（P0）：D1–D4 逐项评估、最小 v1 范围、43 行验收矩阵与 P0–P4 阶段。当时建议 v1 在验收前保持生产不挂载、接受文件级信任审阅、以 coverage 行审阅 metadata、沿用现有预览页；D1–D4 尚待用户确认。P1 已按确认结果实施。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-convergence)
+2026-12-14：混合 SSH/TOTP 恢复专项收敛（P0）：D1–D4 逐项评估、最小 v1 范围、43 行验收矩阵与 P0–P4 阶段。当时建议 v1 在验收前保持生产不挂载、接受文件级信任审阅、以 coverage 行审阅 metadata、沿用现有预览页；D1–D4 尚待用户确认。P1 已按确认结果实施。[收敛](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-convergence)
 
 2026-12-14：SSH ProxyJump 子任务结项审计：AC1–AC4 的 H-JVM／H-JNI 合同项证据充分，AC5 的分层与独立报告核对完成；当前快照定向 JVM 115 项与真实 sshd 50 个产品模式通过（后者由转发结项会话整轮执行，本会话审计）。设备／真实服务／人工体验交综合验收 D7／S1／H1；未发现产品缺口。[验证](verification.md#20261214-ssh-proxyjump-closeout)／[矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)
 
@@ -38,7 +38,7 @@
 
 2026-12-09：SSH 转发子任务推进：DynamicForward 同监听器支持 SOCKS4/4a/5，SOCKS4 含 IPv4/4a、USERID 丢弃、BIND 拒绝与握手超时；Local/Dynamic Stop 改为关闭全部活动 socket/channel。定向 JVM 16 项与真实 sshd 产品夹具（先 SOCKS5 后 SOCKS4 读取目标 banner，`FIXTURE checks=pass`、`PRODUCT_HOST_INPUTS unchanged=pass`）通过。重复声明／IPv4／IPv6 已由后续 `config-forward-duplicate` 夹具覆盖；非 loopback 真实外部可达性、Android 生命周期与真实账号仍开放。[验证](verification.md#20261209-ssh-socks4-stop)
 
-2026-12-07：SSH 1008 剩余范围拆成六项可追踪子任务：转发、ProxyJump、信任／Stop、配置导入安全、公共秘密库／认证、终端设备与综合验收。公共底座沿用原 `in_progress` 子任务，新增五项均为 `planning`；综合验收依赖其余五项可审核证据，父 AC1–AC10 及最终签收仍由父任务负责。[任务地图](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)。
+2026-12-07：SSH 1008 剩余范围拆成六项可追踪子任务：转发、ProxyJump、信任／Stop、配置导入安全、公共秘密库／认证、终端设备与综合验收。公共底座沿用原 `in_progress` 子任务，新增五项均为 `planning`；综合验收依赖其余五项可审核证据，父 AC1–AC10 及最终签收仍由父任务负责。[任务地图](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/prd.md#task-map)。
 
 2026-12-07：SSH 首次信任 + 保存密码：修正 bridge 把“已确认密码保存 + 普通取消/超时”误映射为 `VAULT_COMMIT_UNCERTAIN` 的问题；无 trust 写入的普通取消/超时保留原代码且不锁库，屏锁/服务启动、`VAULT_*` 与 trust receipt 仍保守不确定。真实 sshd 新增 `direct-first-trust-save` 回归（NEW trust + 保存密码 + 转发声明 + 目标 PTY）；JVM 74 套／1225 项通过。APK `0d7a39d4…` 已安装并设备复测通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)
 

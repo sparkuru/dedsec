@@ -14,7 +14,7 @@ config 已按请求加入测试主机并回读核验。源码对首方法 PARTIA
 [验证](verification.md#20261113-ssh-config-passed-flow-feedback)。
 
 2026-11-06 历史状态：本地及11-04指定板隔离验收通过；正常418f6d13…已正式保留数据更新并启动，当时人工体验待反馈。
-沿原[1008父任务](../.trellis/tasks/10-08-ssh-terminal/prd.md)推进R7/AC5，
+沿原[1008父任务](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/prd.md)推进R7/AC5，
 不新建任务。[独立KBI](ssh-keyboard-interactive.md)已验收提交为`bc933b5`，
 本页约定下一步的方法串联，不改变该增量的已验收范围。
 
@@ -118,7 +118,7 @@ RAM重连仅保留公开目标、所选key ID／config alias及该选项，不�
 
 范围已获用户批准；由主会话细化接口和上下文，再按native→Java/JNI→Flutter依赖分派
 trellis-implement，trellis-check独立复核。专项先行，相关全量、正常／隔离构建与来源审计后置；
-具体命令和执行状态维护于原[实施清单](../.trellis/tasks/10-08-ssh-terminal/implement.md)。
+具体命令和执行状态维护于原[实施清单](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/implement.md)。
 失败时撤回新增续接选项及计划／wire接口，保留已交付单方法、用户库和密钥／信任数据。
 本地Flutter396／JVM856、最终同归档native2687087及64KiB专项、config7995、36张实际字体、
 正常／隔离构建lint及三APK来源审计通过；[实际证据／失败历史](verification.md#20261104-ssh-mfa-local)。
@@ -163,7 +163,7 @@ reconnect和受管config密码路径，Dart API／连接表单／config认证选
 
 ## Native／配置接口冻结（2026-11-04）
 
-依据[原选择与阶段研究](../.trellis/tasks/10-08-ssh-terminal/research/mfa-contract-20261104.md)，
+依据[原选择与阶段研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/mfa-contract-20261104.md)，
 保持原authenticationSelection对象及其SHA256不变，另设active method／stage。
 阶段二不读取密码／私钥或更换callback selection；首阶段selected-credential一次消费保持。
 

@@ -1,8 +1,8 @@
 # 公共秘密库与认证实施检查
 
-2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
+2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
 
-2026-12-23 [xagapro 独立候选与分项证据](../../../design/verification.md#20261223-xagapro)。修复候选 edc360fb… 同轮 36 项通过，转发 JVM 24 项通过。两跳、回环三类转发及混合恢复后登录通过。后续 [前台与设备凭据验证](../../../design/verification.md#20261223-xagapro-ui) 覆盖 1008-xaga-rig、1008-resume-ui 和 1008-quick-return。[开发板重连按钮复验通过](../../../design/verification.md#20261223-board-resume)，真实强生物与跨物理设备待验，未签收父任务。
+2026-12-23 [xagapro 独立候选与分项证据](../../../../../design/verification.md#20261223-xagapro)。修复候选 edc360fb… 同轮 36 项通过，转发 JVM 24 项通过。两跳、回环三类转发及混合恢复后登录通过。后续 [前台与设备凭据验证](../../../../../design/verification.md#20261223-xagapro-ui) 覆盖 1008-xaga-rig、1008-resume-ui 和 1008-quick-return。[开发板重连按钮复验通过](../../../../../design/verification.md#20261223-board-resume)，真实强生物与跨物理设备待验，未签收父任务。
 
 ## 2026-12-15 第五轮：独立结项前审核（无设备操作）
 
@@ -79,7 +79,7 @@
 - **混合 UI（shape-only validator）**：空目标／非空目标／TOTP 覆盖 SSH 目标分别 `OK (1 test)` 24.6／81.7／39.0 秒；metadata、文件级信任说明、取消保持、提交与改口令通过。
 - **阻塞**：BASE-11.4／MR-40 快捷重登记需要安全锁屏凭据；隔离用户 10 没有凭据，且本轮未授权创建/修改，未执行。
 - **未覆盖**：混合恢复的真实 picker 交互（本轮真实 picker 只在纯 TOTP 流程）、跨设备恢复与实际 SSH 连接（P3／综合验收）、强生物、API28/29、真实锁屏事件/Doze。生产混合仍未启用，任务保持 `in_progress`，未归档。
-- **记录**：[verification P2b](../../../design/verification.md#20261215-mixed-restore-arm64)、[混合恢复专项](research/mixed-restore-product-convergence-20261214.md) 第 12 节、[BASE 矩阵](research/base-ac-evidence-matrix-20261214.md)。证据日志 `/tmp/opencode/ctos-arm64-*.log`。
+- **记录**：[verification P2b](../../../../../design/verification.md#20261215-mixed-restore-arm64)、[混合恢复专项](research/mixed-restore-product-convergence-20261214.md) 第 12 节、[BASE 矩阵](research/base-ac-evidence-matrix-20261214.md)。证据日志 `/tmp/opencode/ctos-arm64-*.log`。
 
 ## 2026-12-15 平台补齐：API30 生命周期、系统认证与进程死亡
 
@@ -104,7 +104,7 @@
 
 ## 2026-12-14 P1：混合恢复 D1–D5 确认与 metadata／approval 实施
 
-- **产品决定**：D1 混合恢复为本版目标但验收前生产不挂载、无用户实验开关；D2 文件级 `TRUST` 审阅并明示粒度；D3 显式 `KEY_BINDING`／`ACCOUNT` coverage、最小必要非秘密字段；D4 沿用现有预览页与确认、有界 native approval；D5 设备验收留 P2。正式记录见 [收敛文件](research/mixed-restore-product-convergence-20261214.md) 第 6 节、[BASE 证据矩阵](research/base-ac-evidence-matrix-20261214.md) 第 5 节及 [公共契约](../../../design/app-authentication.md)。
+- **产品决定**：D1 混合恢复为本版目标但验收前生产不挂载、无用户实验开关；D2 文件级 `TRUST` 审阅并明示粒度；D3 显式 `KEY_BINDING`／`ACCOUNT` coverage、最小必要非秘密字段；D4 沿用现有预览页与确认、有界 native approval；D5 设备验收留 P2。正式记录见 [收敛文件](research/mixed-restore-product-convergence-20261214.md) 第 6 节、[BASE 证据矩阵](research/base-ac-evidence-matrix-20261214.md) 第 5 节及 [公共契约](../../../../../design/app-authentication.md)。
 - **实现**：`SshRestoreReview` 增加 metadata coverage kind 与域分隔摘要；`SshManifestRestoreReviewer` 生成来源/目标完整 metadata 行及变化/移除冲突；新增有界 `SshRestoreApproval`；`AppSecrets.preview` 不再在 reviewer 前笼统拒绝 metadata，完整性由 core 的期望集合相等、重复/绑定核对和 reviewBinding 承担。metadata 行不含口令、私钥、种子或低熵秘密摘要。
 - **MR 状态**：MR-04、MR-07、MR-09、MR-28、MR-34 从待决/待补变为 JVM/Flutter 定向证据（设备未验）；MR-38 文案限制继续有 widget 断言；MR-40、MR-41–43 仍需设备或综合验收。
 - **实际验证**：`./hako flutter analyze --no-pub` 无问题；三份 Flutter 测试 **92 项通过**；定向 JVM `SshRestoreTest 25`／`SshManifestRestoreReviewerTest 5`／`VaultManifestLifecycleTest 25` 通过；完整 `:app:testReleaseUnitTest` **1269 项，0 失败/错误/跳过**（公共库十类 **198**）；`:app:lintRelease` **0 errors / 3 既有 warnings**。
@@ -136,16 +136,16 @@
 - 同一未变手动E2E旧实现登记失败100.698秒；修复后run290a2d3e-17e5-4ce3-9bac-afe3e69a7a3e **1项95.811秒通过**、0失败/跳过，真实登记包装、快捷解锁并认证解密未变空库、关闭取消/错口令保护、正确关闭/alias清理及主口令回退。独立reviewer读取原始日志，排除连续日志中历史run；无源码残项。
 - 106 JVM实际重新执行全绿、analyze无问题、正常/fixture lint0错误3既有警告、instrumentation编译及APK验签通过。Flutter本轮未改未全量重跑，最新154为10-11结果。两轮ownstate诊断分别0.035/0.036秒；失败先核清再卸载/重建UID，成功后无未决journal/包装/授权/进程，两个fixture包已精确卸载。
 - 主包 **71d00e7cab8460f3bd93e87f6dc6e8ccf2a3a58b2245f73a149791c586b6bcef** 已install-r并读回一致，UID10131保持。现有库正常UI开启快捷及锁定后快捷解锁成功，结束已锁定/快捷已开启，口令/内容未重建或更改；这是公开UI证据，不是已有密文内容私有读回审计。
-- 成功快捷的本板API30凭证分支关卡已补齐；生物/API28/29、真实锁屏事件/进程死亡、非空混合及其他平台/业务关卡仍开放，不把整个BASE-03/12或任务标完成，不开始两个业务。active/in_progress，未提交/归档/dist替换。完整 [验证](../../../design/verification.md#2026-10-12-安全锁屏开发板快捷认证修复与实测)。
+- 成功快捷的本板API30凭证分支关卡已补齐；生物/API28/29、真实锁屏事件/进程死亡、非空混合及其他平台/业务关卡仍开放，不把整个BASE-03/12或任务标完成，不开始两个业务。active/in_progress，未提交/归档/dist替换。完整 [验证](../../../../../design/verification.md#2026-10-12-安全锁屏开发板快捷认证修复与实测)。
 
 ## 2026-10-10 继续任务：本地效果边界修复
 
 - 恢复已有 `in_progress` 任务的当前指针；用户明确“暂时没有，先继续本地工作”。本轮没有设备访问、安装或安全设置操作，历史配置 B 结果仍按当时包解释。
 - 新增两项回归，在原实现上均失败：typed mutation 在存储最终 guard 前到达操作期限仍提交；SSH 最后一次 host-key gate 使会话失效后仍释放凭据。已补最终 `clock.now() >= operation.deadline` 拒绝，并把 credential/private-key 最后 gate 放进 core，在 clone 后、`protectedEffect` 前运行，再向 receiver 释放。锁定/取消/恰好到期六场景拒绝，clone 均在 `finally` 擦除。
 - 修复后实际 **106 JVM**（Vault37/Session7/Writer3/Bundle16/Restore17/Export26），0 failure/error/skipped，XML 2026-10-10T09:46:11–37Z；Flutter analyze 无问题、**138 全量测试**重新执行通过。Android lint 当前 **0 errors/3 warnings**（QueryPermissionsNeeded/AndroidGradlePluginVersion/DataExtractionRules），此前5项是历史报告。主 agent 独立核对红灯日志、源码顺序、XML、lint及Flutter终态。
-- 增加显式手动安全锁屏夹具 `AppSecretsUiFlowTest#freshFixtureManualSecureQuickAuthenticationFlow`，实际独立UID release UI/Bridge/Owner 路径；仅 `ctosManualSecureQuickAuth=true` 且已有安全锁屏、fresh vault/journal/marker/alias 时启动。真实系统登记/解锁由人完成，等待只读自身包装和会话，不遍历/输入/记录系统凭证节点；关闭时取消/错口令保护、正确关闭和异步alias清理、口令回退/会话密钥认证空manifest均设断言。只有编译/源码审阅，不计认证成功；未来命令及产物见 [验证记录](../../../design/verification.md#2026-10-10-继续任务本地效果边界修复与手动认证夹具)。
+- 增加显式手动安全锁屏夹具 `AppSecretsUiFlowTest#freshFixtureManualSecureQuickAuthenticationFlow`，实际独立UID release UI/Bridge/Owner 路径；仅 `ctosManualSecureQuickAuth=true` 且已有安全锁屏、fresh vault/journal/marker/alias 时启动。真实系统登记/解锁由人完成，等待只读自身包装和会话，不遍历/输入/记录系统凭证节点；关闭时取消/错口令保护、正确关闭和异步alias清理、口令回退/会话密钥认证空manifest均设断言。只有编译/源码审阅，不计认证成功；未来命令及产物见 [验证记录](../../../../../design/verification.md#2026-10-10-继续任务本地效果边界修复与手动认证夹具)。
 - 最终fixture两APK打包12秒、正常instrumentation编译7秒通过；fixture main `61c49cb4…` / test `8be2cd33…`，v2同证书与target包核对通过，UI test SHA `05b7a759…`。opt-in fixture lint另跑12秒、0 errors/3 warnings。主agent独立核对最终源码/两包SHA、完整验签/target、构建日志；未运行任何instrumentation/真人认证。
-- 日志 `/tmp/ctos-secrets-check-{red,android}.log`、`/tmp/ctos-secrets-check-flutter-{analyze,full}.log`，持久契约已更新 [宿主spec](../../spec/backend/app-secrets.md)。成功认证/API28/29、真实进程死亡及业务联合关卡仍开放；任务in_progress，未提交/归档或替换dist。当前源码已变化，原安装ca85包不包含本轮修复。
+- 日志 `/tmp/ctos-secrets-check-{red,android}.log`、`/tmp/ctos-secrets-check-flutter-{analyze,full}.log`，持久契约已更新 [宿主spec](../../../../spec/backend/app-secrets.md)。成功认证/API28/29、真实进程死亡及业务联合关卡仍开放；任务in_progress，未提交/归档或替换dist。当前源码已变化，原安装ca85包不包含本轮修复。
 
 ## 2026-10-10 配置 B 追加：Bridge 与独立 UID UI
 

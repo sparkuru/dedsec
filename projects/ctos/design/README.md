@@ -22,19 +22,19 @@
 
 2026-12-16（第二轮）：SSH 综合验收 P3b／P3c 剩余：在同一最终候选（无产品代码变化，未重建）上恢复混合库并以恢复的 config 与**恢复的私钥**实际登录本机合成 sshd；核对 NEW 主机指纹、CHANGED 拒绝（无认证）与接受更新、保存／复用／单条忘记密码、错误密码保持、进程重启后信任持久化。两业务联合补齐 J4 transport（后台锁库后已建立会话仍可执行命令）、J6（敏感页 `SECURE`，普通与已连接 SSH 终端页不设），J5／J7 部分，J8 待人工。[验证](verification.md#20261216-p3b-post-restore-ssh)
 
-2026-12-16：SSH 综合验收 P3a／P3c：在 AIO-3568J 同板两个独立 Android 用户（10 `ctos-test`、11 `ctos-acceptance`）上，以 arm64 候选产品包完成跨安装环境混合恢复（空／非空目标、错误来源口令拒绝、预览取消保持、覆盖提交、旧目标口令拒绝、新口令重开、TOTP 覆盖 SSH 目标的逐项移除审阅）并核对恢复后的 config／Include／私钥图与 TOTP；随后完成两业务联合设置／会话的可执行部分（同一设置页、后台保留双向一致、页面级会话共享、手动锁定／0 秒后台／进程重启后两业务锁定、敏感窗口标志）。发现并修复 SSH 连接页没有进入公共“秘密库设置”页入口的父 AC10 缺口（211 项 SSH 测试通过）。同硬件两用户不等同跨物理设备；实际 SSH 连接、锁屏／Doze 与人工观感仍开放。[验证](verification.md#20261216-p3a-cross-install-restore)／[AC 矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)／[P3 基线](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/p3-cross-device-baseline-20261215.md)
+2026-12-16：SSH 综合验收 P3a／P3c：在 AIO-3568J 同板两个独立 Android 用户（10 `ctos-test`、11 `ctos-acceptance`）上，以 arm64 候选产品包完成跨安装环境混合恢复（空／非空目标、错误来源口令拒绝、预览取消保持、覆盖提交、旧目标口令拒绝、新口令重开、TOTP 覆盖 SSH 目标的逐项移除审阅）并核对恢复后的 config／Include／私钥图与 TOTP；随后完成两业务联合设置／会话的可执行部分（同一设置页、后台保留双向一致、页面级会话共享、手动锁定／0 秒后台／进程重启后两业务锁定、敏感窗口标志）。发现并修复 SSH 连接页没有进入公共“秘密库设置”页入口的父 AC10 缺口（211 项 SSH 测试通过）。同硬件两用户不等同跨物理设备；实际 SSH 连接、锁屏／Doze 与人工观感仍开放。[验证](verification.md#20261216-p3a-cross-install-restore)／[AC 矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)／[P3 基线](../.trellis/tasks/archive/2026-12/12-07-ssh-terminal-final-acceptance/research/p3-cross-device-baseline-20261215.md)
 
-2026-12-15：公共秘密库／认证第四轮回归：快捷重登记的“未完成”定位为测试驱动的错误预期（等待父流程回执、误设会话保持解锁），不是产品缺陷；修正测试后 API29 完成改口令→系统认证→再登记→快捷解锁，BASE-11.4／12.5 闭环。arm64 候选 fixture 在开发板隔离用户 10 完成 8 项恢复回归（真实 owner／validator／reviewer／approval、真实 DocumentsUI、空／非空／TOTP 覆盖 SSH 目标、核心改口令）；API29 完成候选恢复、中断源读取保持与进程死亡后完整旧代次恢复。强生物／硬件 Keystore、正式发布启用与跨设备仍未完成，任务保持 in_progress。[验证](verification.md#20261215-app-auth-arm64-rekey-interruption)／[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
+2026-12-15：公共秘密库／认证第四轮回归：快捷重登记的“未完成”定位为测试驱动的错误预期（等待父流程回执、误设会话保持解锁），不是产品缺陷；修正测试后 API29 完成改口令→系统认证→再登记→快捷解锁，BASE-11.4／12.5 闭环。arm64 候选 fixture 在开发板隔离用户 10 完成 8 项恢复回归（真实 owner／validator／reviewer／approval、真实 DocumentsUI、空／非空／TOTP 覆盖 SSH 目标、核心改口令）；API29 完成候选恢复、中断源读取保持与进程死亡后完整旧代次恢复。强生物／硬件 Keystore、正式发布启用与跨设备仍未完成，任务保持 in_progress。[验证](verification.md#20261215-app-auth-arm64-rekey-interruption)／[收敛](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
 
-2026-12-15：公共秘密库／认证混合恢复候选接入与回归：生产 `AppSecretsOwner` 只在显式 `ctosMixedRestoreCandidate=true` 的候选构建中挂载 `SshManifestRestoreReviewer`／`SshRestoreApproval`，普通发布构建恒不挂载且同一混合 preview 仍被拒绝；API30 候选 fixture 经真实 owner 完成混合恢复、真实 DocumentsUI 返回与选择；API28 发现并修复 API28／29 旧 `AtomicFile` 写 base 时 guard 必须读 `.bak` 的兼容缺陷。BASE-11.4／12.5 的改口令后设备重登记仍未完成，arm64 候选包未运行，正式发布保持 No-Go；任务保持 in_progress。[验证](verification.md#20261215-mixed-restore-candidate)／[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
+2026-12-15：公共秘密库／认证混合恢复候选接入与回归：生产 `AppSecretsOwner` 只在显式 `ctosMixedRestoreCandidate=true` 的候选构建中挂载 `SshManifestRestoreReviewer`／`SshRestoreApproval`，普通发布构建恒不挂载且同一混合 preview 仍被拒绝；API30 候选 fixture 经真实 owner 完成混合恢复、真实 DocumentsUI 返回与选择；API28 发现并修复 API28／29 旧 `AtomicFile` 写 base 时 guard 必须读 `.bak` 的兼容缺陷。BASE-11.4／12.5 的改口令后设备重登记仍未完成，arm64 候选包未运行，正式发布保持 No-Go；任务保持 in_progress。[验证](verification.md#20261215-mixed-restore-candidate)／[收敛](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
 
-2026-12-14：公共秘密库／认证混合恢复 P2 隔离设备验收：在 `lab-aio` API30 x86_64 AOSP 模拟器 fixture 完成非空/空目标混合恢复、纯 TOTP 覆盖 SSH 目标、取消/错误口令保持、内容读回、导入后快捷重登记（系统 PIN）与非空混合库改口令，并修复 import 最终 guard 在 AtomicFile 写事务中读库导致 `VAULT_IO` 的宿主缺陷。全 Android JVM 1270 项通过（公共库十类 199）。生产 `AppSecretsOwner` 仍未挂载 reviewer，真实 arm64 validator／picker、跨设备与实际连接未验；任务保持 in_progress。[验证](verification.md#20261214-mixed-restore-p2)／[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
+2026-12-14：公共秘密库／认证混合恢复 P2 隔离设备验收：在 `lab-aio` API30 x86_64 AOSP 模拟器 fixture 完成非空/空目标混合恢复、纯 TOTP 覆盖 SSH 目标、取消/错误口令保持、内容读回、导入后快捷重登记（系统 PIN）与非空混合库改口令，并修复 import 最终 guard 在 AtomicFile 写事务中读库导致 `VAULT_IO` 的宿主缺陷。全 Android JVM 1270 项通过（公共库十类 199）。生产 `AppSecretsOwner` 仍未挂载 reviewer，真实 arm64 validator／picker、跨设备与实际连接未验；任务保持 in_progress。[验证](verification.md#20261214-mixed-restore-p2)／[收敛](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)
 
-2026-12-14：公共秘密库／认证混合恢复 P1：用户确认 D1–D5（保留本版目标但验收前生产不挂载、文件级信任审阅、显式 metadata coverage、沿用现有预览页与有界 approval、设备验收留 P2）。已实现 `KEY_BINDING`／`ACCOUNT` 审阅行与非秘密展示、有界 `SshRestoreApproval`，补齐 MR-04/07/09/28/34 的 JVM/Flutter 定向场景；生产 `AppSecretsOwner` 仍未挂载 reviewer，未做设备操作。任务保持 in_progress。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-mixed-restore-p1)
+2026-12-14：公共秘密库／认证混合恢复 P1：用户确认 D1–D5（保留本版目标但验收前生产不挂载、文件级信任审阅、显式 metadata coverage、沿用现有预览页与有界 approval、设备验收留 P2）。已实现 `KEY_BINDING`／`ACCOUNT` 审阅行与非秘密展示、有界 `SshRestoreApproval`，补齐 MR-04/07/09/28/34 的 JVM/Flutter 定向场景；生产 `AppSecretsOwner` 仍未挂载 reviewer，未做设备操作。任务保持 in_progress。[收敛](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-mixed-restore-p1)
 
-2026-12-14：公共秘密库／认证 BASE-01–15 结项审计：结项审计快照为 190 JVM／92 Flutter 通过；生产混合恢复 reviewer 未挂载，API28/29、强生物、真实锁屏/进程死亡等原合同关卡仍缺验证，任务保持 in_progress 未归档。后续 P1 已更新混合恢复合同，见上条。[矩阵](../.trellis/tasks/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-app-authentication-audit)
+2026-12-14：公共秘密库／认证 BASE-01–15 结项审计：结项审计快照为 190 JVM／92 Flutter 通过；生产混合恢复 reviewer 未挂载，API28/29、强生物、真实锁屏/进程死亡等原合同关卡仍缺验证，任务保持 in_progress 未归档。后续 P1 已更新混合恢复合同，见上条。[矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)／[验证](verification.md#20261214-app-authentication-audit)
 
-2026-12-14：混合 SSH/TOTP 恢复专项收敛（P0）：D1–D4 评估、最小 v1 范围与 43 行验收矩阵；当时建议验收前不挂载、文件级信任审阅、metadata coverage 行、沿用现有预览页，D1–D4 尚待确认。P1 已按用户确认实施，见本文件上方最新条目。[收敛](../.trellis/tasks/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-convergence)
+2026-12-14：混合 SSH/TOTP 恢复专项收敛（P0）：D1–D4 评估、最小 v1 范围与 43 行验收矩阵；当时建议验收前不挂载、文件级信任审阅、metadata coverage 行、沿用现有预览页，D1–D4 尚待确认。P1 已按用户确认实施，见本文件上方最新条目。[收敛](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/mixed-restore-product-convergence-20261214.md)／[验证](verification.md#20261214-mixed-restore-convergence)
 
 2026-12-14：SSH ProxyJump 子任务结项审计：按 AC1–AC5 复核现有 H-JVM／H-JNI 证据，未发现新的产品缺口；设备／真实服务／人工层交综合验收 D7／S1／H1；child 方法续接保持不支持（决定 A）。[验证](verification.md#20261214-ssh-proxyjump-closeout)／[矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/research/ac-evidence-matrix-20261214.md)。
 
@@ -74,7 +74,7 @@
 
 2026-12-10：SSH ProxyJump 目标 hop KBI 接通：guarded wire-effect 准入扩展到 KBI 请求／应答（native、JNI、Java），真实 sshd 到达目标 PTY，native 10,198,805 checks 与 JVM 74 套／1,232 项通过。后续补齐目标 hop 多轮改密、PARTIAL 与取消三个真实夹具，整轮通过；child hop 私钥与设备仍开放。[验证](verification.md#20261210-ssh-target-hop-kbi)
 
-2026-12-10：SSH 综合验收子任务启动，建立父 AC1–AC10 可追溯矩阵初版；当前无 AC 可标记通过，设备／服务器、SAF、Doze／Service owner、混合恢复与 child hop KBI 效果模型为主要阻塞。[矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)
+2026-12-10：SSH 综合验收子任务启动，建立父 AC1–AC10 可追溯矩阵初版；当前无 AC 可标记通过，设备／服务器、SAF、Doze／Service owner、混合恢复与 child hop KBI 效果模型为主要阻塞。[矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)
 
 2026-12-10：SSH ProxyJump 补齐跳板 KBI 的错误回答与期限：错误口令逐轮回答后拒绝，20 秒期限不回答得到角色过期；两者目标零连接，真实 sshd 整轮夹具通过。[验证](verification.md#20261210-ssh-jump-kbi-errors)
 
@@ -98,7 +98,7 @@
 
 2026-12-09：SSH ProxyJump 中间跳板 CHANGED 已有独立真实 sshd 夹具：hop 1 记录错误密钥时审阅并保存后停止，重连不再审阅并到达目标 PTY；产品代码未改，首次失败是夹具 `allowCommit` 漏配。设备与跨跳原子排序仍开放。[验证](verification.md#20261209-ssh-jump-middle-changed)。
 
-2026-12-07：按用户要求将 SSH 1008 剩余工作拆为六项子任务：复用公共认证底座，新增转发、ProxyJump、信任／Stop、配置导入安全和综合验收；父任务继续负责原验收及最终签收。[任务地图](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)／[规划](plan.md)。
+2026-12-07：按用户要求将 SSH 1008 剩余工作拆为六项子任务：复用公共认证底座，新增转发、ProxyJump、信任／Stop、配置导入安全和综合验收；父任务继续负责原验收及最终签收。[任务地图](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/prd.md#task-map)／[规划](plan.md)。
 
 2026-12-07：SSH 首次信任 + 保存密码的 `VAULT_COMMIT_UNCERTAIN` 已修正：已确认密码保存且没有 host-trust 写入时，普通取消/超时保留原代码且不锁库；屏锁/服务、`VAULT_*` 与 trust receipt 仍保守不确定。新增 `direct-first-trust-save` 真实 sshd 回归；JVM 74 套／1225 项通过。APK `0d7a39d4…` 已安装并设备复测通过。[验证](verification.md#20261207-ssh-first-trust-save-retry)
 
@@ -801,7 +801,7 @@ NEWKEYS proof 及完整 SSH 仍开放，task 保持 `in_progress`/未完成。
 
 2026-10-12 当前：[概览整合与设置迁移](overview-settings.md) 及四项截图细节已实施。分类均分全宽、Root标题旁信息按钮、终端眉标题精简、默认快捷/失败三选择解锁；188全量、84真字体渲染和arm64/v2验签通过，af600c41…已安装开发板读回一致。实际布局、快捷调起/Home取消/重试/主口令回退与AppPTY切换保持通过；成功系统认证本APK未重测。见 [最新验证](verification.md#2026-10-12-概览截图细节与默认快捷解锁)；未提交/归档，原公共底座未测关卡保持。
 
-2026-10-12 用户确认修复效果，并授权提交所有相关task文件；公共底座的阶段实现/测试/spec/design与四个相关任务文件纳入本轮提交。底座仍in_progress，其他任务仍planning，未完成验收保留；见 [task check](../.trellis/tasks/10-08-app-authentication/check.md)。
+2026-10-12 用户确认修复效果，并授权提交所有相关task文件；公共底座的阶段实现/测试/spec/design与四个相关任务文件纳入本轮提交。底座仍in_progress，其他任务仍planning，未完成验收保留；见 [task check](../.trellis/tasks/archive/2026-12/10-08-app-authentication/check.md)。
 
 2026-10-12 恢复公共底座：已修复系统认证前提交 AAD 导致的快捷登记失败。已有安全锁屏的 Android11 开发板上，同一独立UID真实空库流程旧实现失败、修复后1项95.811秒通过，涵盖登记/快捷解锁/关闭保护/主口令回退。106 JVM、analyze、lint与构建验签通过；主包 `71d00e7c…` 已覆盖安装并读回一致，用户现有库开启及快捷解锁也实测成功，结束为已锁定/快捷已开启。API28/29、生物及其他开放项仍未验收，task继续in_progress，见 [验证](verification.md#2026-10-12-安全锁屏开发板快捷认证修复与实测)。
 
@@ -809,7 +809,7 @@ NEWKEYS proof 及完整 SSH 仍开放，task 保持 `in_progress`/未完成。
 
 2026-10-10 继续任务：修复typed写入最终期限和SSH最后主机核验使会话失效后的凭据/私钥释放边界；106 JVM、138 Flutter重新执行通过，analyze无问题、lint0错误/3既有警告。新增独立UID真实快捷认证手动夹具，本轮仅本地准备，成功认证仍未实测；此前安装ca85不含本轮修复。见 [验证](verification.md#2026-10-10-继续任务本地效果边界修复与手动认证夹具)，任务仍in_progress。
 
-2026-10-10 当前实施：公共秘密库宿主/Flutter、SSH 文件图、同名导出确认/失败精确清理及恢复审阅已实现。Bridge生命周期修复后104 JVM、35定向通过，此前未变138 Flutter全量未重跑。主包 ca85已安装配置B Android11板，6项生命周期53.408秒通过；独立UID实际release UI空库完整流程1项235.79秒通过，覆盖创建/改口令/锁定、新导出/同名取消/覆盖、双方错误口令/取消/确认恢复及来源口令解锁。测试文件/目录/授权/两fixture包已清理，生产公开库尚未创建、后台30秒保持；此前原包17平台/真实provider六阶段另记。成功快捷认证、API28/29、真实锁屏/进程死亡、非空混合恢复与SSH业务仍开放，任务in_progress，未提交/归档/替换dist。用户撤销剪贴板清理，保留主动复制/敏感标记，清理由用户自理。见 [公共契约](app-authentication.md#2026-10-10-当前实现与未完成验收)、[验证](verification.md) 和 [task check](../.trellis/tasks/10-08-app-authentication/check.md)。
+2026-10-10 当前实施：公共秘密库宿主/Flutter、SSH 文件图、同名导出确认/失败精确清理及恢复审阅已实现。Bridge生命周期修复后104 JVM、35定向通过，此前未变138 Flutter全量未重跑。主包 ca85已安装配置B Android11板，6项生命周期53.408秒通过；独立UID实际release UI空库完整流程1项235.79秒通过，覆盖创建/改口令/锁定、新导出/同名取消/覆盖、双方错误口令/取消/确认恢复及来源口令解锁。测试文件/目录/授权/两fixture包已清理，生产公开库尚未创建、后台30秒保持；此前原包17平台/真实provider六阶段另记。成功快捷认证、API28/29、真实锁屏/进程死亡、非空混合恢复与SSH业务仍开放，任务in_progress，未提交/归档/替换dist。用户撤销剪贴板清理，保留主动复制/敏感标记，清理由用户自理。见 [公共契约](app-authentication.md#2026-10-10-当前实现与未完成验收)、[验证](verification.md) 和 [task check](../.trellis/tasks/archive/2026-12/10-08-app-authentication/check.md)。
 
 2026-10-06 文案补充：顶部移除 `SYSTEM OBSERVATORY`，概览标签简化为 `DEVICE`；当前源码 analyze、103 项 Flutter 测试及格式检查通过。用户追加要求后已构建 arm64 release 包 `b7e67386…`，签名与校验和通过，未安装到设备。见 [验证记录](verification.md#2026-10-06-两处显示文案精简) 与 [变更历史](changelog.md#2026-10-06--显示文案精简)。
 

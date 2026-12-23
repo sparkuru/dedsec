@@ -157,7 +157,7 @@
 ## 2026-12-10 SSH 综合验收：AC1–AC10 映射初版
 
 - 综合验收子任务启动；按 H-JVM／H-JNI／DEV／SRV／HUM 分层建立 AC1–AC10 的场景、证据、结果与缺口矩阵。
-- 当前无 AC 可标记父任务通过；主要阻塞为设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop 非密码效果模型。[矩阵](../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)。
+- 当前无 AC 可标记父任务通过；主要阻塞为设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop 非密码效果模型。[矩阵](../.trellis/tasks/archive/2026-12/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)。
 
 ## 2026-12-10 SSH ProxyJump：跳板 KBI 错误回答与期限
 
@@ -271,7 +271,7 @@
 
 ## 2026-12-07 SSH：1008 剩余工作拆分
 
-- 按用户要求新增转发、ProxyJump、信任／Stop、配置导入安全及综合验收五个规划子任务，并复用已有公共秘密库／认证子任务；保留已归档的前台密码客户端历史里程碑。[任务地图](../.trellis/tasks/10-08-ssh-terminal/prd.md#task-map)。
+- 按用户要求新增转发、ProxyJump、信任／Stop、配置导入安全及综合验收五个规划子任务，并复用已有公共秘密库／认证子任务；保留已归档的前台密码客户端历史里程碑。[任务地图](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/prd.md#task-map)。
 - 各项记录父需求映射、验收、依赖及当前证据边界；转发并发握手关闭问题只记为待验证的源码疑点。未修改产品代码、运行产品测试或改变父任务验收状态。
 
 ## 2026-12-07 SSH：首次信任 + 保存密码不再误报不确定
@@ -284,7 +284,7 @@
 
 - 实现转发 manager、每通道可复用凭据工厂、服务所有权、连接桥准入与 Flutter 暴露确认/摘要。
 - 经用户选择放宽 native 直连角色重复检查：允许多个 hop 0 角色，只拒绝相同 nonce 或同 hop 相同 binding；`ssh-native.md` 与 role bootstrap 测试同步。
-- 真实 `config-forward` fixture 通过：终端会话保持，`LocalForward` 与 `DynamicForward` 同时可达目标 SSH banner，`cleanup=pass`、`EXIT=0`。[验证](verification.md#20261206-ssh-forward-plan)／[研究](../.trellis/tasks/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)。
+- 真实 `config-forward` fixture 通过：终端会话保持，`LocalForward` 与 `DynamicForward` 同时可达目标 SSH banner，`cleanup=pass`、`EXIT=0`。[验证](verification.md#20261206-ssh-forward-plan)／[研究](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/research/forwarding-product-wiring-20261206.md)。
 - 用户授权后，正式包 `66c3bea3…` 已保留数据更新到 `192.168.9.14:5555`（AIO-3568J/API30/arm64）；UID10131、dataDir、首次安装时间保持，MainActivity resumed，无 FATAL，旧包 `8b7cf8da…` 已备份。[安装证据](verification.md#20261207-ssh-forward-install)。
 - 设备实测通过：AIO-3568J/API30 上配置驱动 `LocalForward` 与 `DynamicForward` 均返回 `CTOS_FORWARD_OK`，目标收到真实 HTTP 请求，Stop 后监听关闭。期间修复空列表 digest、保存密码后的 configBinding revision、native 会话 event-loop 线程亲和三个问题；首次信任+保存密码的 `VAULT_COMMIT_UNCERTAIN` 仍是已知未修问题。[设备验证](verification.md#20261207-ssh-forward-device)。
 - 未验证 Android 后台/屏锁/Doze、非 loopback 外部可达性、RemoteForward 服务器策略与真实账号。
@@ -2056,7 +2056,7 @@ TOTP工作提交566ca51，归档f3762ba，journal74f8324；用户接受的交付
 
 - 按用户要求建立 SSH 终端 planning task：APK 内客户端、OpenSSH 风格 config、主机一键连接及现有终端交互复用。
 - 已写 PRD、技术设计和实施计划初稿，补充配置兼容、认证/指纹、会话隔离、生命周期与验收矩阵。用户选择兼容范围 B：Include / ProxyJump 及主要功能参照 OpenSSH；存储方式 A：用户主动导入到内部私有目录、不持续同步；首版拒绝配置驱动本地命令，无手动放行；密码/私钥口令允许用户选择长期加密保存。主方案 native OpenSSH，用户选择生物/系统锁屏凭证验证，并要求认证成为 App 公共能力；已拆公共认证底座/SSH 接入子任务，SSH 后台保留及手动 Stop 已确认，规划独立前台服务及通知 Stop，保持三个终端的操作心智模型统一；config 基础 TCP 转发已确认纳入首版（LocalForward / 固定目标 RemoteForward / DynamicForward），补充数据面、失败/Stop 回收验收；监听策略已选择默认仅本机、显式对外监听连接前展示范围并确认，绑定会话/配置且拒绝取消；SSH 输入及 ↑/↓ 已明确交远端，不追加远端程序操作或模式；撤销特定程序/全屏支持的范围与兼容验收建议，改为具体输入输出/窗口事件检查；config 禁止绕过主机指纹核验已确认；已整理完整 PRD/设计/实施顺序、工程界限及技术验证关卡，等待最终审阅，尚未开始实施。
-- 仓库/官方文档研究及本地文档检查记录见 [SSH 规划入口](ssh-terminal.md) 与 [规划检查](../.trellis/tasks/10-08-ssh-terminal/check.md)。本轮无代码、构建、安装或设备登录。
+- 仓库/官方文档研究及本地文档检查记录见 [SSH 规划入口](ssh-terminal.md) 与 [规划检查](../.trellis/tasks/archive/2026-12/10-08-ssh-terminal/check.md)。本轮无代码、构建、安装或设备登录。
 
 ## 2026-10-06 — 显示文案精简
 

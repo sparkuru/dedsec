@@ -1,74 +1,74 @@
 # SSH 终端与 App 公共用户认证
 
-2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
+2026-12-23 按用户确认的 SSH 功能可用目标结项。[最终验收及保留限制](../../../../../design/verification.md#20261223-1008-close) 为归档依据。以下为原始要求与历史审核，未验证项保留原状态。
 
-2026-12-23 [xagapro 独立候选与分项证据](../../../design/verification.md#20261223-xagapro)。修复候选 edc360fb… 同轮 36 项通过，转发 JVM 24 项通过。两跳、回环三类转发及混合恢复后登录通过。后续 [前台与设备凭据验证](../../../design/verification.md#20261223-xagapro-ui) 覆盖 1008-xaga-rig、1008-resume-ui 和 1008-quick-return。[开发板重连按钮复验通过](../../../design/verification.md#20261223-board-resume)，真实强生物与跨物理设备待验，未签收父任务。
+2026-12-23 [xagapro 独立候选与分项证据](../../../../../design/verification.md#20261223-xagapro)。修复候选 edc360fb… 同轮 36 项通过，转发 JVM 24 项通过。两跳、回环三类转发及混合恢复后登录通过。后续 [前台与设备凭据验证](../../../../../design/verification.md#20261223-xagapro-ui) 覆盖 1008-xaga-rig、1008-resume-ui 和 1008-quick-return。[开发板重连按钮复验通过](../../../../../design/verification.md#20261223-board-resume)，真实强生物与跨物理设备待验，未签收父任务。
 
-2026-12-23 1008 综合验收 D1，catrice 作业 `1008-d1-echo` 复核既有回显修改。Master 对照旧版复现草稿清空，当前终端 26 项通过。AC2 仍待 SSH 设备验收。[证据](../../../design/verification.md#20261223-d1-echo)
+2026-12-23 1008 综合验收 D1，catrice 作业 `1008-d1-echo` 复核既有回显修改。Master 对照旧版复现草稿清空，当前终端 26 项通过。AC2 仍待 SSH 设备验收。[证据](../../../../../design/verification.md#20261223-d1-echo)
 
-2026-12-11 设备验收：用户当次授权并提供设备解锁密码。当前源码 APK `16c6844c…` 保留数据安装到 AIO-3568J／API30；合成 sshd（192.168.9.5:22225）经 CHANGED 指纹更新后 keyboard-interactive 认证成功；终端执行命令并在服务器侧读到 `uid=1000(ctosdev)` 与容器主机名；锁屏后应用显示“已因锁屏断开／重新连接”。后续会话进一步验证：1,441 字节中文／emoji 输出在终端文本快照中 60/60 完整；旋转后远端 PTY 出现 1×116 异常（需修复）；搜索／复制未确认；转发、设备 ProxyJump、SAF、Doze 与混合库恢复未验证。[验证](../../../design/verification.md#20261211-ssh-device-acceptance-current)。
+2026-12-11 设备验收：用户当次授权并提供设备解锁密码。当前源码 APK `16c6844c…` 保留数据安装到 AIO-3568J／API30；合成 sshd（192.168.9.5:22225）经 CHANGED 指纹更新后 keyboard-interactive 认证成功；终端执行命令并在服务器侧读到 `uid=1000(ctosdev)` 与容器主机名；锁屏后应用显示“已因锁屏断开／重新连接”。后续会话进一步验证：1,441 字节中文／emoji 输出在终端文本快照中 60/60 完整；旋转后远端 PTY 出现 1×116 异常（需修复）；搜索／复制未确认；转发、设备 ProxyJump、SAF、Doze 与混合库恢复未验证。[验证](../../../../../design/verification.md#20261211-ssh-device-acceptance-current)。
 
-2026-12-10 转发回执：`SshForwardSessionsTest` 2 项固定后台转发只复用已保存凭据：临时密码／私钥标记被转为仅标记，未保存的临时密码或 KBI 使整个计划不可用，且不保留明文。变异后测试失败，定向 2 项通过。[验证](../../../design/verification.md#20261210-forward-session-credential-reuse)。
+2026-12-10 转发回执：`SshForwardSessionsTest` 2 项固定后台转发只复用已保存凭据：临时密码／私钥标记被转为仅标记，未保存的临时密码或 KBI 使整个计划不可用，且不保留明文。变异后测试失败，定向 2 项通过。[验证](../../../../../design/verification.md#20261210-forward-session-credential-reuse)。
 
-2026-12-10 私钥口令回执：`SshKeyPassphraseTest` 新增“deferred 口令关闭后不得再安装”：关闭使 `needsPhrase()` 为假，后续有效 host／KEX 的 `supplyPhrase` 返回 `SSH_CREDENTIAL_PROVIDER`，且无库写入。移除关闭标志时新测试与既有取消测试均失败；定向 13 项通过。[验证](../../../design/verification.md#20261210-transient-key-close-receipt)。
+2026-12-10 私钥口令回执：`SshKeyPassphraseTest` 新增“deferred 口令关闭后不得再安装”：关闭使 `needsPhrase()` 为假，后续有效 host／KEX 的 `supplyPhrase` 返回 `SSH_CREDENTIAL_PROVIDER`，且无库写入。移除关闭标志时新测试与既有取消测试均失败；定向 13 项通过。[验证](../../../../../design/verification.md#20261210-transient-key-close-receipt)。
 
-2026-12-10 信任／Stop 回执：`SshJumpFailurePriorityTest` 新增 4 项固定 `jumpTrustDiagnostic` 优先级：精确拒绝两次读取后才请求审阅、CHANGED 非精确转信任失败、普通错误不触发 live／exact、生命周期取消优先。把两次读取改为一次时测试失败；定向 7 项通过。[验证](../../../design/verification.md#20261210-jump-trust-diagnostic-receipts)。
+2026-12-10 信任／Stop 回执：`SshJumpFailurePriorityTest` 新增 4 项固定 `jumpTrustDiagnostic` 优先级：精确拒绝两次读取后才请求审阅、CHANGED 非精确转信任失败、普通错误不触发 live／exact、生命周期取消优先。把两次读取改为一次时测试失败；定向 7 项通过。[验证](../../../../../design/verification.md#20261210-jump-trust-diagnostic-receipts)。
 
-2026-12-10 公共库回执：`VaultExportWriterTest` 新增“标签写入本身失败 → `VAULT_EXPORT_UNCERTAIN`”：标签开始写出后 provider 失败可能留下仍可认证的前缀；把 `tagStarted` 移到写入之后时测试失败；另断言 `finalizing` guard 在标签前拒绝时不产生认证备份（移动该检查后测试失败）。定向 5 项通过。[验证](../../../design/verification.md#20261210-export-writer-tag-uncertain)。
+2026-12-10 公共库回执：`VaultExportWriterTest` 新增“标签写入本身失败 → `VAULT_EXPORT_UNCERTAIN`”：标签开始写出后 provider 失败可能留下仍可认证的前缀；把 `tagStarted` 移到写入之后时测试失败；另断言 `finalizing` guard 在标签前拒绝时不产生认证备份（移动该检查后测试失败）。定向 5 项通过。[验证](../../../../../design/verification.md#20261210-export-writer-tag-uncertain)。
 
-2026-12-10 ProxyJump 子任务进度：中间 hop KBI 通过。三跳中 `other` 用 KBI（专用合成账号）成功后继续建立目标连接并执行目标 PTY；真实夹具断言 jump 密码、other KBI 与 `direct-tcpip`、target 密码与 shell，整轮退出 0。后续又补了中间 hop 的多轮改密成功路径、PARTIAL 失败关闭（partial 时 target 零连接）、提示处取消、错误回答与 20 秒期限。只改测试夹具；设备与真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)。
+2026-12-10 ProxyJump 子任务进度：中间 hop KBI 通过。三跳中 `other` 用 KBI（专用合成账号）成功后继续建立目标连接并执行目标 PTY；真实夹具断言 jump 密码、other KBI 与 `direct-tcpip`、target 密码与 shell，整轮退出 0。后续又补了中间 hop 的多轮改密成功路径、PARTIAL 失败关闭（partial 时 target 零连接）、提示处取消、错误回答与 20 秒期限。只改测试夹具；设备与真实账号仍开放。[验证](../../../../../design/verification.md#20261210-ssh-target-hop-kbi)。
 
-2026-12-10 共享视图回执：`SshNativeSessionTest` 新增“未开始标记重归属”：底层 lease 的标记被共享视图重新绑定 owner 后才允许重试；直接抛原标记时测试失败。定向 `SshNativeSessionTest` 150 项通过。[验证](../../../design/verification.md#20261210-shared-view-not-started-owner)。
+2026-12-10 共享视图回执：`SshNativeSessionTest` 新增“未开始标记重归属”：底层 lease 的标记被共享视图重新绑定 owner 后才允许重试；直接抛原标记时测试失败。定向 `SshNativeSessionTest` 150 项通过。[验证](../../../../../design/verification.md#20261210-shared-view-not-started-owner)。
 
-2026-12-10 公共库回执：`VaultOperationTest` 新增“撤销未知后的粘性回执”：首次撤销抛错后 `cancel()` 为 false 并保留回执，后续 `cancel()`／`retire()` 仍为 false 且不重复撤销；移除粘性判断时测试失败。[验证](../../../design/verification.md#20261210-vault-operation-sticky-unknown)。
+2026-12-10 公共库回执：`VaultOperationTest` 新增“撤销未知后的粘性回执”：首次撤销抛错后 `cancel()` 为 false 并保留回执，后续 `cancel()`／`retire()` 仍为 false 且不重复撤销；移除粘性判断时测试失败。[验证](../../../../../design/verification.md#20261210-vault-operation-sticky-unknown)。
 
-2026-12-10 公共库回执：`VaultSessionTest` 新增“未开始标记只在精确 owner 上可重试”：精确 owner 首次失败保留、第二次成功释放；外来 owner 标记会拒绝新用并在下一次 lock 直接报告未确认，不重复 revoke。移除 owner 判断时新测试失败，恢复后 `VaultSessionTest` 21 项通过。[验证](../../../design/verification.md#20261210-vault-not-started-owner)。
+2026-12-10 公共库回执：`VaultSessionTest` 新增“未开始标记只在精确 owner 上可重试”：精确 owner 首次失败保留、第二次成功释放；外来 owner 标记会拒绝新用并在下一次 lock 直接报告未确认，不重复 revoke。移除 owner 判断时新测试失败，恢复后 `VaultSessionTest` 21 项通过。[验证](../../../../../design/verification.md#20261210-vault-not-started-owner)。
 
-2026-12-10 信任／Stop 子任务进度：新增 `SshSocketOwnershipTest` 4 项与 `SshTcpConnectorTest` 2 项，固定 adopted native owner 及连接器 pending／detached owner 在关闭未确认时保留重试、raw 描述符关闭失败消费不重试、描述符读取边界与 owner 线程；变异核对时对应测试均失败。JVM 切面通过，真实 JNI 故障注入与其他逐资源回执仍开放。[验证](../../../design/verification.md#20261210-ssh-socket-ownership-receipts)。
+2026-12-10 信任／Stop 子任务进度：新增 `SshSocketOwnershipTest` 4 项与 `SshTcpConnectorTest` 2 项，固定 adopted native owner 及连接器 pending／detached owner 在关闭未确认时保留重试、raw 描述符关闭失败消费不重试、描述符读取边界与 owner 线程；变异核对时对应测试均失败。JVM 切面通过，真实 JNI 故障注入与其他逐资源回执仍开放。[验证](../../../../../design/verification.md#20261210-ssh-socket-ownership-receipts)。
 
-2026-12-10 配置导入／安全子任务进度：新增与 OpenSSH 参考客户端的有效配置对照（同一容器内产品 profile route vs `ssh -G`），覆盖 user／hostname／port／ConnectTimeout／IdentityFile／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts，78 项比较 0 差异；参考为夹具镜像 9.2p1，产品解析器为固定 10.6p1。只改测试夹具；设备与 SAF 导入后配置仍待授权。[验证](../../../design/verification.md#20261210-ssh-config-reference-compare)。
+2026-12-10 配置导入／安全子任务进度：新增与 OpenSSH 参考客户端的有效配置对照（同一容器内产品 profile route vs `ssh -G`），覆盖 user／hostname／port／ConnectTimeout／IdentityFile／ProxyJump／三类转发／ExitOnForwardFailure／GatewayPorts，78 项比较 0 差异；参考为夹具镜像 9.2p1，产品解析器为固定 10.6p1。只改测试夹具；设备与 SAF 导入后配置仍待授权。[验证](../../../../../design/verification.md#20261210-ssh-config-reference-compare)。
 
-2026-12-10 ProxyJump 子任务进度：child hop 私钥口令提示已接通。加密跳板私钥在计划无口令时延迟到跳板循环的 `KEY_PASSPHRASE` 邮箱，提示阶段的 child 检查使用受保护元数据 guard；真实夹具（目标加密私钥由提示回答）通过，JVM 74 套／1,232 项通过。提示中的保存仍被拒绝（只能经计划），设备／真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-jump-key-prompt)。
+2026-12-10 ProxyJump 子任务进度：child hop 私钥口令提示已接通。加密跳板私钥在计划无口令时延迟到跳板循环的 `KEY_PASSPHRASE` 邮箱，提示阶段的 child 检查使用受保护元数据 guard；真实夹具（目标加密私钥由提示回答）通过，JVM 74 套／1,232 项通过。提示中的保存仍被拒绝（只能经计划），设备／真实账号仍开放。[验证](../../../../../design/verification.md#20261210-ssh-jump-key-prompt)。
 
-2026-12-10 ProxyJump 子任务进度：child hop 私钥已接通。`enter_jump_effect` 与私钥字节交付 frame 接受 PRIVATE_KEY，私钥发包在 guarded 时获取效果，并新增 guarded begin 的 JNI／Java 分派；真实 sshd 目标私钥到达目标 PTY，native 10,192,698 checks、JVM 74 套／1,232 项通过；后续又补了口令加密的目标密钥、中间 hop 密钥（显式、已保存与交互式提示）以及中间 hop 已保存私钥的真实夹具。跳板循环没有口令提示邮箱，交互式 `privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达；设备与真实账号仍开放。[验证](../../../design/verification.md#20261210-ssh-target-hop-key)。
+2026-12-10 ProxyJump 子任务进度：child hop 私钥已接通。`enter_jump_effect` 与私钥字节交付 frame 接受 PRIVATE_KEY，私钥发包在 guarded 时获取效果，并新增 guarded begin 的 JNI／Java 分派；真实 sshd 目标私钥到达目标 PTY，native 10,192,698 checks、JVM 74 套／1,232 项通过；后续又补了口令加密的目标密钥、中间 hop 密钥（显式、已保存与交互式提示）以及中间 hop 已保存私钥的真实夹具。跳板循环没有口令提示邮箱，交互式 `privateKeyPromptStage`／`continuePrivateKeyAuth` 在产品跳板路径不可达；设备与真实账号仍开放。[验证](../../../../../design/verification.md#20261210-ssh-target-hop-key)。
 
-2026-12-10 ProxyJump 子任务进度：child hop KBI 已接通。`enter_jump_effect` 允许 KBI 选择，KBI 请求／应答使用与密码相同的 guarded 效果获取，并新增 guarded begin／respond 的 JNI／Java 分派；真实 sshd 目标 KBI 到达目标 PTY，native 10,198,805 checks、JVM 74 套／1,232 项通过；后续又补齐目标 hop 多轮改密、PARTIAL 失败关闭与取消三个真实夹具。仍开放 child hop 的私钥、真实 UI 与设备／真实账号。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi)。
+2026-12-10 ProxyJump 子任务进度：child hop KBI 已接通。`enter_jump_effect` 允许 KBI 选择，KBI 请求／应答使用与密码相同的 guarded 效果获取，并新增 guarded begin／respond 的 JNI／Java 分派；真实 sshd 目标 KBI 到达目标 PTY，native 10,198,805 checks、JVM 74 套／1,232 项通过；后续又补齐目标 hop 多轮改密、PARTIAL 失败关闭与取消三个真实夹具。仍开放 child hop 的私钥、真实 UI 与设备／真实账号。[验证](../../../../../design/verification.md#20261210-ssh-target-hop-kbi)。
 
-2026-12-10 综合验收子任务进度：建立父 AC1–AC10 的可追溯映射初版（场景 → 证据 → 结果／限制 → 下一步，按 H-JVM／H-JNI／DEV／SRV／HUM 分层）。当前没有 AC 可标记为父任务通过：多数为部分通过，主要阻塞为设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop 非密码效果模型。[矩阵](../../../.trellis/tasks/12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)；子任务保持 `in_progress`，不自动签收。
+2026-12-10 综合验收子任务进度：建立父 AC1–AC10 的可追溯映射初版（场景 → 证据 → 结果／限制 → 下一步，按 H-JVM／H-JNI／DEV／SRV／HUM 分层）。当前没有 AC 可标记为父任务通过：多数为部分通过，主要阻塞为设备／服务器授权、真实 SAF、Doze／Service owner、混合备份恢复与 child hop 非密码效果模型。[矩阵](../12-07-ssh-terminal-final-acceptance/research/ac-matrix-20261210.md)；子任务保持 `in_progress`，不自动签收。
 
-2026-12-10 ProxyJump 子任务进度：跳板 KBI 补齐错误回答与期限。错误口令逐轮回答后产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝；20 秒期限且不回答时以 `SSH_ROLE_EXPIRED` 结束；两者目标服务器零连接，真实 sshd 整轮夹具通过。设备与真实账号仍开放。父任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-errors)。
+2026-12-10 ProxyJump 子任务进度：跳板 KBI 补齐错误回答与期限。错误口令逐轮回答后产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 拒绝；20 秒期限且不回答时以 `SSH_ROLE_EXPIRED` 结束；两者目标服务器零连接，真实 sshd 整轮夹具通过。设备与真实账号仍开放。父任务保持 `in_progress`。[验证](../../../../../design/verification.md#20261210-ssh-jump-kbi-errors)。
 
-2026-12-10 ProxyJump 路由边界：产品 profiles 对精确元组循环逐 host 拒绝（`SSH_CONFIG_UNSUPPORTED`，binding 保留，`sockets=0`）；8 跳接受，9 跳当前整表 `SSH_CONFIG_LIMIT`（fail closed、不截断，未固化为断言）。只改测试源码；超限是否改为逐 host 诊断待决定。[验证](../../../design/verification.md#20261210-ssh-profile-route-cycle)。
+2026-12-10 ProxyJump 路由边界：产品 profiles 对精确元组循环逐 host 拒绝（`SSH_CONFIG_UNSUPPORTED`，binding 保留，`sockets=0`）；8 跳接受，9 跳当前整表 `SSH_CONFIG_LIMIT`（fail closed、不截断，未固化为断言）。只改测试源码；超限是否改为逐 host 诊断待决定。[验证](../../../../../design/verification.md#20261210-ssh-profile-route-cycle)。
 
-2026-12-10 ProxyJump 发现：尝试“跳板密码 + 目标 hop KBI”组合时真实失败（`SSH_SESSION_SERVICE` at `beginUserauthService`）。源码确认 child hop 的原生效果准入 `enter_jump_effect` 只接受 PASSWORD 选择，KBI／私钥显式凭据无法开始 userauth；根 hop 不受影响。本轮未改产品或 native 代码，失败轮保留；修复需单独设计。[验证](../../../design/verification.md#20261210-ssh-target-hop-kbi-guard)。
+2026-12-10 ProxyJump 发现：尝试“跳板密码 + 目标 hop KBI”组合时真实失败（`SSH_SESSION_SERVICE` at `beginUserauthService`）。源码确认 child hop 的原生效果准入 `enter_jump_effect` 只接受 PASSWORD 选择，KBI／私钥显式凭据无法开始 userauth；根 hop 不受影响。本轮未改产品或 native 代码，失败轮保留；修复需单独设计。[验证](../../../../../design/verification.md#20261210-ssh-target-hop-kbi-guard)。
 
-2026-12-10 配置导入／安全子任务进度：用户授权规划与启动后，完成 AC3／AC7／AC8 [证据映射](../../../.trellis/tasks/12-07-ssh-config-import-security/research/ac-mapping-20261210.md)并重跑当前快照基线：七套 native 配置矩阵（evaluator 4,506、handle 5,299、catalog 71,923、detached 1,261、managed-detached 16,027、audit 13,290、resource 4,872，均 effects=0）与完整 JVM（74 套／1,232 项）通过，未发现需新实现的行为缺口。设备 SAF 导入、外部源变化与设备级执行边界负例仍待设备授权；子任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-config-import-baseline)。
+2026-12-10 配置导入／安全子任务进度：用户授权规划与启动后，完成 AC3／AC7／AC8 [证据映射](../../../.trellis/tasks/12-07-ssh-config-import-security/research/ac-mapping-20261210.md)并重跑当前快照基线：七套 native 配置矩阵（evaluator 4,506、handle 5,299、catalog 71,923、detached 1,261、managed-detached 16,027、audit 13,290、resource 4,872，均 effects=0）与完整 JVM（74 套／1,232 项）通过，未发现需新实现的行为缺口。设备 SAF 导入、外部源变化与设备级执行边界负例仍待设备授权；子任务保持 `in_progress`。[验证](../../../../../design/verification.md#20261210-ssh-config-import-baseline)。
 
-2026-12-10 信任／Stop 子任务进度：真实 sshd 新增 `multi-jump-target-cancel` 三跳模式，jump／other 两跳真实认证后在目标密码提示处取消；Java 断言 `SSH_CANCELLED`、无目标会话、无提交、描述符释放，服务端断言三个连接全部关闭且目标未认证／未开会话。仍开放 `SshSessionOwner` 服务停止与 owner 释放、Android 生命周期、循环路由清理与其他逐资源回执。父任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-multi-jump-target-cancel)。
+2026-12-10 信任／Stop 子任务进度：真实 sshd 新增 `multi-jump-target-cancel` 三跳模式，jump／other 两跳真实认证后在目标密码提示处取消；Java 断言 `SSH_CANCELLED`、无目标会话、无提交、描述符释放，服务端断言三个连接全部关闭且目标未认证／未开会话。仍开放 `SshSessionOwner` 服务停止与 owner 释放、Android 生命周期、循环路由清理与其他逐资源回执。父任务保持 `in_progress`。[验证](../../../../../design/verification.md#20261210-ssh-multi-jump-target-cancel)。
 
-2026-12-10 ProxyJump 子任务进度：真实 sshd 夹具补齐跳板 KBI 多轮与 PARTIAL。过期密码合成账号驱动 pam_unix 真实改密对话，产品逐轮回答后到达目标 PTY；受限 `AuthenticationMethods` 产生真实 partial 后产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭，目标零连接、无库提交。只改测试夹具，产品与 native 未改；设备与真实账号仍开放。父任务保持 `in_progress`。[验证](../../../design/verification.md#20261210-ssh-jump-kbi-multi-partial)。
+2026-12-10 ProxyJump 子任务进度：真实 sshd 夹具补齐跳板 KBI 多轮与 PARTIAL。过期密码合成账号驱动 pam_unix 真实改密对话，产品逐轮回答后到达目标 PTY；受限 `AuthenticationMethods` 产生真实 partial 后产品以 `SSH_JUMP_KEYBOARD_INTERACTIVE` 失败关闭，目标零连接、无库提交。只改测试夹具，产品与 native 未改；设备与真实账号仍开放。父任务保持 `in_progress`。[验证](../../../../../design/verification.md#20261210-ssh-jump-kbi-multi-partial)。
 
-2026-12-09 信任／Stop 子任务进度：信任写入在存储暂存完成、原子切换前增加逐回执共享 STOP 准入；Stop 先赢拒绝写入（`SSH_CANCELLED`，无提交、无不确定），写入先赢仍按回执确认收敛。JVM 新增提交屏障与祖先 Stop 两项（74 套／1232 项），真实 sshd 新增三跳中间 hop 审阅处 Stop 夹具（28 模式通过）。仍开放：Android 生命周期／真实屏锁与服务器、已建立两跳后的完整逆序清理、其他逐资源未开始／未知回执；父任务保持 `in_progress`。[验证](../../../design/verification.md#20261209-ssh-trust-write-stop-admission)。
+2026-12-09 信任／Stop 子任务进度：信任写入在存储暂存完成、原子切换前增加逐回执共享 STOP 准入；Stop 先赢拒绝写入（`SSH_CANCELLED`，无提交、无不确定），写入先赢仍按回执确认收敛。JVM 新增提交屏障与祖先 Stop 两项（74 套／1232 项），真实 sshd 新增三跳中间 hop 审阅处 Stop 夹具（28 模式通过）。仍开放：Android 生命周期／真实屏锁与服务器、已建立两跳后的完整逆序清理、其他逐资源未开始／未知回执；父任务保持 `in_progress`。[验证](../../../../../design/verification.md#20261209-ssh-trust-write-stop-admission)。
 
 2026-12-07：用户要求将剩余工作拆为六项 Trellis 子任务并提交进度；复用已有公共秘密库子任务，新增转发、ProxyJump、信任与 Stop、配置导入安全、综合验收五项。父任务继续负责 R1–R11／AC1–AC10 和最终集成；拆分不表示产品实现或验收完成，也不自动启动新子任务。详见 [任务映射](#task-map)。
 
-2026-12-04 当前进度：ProxyJump 产品闭环已接入配置多跳列表、逐跳凭据 UI（已保存密码、临时密码、私钥／一次性或已保存口令、KBI）、临时跳板密码保存，以及 target-hop NEW/CHANGED 的“审阅保存→停止→重连”。真实 sshd fixture `multi=pass`、`jump-save-password`、target 保存后重连、JVM 73 套／1218 项、Flutter 513 项及 analyze 通过。仍开放：target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、三类转发配置驱动接线、Android Service／真实服务器与完整父验收；父任务保持 `in_progress`。[target 验证](../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
+2026-12-04 当前进度：ProxyJump 产品闭环已接入配置多跳列表、逐跳凭据 UI（已保存密码、临时密码、私钥／一次性或已保存口令、KBI）、临时跳板密码保存，以及 target-hop NEW/CHANGED 的“审阅保存→停止→重连”。真实 sshd fixture `multi=pass`、`jump-save-password`、target 保存后重连、JVM 73 套／1218 项、Flutter 513 项及 analyze 通过。仍开放：target-hop 中间跳板 NEW/CHANGED、私钥口令/KBI 保存、KBI PARTIAL／取消、三类转发配置驱动接线、Android Service／真实服务器与完整父验收；父任务保持 `in_progress`。[target 验证](../../../../../design/verification.md#20261204-ssh-target-trust-save-reconnect)。
 
-2026-12-02 当前进度：17 张 SSH 测试单全部 approved、0 queued／0 blocked。ProxyJump 连接器已通过真实 sshd 的单跳临时密码／私钥／KBI、真实三跳路由及 jump-hop 首次信任写入＋重连；LocalForward／DynamicForward(SOCKS5)／RemoteForward 数据通路也已通过真实 fixture。产品侧仍缺跳板凭据 UI 来源、target-hop NEW/CHANGED、三类转发的配置驱动接线；Android Service／真实服务器与完整父验收开放，父任务保持 `in_progress`。[审核与证据](../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
+2026-12-02 当前进度：17 张 SSH 测试单全部 approved、0 queued／0 blocked。ProxyJump 连接器已通过真实 sshd 的单跳临时密码／私钥／KBI、真实三跳路由及 jump-hop 首次信任写入＋重连；LocalForward／DynamicForward(SOCKS5)／RemoteForward 数据通路也已通过真实 fixture。产品侧仍缺跳板凭据 UI 来源、target-hop NEW/CHANGED、三类转发的配置驱动接线；Android Service／真实服务器与完整父验收开放，父任务保持 `in_progress`。[审核与证据](../../../../../design/verification.md#20261202-ssh-stop-cancel-approval)。
 
-2026-11-30 当前进度：父任务仍为 `in_progress`。首次取消与在途关闭、跳板 STOP 快照、库失效未知后的文件视图本地拒绝、独立 operation 取消的未知结果，以及工厂内部 STOP 后的精确未开始关闭续接已实施。OpenCode 后续独立执行了 JVM 和 host JNI 测试；JVM 结果可核对，JNI 夹具身份和部分场景证据不足，具体范围以[审核](../../../design/verification.md#20261130-opencode-independent-review)为准。现有专项测试单的状态不因独立测试自动改变；普通资源未知回执、外部 Stop 与内部 STOP 排序、首次信任与重连、整链清理及完整父验收仍开放。实施顺序见[任务计划](implement.md)。
+2026-11-30 当前进度：父任务仍为 `in_progress`。首次取消与在途关闭、跳板 STOP 快照、库失效未知后的文件视图本地拒绝、独立 operation 取消的未知结果，以及工厂内部 STOP 后的精确未开始关闭续接已实施。OpenCode 后续独立执行了 JVM 和 host JNI 测试；JVM 结果可核对，JNI 夹具身份和部分场景证据不足，具体范围以[审核](../../../../../design/verification.md#20261130-opencode-independent-review)为准。现有专项测试单的状态不因独立测试自动改变；普通资源未知回执、外部 Stop 与内部 STOP 排序、首次信任与重连、整链清理及完整父验收仍开放。实施顺序见[任务计划](implement.md)。
 
-2026-12-02 TCP 转发：LocalForward、DynamicForward(SOCKS5)、RemoteForward(tcpip-forward/forwarded-tcpip) 均已实现并在真实 Docker sshd fixture 中通过，整轮 EXIT=0；暴露策略 loopback-only；JVM 全量 73 套／1215 项通过；`tcp-forwarding` 清空 blocker 转 queued，当前测试单无 blocked。[证据](../../../design/verification.md#20261202-ssh-tcp-forward-parser)。
+2026-12-02 TCP 转发：LocalForward、DynamicForward(SOCKS5)、RemoteForward(tcpip-forward/forwarded-tcpip) 均已实现并在真实 Docker sshd fixture 中通过，整轮 EXIT=0；暴露策略 loopback-only；JVM 全量 73 套／1215 项通过；`tcp-forwarding` 清空 blocker 转 queued，当前测试单无 blocked。[证据](../../../../../design/verification.md#20261202-ssh-tcp-forward-parser)。
 
-2026-12-02 ProxyJump 逐跳认证：连接器已支持 per-hop 临时密码、私钥/口令和 KBI，JVM 全量 1205 项通过，auth-modes 转 queued；真实 sshd fixture、UI 来源、首次信任、多跳和 TCP 转发仍开放。[实现](../../../design/verification.md#20261202-ssh-proxyjump-per-hop-auth)。
+2026-12-02 ProxyJump 逐跳认证：连接器已支持 per-hop 临时密码、私钥/口令和 KBI，JVM 全量 1205 项通过，auth-modes 转 queued；真实 sshd fixture、UI 来源、首次信任、多跳和 TCP 转发仍开放。[实现](../../../../../design/verification.md#20261202-ssh-proxyjump-per-hop-auth)。
 
-2026-12-02 测试单清理：独立撤销、创建期整链、信任写入、config 安全矩阵、Android Service 已转 queued；ProxyJump 逐跳认证／首次信任／多跳与 TCP 转发仍因产品功能未实现保持 blocked。[状态](../../../design/verification.md#20261202-ssh-test-queue)。
+2026-12-02 测试单清理：独立撤销、创建期整链、信任写入、config 安全矩阵、Android Service 已转 queued；ProxyJump 逐跳认证／首次信任／多跳与 TCP 转发仍因产品功能未实现保持 blocked。[状态](../../../../../design/verification.md#20261202-ssh-test-queue)。
 
-2026-12-02 阻塞项推进：root/child selected credential copy 准入后测试钩子与屏障已实现，host JNI mode 133／134 通过，`native-stop-inflight` 测试单改为 queued 待独立执行；password packet 准入后路径尚未单独运行，多跳混合与 Android Service 仍开放。[证据](../../../design/verification.md#20261202-ssh-root-child-after-admission)。
+2026-12-02 阻塞项推进：root/child selected credential copy 准入后测试钩子与屏障已实现，host JNI mode 133／134 通过，`native-stop-inflight` 测试单改为 queued 待独立执行；password packet 准入后路径尚未单独运行，多跳混合与 Android Service 仍开放。[证据](../../../../../design/verification.md#20261202-ssh-root-child-after-admission)。
 
-2026-11-30 设备验证：用户要求自行连接开发板后，已在 AIO-3568J/API30 隔离 fixture 运行关闭恢复用例 **7 项**及真实 JNI 合成 session **1 项**通过；文件视图 checked `-1` 已改为显式未开始并由宿主 JNI lease 场景验证；role／registry 关闭回执已实现并由 JVM／宿主 JNI 覆盖；真实 `SshPasswordConnector.close()` 的合成 TCP 故障注入已完成；覆盖 fake Port、共享 view 未开始回执、内部取消传播、资源声明可重试关闭和合成 JNI session close。fixture 已卸载，正式应用未变。仍不覆盖真实 connector 回调重入、真实 SSH 服务或 Android Service。[设备结果](../../../design/verification.md#20261130-ssh-retryable-close-receipt)。
+2026-11-30 设备验证：用户要求自行连接开发板后，已在 AIO-3568J/API30 隔离 fixture 运行关闭恢复用例 **7 项**及真实 JNI 合成 session **1 项**通过；文件视图 checked `-1` 已改为显式未开始并由宿主 JNI lease 场景验证；role／registry 关闭回执已实现并由 JVM／宿主 JNI 覆盖；真实 `SshPasswordConnector.close()` 的合成 TCP 故障注入已完成；覆盖 fake Port、共享 view 未开始回执、内部取消传播、资源声明可重试关闭和合成 JNI session close。fixture 已卸载，正式应用未变。仍不覆盖真实 connector 回调重入、真实 SSH 服务或 Android Service。[设备结果](../../../../../design/verification.md#20261130-ssh-retryable-close-receipt)。
 
-2026-11-18：用户确认指定开发板上当前服务器驱动连接流程通过逻辑验收，并要求继续。沿 R10 推进自动提示内可选的密码与私钥口令保存及复用。完整父任务验收范围沿用下文。[用户反馈](../../../design/verification.md#20261118-ssh-server-driven-acceptance)。
+2026-11-18：用户确认指定开发板上当前服务器驱动连接流程通过逻辑验收，并要求继续。沿 R10 推进自动提示内可选的密码与私钥口令保存及复用。完整父任务验收范围沿用下文。[用户反馈](../../../../../design/verification.md#20261118-ssh-server-driven-acceptance)。
 
 ## 2026-11-16 用户修正：按服务器要求完成整个 SSH 连接
 
@@ -77,7 +77,7 @@
 可用私钥或凭据错误时明确拒绝。无需用户预先选择“密码／服务器交互式认证”作为连接
 模式。服务器可能逐步返回后续因素，不能声称提前知道完整认证结构。
 
-这是新连接流程目标，不是单独开放一个首方法探测入口。[设计及待实现验收](../../../design/ssh-server-driven-authentication.md)。
+这是新连接流程目标，不是单独开放一个首方法探测入口。[设计及待实现验收](../../../../../design/ssh-server-driven-authentication.md)。
 保留旧 KBI 首方法入口，直到新路径完整实现并验证；当前未提交的 SSH 与其他任务改动保留。
 自动模式本次输入与兼容模式中原有的保存／复用入口分别保留；自动提示本身暂不提供
 保存或复用。真实 Android JNI、指定板和真实服务器不能由本地分层验证推定。
@@ -87,7 +87,7 @@
 R6／AC3 增量支持实际配置的 `RequestTTY no`／`false`，在同一认证会话中直接请求
 shell；保留原成功门禁和默认 PTY。合成协议、JVM 与配置检查分层记录，设备、真实
 服务器和完整父验收仍开放；首方法自动发现前保留独立交互认证入口。
-[设计](../../../design/ssh-request-tty.md)／[验证](../../../design/verification.md#20261116-ssh-request-tty)。
+[设计](../../../../../design/ssh-request-tty.md)／[验证](../../../../../design/verification.md#20261116-ssh-request-tty)。
 
 ## 2026-11-16 接续：认证启动时的证明失败
 
@@ -95,7 +95,7 @@ shell；保留原成功门禁和默认 PTY。合成协议、JVM 与配置检查�
 在原认证请求仍有效且本次无受跟踪凭据／换键信任写入时显示固定证明错误；取消、
 锁库、期限及写入不确定仍保留原有保护。不重试凭据或改变独立／续接 KBI 的入口和顺序。
 此路径基于实际 Java 回调的合成测试；JNI、设备与真实服务器需分别验证。
-[本地结果](../../../design/verification.md#20261116-ssh-auth-proof-diagnostic)。
+[本地结果](../../../../../design/verification.md#20261116-ssh-auth-proof-diagnostic)。
 
 ## 2026-11-16 接续：KEX 主机证明失败诊断
 
@@ -103,7 +103,7 @@ shell；保留原成功门禁和默认 PTY。合成协议、JVM 与配置检查�
 失败，在原连接、原秘密库上下文及实际传输期限仍有效，且本次尚无受跟踪的凭据／
 换键信任写入时显示为证明失败；会话不得重试或继续认证。取消、锁屏、失效和不确定
 的持久化结果仍优先保护；已有受跟踪写入时保留原中止诊断。
-本地实现和检查见[验证](../../../design/verification.md#20261116-ssh-host-proof-diagnostic)。
+本地实现和检查见[验证](../../../../../design/verification.md#20261116-ssh-host-proof-diagnostic)。
 认证启动时的证明复查当时仍开放，后续处理见上节；真实 JNI／设备、真实服务和父任务
 整体验收仍开放，保留独立 KBI 首方法入口。
 
@@ -114,11 +114,11 @@ shell；保留原成功门禁和默认 PTY。合成协议、JVM 与配置检查�
 无响应断开和 Stop／锁屏回收均须落地；默认不启用保活的手动和配置连接不变。
 验收需同时覆盖上游配置优先级、默认／零／非法值、真实合成 SSH 协议答复／无答复、
 配置密码／私钥／独立交互认证及生命周期；本机和设备结果分别记录。
-[设计](../../../design/ssh-server-alive.md)与[源码研究](research/server-alive-20261116.md)
+[设计](../../../../../design/ssh-server-alive.md)与[源码研究](research/server-alive-20261116.md)
 为本轮实施依据。首认证自动发现和取消交互认证显式入口不在此切片。
 源码、本地分层验证及指定板受限合成服务的应答、无应答／后台／锁屏验证已完成；
 期间发现并修复提前输出时序问题，修正版已获授权更新指定板并复测。用户本人体验、
-真实服务器及其他环境仍需单独验证，见[实际证据](../../../design/verification.md#20261116-ssh-early-output-device)。
+真实服务器及其他环境仍需单独验证，见[实际证据](../../../../../design/verification.md#20261116-ssh-early-output-device)。
 
 ## 2026-11-13 用户反馈：重新梳理 SSH 连接心智模型（用户要求继续实施）
 
@@ -126,7 +126,7 @@ shell；保留原成功门禁和默认 PTY。合成协议、JVM 与配置检查�
 强调交互式认证不应成为需要用户专门处理的重点，要求自动识别并在服务器需要时直接
 呈现问题，避免继续耗时阻碍 SSH 主任务。录像中先选交互式但服务器仅提供公钥而失败，
 改用私钥后成功列目录；录像没有实际 KBI 提问，不能宣称它演示了自动 KBI。
-[录像证据](../../../design/verification.md#20261113-filezilla-ssh-reference)。
+[录像证据](../../../../../design/verification.md#20261113-filezilla-ssh-reference)。
 
 用户在指定板体验当前 `b3db3b40…` 后指出，连接页排版不协调；选择配置主机时又
 要求先选密码、服务器交互式认证或私钥，而回到连接页仍有认证方式，造成层级混乱。
@@ -217,7 +217,7 @@ KBI-only 首方法，也不在错误密码后盲目重试。更广的发现机�
 
 上述修正已在密码及独立交互式两种认证下通过指定板隔离界面回归，正常包已保留数据更新；
 用户随后反馈“可以；目前能够接受了”，本轮体验按该范围记录为可接受；具体认证步骤和
-完整父验收不由此推定。[验证及边界](../../../design/verification.md#20261113-ssh-feedback-human-acceptance)。
+完整父验收不由此推定。[验证及边界](../../../../../design/verification.md#20261113-ssh-feedback-human-acceptance)。
 
 ## 2026-11-13 用户反馈：SSH连接界面与指纹冲突恢复
 
@@ -236,7 +236,7 @@ KBI-only 首方法，也不在错误密码后盲目重试。更广的发现机�
 
 用户报告“恢复了；继续”，沿11-05既有授权在同一指定板保留数据更新418f6d13…并启动。
 公开旧APK已备份；实际新APK／签名、UID／dataDir／首次安装及MainActivity核对通过，
-自有ADB已清理。[交付结果](../../../design/verification.md#20261106-ssh-mfa-formal-install)。
+自有ADB已清理。[交付结果](../../../../../design/verification.md#20261106-ssh-mfa-formal-install)。
 本轮新增流程人工体验、提交及完整父AC保持开放。
 
 ## 2026-11-05 正式保留数据更新授权
@@ -247,7 +247,7 @@ UID／dataDir／首次安装及实际新APK，再启动；不清空／卸载、�
 账号／系统设置，不推定人工验收／提交／归档通过。
 交付控制器／6项纯测试及独立复核完成；预检及一次同址重试均为`No route to host`，
 停在连接阶段，未备份／安装／启动，私有ADB已清理。授权保留，待设备恢复可达。
-[本轮实际结果](../../../design/verification.md#20261105-ssh-mfa-formal-install)。
+[本轮实际结果](../../../../../design/verification.md#20261105-ssh-mfa-formal-install)。
 
 ## 2026-11-04 本轮指定板隔离验收通过
 
@@ -256,7 +256,7 @@ UID／dataDir／首次安装及实际新APK，再启动；不清空／卸载、�
 实际bridge／MFA／PTY方法、新生成合成秘密与精确资源清理，不包含正式应用更新、
 真实账号、Root／系统设置、清空用户数据或提交／归档。实际方法10.415秒、5auth／5PTY与
 取消／重放／配置禁用／保存保持通过，11项清理和独立运行证据复核PASS，正式8b6保持。
-[本轮实际结果及首轮驱动失败](../../../design/verification.md#20261104-ssh-mfa-device)。
+[本轮实际结果及首轮驱动失败](../../../../../design/verification.md#20261104-ssh-mfa-device)。
 
 ## 2026-11-04 接续：密码／私钥后继续KBI本地完成
 
@@ -264,11 +264,11 @@ UID／dataDir／首次安装及实际新APK，再启动；不清空／卸载、�
 下一增量建议为手动及config入口显式允许password／publickey部分成功后继续KBI，
 默认关闭、回答仅当次、同一连接／原期限，完整成功后才进入终端。
 第一方法完整SUCCESS仍正常连接，不把允许续接当作强制第二因素；拒绝不回退其他方法。
-范围、源码依据及MFA1–MFA6验收见[已批准合同](../../../design/ssh-mfa-authentication.md)。
+范围、源码依据及MFA1–MFA6验收见[已批准合同](../../../../../design/ssh-mfa-authentication.md)。
 用户随后回复“开始”，批准本方案本地实施／合成测试／构建和独立检查；
 原完整R1–R11/AC1–AC10保持开放，设备／正式更新／真实账号仍需当前授权。
 本轮Flutter396／JVM856、最终同归档原生2687087及64KiB／config7995／字体／构建审计及
-独立本地复核通过；[实际证据及未测](../../../design/verification.md#20261104-ssh-mfa-local)。
+独立本地复核通过；[实际证据及未测](../../../../../design/verification.md#20261104-ssh-mfa-local)。
 Android方法后经另行当前授权实际通过；正常418f6d13…尚未正式更新，新增页面人工体验待验。
 
 ## 2026-11-04 本轮验收与提交授权
@@ -297,7 +297,7 @@ Android方法后经另行当前授权实际通过；正常418f6d13…尚未正�
 本轮补齐R7中的独立keyboard-interactive方法，手动/config目标都显式选择，支持实际
 零/多提示和多轮，回答仅当次并受保护，真实KEX/原生命周期与SUCCESS-only交接保持。
 密码/私钥后接KBI的MFA方法串联另行交付，不缩减父范围。可观察验收KBI1–KBI7及
-已批准边界见[本轮合同](../../../design/ssh-keyboard-interactive.md)。
+已批准边界见[本轮合同](../../../../../design/ssh-keyboard-interactive.md)。
 用户对上述提交清单及范围回复“可以”。本地实现/全量检查/构建通过后又回复“授权”，
 指定板隔离3/0/1/PTY方法8.348秒通过并清理；2026-11-03又另授权正式保留数据更新并启动，
 50614d4d…已交付，人工体验待反馈。
@@ -306,9 +306,9 @@ Android方法后经另行当前授权实际通过；正常418f6d13…尚未正�
 ## 2026-11-02 接续：主机信任管理（已批准实施）
 
 用户上次已选择查看指定主机/端口的已存指纹与确认后忘记旧记录，本次要求继续1008。
-沿原父任务R5/AC5，不新建任务。技术方案见[本轮合同](../../../design/ssh-host-trust-management.md)。
+沿原父任务R5/AC5，不新建任务。技术方案见[本轮合同](../../../../../design/ssh-host-trust-management.md)。
 以下是独立端到端验收。本地353 Flutter/828 JVM及native/布局/构建审计通过，指定板
-JNI3/真实换键及PTY通过；[证据](../../../design/verification.md#20261102-ssh-host-trust-device)
+JNI3/真实换键及PTY通过；[证据](../../../../../design/verification.md#20261102-ssh-host-trust-device)
 分列。正式更新后用户反馈“通过；可以继续；”，本增量人工体验通过，结合各层实测完成
 HT1–HT8；不将用户反馈扩写为逐项执行全部异常场景，不自动勾选完整父AC：
 
@@ -342,7 +342,7 @@ HT1–HT8；不将用户反馈扩写为逐项执行全部异常场景，不自�
 无需先有可解析私钥引用。点击Host后明确选择已导入key，不默认猜测，即便只有一把。
 无key时保留连接项并提示导入；两把key可分别选给不同连接。保留全部非IdentityFile
 配置／信任／认证与原生命周期约束，不增加目录／路径迁移／持久默认key。
-验收按[本轮合同](../../../design/ssh-config-identity-selection.md)，覆盖真实native、旧库
+验收按[本轮合同](../../../../../design/ssh-config-identity-selection.md)，覆盖真实native、旧库
 兼容、实际独立key认证及前端选择。下方当日“缺失身份阻断导入／连接”的旧政策由此取代。
 
 ## 2026-11-02 用户澄清：单配置导入多个连接项
@@ -355,22 +355,22 @@ HT1–HT8；不将用户反馈扩写为逐项执行全部异常场景，不自�
 已有连接回归；SSH资料页不再显示“导入目录”。下方10-30目录目标为被本决定取代的历史。
 
 2026-10-30 下一切片：在密钥功能人工通过并提交后，按用户“继续”推进已确认R7的
-[当前direct资料目录批量导入](../../../design/ssh-directory-import.md)。保留相对结构、
+[当前direct资料目录批量导入](../../../../../design/ssh-directory-import.md)。保留相对结构、
 显式选择／冲突／阻断项和一次原子提交；父完整R7及未支持信任／证书对象保持开放。
 
 2026-10-30 接续：用户指出缺少私钥删除并回复“继续”。沿本父任务补齐
-[私钥删除](../../../design/ssh-key-deletion.md)：明确影响确认、原子清理库内配对资料、
+[私钥删除](../../../../../design/ssh-key-deletion.md)：明确影响确认、原子清理库内配对资料、
 保留外部原文件和 CONFIG 字节、受影响连接拒绝及重导入恢复。已有加密私钥能力保留。
 
 2026-10-30 当前切片：用户确认继续“加密私钥连接＋可选保存私钥口令”。沿本父任务推进
 R7/R10，导入实际校验、当次／显式保存／忘记、手动与 config 登录、错误重试和取消按
-[本轮合同](../../../design/ssh-encrypted-key-connect.md) 验收；本地实施已授权，设备／真实
+[本轮合同](../../../../../design/ssh-encrypted-key-connect.md) 验收；本地实施已授权，设备／真实
 账号另按当前明确授权，父完整 AC 保留。
 
 2026-10-30 当前验收：用户明确指定开发板并要求收敛统一“锁屏锁库并结束SSH、用户主动
 重连”模型，不把手机/逐系统版本矩阵作为前置。未变源码/APK已在指定板70.244秒/OK1
 通过实际锁屏关闭与真实一键重连、原后台/重建/通知回归；资源已清，正式应用未更新。
-[实测](../../../design/verification.md#20261030-ssh-lock-disconnect-board)。未测不推断不支持，父完整AC继续开放。
+[实测](../../../../../design/verification.md#20261030-ssh-lock-disconnect-board)。未测不推断不支持，父完整AC继续开放。
 
 2026-10-28 当前选择（覆盖下方历史锁屏保活目标）：用户明确选择“锁屏结束连接，回来一键
 重连”。停止追求手机锁屏/Doze保活及Thanox模板归因；不修改模板、VPN或系统策略。
@@ -392,7 +392,7 @@ API36仍待验，正式包未覆盖安装。合同及完整证据见 design/ssh-
 
 2026-10-26 本轮验收：私钥/config及保存密码的隔离实机回归通过，Android16两处兼容
 缺陷已修复；最终042版保留数据更新指定手机后，原有私钥实际登录及PTY输出通过。
-用户明确人工验收并授权提交。[最终证据](../../../design/verification.md#20261026-phone-ssh)。
+用户明确人工验收并授权提交。[最终证据](../../../../../design/verification.md#20261026-phone-ssh)。
 本轮完成不代表下方原完整R1–R11/AC1–AC9全部完成，父task继续，不归档。
 
 ## 2026-10-26 Android16 手机实际 SSH 排查
@@ -478,14 +478,14 @@ R1–R11 汇总用户已确认的需求与达到这些目标所需的具体交�
 
 | 子任务 | 主要责任与父验收映射 | 状态 |
 | --- | --- | --- |
-| [配置转发完善](../archive/2026-12/12-07-ssh-forwarding-completion/prd.md) | SOCKS4/5、三类转发、并发和暴露确认；AC3／AC6 | completed（已归档） |
-| [ProxyJump 多跳完善](../archive/2026-12/12-07-ssh-proxyjump-completion/prd.md) | 逐跳信任、认证、凭据和失败恢复；AC3／AC5／AC9 | completed（已归档） |
-| [信任、Stop 与资源所有权](../archive/2026-12/12-07-ssh-trust-stop-ownership/prd.md) | 跨层写入、撤销、未知回执及关闭顺序；AC4／AC5／AC6／AC10 | completed（已归档） |
-| [配置导入与安全验收](../archive/2026-12/12-07-ssh-config-import-security/prd.md) | config／Include／密钥导入与执行、信任安全矩阵；AC3／AC7／AC8 | completed（已归档） |
+| [配置转发完善](../12-07-ssh-forwarding-completion/prd.md) | SOCKS4/5、三类转发、并发和暴露确认；AC3／AC6 | completed（已归档） |
+| [ProxyJump 多跳完善](../12-07-ssh-proxyjump-completion/prd.md) | 逐跳信任、认证、凭据和失败恢复；AC3／AC5／AC9 | completed（已归档） |
+| [信任、Stop 与资源所有权](../12-07-ssh-trust-stop-ownership/prd.md) | 跨层写入、撤销、未知回执及关闭顺序；AC4／AC5／AC6／AC10 | completed（已归档） |
+| [配置导入与安全验收](../12-07-ssh-config-import-security/prd.md) | config／Include／密钥导入与执行、信任安全矩阵；AC3／AC7／AC8 | completed（已归档） |
 | [App 统一秘密库／公共认证](../10-08-app-authentication/prd.md) | 复用已有子任务，负责公共底座及混合备份恢复；AC9／AC10 | in_progress |
 | [终端设备与综合验收](../12-07-ssh-terminal-final-acceptance/prd.md) | 汇总上述五项，核验终端、Android 生命周期和父 AC1–AC10 | in_progress |
 
-转发、ProxyJump、信任／Stop、配置导入和公共认证按各自合同推进；涉及共享写入、owner 或受管文件图时先协调边界。综合验收依赖其他五项的可审核证据，父任务仍单独负责最终签收。已归档的 [OpenSSH 前台密码客户端](../archive/2026-10/10-08-ssh-terminal-client/prd.md) 是历史里程碑，不代表完整父任务完成；[Authenticator](../archive/2026-10/10-08-authenticator/prd.md) 为依赖同一底座的独立业务任务。
+转发、ProxyJump、信任／Stop、配置导入和公共认证按各自合同推进；涉及共享写入、owner 或受管文件图时先协调边界。综合验收依赖其他五项的可审核证据，父任务仍单独负责最终签收。已归档的 [OpenSSH 前台密码客户端](../../2026-10/10-08-ssh-terminal-client/prd.md) 是历史里程碑，不代表完整父任务完成；[Authenticator](../../2026-10/10-08-authenticator/prd.md) 为依赖同一底座的独立业务任务。
 
 跨子任务验收：已保存凭据仅在公共库会话／受限连接请求与 host key 核验通过后用于匹配目标；取消／迟到／前后台／库代次变化不能绕过。本机两个旧终端不回退。
 
@@ -504,7 +504,7 @@ R1–R11 汇总用户已确认的需求与达到这些目标所需的具体交�
 
 ## Artifact Status and Dependencies
 
-R1–R11 / AC1–AC10 与当前公共秘密配套按用户确定范围整理完毕，HOTP 特化已撤销；四 task 保持 planning / 待共同最终审阅。公共权威入口为 [App 统一秘密库](../../../design/app-authentication.md)，SSH 设计与实施计划见 [design.md](design.md)、[implement.md](implement.md)。本次已对 PRD 做范围/依赖收敛，原需求编号及代码证据保留；全部产品 AC 未执行。
+R1–R11 / AC1–AC10 与当前公共秘密配套按用户确定范围整理完毕，HOTP 特化已撤销；四 task 保持 planning / 待共同最终审阅。公共权威入口为 [App 统一秘密库](../../../../../design/app-authentication.md)，SSH 设计与实施计划见 [design.md](design.md)、[implement.md](implement.md)。本次已对 PRD 做范围/依赖收敛，原需求编号及代码证据保留；全部产品 AC 未执行。
 
 完整业务顺序为公共底座先独立实现并验收，然后 TOTP 与 SSH 分别接入，验证器页面不是 SSH 的依赖。由于 SSH 必须使用加密受管文件的内存视图，native 读取/Include/ProxyJump/信任写回的可行性探针宜在接口冻结前尽早做；当前不运行，探针失败回规划，不跳过底座验收或降级为明文磁盘文件。
 

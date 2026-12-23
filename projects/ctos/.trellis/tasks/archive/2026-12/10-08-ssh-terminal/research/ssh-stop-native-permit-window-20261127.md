@@ -2,7 +2,7 @@
 
 ## Follow-up implementation, not verified
 
-The later [client-bound STOP admission](../../../../design/verification.md#20261127-ssh-native-stop-effects) now adds the originating Java cancellation CAS to selected actual client effects, while retaining native generation/deadline checks where they already existed. The standalone hook below still exercises only the raw global generation and does not pass through that client-bound admission. The follow-up has not been tested or built under the user's no-testing instruction and does not establish independent callback, session, vault or persistent-write ordering.
+The later [client-bound STOP admission](../../../../../../design/verification.md#20261127-ssh-native-stop-effects) now adds the originating Java cancellation CAS to selected actual client effects, while retaining native generation/deadline checks where they already existed. The standalone hook below still exercises only the raw global generation and does not pass through that client-bound admission. The follow-up has not been tested or built under the user's no-testing instruction and does not establish independent callback, session, vault or persistent-write ordering.
 
 ## Observation
 

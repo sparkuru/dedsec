@@ -111,7 +111,7 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 
 现状：
 
-- 设计（[app-authentication](../../../../design/app-authentication.md)）写“重复 requestId 去重并只完成一次”。
+- 设计（[app-authentication](../../../../../../design/app-authentication.md)）写“重复 requestId 去重并只完成一次”。
 - 实现：`VaultRequestAdmission` 对已使用的 ID 直接拒绝（`PARAMETERS`）；`AppAuthentication` 对任何活动请求（包括同 ID）返回 `BUSY`。
 - 本轮实测：活动期间同 ID → `BUSY`；终态后同 ID → `PARAMETERS`；`read_` 前缀规则同样生效。
 
@@ -120,7 +120,7 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 | A 实现真正去重 | 同 ID 重放返回同一待决回执或明确“已受理”，只完成一次 | 需要维护 ID→待决请求映射、跨 Bridge 关闭的清理；可掩盖客户端重复提交错误；增加状态面 |
 | B 接受“拒绝复用”并改合同措辞（推荐） | 设计改为“活动期间 `BUSY`；终态后拒绝复用（不静默去重）” | 已实现、已实测，保证至多一次效果，不新增状态；只需改文档措辞 |
 
-用户已确认 **B**：当前行为更严格且不会二次完成，符合“不返回全局已认证布尔值”的安全方向；去重没有用户可见收益。合同已同步到 [PRD](../prd.md)、[design](../../../../design/app-authentication.md) 与[矩阵](base-ac-evidence-matrix-20261214.md)，产品代码不变。
+用户已确认 **B**：当前行为更严格且不会二次完成，符合“不返回全局已认证布尔值”的安全方向；去重没有用户可见收益。合同已同步到 [PRD](../prd.md)、[design](../../../../../../design/app-authentication.md) 与[矩阵](base-ac-evidence-matrix-20261214.md)，产品代码不变。
 
 ## 7. 剩余模拟器可验证项
 
@@ -233,7 +233,7 @@ systemd: session-NNNN.scope: A process of this unit has been killed by the OOM k
 | `BIOMETRIC_STRONG` | BASE-03 可用性／系统认证；PRD AC“API 28/29 与 30+ 系统认证及真实 Keystore 行为分开验证” | **C**（框架流程为 B） | API30／34 真实 `BiometricPrompt`＋虚拟指纹成功；强生物硬件未验 | 归档前需真实强生物设备，或用户明确接受边界 |
 | 硬件支持的 Keystore | 同上 AC；design“不能以 mock 声称实机通过” | **A＋C** | 模拟器为软件 Keystore（真实框架、非硬件）；开发板 API30 2026-10-12 已有真实 Keystore 快捷认证证据 | 目标设备上的硬件密钥行为需真机确认 |
 | TEE／StrongBox | PRD／design 未把它们列为必须能力 | **E** | 无 | 不要求 key attestation；硬件密钥保护归上一行 |
-| 其他厂商 ROM | 合同只要求目标平台；[兼容性](../../../../design/compatibility.md)记录实际设备 | **E** | AOSP 28/29/30/34 | 不作为归档门槛 |
+| 其他厂商 ROM | 合同只要求目标平台；[兼容性](../../../../../../design/compatibility.md)记录实际设备 | **E** | AOSP 28/29/30/34 | 不作为归档门槛 |
 | 不安全显示环境 | design 明确 Root／被攻破进程不保证隔离 | **E**（超出保证） | 无 | 不作为归档门槛 |
 | 敏感页逐帧转场 | BASE-13 AC“保护切换无秘密帧泄露” | **A**（模拟器可验） | helper 顺序／widget 测试；无逐帧录制 | 仍需逐帧录制分析 |
 | 目标板真实锁屏与进程死亡 | 本任务合同未指定板卡；设备运行由父验收安排 | **D** | API28／30 模拟器框架证据 | 由综合验收在目标板执行 |
