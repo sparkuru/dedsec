@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 209
-- **Last Active**: 2026-12-15
+- **Total Sessions**: 210
+- **Last Active**: 2026-12-23
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1658 | Active |
+| `journal-4.md` | ~1681 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 210 | 2026-12-23 | 1008 SSH 客户端可用性验收与归档 | `c0046ef`, `0d14217` | `antitrust` |
 | 209 | 2026-12-15 | BASE-13 收尾与真实硬件验收范围 | `c4c0688` | `antitrust` |
 | 208 | 2026-12-14 | 公共库：混合恢复合同收敛与验收准备 | - | `antitrust` |
 | 207 | 2026-12-14 | 公共库：BASE-01–15 结项审计 | - | `antitrust` |

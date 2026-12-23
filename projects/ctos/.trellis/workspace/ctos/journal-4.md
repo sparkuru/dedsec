@@ -1656,3 +1656,26 @@ AIO-3568J 用户 10 设备矩阵与定向补证核对后归档 12-07-ssh-config-
 
 - 强生物与硬件支持的 Keystore 真机分支等待设备授权。
 - 12.5 设备重登记换版与生产混合恢复挂载决定仍开放。
+
+
+## Session 210: 1008 SSH 客户端可用性验收与归档
+<!-- trellis-session: v=2 fp=2c1c15910aa478b5 -->
+
+**Date**: 2026-12-23
+**Task**: 1008 SSH 客户端可用性验收与归档
+**Branch**: `antitrust`
+
+### Summary
+
+完成终端输入、转发回收、快捷认证和锁屏重连修复。Android 15 与 Android 11 隔离真机分项通过，普通 arm64 构建与 lint 通过。按 SSH 可用性目标归档，混合恢复默认关闭，未发布。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c0046ef` | fix(ctos): preserve SSH terminal state, resume authentication and release remote forwards |
+| `0d14217` | test(ctos): add isolated SSH acceptance rig and record 1008 delivery evidence |
+
+### Status
+
+[OK] **Completed**
