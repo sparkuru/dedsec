@@ -14,3 +14,6 @@ android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 
 # Runtime locks for the shared test handoff directory.
 /test/codex-wont-do/.locks/
+
+# Local release conventions
+/.release

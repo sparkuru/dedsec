@@ -16,14 +16,16 @@ void main() {
     expect(latestStable([]), isNull);
     expect(
       latestStable([
-        item('other-v9.9.9'),
-        item('ctos-v1.0.0', draft: true),
-        item('ctos-v2.0.0', pre: true),
-        item('ctos-v3.0.0-beta'),
-        item('ctos-v0.10.0'),
-        item('ctos-v0.9.1'),
+        item('other/v9.9.9-9099'),
+        item('ctos/v1.0.0-9999'),
+        item('ctos/v1.0.0-1000'),
+        item('ctos/v2.0.0-2000', draft: true),
+        item('ctos/v3.0.0-3000', pre: true),
+        item('ctos/v3.0.0-3000-beta'),
+        item('ctos/v1.10.0-1100'),
+        item('ctos/v1.9.1-1091'),
       ]),
-      '0.10.0',
+      '1.10.0-1100',
     );
   });
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,7 +35,7 @@ void main() {
   setUp(() {
     opened = null;
     messenger.setMockMethodCallHandler(appChannel, (call) async {
-      if (call.method == 'app.version') return {'name': '0.1.0', 'code': 7};
+      if (call.method == 'app.version') return {'name': '0.1.0', 'code': 10};
       if (call.method == 'app.openRelease') opened = call.arguments as String;
       return null;
     });
@@ -46,7 +48,7 @@ void main() {
     await tester.ensureVisible(find.text('关于'));
     await tester.tap(find.text('关于'));
     await tester.pumpAndSettle();
-    expect(find.text('ctOS 0.1.0 (7)'), findsOneWidget);
+    expect(find.text('ctOS 0.1.0 (10)'), findsOneWidget);
     expect(find.text('检查更新'), findsOneWidget);
   });
   testWidgets(
@@ -62,8 +64,8 @@ void main() {
               return switch (calls) {
                 1 => pending.future,
                 2 => throw const SocketException('offline'),
-                3 => '0.1.0',
-                _ => '0.1.1',
+                3 => '0.1.0-10',
+                _ => '0.1.1-11',
               };
             },
           ),
@@ -79,7 +81,7 @@ void main() {
       pending.complete(null);
       await tester.pumpAndSettle();
       expect(find.textContaining('暂无 ctOS'), findsOneWidget);
-      for (final text in ['无法连接 GitHub', '当前已是最新版本', '发现新版本 0.1.1']) {
+      for (final text in ['无法连接 GitHub', '当前已是最新版本', '发现新版本 0.1.1-11']) {
         await tester.tap(find.text('检查更新'));
         await tester.pumpAndSettle();
         expect(find.textContaining(text), findsOneWidget);
@@ -87,7 +89,7 @@ void main() {
       expect(opened, isNull);
       await tester.tap(find.text('查看发布页'));
       await tester.pumpAndSettle();
-      expect(opened, 'ctos-v0.1.1');
+      expect(opened, 'ctos/v0.1.1-11');
     },
   );
 }

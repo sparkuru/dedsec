@@ -7,39 +7,36 @@ import 'package:flutter/material.dart';
 import 'app_version.dart';
 import 'ui/ctos_components.dart';
 
-final _versionPattern = RegExp(r'^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$');
-
-int compareVersions(String a, String b) {
-  if (!_versionPattern.hasMatch(a) || !_versionPattern.hasMatch(b)) {
-    throw const FormatException('Unsupported version');
-  }
-  final left = a.split('.');
-  final right = b.split('.');
-  for (var i = 0; i < 3; i++) {
-    final diff = int.parse(left[i]).compareTo(int.parse(right[i]));
-    if (diff != 0) return diff;
-  }
-  return 0;
-}
+final _releasePattern = RegExp(
+  r'^ctos/v(0|[1-9][0-9]{0,6})\.(0|[1-9][0-9]?)\.([0-9])-([1-9][0-9]{0,9})$',
+);
 
 String? latestStable(List<dynamic> releases) {
   String? best;
+  var highest = 0;
   for (final release in releases) {
     if (release case {
       'draft': false,
       'prerelease': false,
       'tag_name': String tag,
     }) {
-      if (!tag.startsWith('ctos-v')) continue;
-      final version = tag.substring(6);
-      if (_versionPattern.hasMatch(version) &&
-          (best == null || compareVersions(version, best) > 0)) {
-        best = version;
+      final match = _releasePattern.firstMatch(tag);
+      if (match == null) continue;
+      final code = int.parse(match[4]!);
+      final expected =
+          int.parse(match[1]!) * 1000 +
+          int.parse(match[2]!) * 10 +
+          int.parse(match[3]!);
+      if (code == expected && code <= 2100000000 && code > highest) {
+        highest = code;
+        best = tag.substring('ctos/v'.length);
       }
     }
   }
   return best;
 }
+
+int _buildNumber(String version) => int.parse(version.split('-').last);
 
 class RateLimited implements Exception {}
 
@@ -73,7 +70,7 @@ Future<String?> checkGithub() async {
       if (rows is! List) throw const FormatException();
       final candidate = latestStable(rows);
       if (candidate != null &&
-          (latest == null || compareVersions(candidate, latest) > 0)) {
+          (latest == null || _buildNumber(candidate) > _buildNumber(latest))) {
         latest = candidate;
       }
       if (rows.length < 100) return latest;
@@ -115,7 +112,7 @@ class _AboutCtosPageState extends State<AboutCtosPage> {
       final latest = await widget.check();
       if (latest == null) {
         result = 'GitHub 暂无 ctOS 正式版';
-      } else if (compareVersions(latest, local.name) > 0) {
+      } else if (_buildNumber(latest) > local.code) {
         newer = latest;
         result = '发现新版本 $latest';
       } else {
@@ -140,7 +137,7 @@ class _AboutCtosPageState extends State<AboutCtosPage> {
 
   Future<void> open(String tag) async {
     try {
-      await appChannel.invokeMethod<void>('app.openRelease', 'ctos-v$tag');
+      await appChannel.invokeMethod<void>('app.openRelease', 'ctos/v$tag');
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(

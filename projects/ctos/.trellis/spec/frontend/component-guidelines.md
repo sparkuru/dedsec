@@ -179,8 +179,8 @@ an old exit hint queue behind another operation or delete unrelated feedback.
 - Only manual checks query the public sparkuru/dedsec releases API. Use a
   15-second deadline, at most ten pages of 100 and 4 MiB per page. An incomplete
   query is an error. Empty results never imply that the app is up to date.
-- Compare stable ctos-vX.Y.Z tags numerically, excluding drafts and prereleases.
-  app.openRelease accepts only that tag (1–9 digits per component). Reject
+- Compare stable ctos/vX.Y.Z-N tags by Android build code N = 1000X + 10Y + Z, excluding drafts and prereleases.
+  app.openRelease accepts only that tag (X up to 7 digits, Y up to 2, Z one, N up to 10). Reject
   arbitrary URLs with PARAMETERS. Android constructs the GitHub URL itself.
 - about_page_test covers the empty, offline, current, newer, pending and
   open-release cases. overview_polish_test checks version and Root state.

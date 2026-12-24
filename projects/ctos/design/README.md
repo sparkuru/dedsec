@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-24 首版候选为 Android arm64 1.0.0（1000）。[更新检查](overview-settings.md)仅识别本项目标签，例如 `ctos/v1.0.0-1000`。正式签名和内部升级签名分离。尚未发布。
+
 2026-12-24 [接口诊断入口](verification.md#diag1224)调整为右对齐文字按钮，已安装验证。
 
 2026-12-24 [顶栏与关于](overview-settings.md)分行展示版本与 Root 操作，关于并入通用组，支持手动检查 GitHub 正式版。[手机实测及双设备安装](verification.md#about1224)。

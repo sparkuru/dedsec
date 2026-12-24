@@ -233,7 +233,7 @@ public final class MainActivity extends FlutterActivity {
         }
         if (call.method.equals("app.openRelease")) {
             if (!(call.arguments instanceof String)
-                    || !((String) call.arguments).matches("ctos-v[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}")) {
+                    || !((String) call.arguments).matches("ctos/v[0-9]{1,7}\\.[0-9]{1,2}\\.[0-9]-[1-9][0-9]{0,9}")) {
                 result.error("PARAMETERS", "Invalid release tag", null);
                 return;
             }
