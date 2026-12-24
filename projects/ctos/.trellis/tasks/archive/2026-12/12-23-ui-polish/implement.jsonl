@@ -1,0 +1,8 @@
+{"file":".trellis/spec/frontend/component-guidelines.md","reason":"导航、主题、无障碍与状态保留"}
+{"file":"design/DESIGN.md","reason":"颜色、文字、分组、弹层和响应式约定"}
+{"file":"design/ui-audit.md","reason":"逐页改动与验收依据"}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"验证矩阵与回归范围"}
+{"file":".trellis/spec/frontend/app-secrets.md","reason":"敏感页面保护与解锁行为"}
+{"file":".trellis/spec/frontend/terminal-interaction.md","reason":"会话与输入约束"}
+{"file":".trellis/spec/frontend/workbench.md","reason":"工作台布局及执行反馈"}
+{"file":".trellis/spec/frontend/authenticator.md","reason":"验证码新鲜度和敏感操作"}

@@ -1,6 +1,6 @@
 # ctOS 前端体验审计与逐页精修计划
 
-2026-12-23 · 改版前基线与验收清单 · [视觉规范](DESIGN.md) · [执行清单](../.trellis/tasks/12-23-ui-polish/implement.md)
+2026-12-23 · 改版前基线与验收清单 · [视觉规范](DESIGN.md) · [执行清单](../.trellis/tasks/archive/2026-12/12-23-ui-polish/implement.md)
 
 ## 证据与优先级
 
