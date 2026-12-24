@@ -1679,3 +1679,25 @@ AIO-3568J 用户 10 设备矩阵与定向补证核对后归档 12-07-ssh-config-
 ### Status
 
 [OK] **Completed**
+
+
+## Session 211: Material 3 双主题与全应用界面精修
+<!-- trellis-session: v=2 fp=014a2508fee26a22 -->
+
+**Date**: 2026-12-24
+**Task**: Material 3 双主题与全应用界面精修
+**Branch**: `antitrust`
+
+### Summary
+
+双主题及 SSH 等页面精修，552 项 Flutter 测试和 30 张渲染图，手机与开发板安装哈希一致。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c9fc02f` | feat(ctos): add persistent Material 3 light and dark themes and refine app and SSH layouts |
+
+### Status
+
+[OK] **Completed**
