@@ -232,14 +232,9 @@ public final class MainActivity extends FlutterActivity {
             return;
         }
         if (call.method.equals("app.openRelease")) {
-            if (!(call.arguments instanceof String)
-                    || !((String) call.arguments).matches("ctos/v[0-9]{1,7}\\.[0-9]{1,2}\\.[0-9]-[1-9][0-9]{0,9}")) {
-                result.error("PARAMETERS", "Invalid release tag", null);
-                return;
-            }
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
-                        "https://github.com/sparkuru/dedsec/releases/tag/" + call.arguments)));
+                        "https://github.com/sparkuru/dedsec/releases/latest")));
                 result.success(null);
             } catch (android.content.ActivityNotFoundException | SecurityException error) {
                 result.error("CTOS", "Cannot open release page", null);

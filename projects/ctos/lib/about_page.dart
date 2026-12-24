@@ -7,75 +7,72 @@ import 'package:flutter/material.dart';
 import 'app_version.dart';
 import 'ui/ctos_components.dart';
 
-final _releasePattern = RegExp(
-  r'^ctos/v(0|[1-9][0-9]{0,6})\.(0|[1-9][0-9]?)\.([0-9])-([1-9][0-9]{0,9})$',
-);
+typedef CtosRelease = ({String version, int code});
 
-String? latestStable(List<dynamic> releases) {
-  String? best;
-  var highest = 0;
+final _assetPattern = RegExp(
+  r'^ctos-v(0|[1-9][0-9]{0,6})\.(0|[1-9][0-9]?)\.([0-9])-([1-9][0-9]{0,9})\.apk$',
+);
+CtosRelease? latestStable(List<dynamic> releases) {
+  CtosRelease? best;
   for (final release in releases) {
     if (release case {
       'draft': false,
       'prerelease': false,
-      'tag_name': String tag,
+      'assets': List assets,
     }) {
-      final match = _releasePattern.firstMatch(tag);
-      if (match == null) continue;
-      final code = int.parse(match[4]!);
-      final expected =
-          int.parse(match[1]!) * 1000 +
-          int.parse(match[2]!) * 10 +
-          int.parse(match[3]!);
-      if (code == expected && code <= 2100000000 && code > highest) {
-        highest = code;
-        best = tag.substring('ctos/v'.length);
+      for (final asset in assets) {
+        if (asset case {'state': 'uploaded', 'name': String name}) {
+          final match = _assetPattern.firstMatch(name);
+          if (match == null) continue;
+          final code = int.parse(match[4]!);
+          final expected =
+              int.parse(match[1]!) * 1000 +
+              int.parse(match[2]!) * 10 +
+              int.parse(match[3]!);
+          if (code == expected &&
+              code <= 2100000000 &&
+              code > (best?.code ?? 0)) {
+            best = (
+              version: name.substring('ctos-v'.length, name.length - 4),
+              code: code,
+            );
+          }
+        }
       }
     }
   }
   return best;
 }
 
-int _buildNumber(String version) => int.parse(version.split('-').last);
-
 class RateLimited implements Exception {}
 
-Future<String?> checkGithub() async {
+Future<CtosRelease?> checkGithub() async {
   final client = HttpClient()..userAgent = 'ctOS-Android';
-  Future<String?> fetch() async {
-    String? latest;
-    for (var page = 1; page <= 10; page++) {
-      final request = await client.getUrl(
-        Uri.https('api.github.com', '/repos/sparkuru/dedsec/releases', {
-          'per_page': '100',
-          'page': '$page',
-        }),
-      );
-      request.followRedirects = false;
-      final response = await request.close();
-      if (response.statusCode == 429 ||
-          (response.statusCode == 403 &&
-              response.headers.value('x-ratelimit-remaining') == '0')) {
-        throw RateLimited();
-      }
-      if (response.statusCode != 200)
-        throw const HttpException('GitHub unavailable');
-      final bytes = <int>[];
-      await for (final chunk in response) {
-        if (bytes.length + chunk.length > 4194304)
-          throw const FormatException();
-        bytes.addAll(chunk);
-      }
-      final rows = jsonDecode(utf8.decode(bytes));
-      if (rows is! List) throw const FormatException();
-      final candidate = latestStable(rows);
-      if (candidate != null &&
-          (latest == null || _buildNumber(candidate) > _buildNumber(latest))) {
-        latest = candidate;
-      }
-      if (rows.length < 100) return latest;
+  Future<CtosRelease?> fetch() async {
+    final request = await client.getUrl(
+      Uri.https('api.github.com', '/repos/sparkuru/dedsec/releases/latest'),
+    );
+    request.followRedirects = false;
+    final response = await request.close();
+    if (response.statusCode == 429 ||
+        (response.statusCode == 403 &&
+            response.headers.value('x-ratelimit-remaining') == '0')) {
+      throw RateLimited();
     }
-    throw const FormatException('Incomplete release list');
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200)
+      throw const HttpException('GitHub unavailable');
+    final bytes = <int>[];
+    await for (final chunk in response) {
+      if (bytes.length + chunk.length > 4194304) throw const FormatException();
+      bytes.addAll(chunk);
+    }
+    final release = jsonDecode(utf8.decode(bytes));
+    if (release is! Map || release['assets'] is! List)
+      throw const FormatException();
+    final latest = latestStable([release]);
+    if (latest == null) throw const FormatException('Missing ctOS package');
+    return latest;
   }
 
   try {
@@ -87,7 +84,7 @@ Future<String?> checkGithub() async {
 
 class AboutCtosPage extends StatefulWidget {
   const AboutCtosPage({super.key, this.check = checkGithub});
-  final Future<String?> Function() check;
+  final Future<CtosRelease?> Function() check;
   @override
   State<AboutCtosPage> createState() => _AboutCtosPageState();
 }
@@ -95,7 +92,7 @@ class AboutCtosPage extends StatefulWidget {
 class _AboutCtosPageState extends State<AboutCtosPage> {
   final version = AppVersion.load();
   bool busy = false;
-  String? update;
+  bool update = false;
   String? message;
 
   Future<void> check() async {
@@ -103,18 +100,18 @@ class _AboutCtosPageState extends State<AboutCtosPage> {
     setState(() {
       busy = true;
       message = null;
-      update = null;
+      update = false;
     });
-    String? newer;
+    var newer = false;
     String result;
     try {
       final local = await version;
       final latest = await widget.check();
       if (latest == null) {
         result = 'GitHub 暂无 ctOS 正式版';
-      } else if (_buildNumber(latest) > local.code) {
-        newer = latest;
-        result = '发现新版本 $latest';
+      } else if (latest.code > local.code) {
+        newer = true;
+        result = '发现新版本 ${latest.version}';
       } else {
         result = '当前已是最新版本';
       }
@@ -135,9 +132,9 @@ class _AboutCtosPageState extends State<AboutCtosPage> {
     });
   }
 
-  Future<void> open(String tag) async {
+  Future<void> open() async {
     try {
-      await appChannel.invokeMethod<void>('app.openRelease', 'ctos/v$tag');
+      await appChannel.invokeMethod<void>('app.openRelease');
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(
@@ -191,11 +188,11 @@ class _AboutCtosPageState extends State<AboutCtosPage> {
                           : const Icon(Icons.refresh),
                       onTap: busy ? null : check,
                     ),
-                    if (update case final String tag)
+                    if (update)
                       ListTile(
                         leading: const Icon(Icons.open_in_new),
                         title: const Text('查看发布页'),
-                        onTap: () => open(tag),
+                        onTap: open,
                       ),
                   ],
                 ),

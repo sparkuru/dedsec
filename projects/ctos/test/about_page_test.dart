@@ -7,36 +7,50 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('only stable ctOS releases compete in numeric order', () {
-    Map<String, Object> item(
-      String tag, {
+  test('stable batches select only uploaded ctOS APKs by build number', () {
+    Map<String, Object> batch(
+      String tag,
+      List<String> names, {
       bool draft = false,
       bool pre = false,
-    }) => {'tag_name': tag, 'draft': draft, 'prerelease': pre};
+    }) => {
+      'tag_name': tag,
+      'draft': draft,
+      'prerelease': pre,
+      'assets': [
+        for (final name in names) {'state': 'uploaded', 'name': name},
+        {'state': 'starter', 'name': 'ctos-v8.0.0-8000.apk'},
+      ],
+    };
     expect(latestStable([]), isNull);
     expect(
       latestStable([
-        item('other/v9.9.9-9099'),
-        item('ctos/v1.0.0-9999'),
-        item('ctos/v1.0.0-1000'),
-        item('ctos/v2.0.0-2000', draft: true),
-        item('ctos/v3.0.0-3000', pre: true),
-        item('ctos/v3.0.0-3000-beta'),
-        item('ctos/v1.10.0-1100'),
-        item('ctos/v1.9.1-1091'),
+        batch('dedsec/20261225', [
+          'other-v9.9.9-9099.apk',
+          'ctos-v2.0.0-2000.apk.sha256',
+          'ctos-v1.0.0-9999.apk',
+        ]),
+        batch('dedsec/20261224-2', ['ctos-v2.0.0-2000.apk'], draft: true),
+        batch('dedsec/20261226', ['ctos-v3.0.0-3000.apk'], pre: true),
+        batch('other/20261226', ['other-v3.0.0-3000.apk']),
+        batch('dedsec/20261224', [
+          'ctos-v1.0.0-1000.apk',
+          'other-v9.0.0-9000.apk',
+        ]),
+        batch('dedsec/20261223', ['ctos-v0.99.9-999.apk']),
       ]),
-      '1.10.0-1100',
+      (version: '1.0.0-1000', code: 1000),
     );
   });
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  String? opened;
+  bool opened = false;
   setUp(() {
-    opened = null;
+    opened = false;
     messenger.setMockMethodCallHandler(appChannel, (call) async {
       if (call.method == 'app.version') return {'name': '0.1.0', 'code': 10};
-      if (call.method == 'app.openRelease') opened = call.arguments as String;
+      if (call.method == 'app.openRelease') opened = true;
       return null;
     });
   });
@@ -54,7 +68,7 @@ void main() {
   testWidgets(
     'manual checks distinguish empty, offline, current and new releases',
     (tester) async {
-      final pending = Completer<String?>();
+      final pending = Completer<CtosRelease?>();
       var calls = 0;
       await tester.pumpWidget(
         MaterialApp(
@@ -64,8 +78,8 @@ void main() {
               return switch (calls) {
                 1 => pending.future,
                 2 => throw const SocketException('offline'),
-                3 => '0.1.0-10',
-                _ => '0.1.1-11',
+                3 => (version: '0.1.0-10', code: 10),
+                _ => (version: '0.1.1-11', code: 11),
               };
             },
           ),
@@ -86,10 +100,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining(text), findsOneWidget);
       }
-      expect(opened, isNull);
+      expect(opened, isFalse);
       await tester.tap(find.text('查看发布页'));
       await tester.pumpAndSettle();
-      expect(opened, 'ctos/v0.1.1-11');
+      expect(opened, isTrue);
     },
   );
 }
