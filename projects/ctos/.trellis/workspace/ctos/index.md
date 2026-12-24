@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-4.md`
-- **Total Sessions**: 211
+- **Total Sessions**: 212
 - **Last Active**: 2026-12-24
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-4.md` | ~1703 | Active |
+| `journal-4.md` | ~1725 | Active |
 | `journal-3.md` | ~1968 | Archived |
 | `journal-2.md` | ~1979 | Archived |
 | `journal-1.md` | ~1936 | Archived |
@@ -32,6 +32,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 212 | 2026-12-24 | 应用细节、秘密库交接与双设备验证 | `e351c07` | `antitrust` |
 | 211 | 2026-12-24 | Material 3 双主题与全应用界面精修 | `c9fc02f` | `antitrust` |
 | 210 | 2026-12-23 | 1008 SSH 客户端可用性验收与归档 | `c0046ef`, `0d14217` | `antitrust` |
 | 209 | 2026-12-15 | BASE-13 收尾与真实硬件验收范围 | `c4c0688` | `antitrust` |

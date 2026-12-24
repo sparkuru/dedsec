@@ -1701,3 +1701,25 @@ AIO-3568J 用户 10 设备矩阵与定向补证核对后归档 12-07-ssh-config-
 ### Status
 
 [OK] **Completed**
+
+
+## Session 212: 应用细节、秘密库交接与双设备验证
+<!-- trellis-session: v=2 fp=03790b3fc54bcdcb -->
+
+**Date**: 2026-12-24
+**Task**: 应用细节、秘密库交接与双设备验证
+**Branch**: `antitrust`
+
+### Summary
+
+完成 10-26 应用细节，验证 Root、Ctrl-D、SSH 秘密库交接、外观、关于与接口入口。已覆盖安装手机和开发板。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e351c07` | feat(ctos): refine app navigation, Root access, terminal and appearance settings |
+
+### Status
+
+[OK] **Completed**
