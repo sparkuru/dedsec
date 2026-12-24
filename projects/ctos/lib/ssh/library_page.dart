@@ -8,6 +8,7 @@ import '../ui/ctos_components.dart';
 import 'api.dart';
 import 'config_editor_page.dart';
 import 'host_trust_page.dart';
+import 'ssh_ui.dart';
 
 enum SshLibrarySelectionKind { host, key }
 
@@ -1035,7 +1036,7 @@ class _SshLibraryPageState extends State<SshLibraryPage>
       body: SafeArea(
         child: CtosReadingColumn(
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: sshPagePadding(context),
             children: [
               if (_busy) ...[
                 const LinearProgressIndicator(),
@@ -1053,23 +1054,160 @@ class _SshLibraryPageState extends State<SshLibraryPage>
                 ),
               ],
               if (_error != null) ...[
-                Semantics(liveRegion: true, child: Text(_error!)),
+                SshNotice(message: _error!, tone: SshNoticeTone.error),
                 const SizedBox(height: 16),
               ],
               if (!widget.hostsOnly) ...[
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      key: const Key('ssh-import-key'),
-                      onPressed: _busy || !_foreground || !_healthy
-                          ? null
-                          : () => unawaited(_import(SshImportKind.privateKey)),
-                      icon: const Icon(Icons.key),
-                      label: const Text('导入私钥'),
+                SshSectionHeader(
+                  title: '私钥',
+                  subtitle: '导入私钥并管理已保存口令。',
+                  trailing: OutlinedButton.icon(
+                    key: const Key('ssh-import-key'),
+                    onPressed: _busy || !_foreground || !_healthy
+                        ? null
+                        : () => unawaited(_import(SshImportKind.privateKey)),
+                    icon: const Icon(Icons.key),
+                    label: const Text('导入私钥'),
+                  ),
+                ),
+                if (widget.selectedHost?.identityHints.isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '配置中的私钥路径（仅供参考）',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  for (final hint in widget.selectedHost!.identityHints)
+                    SelectableText(
+                      hint,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    if (!widget.keysOnly)
+                  const SizedBox(height: 8),
+                ],
+                if (_library != null && _library!.keys.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Text('尚未导入私钥。请选择 SSH 私钥，公钥应已添加到目标账号。'),
+                  ),
+                if (_library != null)
+                  for (final key in _library!.keys) ...[
+                    SshGroup(
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    key.label,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(key.algorithm),
+                                ],
+                              ),
+                            ),
+                            if (key.encrypted)
+                              Icon(
+                                Icons.lock_outline,
+                                size: 20,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                          ],
+                        ),
+                        SshMetaRow(label: '路径', value: key.path),
+                        SshFingerprint(value: key.fingerprint, label: '指纹'),
+                        if (key.encrypted)
+                          Text(
+                            key.hasSavedPassphrase
+                                ? '加密私钥 · 口令已保存'
+                                : '加密私钥 · 连接时输入口令',
+                          ),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            key: Key('ssh-key-${key.id}'),
+                            onPressed: _busy || !_foreground
+                                ? null
+                                : () => unawaited(_select(key)),
+                            icon: const Icon(Icons.key),
+                            label: const Text('使用此私钥'),
+                          ),
+                        ),
+                        if (!widget.keysOnly)
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              if (key.hasSavedPassphrase)
+                                OutlinedButton(
+                                  key: Key('ssh-forget-passphrase-${key.id}'),
+                                  style: OutlinedButton.styleFrom(
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.all(
+                                        Radius.circular(12),
+                                      ),
+                                    ),
+                                  ),
+                                  onPressed: _busy || !_foreground
+                                      ? null
+                                      : () => unawaited(
+                                          _forgetPassphrase(key: key),
+                                        ),
+                                  child: const Text('忘记此私钥口令'),
+                                ),
+                              OutlinedButton.icon(
+                                key: Key('ssh-key-delete-${key.id}'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.error,
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.all(
+                                      Radius.circular(12),
+                                    ),
+                                  ),
+                                ),
+                                onPressed: _busy || !_foreground || !_healthy
+                                    ? null
+                                    : () => unawaited(_deleteKey(key)),
+                                icon: const Icon(Icons.delete_outline),
+                                label: const Text('删除私钥'),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                if (!widget.keysOnly &&
+                    _library?.keys.any((key) => key.hasSavedPassphrase) == true)
+                  TextButton.icon(
+                    key: const Key('ssh-forget-all-passphrases'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    onPressed: _busy || !_foreground
+                        ? null
+                        : () => unawaited(_forgetPassphrase(all: true)),
+                    icon: const Icon(Icons.lock_open_outlined),
+                    label: const Text('忘记全部私钥口令'),
+                  ),
+              ],
+              if (!widget.keysOnly) ...[
+                if (!widget.hostsOnly) const SizedBox(height: 24),
+                SshSectionHeader(
+                  title: '配置主机',
+                  subtitle: '从 .ssh/config 导入，或直接编辑受管配置。',
+                  trailing: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
                       OutlinedButton.icon(
                         key: const Key('ssh-import-config'),
                         onPressed: _busy || !_foreground || !_healthy
@@ -1078,7 +1216,6 @@ class _SshLibraryPageState extends State<SshLibraryPage>
                         icon: const Icon(Icons.file_open_outlined),
                         label: const Text('导入配置'),
                       ),
-                    if (!widget.keysOnly)
                       OutlinedButton.icon(
                         key: const Key('ssh-edit-config'),
                         onPressed: _busy || !_foreground || !_healthy
@@ -1087,7 +1224,6 @@ class _SshLibraryPageState extends State<SshLibraryPage>
                         icon: const Icon(Icons.edit_outlined),
                         label: const Text('编辑配置'),
                       ),
-                    if (!widget.keysOnly)
                       OutlinedButton.icon(
                         key: const Key('ssh-host-trust'),
                         onPressed: _busy || !_foreground || !_healthy
@@ -1096,119 +1232,9 @@ class _SshLibraryPageState extends State<SshLibraryPage>
                         icon: const Icon(Icons.verified_user_outlined),
                         label: const Text('主机信任'),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 24),
-                Text('私钥', style: Theme.of(context).textTheme.titleLarge),
-                if (widget.selectedHost?.identityHints.isNotEmpty == true) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    '配置中的私钥路径（仅供参考）',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  for (final hint in widget.selectedHost!.identityHints)
-                    Text(hint, style: Theme.of(context).textTheme.bodySmall),
-                ],
-                if (_library != null && _library!.keys.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 12),
-                    child: Text('尚未导入私钥。请选择 SSH 私钥，公钥应已添加到目标账号。'),
-                  ),
-                if (_library != null)
-                  for (final key in _library!.keys)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              key.label,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(key.algorithm),
-                            const SizedBox(height: 8),
-                            Text(key.path),
-                            const SizedBox(height: 8),
-                            SelectableText(key.fingerprint),
-                            if (key.encrypted) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                key.hasSavedPassphrase
-                                    ? '加密私钥 · 口令已保存'
-                                    : '加密私钥 · 连接时输入口令',
-                              ),
-                            ],
-                            const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 8,
-                              children: [
-                                OutlinedButton.icon(
-                                  key: Key('ssh-key-${key.id}'),
-                                  onPressed: _busy || !_foreground
-                                      ? null
-                                      : () => unawaited(_select(key)),
-                                  icon: const Icon(Icons.key),
-                                  label: const Text('使用此私钥'),
-                                ),
-                                if (!widget.keysOnly && key.hasSavedPassphrase)
-                                  OutlinedButton(
-                                    key: Key('ssh-forget-passphrase-${key.id}'),
-                                    style: OutlinedButton.styleFrom(
-                                      shape: const RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.all(
-                                          Radius.circular(12),
-                                        ),
-                                      ),
-                                    ),
-                                    onPressed: _busy || !_foreground
-                                        ? null
-                                        : () => unawaited(
-                                            _forgetPassphrase(key: key),
-                                          ),
-                                    child: const Text('忘记此私钥口令'),
-                                  ),
-                                if (!widget.keysOnly)
-                                  OutlinedButton.icon(
-                                    key: Key('ssh-key-delete-${key.id}'),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: Theme.of(
-                                        context,
-                                      ).colorScheme.error,
-                                      shape: const RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.all(
-                                          Radius.circular(12),
-                                        ),
-                                      ),
-                                    ),
-                                    onPressed:
-                                        _busy || !_foreground || !_healthy
-                                        ? null
-                                        : () => unawaited(_deleteKey(key)),
-                                    icon: const Icon(Icons.delete_outline),
-                                    label: const Text('删除私钥'),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                if (!widget.keysOnly &&
-                    _library?.keys.any((key) => key.hasSavedPassphrase) == true)
-                  TextButton(
-                    key: const Key('ssh-forget-all-passphrases'),
-                    onPressed: _busy || !_foreground
-                        ? null
-                        : () => unawaited(_forgetPassphrase(all: true)),
-                    child: const Text('忘记全部私钥口令'),
-                  ),
-              ],
-              if (!widget.keysOnly) ...[
-                if (!widget.hostsOnly) const SizedBox(height: 24),
-                Text('配置主机', style: Theme.of(context).textTheme.titleLarge),
                 if (_library != null && _library!.hosts.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
@@ -1244,43 +1270,46 @@ class _SshLibraryPageState extends State<SshLibraryPage>
                     ),
                   ),
                 ],
-                if (_library != null)
-                  for (final host in _library!.hosts)
-                    Card(
-                      child: ListTile(
-                        key: Key('ssh-config-host-${host.alias}'),
-                        title: Text(
-                          host.alias,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onSurface,
+                if (_library != null && _library!.hosts.isNotEmpty)
+                  SshGroup(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      for (final host in _library!.hosts)
+                        ListTile(
+                          key: Key('ssh-config-host-${host.alias}'),
+                          title: Text(
+                            host.alias,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
                           ),
-                        ),
-                        subtitle: Text(
-                          _hostDescription(host),
-                          style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                          subtitle: Text(
+                            _hostDescription(host),
+                            style: TextStyle(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
                           ),
+                          enabled:
+                              host.error == null &&
+                              host.missingIdentityPaths.isEmpty,
+                          trailing: host.error == null
+                              ? const Icon(Icons.chevron_right)
+                              : Icon(
+                                  Icons.error_outline,
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                          onTap:
+                              _busy ||
+                                  !_foreground ||
+                                  host.error != null ||
+                                  host.missingIdentityPaths.isNotEmpty
+                              ? null
+                              : () => unawaited(_selectHost(host)),
                         ),
-                        enabled:
-                            host.error == null &&
-                            host.missingIdentityPaths.isEmpty,
-                        trailing: host.error == null
-                            ? const Icon(Icons.chevron_right)
-                            : Icon(
-                                Icons.error_outline,
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                        onTap:
-                            _busy ||
-                                !_foreground ||
-                                host.error != null ||
-                                host.missingIdentityPaths.isNotEmpty
-                            ? null
-                            : () => unawaited(_selectHost(host)),
-                      ),
-                    ),
+                    ],
+                  ),
               ],
               const SizedBox(height: 20),
               OutlinedButton(

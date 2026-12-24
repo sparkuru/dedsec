@@ -22,6 +22,8 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends FlutterActivity {
     private static final String ROOT_PREFERENCES = "root_access";
     private static final String AUTO_ROOT = "auto_start";
+    private static final String APPEARANCE_PREFERENCES = "appearance";
+    private static final String THEME_MODE = "theme_mode";
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newFixedThreadPool(2);
     private final ScheduledExecutorService terminalWorker = Executors.newSingleThreadScheduledExecutor();
@@ -91,6 +93,30 @@ public final class MainActivity extends FlutterActivity {
                     }
                 });
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "ctos/native").setMethodCallHandler(this::call);
+        new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "ctos/preferences")
+                .setMethodCallHandler(this::handlePreferences);
+    }
+
+    private void handlePreferences(MethodCall call, MethodChannel.Result result) {
+        switch (call.method) {
+            case "getThemeMode":
+                result.success(AppearancePreferences.storedOrDefault(
+                        getSharedPreferences(APPEARANCE_PREFERENCES, MODE_PRIVATE)
+                                .getString(THEME_MODE, null)));
+                return;
+            case "setThemeMode":
+                try {
+                    String mode = AppearancePreferences.requested(call.arguments);
+                    getSharedPreferences(APPEARANCE_PREFERENCES, MODE_PRIVATE).edit()
+                            .putString(THEME_MODE, mode).apply();
+                    result.success(null);
+                } catch (IllegalArgumentException error) {
+                    result.error("PARAMETERS", error.getMessage(), null);
+                }
+                return;
+            default:
+                result.notImplemented();
+        }
     }
 
     private boolean autoRootEnabled() {

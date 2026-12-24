@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'ui/ctos_theme.dart';
 import 'workbench/api.dart';
+import 'workbench/controls.dart';
 
 class ExportDataItem {
   const ExportDataItem({
@@ -146,43 +147,44 @@ class _ExportPreviewPageState extends State<ExportPreviewPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('选择导出内容')),
     bottomNavigationBar: SafeArea(
-      child: Align(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 880),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    hasSelection
-                        ? '已选择 ${selectedItems.length + selectedHistory.length} 项'
-                        : '选择至少一项后可以继续。',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            workbenchMargin(constraints.maxWidth),
+            12,
+            workbenchMargin(constraints.maxWidth),
+            16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  hasSelection
+                      ? '保存时会写入已勾选的 ${selectedItems.length + selectedHistory.length} 项。'
+                      : '选择至少一项后可以继续。',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                  key: const Key('export-save-selection'),
-                  onPressed: hasSelection && !saving ? save : null,
-                  icon: saving
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.save_alt),
-                  label: Text(
-                    saving ? '等待文件位置…' : '预览并保存所选内容',
-                    textAlign: TextAlign.center,
-                  ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const Key('export-save-selection'),
+                onPressed: hasSelection && !saving ? save : null,
+                icon: saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_alt),
+                label: Text(
+                  saving ? '等待文件位置…' : '预览并保存所选内容',
+                  textAlign: TextAlign.center,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -190,19 +192,25 @@ class _ExportPreviewPageState extends State<ExportPreviewPage> {
     body: SafeArea(
       child: LayoutBuilder(
         builder: (context, constraints) => ListView(
-          padding: EdgeInsets.symmetric(
-            horizontal: constraints.maxWidth > 880
-                ? (constraints.maxWidth - 840) / 2
-                : constraints.maxWidth < 360
-                ? 16
-                : 20,
-            vertical: 24,
-          ),
+          padding: workbenchPadding(constraints.maxWidth),
           children: [
-            Text('保存所选内容', style: Theme.of(context).textTheme.headlineMedium),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('导出内容', style: Theme.of(context).textTheme.headlineMedium),
+                Text(
+                  '已选择 ${selectedItems.length + selectedHistory.length} 项',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
             Text(
-              '逐项选择要包含的数据；未选内容不会写入导出文件。',
+              '逐项勾选要包含的数据；展开只用于查看，不会改变勾选。',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -251,23 +259,26 @@ class _ExportPreviewPageState extends State<ExportPreviewPage> {
                         duration: CtosTheme.duration(context),
                       ),
                       key: PageStorageKey('export-snapshot-${entry.key}'),
+                      tilePadding: const EdgeInsetsDirectional.only(
+                        start: 80,
+                        end: 16,
+                      ),
                       title: const Text('预览此快照'),
+                      subtitle: const Text('仅查看，不改变勾选'),
+                      childrenPadding: const EdgeInsets.fromLTRB(80, 0, 16, 16),
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: SelectableText(
-                              key: PageStorageKey(
-                                'export-snapshot-text-${entry.key}',
-                              ),
-                              _preview(entry.value.toJson()),
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    fontFamily: 'monospace',
-                                    height: 1.6,
-                                  ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: SelectableText(
+                            key: PageStorageKey(
+                              'export-snapshot-text-${entry.key}',
                             ),
+                            _preview(entry.value.toJson()),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontFamily: 'monospace',
+                                  height: 1.6,
+                                ),
                           ),
                         ),
                       ],
@@ -327,23 +338,31 @@ class _ExportPreviewPageState extends State<ExportPreviewPage> {
                         key: PageStorageKey(
                           'export-history-${record['taskId']}',
                         ),
+                        tilePadding: const EdgeInsetsDirectional.only(
+                          start: 80,
+                          end: 16,
+                        ),
                         title: const Text('预览此历史记录'),
+                        subtitle: const Text('仅查看，不改变勾选'),
+                        childrenPadding: const EdgeInsets.fromLTRB(
+                          80,
+                          0,
+                          16,
+                          16,
+                        ),
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: SelectableText(
-                                key: PageStorageKey(
-                                  'export-history-text-${record['taskId']}',
-                                ),
-                                _preview(record),
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      fontFamily: 'monospace',
-                                      height: 1.6,
-                                    ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: SelectableText(
+                              key: PageStorageKey(
+                                'export-history-text-${record['taskId']}',
                               ),
+                              _preview(record),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    fontFamily: 'monospace',
+                                    height: 1.6,
+                                  ),
                             ),
                           ),
                         ],

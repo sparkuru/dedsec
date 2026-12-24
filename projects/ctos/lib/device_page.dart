@@ -9,6 +9,7 @@ class DevicePage extends StatelessWidget {
     required this.error,
     required this.onRefresh,
     this.leading = const [],
+    this.padding,
   });
 
   final DeviceSnapshot? snapshot;
@@ -17,20 +18,26 @@ class DevicePage extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final List<Widget> leading;
 
+  /// Overrides the responsive page padding when the parent already provides
+  /// the readable column and its side margins.
+  final EdgeInsetsGeometry? padding;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.symmetric(
-          horizontal: constraints.maxWidth > 880
-              ? (constraints.maxWidth - 840) / 2
-              : constraints.maxWidth < 360
-              ? 16
-              : 20,
-          vertical: 24,
-        ),
+        padding:
+            padding ??
+            EdgeInsets.symmetric(
+              horizontal: constraints.maxWidth > 880
+                  ? (constraints.maxWidth - 840) / 2
+                  : constraints.maxWidth < 360
+                  ? 16
+                  : 20,
+              vertical: 24,
+            ),
         children: [
           ...leading,
           Text('设备信息', style: Theme.of(context).textTheme.headlineMedium),
@@ -200,7 +207,10 @@ class DevicePage extends StatelessWidget {
             else
               Padding(
                 padding: const EdgeInsets.only(top: 16),
-                child: SelectableText(section.reason ?? '当前设备未提供此项'),
+                child: SelectableText(
+                  section.reason ?? '当前设备未提供此项',
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
               ),
           ],
         ),
@@ -241,7 +251,9 @@ class DevicePage extends StatelessWidget {
               );
               if (prominent ||
                   constraints.maxWidth < 240 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 18) {
+                  MediaQuery.textScalerOf(context).scale(14) > 18 ||
+                  displayed.length > 28 ||
+                  displayed.contains('\n')) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

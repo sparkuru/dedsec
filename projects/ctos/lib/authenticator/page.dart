@@ -200,9 +200,13 @@ class _AuthenticatorPageState
                 onPressed: () => Navigator.pop(context, 'rename'),
                 child: const Text('重命名'),
               ),
-              OutlinedButton(
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
                 onPressed: () => Navigator.pop(context, 'delete'),
-                child: const Text('删除'),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('删除'),
               ),
             ],
           ),
@@ -274,6 +278,10 @@ class _AuthenticatorPageState
             child: const Text('取消'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('确认删除'),
           ),
@@ -400,6 +408,13 @@ class _AuthenticatorPageState
                   WorkbenchSection(
                     title: entry.title,
                     subtitle: entry.label.isEmpty ? null : entry.identity,
+                    trailing: IconButton(
+                      tooltip: '${entry.title}更多操作',
+                      onPressed: _busy
+                          ? null
+                          : () => _more(entry.id, entry.title, entry.label),
+                      icon: const Icon(Icons.more_vert),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -414,12 +429,6 @@ class _AuthenticatorPageState
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Text('${30 - widget.api.unixSeconds % 30} 秒后更新'),
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(
-                          value: (30 - widget.api.unixSeconds % 30) / 30,
-                        ),
-                        const SizedBox(height: 16),
                         WorkbenchActions(
                           children: [
                             OutlinedButton.icon(
@@ -441,23 +450,39 @@ class _AuthenticatorPageState
                             ),
                           ],
                         ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: IconButton(
-                            tooltip: '${entry.title}更多操作',
-                            onPressed: _busy
-                                ? null
-                                : () =>
-                                      _more(entry.id, entry.title, entry.label),
-                            icon: const Icon(Icons.more_vert),
-                          ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.timer_outlined,
+                              size: 16,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${30 - widget.api.unixSeconds % 30} 秒后更新',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        LinearProgressIndicator(
+                          value: (30 - widget.api.unixSeconds % 30) / 30,
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
                 ],
-              ],
+              ] else if (_snapshot != null)
+                const WorkbenchNotice(
+                  text: '验证码已过期，正在刷新…',
+                  icon: Icons.timer_off_outlined,
+                ),
             ],
           ],
         ),

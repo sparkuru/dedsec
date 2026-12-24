@@ -157,15 +157,34 @@ class _TaskHistoryPageState extends State<TaskHistoryPage> {
     bottomNavigationBar: selected.isEmpty
         ? null
         : SafeArea(
-            child: Align(
-              heightFactor: 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 880),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
+            child: LayoutBuilder(
+              builder: (context, constraints) => Padding(
+                padding: EdgeInsets.fromLTRB(
+                  workbenchMargin(constraints.maxWidth),
+                  12,
+                  workbenchMargin(constraints.maxWidth),
+                  16,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '已选择 ${selected.length} 项',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(selected.clear),
+                          child: const Text('取消选择'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
                       key: const Key('history-export-selection'),
                       onPressed: () => widget.onExportSelected(
                         records
@@ -173,12 +192,9 @@ class _TaskHistoryPageState extends State<TaskHistoryPage> {
                             .toList(),
                       ),
                       icon: const Icon(Icons.ios_share),
-                      label: Text(
-                        '预览并导出 ${selected.length} 项',
-                        textAlign: TextAlign.center,
-                      ),
+                      label: const Text('预览并导出', textAlign: TextAlign.center),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -189,14 +205,7 @@ class _TaskHistoryPageState extends State<TaskHistoryPage> {
           onRefresh: load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.symmetric(
-              horizontal: constraints.maxWidth > 880
-                  ? (constraints.maxWidth - 840) / 2
-                  : constraints.maxWidth < 360
-                  ? 16
-                  : 20,
-              vertical: 24,
-            ),
+            padding: workbenchPadding(constraints.maxWidth),
             children: [
               Wrap(
                 spacing: 12,
@@ -215,19 +224,34 @@ class _TaskHistoryPageState extends State<TaskHistoryPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                '最多保存 20 条或 5 MiB；达到上限时自动移除最旧记录。',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              const SizedBox(height: 8),
+              ExpansionTile(
+                key: const PageStorageKey('history-retention-policy'),
+                expansionAnimationStyle: AnimationStyle(
+                  duration: CtosTheme.duration(context),
+                  reverseDuration: CtosTheme.duration(context),
                 ),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                title: Text(
+                  '保存策略',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                subtitle: Text(
+                  '最多 20 条或 5 MiB，超出后自动移除最旧记录',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '仅包含设备摘要、内存快照和接口诊断；不会自动过期。',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
-              Text(
-                '仅包含设备摘要、内存快照和接口诊断；不会自动过期。',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
               if (loading) ...[
                 const SizedBox(height: 16),
                 const LinearProgressIndicator(),

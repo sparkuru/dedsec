@@ -158,6 +158,8 @@ class _ParameterFieldState extends State<ParameterField> {
           itemHeight: null,
           decoration: InputDecoration(
             labelText: display.label,
+            helperText: display.helper,
+            helperMaxLines: 6,
             errorMaxLines: 4,
           ),
           items: p.choices
@@ -181,50 +183,84 @@ class _ParameterFieldState extends State<ParameterField> {
       return FormField<String>(
         key: fileField,
         validator: (_) => validate(widget.controller.text),
-        builder: (field) => SizedBox(
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                display.label,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              WorkbenchActions(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: widget.enabled && !picking ? pick : null,
-                    icon: const Icon(Icons.file_open_outlined),
-                    label: Text(picking ? '正在导入…' : '选择文件'),
-                  ),
-                  if (widget.controller.text.isNotEmpty)
-                    TextButton(
-                      onPressed: widget.enabled
-                          ? () => setState(() {
-                              widget.controller.clear();
-                              filename = null;
-                            })
-                          : null,
-                      child: const Text('取消选择'),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                filename ??
-                    (widget.controller.text.isEmpty
-                        ? '单文件最多 32 MiB；复制到 App 私有目录'
-                        : '已选择文件'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              if (field.errorText != null)
-                Text(
-                  field.errorText!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+        builder: (field) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(display.label, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              widget.controller.text.isEmpty
+                  ? '单文件最多 32 MiB；复制到 App 私有目录'
+                  : '已选择文件',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            WorkbenchActions(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: widget.enabled && !picking ? pick : null,
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: Text(picking ? '正在导入…' : '选择文件'),
                 ),
-            ],
-          ),
+                if (widget.controller.text.isNotEmpty)
+                  TextButton(
+                    onPressed: widget.enabled
+                        ? () => setState(() {
+                            widget.controller.clear();
+                            filename = null;
+                          })
+                        : null,
+                    child: const Text('取消选择'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  widget.controller.text.isEmpty
+                      ? Icons.insert_drive_file_outlined
+                      : Icons.check_circle_outline,
+                  size: 18,
+                  color: widget.controller.text.isEmpty
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                      : Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    filename ??
+                        (widget.controller.text.isEmpty ? '尚未选择文件' : '已选择文件'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+            if (field.errorText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        field.errorText!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
       );
     secretController.masked = !visible;

@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
 
-EdgeInsets workbenchPadding(double width) => EdgeInsets.fromLTRB(
-  width > 880
-      ? (width - 840) / 2
-      : width < 360
-      ? 16
-      : 20,
-  24,
-  width > 880
-      ? (width - 840) / 2
-      : width < 360
-      ? 16
-      : 20,
-  32,
-);
+/// The single reading-column rule: at most 840 dp of content, with 16 dp
+/// side margins on very narrow screens and 20 dp otherwise.
+double workbenchMargin(double width) => width > 880
+    ? (width - 840) / 2
+    : width < 360
+    ? 16
+    : 20;
+
+EdgeInsets workbenchPadding(double width) =>
+    EdgeInsets.fromLTRB(workbenchMargin(width), 24, workbenchMargin(width), 32);
 
 /// A quiet surface that groups one decision, without adding another state owner.
 class WorkbenchSection extends StatelessWidget {
@@ -23,11 +19,13 @@ class WorkbenchSection extends StatelessWidget {
     required this.child,
     this.subtitle,
     this.icon,
+    this.trailing,
   });
   final String title;
   final Widget child;
   final String? subtitle;
   final IconData? icon;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -54,6 +52,7 @@ class WorkbenchSection extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
+              if (trailing != null) trailing!,
             ],
           ),
           if (subtitle != null) ...[
@@ -110,24 +109,42 @@ class WorkbenchNotice extends StatelessWidget {
 }
 
 /// Keeps text actions aligned with the surrounding form content.
+///
+/// With [compact], actions keep their natural width on roomy layouts and
+/// still stretch on narrow ones, so long labels never overflow.
 class WorkbenchActions extends StatelessWidget {
-  const WorkbenchActions({super.key, required this.children});
+  const WorkbenchActions({
+    super.key,
+    required this.children,
+    this.compact = false,
+  });
 
   final List<Widget> children;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (var index = 0; index < children.length; index++) ...[
-        if (index != 0) const SizedBox(height: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: children[index],
-        ),
+  Widget build(BuildContext context) {
+    // MediaQuery avoids LayoutBuilder: AlertDialog measures its content with
+    // intrinsics, which a LayoutBuilder cannot answer.
+    final narrow = MediaQuery.sizeOf(context).width < 480;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < children.length; index++) ...[
+          if (index != 0) const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: compact && !narrow
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: children[index],
+                  )
+                : children[index],
+          ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 }
 
 /// Flutter's unaligned dropdown adds horizontal margins to its popup route.

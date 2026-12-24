@@ -1,5 +1,7 @@
 # ctOS 产品与实施规划
 
+2026-12-23 [Material 3 双主题](DESIGN.md) 与[前端精修](ui-audit.md)已实施，覆盖设置、概览、工作台、终端、SSH 及安全页面。[验证结果](verification.md#ui1223)包含自动化、合成渲染和手机、开发板安装校验。
+
 2026-12-23 按用户确认的 SSH 可用性目标完成 1008。普通构建保留混合恢复关闭策略。[交付范围和未覆盖项](verification.md#20261223-1008-close) 优先于下方历史进度。
 
 2026-12-15：公共秘密库／认证第四轮回归：快捷重登记根因为测试驱动错误预期，API29 完成改口令后重登记与快捷解锁（BASE-11.4／12.5 闭环）；arm64 候选 fixture 在开发板完成真实 owner／picker／混合恢复回归；API29 完成候选恢复、中断读取保持与进程死亡旧代次恢复。强生物／硬件 Keystore、正式发布启用与跨设备仍开放。[验证](verification.md#20261215-app-auth-arm64-rekey-interruption)／[矩阵](../.trellis/tasks/archive/2026-12/10-08-app-authentication/research/base-ac-evidence-matrix-20261214.md)

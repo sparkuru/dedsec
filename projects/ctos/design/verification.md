@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 双主题与界面精修 | [Flutter 与 Android 主题通道](#ui1223) | 552 项通过，30 张合成截图，两台设备安装哈希一致 |
 | 1008 归档 | [SSH 可用性结论](#20261223-1008-close) | 以用户确认的 SSH 功能可用为准，各候选分列，保留未测边界 |
 | 1008 前台与系统交互 | [xagapro 设备 UI](#20261223-xagapro-ui) | 前台 SSH、输入与复制、配置导入、锁屏和通知 Stop 分项结果 |
 | 1008 Android 15 验收 | [xagapro 独立候选](#20261223-xagapro) | 修复候选 36 项通过，定向 JVM 24 项通过，前台与认证仍有未签收项 |
@@ -25,6 +26,20 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="ui1223"></a>
+## 2026-12-23 Material 3 双主题与前端精修
+
+- [逐页计划](ui-audit.md) 与 [视觉规范](DESIGN.md)。基线 97d5e3b 加本地工作树，lab-aio 独立目录 /opt/android-build/work/ctos/ui1223.uXhPHAVU，Flutter 源清单 SHA-256 为 1de743af5381300cdcee8ca343427afaeac2349a1541d9a5701e622d31d7f328。本机忽略目录 build/remote/ui1223.uXhPHAVU/final 保留已核对的清单、日志与图片。
+- 固定镜像 ./hako flutter analyze --no-pub lib test 无问题，./hako flutter test --no-pub 全部 552 项通过。27 个改动 Dart 文件格式通过。涵盖启动偏好与切换、导航切换保留接口草稿和活动 PTY、认证及主机变更确认、弹窗和大字布局。导入预览沿用原布局以保持覆盖、信任和确认操作可达。
+- UI_RENDER=true 的 ui_polish_render_test.dart 单独运行 12 项通过。真实 CJK、Material 图标和等宽字体，合成数据。概览、工作台、终端选择、设置、SSH 连接在 390×844、960×540、320×700 两倍字共 30 张双主题图。另有 15 张改前深色基线。首轮发现浅色标题缺少显式前景色，修正后复核。未覆盖全部二级页面实屏。
+- Android 偏好校验 JUnit 2 项通过。使用已有 release 类、Android 36、Flutter 和 Lifecycle 依赖单独编译 MainActivity 与 AppearancePreferences 通过。随后完成下述构建与安装。未在新版本真机验证启动、重启、键盘、系统授权或 SSH 实际连接。
+
+### 2026-12-23 双主题 APK 安装
+
+同一隔离工作区补齐 Android 输入及固定原生基线。带 --no-pub 的两次构建在开发依赖 integration_test 注册处失败。标准 ./hako flutter build apk --release --target-platform android-arm64 通过，生产 OpenSSH 门禁排除夹具。取回 APK 摘要 9e208935a9c81746a7da88b17866802e8fe1e8676554fca23c9271b109fdc1c0。使用手机原有项目调试签名在本地重签，apksigner、zipalign 与非 META-INF 条目 CRC 和大小比对通过。未更新 dist。
+
+本机 build/remote/ui1223-apk/ctos-ui-arm64.apk，im.majo.ctos 0.1.0 (1)，SHA-256 为 d4531bcc09d26254e6a6d1e557307727193f7287c8a48845f91189c3dfc4f9ae。xagapro 用户 0 保留数据覆盖安装，数据目录 inode 未变。AIO-3568J 旧签名不同，确认仅用户 10 安装后，按用户授权卸载清除旧应用数据，再为用户 10 安装。两台设备 base.apk 与本机 APK 摘要一致。
 
 <a id="20261223-1008-close"></a>
 ## 2026-12-23 1008 归档结论

@@ -54,9 +54,9 @@ void main() {
 
     await tester.pumpWidget(const CtosApp());
     await tester.pump(const Duration(milliseconds: 100));
-    final appTheme = tester
-        .widget<MaterialApp>(find.byType(MaterialApp))
-        .theme!;
+    final appTheme = Theme.of(
+      tester.element(find.byKey(const Key('overview-reading-column'))),
+    );
     expect(appTheme.cardTheme.color, panel);
     expect(
       tester.getSize(find.byKey(const Key('overview-reading-column'))).width,

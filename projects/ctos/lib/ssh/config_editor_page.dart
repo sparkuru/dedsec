@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../ui/ctos_components.dart';
 import 'api.dart';
+import 'ssh_ui.dart';
 
 class SshConfigEditorPage extends StatefulWidget {
   const SshConfigEditorPage({super.key, required this.api});
@@ -237,12 +238,16 @@ class _SshConfigEditorPageState extends State<SshConfigEditorPage>
       body: SafeArea(
         child: CtosReadingColumn(
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: sshPagePadding(context),
             children: [
-              if (_loading || _busy) const LinearProgressIndicator(),
+              if (_loading || _busy) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+                Text(_loading ? '正在读取配置…' : '正在检查配置…'),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Semantics(liveRegion: true, child: Text(_error!)),
+                SshNotice(message: _error!, tone: SshNoticeTone.error),
               ],
               const SizedBox(height: 16),
               Form(
@@ -250,41 +255,68 @@ class _SshConfigEditorPageState extends State<SshConfigEditorPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextFormField(
-                      key: const Key('ssh-config-path'),
-                      controller: _path,
-                      enabled: !_busy && !_loading,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      decoration: const InputDecoration(labelText: 'SSH 配置路径'),
-                      onChanged: _pathChanged,
-                      validator: (value) => sshManagedPathError(value ?? ''),
+                    SshSectionHeader(
+                      title: '配置来源',
+                      subtitle: '读取受管配置路径，或直接粘贴一份配置。',
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      key: const Key('ssh-config-read'),
-                      onPressed: _busy || _loading || !_foreground || !_healthy
-                          ? null
-                          : () => unawaited(_read()),
-                      child: const Text('读取此路径'),
+                    SshGroup(
+                      children: [
+                        TextFormField(
+                          key: const Key('ssh-config-path'),
+                          controller: _path,
+                          enabled: !_busy && !_loading,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          decoration: const InputDecoration(
+                            labelText: 'SSH 配置路径',
+                          ),
+                          onChanged: _pathChanged,
+                          validator: (value) =>
+                              sshManagedPathError(value ?? ''),
+                        ),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton(
+                            key: const Key('ssh-config-read'),
+                            onPressed:
+                                _busy || _loading || !_foreground || !_healthy
+                                ? null
+                                : () => unawaited(_read()),
+                            child: const Text('读取此路径'),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 20),
-                    TextFormField(
-                      key: const Key('ssh-config-content'),
-                      controller: _content,
-                      enabled: _ready && !_busy && _foreground,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      enableIMEPersonalizedLearning: false,
-                      keyboardType: TextInputType.multiline,
-                      minLines: 12,
-                      maxLines: 24,
-                      decoration: const InputDecoration(
-                        labelText: '配置内容',
-                        alignLabelWithHint: true,
-                      ),
-                      validator: (value) =>
-                          value == null || value.isEmpty ? '请输入 SSH 配置' : null,
+                    SshSectionHeader(
+                      title: '配置内容',
+                      subtitle: '保留缩进与注释；保存前会先在预览中检查。',
+                    ),
+                    SshGroup(
+                      children: [
+                        TextFormField(
+                          key: const Key('ssh-config-content'),
+                          controller: _content,
+                          enabled: _ready && !_busy && _foreground,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          enableIMEPersonalizedLearning: false,
+                          keyboardType: TextInputType.multiline,
+                          minLines: 12,
+                          maxLines: 24,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            height: 1.5,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: '配置内容',
+                            alignLabelWithHint: true,
+                          ),
+                          validator: (value) => value == null || value.isEmpty
+                              ? '请输入 SSH 配置'
+                              : null,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 20),
                     FilledButton(

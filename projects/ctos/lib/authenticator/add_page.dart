@@ -345,6 +345,7 @@ class _AuthenticatorAddPageState
               if (_preview case final preview?) ...[
                 WorkbenchSection(
                   title: '确认账号',
+                  icon: Icons.verified_outlined,
                   subtitle: 'SHA-1 · 6 位 · 30 秒',
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -371,7 +372,12 @@ class _AuthenticatorAddPageState
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
+                      Text(
+                        _selected == null ? '请选择一个账号后再确认。' : '只会添加所选的一个账号。',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
                       WorkbenchActions(
                         children: [
                           FilledButton(
@@ -413,6 +419,7 @@ class _AuthenticatorAddPageState
                 const SizedBox(height: 24),
                 WorkbenchSection(
                   title: '手动添加',
+                  icon: Icons.keyboard_outlined,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

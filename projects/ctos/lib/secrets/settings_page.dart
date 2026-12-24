@@ -143,6 +143,22 @@ class _SecretVaultSettingsPageState extends State<SecretVaultSettingsPage>
   @override
   Widget build(BuildContext context) {
     final status = _status;
+    final stateLabel = status == null
+        ? '读取中'
+        : !status.exists
+        ? '尚未创建'
+        : switch (status.state) {
+            'unlocked' => '已解锁',
+            'unlocking' => '正在解锁',
+            'locking' => '正在锁定',
+            'failed' => '状态异常，请重试',
+            _ => '已锁定',
+          };
+    final stateColor = status?.state == 'failed'
+        ? Theme.of(context).colorScheme.error
+        : status?.unlocked == true
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurfaceVariant;
     return Scaffold(
       appBar: AppBar(
         title: const Text('安全'),
@@ -204,73 +220,60 @@ class _SecretVaultSettingsPageState extends State<SecretVaultSettingsPage>
               WorkbenchSection(
                 title: '秘密库',
                 icon: status.unlocked ? Icons.lock_open : Icons.lock_outline,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                trailing: Text(
+                  stateLabel,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium?.copyWith(color: stateColor),
+                ),
+                child: WorkbenchActions(
+                  compact: true,
                   children: [
-                    Text(
-                      !status.exists
-                          ? '尚未创建'
-                          : switch (status.state) {
-                              'unlocked' => '已解锁',
-                              'unlocking' => '正在解锁',
-                              'locking' => '正在锁定',
-                              'failed' => '状态异常，请重试',
-                              _ => '已锁定',
-                            },
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 16),
-                    WorkbenchActions(
-                      children: [
-                        if (!status.exists)
-                          FilledButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _run(
-                                    () => _passwordAction(
-                                      SecretFormAction.create,
-                                    ),
-                                  ),
-                            child: const Text('创建秘密库'),
-                          ),
-                        if (status.exists && !status.unlocked)
-                          FilledButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _run(
-                                    () async =>
-                                        await ensureSecretVaultUnlocked(
-                                          context,
-                                          api: widget.api,
-                                        )
-                                        ? '秘密库已解锁。'
-                                        : '解锁已取消。',
-                                  ),
-                            child: const Text('解锁秘密库'),
-                          ),
-                        if (status.unlocked)
-                          OutlinedButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _run(() async {
-                                    await widget.api.mutate('lock');
-                                    return '秘密库已锁定。';
-                                  }),
-                            child: const Text('立即锁定'),
-                          ),
-                        if (status.exists)
-                          OutlinedButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _run(
-                                    () => _passwordAction(
-                                      SecretFormAction.changePassword,
-                                    ),
-                                  ),
-                            child: const Text('更换主口令'),
-                          ),
-                      ],
-                    ),
+                    if (!status.exists)
+                      FilledButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _run(
+                                () => _passwordAction(SecretFormAction.create),
+                              ),
+                        child: const Text('创建秘密库'),
+                      ),
+                    if (status.exists && !status.unlocked)
+                      FilledButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _run(
+                                () async =>
+                                    await ensureSecretVaultUnlocked(
+                                      context,
+                                      api: widget.api,
+                                    )
+                                    ? '秘密库已解锁。'
+                                    : '解锁已取消。',
+                              ),
+                        child: const Text('解锁秘密库'),
+                      ),
+                    if (status.unlocked)
+                      FilledButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _run(() async {
+                                await widget.api.mutate('lock');
+                                return '秘密库已锁定。';
+                              }),
+                        child: const Text('立即锁定'),
+                      ),
+                    if (status.exists)
+                      OutlinedButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _run(
+                                () => _passwordAction(
+                                  SecretFormAction.changePassword,
+                                ),
+                              ),
+                        child: const Text('更换主口令'),
+                      ),
                   ],
                 ),
               ),
@@ -278,33 +281,44 @@ class _SecretVaultSettingsPageState extends State<SecretVaultSettingsPage>
               WorkbenchSection(
                 title: '本设备快捷解锁',
                 icon: Icons.fingerprint,
+                trailing: Text(
+                  status.quickUnlockEnabled ? '已开启' : '未开启',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: status.quickUnlockEnabled
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(status.quickUnlockEnabled ? '已开启' : '未开启'),
                     if (!status.quickUnlockAvailable)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: Text('本设备快捷解锁不可用，请使用主口令。'),
-                      ),
-                    const SizedBox(height: 16),
-                    OutlinedButton(
-                      onPressed:
-                          _busy ||
-                              !status.exists ||
-                              (!status.quickUnlockEnabled &&
-                                  !status.quickUnlockAvailable)
-                          ? null
-                          : () => _run(
-                              () => _passwordAction(
-                                status.quickUnlockEnabled
-                                    ? SecretFormAction.disableQuick
-                                    : SecretFormAction.enableQuick,
-                              ),
-                            ),
-                      child: Text(
-                        status.quickUnlockEnabled ? '关闭本设备快捷解锁' : '开启本设备快捷解锁',
-                      ),
+                      const Text('本设备快捷解锁不可用，请使用主口令。'),
+                    const SizedBox(height: 8),
+                    WorkbenchActions(
+                      compact: true,
+                      children: [
+                        OutlinedButton(
+                          onPressed:
+                              _busy ||
+                                  !status.exists ||
+                                  (!status.quickUnlockEnabled &&
+                                      !status.quickUnlockAvailable)
+                              ? null
+                              : () => _run(
+                                  () => _passwordAction(
+                                    status.quickUnlockEnabled
+                                        ? SecretFormAction.disableQuick
+                                        : SecretFormAction.enableQuick,
+                                  ),
+                                ),
+                          child: Text(
+                            status.quickUnlockEnabled
+                                ? '关闭本设备快捷解锁'
+                                : '开启本设备快捷解锁',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -336,14 +350,19 @@ class _SecretVaultSettingsPageState extends State<SecretVaultSettingsPage>
                         validator: (value) => _seconds(value, 0),
                       ),
                       const SizedBox(height: 16),
-                      OutlinedButton(
-                        onPressed: _busy
-                            ? null
-                            : () {
-                                if (_form.currentState!.validate())
-                                  _run(_settings);
-                              },
-                        child: const Text('保存时间设置'),
+                      WorkbenchActions(
+                        compact: true,
+                        children: [
+                          OutlinedButton(
+                            onPressed: _busy
+                                ? null
+                                : () {
+                                    if (_form.currentState!.validate())
+                                      _run(_settings);
+                                  },
+                            child: const Text('保存时间设置'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -362,6 +381,7 @@ class _SecretVaultSettingsPageState extends State<SecretVaultSettingsPage>
                       const SizedBox(height: 16),
                     ],
                     WorkbenchActions(
+                      compact: true,
                       children: [
                         if (status.exists)
                           OutlinedButton(

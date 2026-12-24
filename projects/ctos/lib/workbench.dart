@@ -127,15 +127,12 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
           const SizedBox(height: 20),
           Card(
             margin: EdgeInsets.zero,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
-              leading: const Icon(Icons.password),
-              title: const Text('Authenticator'),
-              subtitle: const Text('离线验证码'),
-              trailing: const Icon(Icons.arrow_forward, size: 20),
+            clipBehavior: Clip.antiAlias,
+            child: _row(
+              context,
+              icon: Icons.password,
+              title: 'Authenticator',
+              description: '离线验证码',
               onTap: () => showAuthenticator(
                 context,
                 canOpen: () => mounted && widget.active,
@@ -143,28 +140,62 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
             ),
           ),
           if (loading) ...[
-            const LinearProgressIndicator(),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text('准备 Python3 环境…'),
+            const SizedBox(height: 16),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 12),
+                    Text(
+                      '准备 Python3 环境…',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
-          if (error != null)
+          if (error != null) ...[
+            const SizedBox(height: 16),
             Card(
+              margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('环境暂时不可用'),
-                    const SizedBox(height: 8),
-                    SelectableText(error!),
-                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            '环境暂时不可用',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SelectableText(
+                      error!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 16),
                     WorkbenchActions(
                       children: [
-                        OutlinedButton(
+                        OutlinedButton.icon(
                           onPressed: loading ? null : load,
-                          child: const Text('重试'),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('重试'),
                         ),
                       ],
                     ),
@@ -172,6 +203,7 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
                 ),
               ),
             ),
+          ],
           if (scripts.any((script) => script.category == 'tools')) ...[
             _heading(context, '常用工具'),
             _group(
@@ -201,7 +233,7 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
   );
   Widget _heading(BuildContext context, String title) => Padding(
     padding: const EdgeInsets.only(top: 24, bottom: 12),
-    child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    child: Text(title, style: Theme.of(context).textTheme.titleLarge),
   );
 
   Widget _group(BuildContext context, List<WorkbenchScript> entries) => Card(
@@ -217,7 +249,11 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
     ),
   );
 
-  Widget _item(BuildContext context, WorkbenchScript script) => InkWell(
+  Widget _item(BuildContext context, WorkbenchScript script) => _row(
+    context,
+    icon: script.icon,
+    title: script.title,
+    description: script.description,
     onTap: () => Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => script.id == 'tools.hftp'
@@ -229,6 +265,17 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
               ),
       ),
     ),
+  );
+
+  /// One grouped navigation row shared by tools and the Authenticator entry.
+  Widget _row(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String description,
+    required VoidCallback onTap,
+  }) => InkWell(
+    onTap: onTap,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
@@ -242,23 +289,17 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
               ).colorScheme.primary.withValues(alpha: .1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              script.icon,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            child: Icon(icon, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  script.title,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                Text(title, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 4),
                 Text(
-                  script.description,
+                  description,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -268,7 +309,7 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
           ),
           const SizedBox(width: 8),
           Icon(
-            Icons.arrow_forward,
+            Icons.chevron_right,
             size: 20,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),

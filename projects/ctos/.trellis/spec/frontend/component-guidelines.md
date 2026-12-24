@@ -1,9 +1,10 @@
 # Flutter Widget Guidelines
 
-Build with Material 3 and `CtosTheme.dark()` in `lib/ui/ctos_theme.dart`, applied
+Build with Material 3 and `CtosTheme.light()` / `CtosTheme.dark()` in `lib/ui/ctos_theme.dart`, applied
 by `CtosApp` in `lib/main.dart`. Use semantic colors and text styles so status
-and controls remain consistent with the dark/mint visual system. The product
-design entry is `design/flutter-experience.md`.
+and controls follow the active palette. Use `CtosColors.of(context)` for custom
+roles and `CtosTheme.terminalFor(context)` for xterm. Keep the controller and
+route observer stable when changing themes. See `design/DESIGN.md`.
 
 - Use `StatelessWidget` for projection-only UI and `StatefulWidget` when the
   widget owns controllers, interaction state, polling, or a task lifecycle.

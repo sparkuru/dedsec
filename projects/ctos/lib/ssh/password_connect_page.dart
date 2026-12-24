@@ -12,6 +12,7 @@ import 'api.dart';
 import 'host_trust_page.dart';
 import 'library_page.dart';
 import 'keyboard_challenge_form.dart';
+import 'ssh_ui.dart';
 
 /// The original SSH connection outcome survives a forcibly removed page.
 class SshConnectLifetime {
@@ -2525,13 +2526,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     });
   }
 
-  Widget _sectionHeading(String title) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Semantics(
-      header: true,
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-    ),
-  );
+  Widget _sectionHeading(String title) => SshSectionHeader(title: title);
 
   Widget _targetFields() => LayoutBuilder(
     builder: (context, constraints) {
@@ -2605,28 +2600,16 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
       _sectionHeading('SSH 转发'),
       const Text('连接成功后启动以下转发；后台通道只使用已保存密码、已保存私钥口令或受管无口令私钥。'),
       const SizedBox(height: 8),
-      Card(
+      SshGroup(
         key: const Key('ssh-forward-summary'),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final forward in forwards)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: SelectableText(
-                    '${forward.direction}  ${forward.endpoint}  （${forward.exposureText}）',
-                  ),
-                ),
-              if (forwards.any((forward) => forward.requiresConfirmation))
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('连接前会再次展示监听范围并要求确认。'),
-                ),
-            ],
-          ),
-        ),
+        children: [
+          for (final forward in forwards)
+            SelectableText(
+              '${forward.direction}  ${forward.endpoint}  （${forward.exposureText}）',
+            ),
+          if (forwards.any((forward) => forward.requiresConfirmation))
+            const Text('连接前会再次展示监听范围并要求确认。'),
+        ],
       ),
     ];
   }
@@ -2650,19 +2633,23 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
               children: [
                 const Text('以下监听可能被本机以外的设备访问：'),
                 const SizedBox(height: 8),
-                for (final forward in exposed)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: SelectableText(
-                      '${forward.direction}  ${forward.endpoint}  （${forward.exposureText}）',
-                    ),
-                  ),
+                SshGroup(
+                  children: [
+                    for (final forward in exposed)
+                      SelectableText(
+                        '${forward.direction}  ${forward.endpoint}  （${forward.exposureText}）',
+                      ),
+                  ],
+                ),
                 if (exposed.any((forward) => forward.serverDecided)) ...[
-                  const SizedBox(height: 8),
-                  const Text('远端监听的实际可达范围由服务器决定，客户端无法保证仅本机。'),
+                  const SizedBox(height: 12),
+                  const SshNotice(
+                    message: '远端监听的实际可达范围由服务器决定，客户端无法保证仅本机。',
+                    tone: SshNoticeTone.warning,
+                  ),
                 ],
-                const SizedBox(height: 8),
-                const Text('确认只对本次连接有效；配置或会话变化后需要重新确认。'),
+                const SizedBox(height: 12),
+                const SshNotice(message: '确认只对本次连接有效；配置或会话变化后需要重新确认。'),
               ],
             ),
           ),
@@ -2687,127 +2674,134 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
   Widget _jumpRow(int index, _SshJumpForm form) {
     final enabled = !_busy && !_loading;
     final key = 'ssh-jump-$index';
-    return Card(
-      margin: const EdgeInsets.only(top: 12),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+    return Padding(
+      padding: EdgeInsets.only(top: index == 0 ? 0 : 16),
+      child: SshGroup(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        children: [
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '第 ${index + 1} 跳',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              SelectableText(
+                '${form.host.username}@${form.host.host}:${form.host.port}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+          DropdownButtonFormField<SshJumpAuth>(
+            key: ValueKey('$key-method'),
+            initialValue: form.method,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: '认证方式'),
+            items: const [
+              DropdownMenuItem(
+                value: SshJumpAuth.saved,
+                child: Text('使用已保存密码'),
+              ),
+              DropdownMenuItem(
+                value: SshJumpAuth.password,
+                child: Text('临时密码'),
+              ),
+              DropdownMenuItem(
+                value: SshJumpAuth.privateKey,
+                child: Text('私钥'),
+              ),
+              DropdownMenuItem(
+                value: SshJumpAuth.keyboardInteractive,
+                child: Text('键盘交互'),
+              ),
+            ],
+            onChanged: enabled
+                ? (value) {
+                    if (value == null) return;
+                    setState(() {
+                      form.method = value;
+                      form.password.clear();
+                      form.passphrase.clear();
+                      form.useSavedPassphrase = false;
+                      form.savePassword = false;
+                      form.savePassphrase = false;
+                      _error = null;
+                    });
+                  }
+                : null,
+          ),
+          if (form.method == SshJumpAuth.saved)
             Text(
-              '第 ${index + 1} 跳',
-              style: Theme.of(context).textTheme.titleSmall,
+              '使用秘密库中为该跳板保存的密码。',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 4),
-            SelectableText(
-              '${form.host.username}@${form.host.host}:${form.host.port}',
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<SshJumpAuth>(
-              key: ValueKey('$key-method'),
-              initialValue: form.method,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: '认证方式'),
-              items: const [
-                DropdownMenuItem(
-                  value: SshJumpAuth.saved,
-                  child: Text('使用已保存密码'),
-                ),
-                DropdownMenuItem(
-                  value: SshJumpAuth.password,
-                  child: Text('临时密码'),
-                ),
-                DropdownMenuItem(
-                  value: SshJumpAuth.privateKey,
-                  child: Text('私钥'),
-                ),
-                DropdownMenuItem(
-                  value: SshJumpAuth.keyboardInteractive,
-                  child: Text('键盘交互'),
-                ),
-              ],
-              onChanged: enabled
-                  ? (value) {
-                      if (value == null) return;
-                      setState(() {
-                        form.method = value;
-                        form.password.clear();
-                        form.passphrase.clear();
-                        form.useSavedPassphrase = false;
-                        form.savePassword = false;
-                        form.savePassphrase = false;
-                        _error = null;
-                      });
-                    }
+          if (form.method == SshJumpAuth.password) ...[
+            TextFormField(
+              key: ValueKey('$key-password'),
+              controller: form.password,
+              enabled: enabled,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              keyboardType: TextInputType.visiblePassword,
+              decoration: const InputDecoration(labelText: '跳板登录密码'),
+              validator: (value) => form.method == SshJumpAuth.password
+                  ? sshPasswordError(value ?? '')
                   : null,
             ),
-            if (form.method == SshJumpAuth.password) ...[
-              const SizedBox(height: 12),
+            CheckboxListTile(
+              key: ValueKey('$key-save-password'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 2,
+              ),
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('保存此跳密码'),
+              subtitle: const Text('加密保存到秘密库；连接失败也会保留。'),
+              value: form.savePassword,
+              onChanged: enabled
+                  ? (value) => setState(() {
+                      form.savePassword = value == true;
+                    })
+                  : null,
+            ),
+          ] else if (form.method == SshJumpAuth.privateKey) ...[
+            Text(
+              form.identity == null
+                  ? '尚未选择私钥'
+                  : '${form.identity!.label} · ${form.identity!.algorithm}',
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                key: ValueKey('$key-select-key'),
+                onPressed: enabled
+                    ? () => unawaited(_chooseJumpKey(index))
+                    : null,
+                icon: const Icon(Icons.key),
+                label: Text(form.identity == null ? '选择私钥' : '更换私钥'),
+              ),
+            ),
+            if (form.identity?.encrypted == true) ...[
               TextFormField(
-                key: ValueKey('$key-password'),
-                controller: form.password,
-                enabled: enabled,
+                key: ValueKey('$key-passphrase'),
+                controller: form.passphrase,
+                enabled: enabled && !form.useSavedPassphrase,
                 obscureText: true,
                 autocorrect: false,
                 enableSuggestions: false,
                 enableIMEPersonalizedLearning: false,
                 keyboardType: TextInputType.visiblePassword,
-                decoration: const InputDecoration(labelText: '跳板登录密码'),
-                validator: (value) => form.method == SshJumpAuth.password
-                    ? sshPasswordError(value ?? '')
-                    : null,
+                decoration: const InputDecoration(labelText: '私钥口令'),
+                validator: (value) => form.useSavedPassphrase
+                    ? null
+                    : sshPassphraseError(value ?? ''),
               ),
-              CheckboxListTile(
-                key: ValueKey('$key-save-password'),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('保存此跳密码'),
-                subtitle: const Text('加密保存到秘密库；连接失败也会保留。'),
-                value: form.savePassword,
-                onChanged: enabled
-                    ? (value) => setState(() {
-                        form.savePassword = value == true;
-                      })
-                    : null,
-              ),
-            ] else if (form.method == SshJumpAuth.privateKey) ...[
-              const SizedBox(height: 12),
-              Text(
-                form.identity == null
-                    ? '尚未选择私钥'
-                    : '${form.identity!.label} · ${form.identity!.algorithm}',
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton.icon(
-                  key: ValueKey('$key-select-key'),
-                  onPressed: enabled
-                      ? () => unawaited(_chooseJumpKey(index))
-                      : null,
-                  icon: const Icon(Icons.key),
-                  label: Text(form.identity == null ? '选择私钥' : '更换私钥'),
-                ),
-              ),
-              if (form.identity?.encrypted == true) ...[
-                const SizedBox(height: 8),
-                TextFormField(
-                  key: ValueKey('$key-passphrase'),
-                  controller: form.passphrase,
-                  enabled: enabled && !form.useSavedPassphrase,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enableIMEPersonalizedLearning: false,
-                  keyboardType: TextInputType.visiblePassword,
-                  decoration: const InputDecoration(labelText: '私钥口令'),
-                  validator: (value) => form.useSavedPassphrase
-                      ? null
-                      : sshPassphraseError(value ?? ''),
-                ),
-                if (form.identity!.hasSavedPassphrase)
+              if (form.identity!.hasSavedPassphrase)
+                _credentialOption(
+                  context,
                   CheckboxListTile(
                     key: ValueKey('$key-use-saved-passphrase'),
                     contentPadding: const EdgeInsets.symmetric(
@@ -2826,7 +2820,10 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                           }
                         : null,
                   ),
-                if (!form.useSavedPassphrase)
+                ),
+              if (!form.useSavedPassphrase)
+                _credentialOption(
+                  context,
                   CheckboxListTile(
                     key: ValueKey('$key-save-passphrase'),
                     contentPadding: const EdgeInsets.symmetric(
@@ -2843,10 +2840,14 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                           })
                         : null,
                   ),
-              ],
+                ),
             ],
-          ],
-        ),
+          ] else if (form.method == SshJumpAuth.keyboardInteractive)
+            Text(
+              '连接时回答服务器为本跳板提出的认证问题。',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+        ],
       ),
     );
   }
@@ -2857,7 +2858,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     label: '认证方式',
     value: _authenticationLabel(_authenticationMode),
     child: Material(
-      color: Theme.of(context).inputDecorationTheme.fillColor,
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         key: const Key('ssh-authentication'),
@@ -2899,20 +2900,15 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
       Text('私钥（可选）', style: Theme.of(context).textTheme.titleSmall),
       if (_identity != null) ...[
         const SizedBox(height: 8),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_identity!.label),
-                const SizedBox(height: 8),
-                Text(_identity!.algorithm),
-                const SizedBox(height: 8),
-                SelectableText(_identity!.fingerprint),
-              ],
+        SshGroup(
+          children: [
+            Text(
+              _identity!.label,
+              style: Theme.of(context).textTheme.titleSmall,
             ),
-          ),
+            Text(_identity!.algorithm),
+            SshFingerprint(value: _identity!.fingerprint, label: '指纹'),
+          ],
         ),
       ],
       Wrap(
@@ -2944,20 +2940,15 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
     ] else if (_identityMode) ...[
       const SizedBox(height: 16),
       if (_identity != null)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_identity!.label),
-                const SizedBox(height: 8),
-                Text(_identity!.algorithm),
-                const SizedBox(height: 8),
-                SelectableText(_identity!.fingerprint),
-              ],
+        SshGroup(
+          children: [
+            Text(
+              _identity!.label,
+              style: Theme.of(context).textTheme.titleSmall,
             ),
-          ),
+            Text(_identity!.algorithm),
+            SshFingerprint(value: _identity!.fingerprint, label: '指纹'),
+          ],
         ),
       Align(
         alignment: AlignmentDirectional.centerStart,
@@ -2974,44 +2965,49 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
       const Text('服务端需要已授权此私钥对应的公钥。'),
       if (_identity?.encrypted == true) ...[
         const SizedBox(height: 16),
-        TextFormField(
-          key: const Key('ssh-key-passphrase'),
-          controller: _passphrase,
-          enabled: !_busy && !_useSavedPassphrase,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          enableIMEPersonalizedLearning: false,
-          keyboardType: TextInputType.visiblePassword,
-          textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(labelText: '私钥口令'),
-          validator: (value) =>
-              _useSavedPassphrase ? null : sshPassphraseError(value ?? ''),
-          onFieldSubmitted: (_) => unawaited(_connect()),
-        ),
-        if (_identity!.hasSavedPassphrase)
-          _credentialOption(
-            context,
-            CheckboxListTile(
-              key: const Key('ssh-use-saved-passphrase'),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 4,
-              ),
-              controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('使用已保存私钥口令'),
-              value: _useSavedPassphrase,
-              onChanged: _busy
-                  ? null
-                  : (value) {
-                      _passphrase.clear();
-                      setState(() {
-                        _useSavedPassphrase = value == true;
-                        _savePassphrase = false;
-                      });
-                    },
+        SshGroup(
+          children: [
+            TextFormField(
+              key: const Key('ssh-key-passphrase'),
+              controller: _passphrase,
+              enabled: !_busy && !_useSavedPassphrase,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              keyboardType: TextInputType.visiblePassword,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(labelText: '私钥口令'),
+              validator: (value) =>
+                  _useSavedPassphrase ? null : sshPassphraseError(value ?? ''),
+              onFieldSubmitted: (_) => unawaited(_connect()),
             ),
-          ),
+            if (_identity!.hasSavedPassphrase)
+              _credentialOption(
+                context,
+                CheckboxListTile(
+                  key: const Key('ssh-use-saved-passphrase'),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('使用已保存私钥口令'),
+                  subtitle: const Text('来自秘密库'),
+                  value: _useSavedPassphrase,
+                  onChanged: _busy
+                      ? null
+                      : (value) {
+                          _passphrase.clear();
+                          setState(() {
+                            _useSavedPassphrase = value == true;
+                            _savePassphrase = false;
+                          });
+                        },
+                ),
+              ),
+          ],
+        ),
       ],
     ] else if (!_keyboardMode) ...[
       const SizedBox(height: 16),
@@ -3032,7 +3028,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
       ),
       if (_statusLoading) ...[
         const SizedBox(height: 12),
-        const Text('正在检查已保存密码…'),
+        const SshNotice(message: '正在检查已保存密码…'),
       ],
       if (_savedPassword)
         _credentialOption(
@@ -3045,6 +3041,7 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
             ),
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('使用已保存密码'),
+            subtitle: const Text('来自秘密库'),
             value: _useSavedPassword,
             onChanged: _busy || _statusLoading
                 ? null
@@ -3066,113 +3063,112 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
         !_automaticMode &&
         !_keyboardMode &&
         (!_identityMode || _identity?.encrypted == true)) ...[
-      const SizedBox(height: 24),
+      const SizedBox(height: 20),
       _sectionHeading('本次连接'),
       if (_identityMode && _identity?.encrypted == true)
-        _credentialOption(
-          context,
-          CheckboxListTile(
-            key: const Key('ssh-save-passphrase'),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 4,
-            ),
-            controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('连接时保存私钥口令'),
-            subtitle: const Text('加密保存到秘密库；连接失败也会保留。'),
-            value: _savePassphrase,
-            onChanged: _busy || _useSavedPassphrase
-                ? null
-                : (value) => setState(() => _savePassphrase = value == true),
+        CheckboxListTile(
+          key: const Key('ssh-save-passphrase'),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 2,
           ),
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('连接时保存私钥口令'),
+          subtitle: const Text('加密保存到秘密库；连接失败也会保留。'),
+          value: _savePassphrase,
+          onChanged: _busy || _useSavedPassphrase
+              ? null
+              : (value) => setState(() => _savePassphrase = value == true),
         ),
       if (!_identityMode)
-        _credentialOption(
-          context,
-          CheckboxListTile(
-            key: const Key('ssh-save-password'),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 4,
-            ),
-            controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('连接时保存密码'),
-            subtitle: const Text('加密保存到秘密库；连接失败也会保留。'),
-            value: _savePassword,
-            onChanged: _busy || _useSavedPassword || _statusLoading
-                ? null
-                : (value) => setState(() => _savePassword = value == true),
+        CheckboxListTile(
+          key: const Key('ssh-save-password'),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 2,
           ),
+          controlAffinity: ListTileControlAffinity.leading,
+          title: const Text('连接时保存密码'),
+          subtitle: const Text('加密保存到秘密库；连接失败也会保留。'),
+          value: _savePassword,
+          onChanged: _busy || _useSavedPassword || _statusLoading
+              ? null
+              : (value) => setState(() => _savePassword = value == true),
         ),
     ],
     if ((_requiresInitialKeyboardSession ||
             _pendingKeyboardChallenge != null) &&
         !_keyboardSessionReady) ...[
       const SizedBox(height: 12),
-      const Text('正在确认秘密库状态…'),
+      const SshNotice(message: '正在确认秘密库状态…'),
     ],
   ];
 
   Widget _connectionManagement() {
     final enabled = _ready && !_busy && !_statusLoading && !_managing;
+    final scheme = Theme.of(context).colorScheme;
     final forgetStyle = TextButton.styleFrom(
-      foregroundColor: Theme.of(context).colorScheme.error,
-      backgroundColor: Colors.transparent,
+      foregroundColor: scheme.error,
       minimumSize: const Size(0, 48),
     );
-    return ExpansionTile(
-      key: const Key('ssh-connection-management'),
-      enabled: enabled,
-      onExpansionChanged: (expanded) {
-        if (expanded) FocusScope.of(context).unfocus();
-      },
-      tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      collapsedShape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return Material(
+      color: scheme.surface,
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
-      leading: const Icon(Icons.settings_outlined),
-      title: const Text('连接资料与密码管理'),
-      children: [
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                key: const Key('ssh-manage-identities'),
-                onPressed: enabled
-                    ? () => unawaited(_manageIdentities())
-                    : null,
-                icon: const Icon(Icons.folder_open_outlined),
-                label: const Text('私钥与配置'),
-              ),
-              if (!_identityMode && !_keyboardMode) ...[
-                if (_savedPassword)
+      child: ExpansionTile(
+        key: const Key('ssh-connection-management'),
+        enabled: enabled,
+        onExpansionChanged: (expanded) {
+          if (expanded) FocusScope.of(context).unfocus();
+        },
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        collapsedShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        clipBehavior: Clip.antiAlias,
+        leading: const Icon(Icons.settings_outlined),
+        title: const Text('连接资料与密码管理'),
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('ssh-manage-identities'),
+                  onPressed: enabled
+                      ? () => unawaited(_manageIdentities())
+                      : null,
+                  icon: const Icon(Icons.folder_open_outlined),
+                  label: const Text('私钥与配置'),
+                ),
+                if (!_identityMode && !_keyboardMode) ...[
+                  if (_savedPassword)
+                    TextButton(
+                      key: const Key('ssh-forget-password'),
+                      style: forgetStyle,
+                      onPressed: _busy || _statusLoading
+                          ? null
+                          : () => unawaited(_forgetPassword(all: false)),
+                      child: const Text('忘记此连接密码'),
+                    ),
                   TextButton(
-                    key: const Key('ssh-forget-password'),
+                    key: const Key('ssh-forget-all-passwords'),
                     style: forgetStyle,
                     onPressed: _busy || _statusLoading
                         ? null
-                        : () => unawaited(_forgetPassword(all: false)),
-                    child: const Text('忘记此连接密码'),
+                        : () => unawaited(_forgetPassword(all: true)),
+                    child: const Text('忘记全部 SSH 密码'),
                   ),
-                TextButton(
-                  key: const Key('ssh-forget-all-passwords'),
-                  style: forgetStyle,
-                  onPressed: _busy || _statusLoading
-                      ? null
-                      : () => unawaited(_forgetPassword(all: true)),
-                  child: const Text('忘记全部 SSH 密码'),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -3210,11 +3206,12 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
           child: CtosReadingColumn(
             child: ListView(
               controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              cacheExtent: 1000,
+              padding: sshPagePadding(context),
               children: [
                 if (_loading) const LinearProgressIndicator(),
                 if (_error != null) ...[
-                  Semantics(liveRegion: true, child: Text(_error!)),
+                  SshNotice(message: _error!, tone: SshNoticeTone.error),
                   const SizedBox(height: 16),
                 ],
                 if (_ready && _keyboardRoute == null)
@@ -3225,58 +3222,59 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 12,
-                            children: [
-                              Text(
-                                '连接目标',
-                                style: Theme.of(context).textTheme.titleMedium,
+                          SshSectionHeader(
+                            title: '连接目标',
+                            trailing: TextButton.icon(
+                              key: const Key('ssh-select-config-host'),
+                              onPressed: _busy || _statusLoading || _managing
+                                  ? null
+                                  : () => unawaited(_selectConfigHost()),
+                              icon: const Icon(Icons.dns_outlined),
+                              label: Text(
+                                _configHost == null ? '选择配置主机' : '更换配置主机',
                               ),
-                              TextButton.icon(
-                                key: const Key('ssh-select-config-host'),
-                                onPressed: _busy || _statusLoading || _managing
-                                    ? null
-                                    : () => unawaited(_selectConfigHost()),
-                                icon: const Icon(Icons.dns_outlined),
-                                label: Text(
-                                  _configHost == null ? '选择配置主机' : '更换配置主机',
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                          const SizedBox(height: 4),
                           if (_configHost != null) ...[
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 12,
+                            SshGroup(
+                              padding: const EdgeInsets.fromLTRB(12, 0, 4, 0),
                               children: [
-                                Text(
-                                  '配置：${_configHost!.alias}',
-                                  key: const Key('ssh-config-summary'),
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                                TextButton(
-                                  key: const Key('ssh-config-manual'),
-                                  onPressed: _busy
-                                      ? null
-                                      : () {
-                                          _password.clear();
-                                          _clearPassphrase();
-                                          setState(() {
-                                            _configHost = null;
-                                            _savedPassword = _useSavedPassword =
-                                                _savePassword = false;
-                                          });
-                                          if (!_automaticMode &&
-                                              !_identityMode &&
-                                              !_keyboardMode &&
-                                              _validTuple) {
-                                            unawaited(_loadPasswordStatus());
-                                          }
-                                        },
-                                  child: const Text('切换到手动连接'),
+                                Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 12,
+                                  children: [
+                                    Text(
+                                      '配置：${_configHost!.alias}',
+                                      key: const Key('ssh-config-summary'),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyMedium,
+                                    ),
+                                    TextButton(
+                                      key: const Key('ssh-config-manual'),
+                                      onPressed: _busy
+                                          ? null
+                                          : () {
+                                              _password.clear();
+                                              _clearPassphrase();
+                                              setState(() {
+                                                _configHost = null;
+                                                _savedPassword =
+                                                    _useSavedPassword =
+                                                        _savePassword = false;
+                                              });
+                                              if (!_automaticMode &&
+                                                  !_identityMode &&
+                                                  !_keyboardMode &&
+                                                  _validTuple) {
+                                                unawaited(
+                                                  _loadPasswordStatus(),
+                                                );
+                                              }
+                                            },
+                                      child: const Text('切换到手动连接'),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -3315,19 +3313,22 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                           const SizedBox(height: 16),
                           ..._credentialFields(),
                           ..._connectionOptions(),
-                          const SizedBox(height: 24),
-                          FilledButton.icon(
-                            key: const Key('ssh-connect'),
-                            onPressed:
-                                _busy ||
-                                    _pendingConnect != null ||
-                                    _statusLoading ||
-                                    (_requiresInitialKeyboardSession &&
-                                        !_keyboardSessionReady)
-                                ? null
-                                : () => unawaited(_connect()),
-                            icon: const Icon(Icons.login),
-                            label: const Text('连接'),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              key: const Key('ssh-connect'),
+                              onPressed:
+                                  _busy ||
+                                      _pendingConnect != null ||
+                                      _statusLoading ||
+                                      (_requiresInitialKeyboardSession &&
+                                          !_keyboardSessionReady)
+                                  ? null
+                                  : () => unawaited(_connect()),
+                              icon: const Icon(Icons.login),
+                              label: const Text('连接'),
+                            ),
                           ),
                         ],
                       ),
@@ -3335,19 +3336,33 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                   ),
                 if (_busy) ...[
                   const SizedBox(height: 20),
-                  const LinearProgressIndicator(),
-                  const SizedBox(height: 12),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _forgetting
-                          ? '正在忘记密码…'
-                          : _challenge != null
-                          ? '等待服务器认证问题回答…'
-                          : _state == SshAttemptState.reviewing
-                          ? '等待主机密钥确认…'
-                          : '正在连接…',
-                    ),
+                  SshGroup(
+                    children: [
+                      const LinearProgressIndicator(),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _forgetting
+                              ? '正在忘记密码…'
+                              : _challenge != null
+                              ? '等待服务器认证问题回答…'
+                              : _state == SshAttemptState.reviewing
+                              ? '等待主机密钥确认…'
+                              : '正在连接…',
+                        ),
+                      ),
+                      if (_challenge == null)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton(
+                            key: const Key('ssh-cancel'),
+                            onPressed: _leaving || _closing
+                                ? null
+                                : () => unawaited(_leave()),
+                            child: Text(_forgetting ? '取消操作' : '取消连接'),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
                 if (!_ready && !_loading && _streamHealthy) ...[
@@ -3364,19 +3379,9 @@ class _SshPasswordConnectPageState extends State<SshPasswordConnectPage>
                     child: const Text('重新读取连接信息'),
                   ),
                 ],
-                if (_busy && _challenge == null) ...[
-                  const SizedBox(height: 12),
-                  TextButton(
-                    key: const Key('ssh-cancel'),
-                    onPressed: _leaving || _closing
-                        ? null
-                        : () => unawaited(_leave()),
-                    child: Text(_forgetting ? '取消操作' : '取消连接'),
-                  ),
-                ],
                 if (_challenge == null) ...[
-                  const SizedBox(height: 24),
-                  const Divider(),
+                  const SizedBox(height: 16),
+                  const Divider(height: 16),
                   _connectionManagement(),
                 ],
               ],
@@ -3443,7 +3448,7 @@ Widget _credentialOption(BuildContext context, CheckboxListTile option) =>
     Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Material(
-        color: Theme.of(context).inputDecorationTheme.fillColor,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: option,
@@ -3536,6 +3541,7 @@ class _SecretPromptDialogState extends State<_SecretPromptDialog> {
     child: AlertDialog(
       key: const Key('ssh-secret-dialog'),
       scrollable: true,
+      insetPadding: sshDialogInsetPadding(context),
       title: Text(
         widget.ticket.savedOnly
             ? '确认使用已保存的密码'
@@ -3551,9 +3557,13 @@ class _SecretPromptDialogState extends State<_SecretPromptDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.target),
+              SshMetaRow(label: '目标', value: widget.target),
               const SizedBox(height: 16),
-              if (widget.ticket.savedOnly) const Text('将使用已保存的密码连接此主机。'),
+              if (widget.ticket.savedOnly)
+                const SshNotice(
+                  message: '将使用已保存的密码连接此主机。',
+                  tone: SshNoticeTone.info,
+                ),
               if (widget.ticket.savedAvailable && !widget.ticket.savedOnly) ...[
                 _option(
                   const Key('ssh-secret-use-saved'),
@@ -3704,6 +3714,7 @@ class _KeyboardDialogState extends State<_KeyboardDialog> {
       key: const Key('ssh-keyboard-dialog'),
       backgroundColor: Colors.transparent,
       elevation: 0,
+      insetPadding: sshDialogInsetPadding(context),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: Scrollbar(
@@ -3714,23 +3725,18 @@ class _KeyboardDialogState extends State<_KeyboardDialog> {
             child: ValueListenableBuilder<SshKeyboardChallenge?>(
               valueListenable: widget.ticket,
               builder: (context, ticket, _) => ticket == null
-                  ? Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Text('等待服务器继续认证…'),
-                            const SizedBox(height: 16),
-                            TextButton(
-                              key: const Key('ssh-keyboard-wait-cancel'),
-                              onPressed: _covered ? null : widget.onCancel,
-                              child: const Text('取消连接'),
-                            ),
-                          ],
+                  ? SshGroup(
+                      children: [
+                        const Text('等待服务器继续认证…'),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton(
+                            key: const Key('ssh-keyboard-wait-cancel'),
+                            onPressed: _covered ? null : widget.onCancel,
+                            child: const Text('取消连接'),
+                          ),
                         ),
-                      ),
+                      ],
                     )
                   : SshKeyboardChallengeForm(
                       key: ValueKey('ssh-keyboard-${ticket.ticketId}'),
@@ -3783,14 +3789,15 @@ class _AuthenticationDialogState extends State<_AuthenticationDialog> {
     key: const Key('ssh-authentication-dialog'),
     title: const Text('选择认证方式'),
     scrollable: true,
+    insetPadding: sshDialogInsetPadding(context),
     contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
     content: RadioGroup<_AuthenticationMode>(
       groupValue: widget.selected,
       onChanged: (mode) {
         if (!_covered && mode != null) widget.onSelected(mode);
       },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: SshGroup(
+        padding: const EdgeInsets.symmetric(vertical: 4),
         children: [
           for (final mode in _AuthenticationMode.values)
             RadioListTile<_AuthenticationMode>(
@@ -3800,6 +3807,12 @@ class _AuthenticationDialogState extends State<_AuthenticationDialog> {
                 borderRadius: BorderRadius.circular(12),
               ),
               title: Text(_authenticationLabel(mode)),
+              subtitle: Text(switch (mode) {
+                _AuthenticationMode.automatic => '先核验主机指纹，再按服务器要求认证。',
+                _AuthenticationMode.password => '使用登录密码。',
+                _AuthenticationMode.privateKey => '使用秘密库中的私钥。',
+                _AuthenticationMode.keyboard => '回答服务器提出的认证问题。',
+              }),
             ),
         ],
       ),
@@ -3883,18 +3896,36 @@ class _HostKeyDialogState extends State<_HostKeyDialog> {
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('确认主机密钥'),
     scrollable: true,
-    content: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SelectableText(_reviewHostPort(widget.ticket.host, widget.ticket.port)),
-        const SizedBox(height: 12),
-        Text(widget.ticket.keyType),
-        const SizedBox(height: 12),
-        SelectableText(widget.ticket.fingerprint),
-        const SizedBox(height: 16),
-        const Text('请与服务端核对指纹。信任后将保存此主机密钥。'),
-      ],
+    insetPadding: sshDialogInsetPadding(context),
+    content: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SshMetaRow(
+            label: '目标',
+            value: _reviewHostPort(widget.ticket.host, widget.ticket.port),
+          ),
+          const SizedBox(height: 12),
+          SshGroup(
+            children: [
+              SshMetaRow(label: '密钥类型', value: widget.ticket.keyType),
+              SshFingerprint(value: widget.ticket.fingerprint, label: '指纹'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const SshNotice(
+            message: '这是首次连接此主机，尚无可比对的旧指纹。',
+            tone: SshNoticeTone.info,
+          ),
+          const SizedBox(height: 8),
+          const SshNotice(
+            message: '请与服务端核对指纹。信任后将保存此主机密钥。',
+            tone: SshNoticeTone.warning,
+          ),
+        ],
+      ),
     ),
     actions: [
       TextButton(onPressed: () => _decide(false), child: const Text('拒绝')),
@@ -4078,33 +4109,49 @@ class _ChangedHostKeyDialogState extends State<_ChangedHostKeyDialog> {
                     SizedBox(height: compact ? 4 : 12),
                     SelectableText(_reviewHostPort(ticket.host, ticket.port)),
                     SizedBox(height: compact ? 8 : 16),
-                    Text(
-                      '本次收到的新指纹',
-                      style: Theme.of(context).textTheme.labelLarge,
+                    SshGroup(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      children: [
+                        SshFingerprint(
+                          label: '本次收到的新指纹',
+                          value: ticket.fingerprint,
+                          valueKey: const Key(
+                            'ssh-changed-host-new-fingerprint',
+                          ),
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      ticket.fingerprint,
-                      key: const Key('ssh-changed-host-new-fingerprint'),
-                    ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     Text(
                       '已保存的指纹（${ticket.oldKeys.length} 条）',
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
-                    const SizedBox(height: 8),
-                    for (var i = 0; i < ticket.oldKeys.length; i++) ...[
-                      if (ticket.oldKeys.length > 1) Text('第 ${i + 1} 条'),
-                      SelectableText(
-                        ticket.oldKeys[i].fingerprint,
-                        key: Key('ssh-changed-host-old-fingerprint-$i'),
-                      ),
-                      if (i + 1 < ticket.oldKeys.length)
-                        const SizedBox(height: 8),
-                    ],
+                    const SizedBox(height: 6),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < ticket.oldKeys.length; i++)
+                          Padding(
+                            padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                            child: SelectableText(
+                              ticket.oldKeys[i].fingerprint,
+                              key: Key('ssh-changed-host-old-fingerprint-$i'),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(fontFamily: 'monospace'),
+                            ),
+                          ),
+                      ],
+                    ),
                     SizedBox(key: _lastFingerprintKey, height: 0),
                     const SizedBox(height: 16),
-                    const Text('请核对新指纹。信任后将更新此连接使用的记录并继续连接。'),
+                    const SshNotice(
+                      message: '请核对新指纹。信任后将更新此连接使用的记录并继续连接。',
+                      tone: SshNoticeTone.warning,
+                    ),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: Semantics(

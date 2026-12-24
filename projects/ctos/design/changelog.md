@@ -1,5 +1,7 @@
 # Changelog
 
+2026-12-23 [Material 3 双主题](DESIGN.md) 与[前端精修](ui-audit.md)已实施，覆盖设置、概览、工作台、终端、SSH 及安全页面。[验证结果](verification.md#ui1223)包含自动化、合成渲染和手机、开发板安装校验。
+
 2026-12-23 [1008 SSH 功能交付](verification.md#20261223-1008-close)。同时归档公共认证接入和综合验收，未发布新版本。
 
 2026-12-23 修复系统快捷认证返回时丢失 SSH 跳转或取消恢复选项的问题。[真机重试记录](verification.md#20261223-xagapro-ui)

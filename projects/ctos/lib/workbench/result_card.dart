@@ -143,6 +143,22 @@ class _ResultCardState extends State<ResultCard> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'App · ${value['durationMs']} ms · 退出码 ${value['exitCode'] ?? '—'}',
+                  style: theme.textTheme.bodySmall?.merge(CtosTheme.numeric),
+                ),
+                if (capturedAt != null)
+                  Text(
+                    '开始于 ${_time(capturedAt)}',
+                    style: theme.textTheme.bodySmall?.merge(CtosTheme.numeric),
+                  ),
+              ],
+            ),
             const SizedBox(height: 20),
             if (value['historySaveError'] is String)
               WorkbenchNotice(
@@ -206,18 +222,7 @@ class _ResultCardState extends State<ResultCard> {
               ),
             ] else if (data != null)
               ..._content(data),
-            const SizedBox(height: 20),
-            Divider(color: theme.colorScheme.outlineVariant),
-            const SizedBox(height: 12),
-            Text(
-              'App · ${value['durationMs']} ms · 退出码 ${value['exitCode'] ?? '—'}',
-              style: theme.textTheme.bodySmall,
-            ),
-            if (capturedAt != null)
-              Text(
-                '开始于 ${_time(capturedAt)}',
-                style: theme.textTheme.bodySmall,
-              ),
+            const SizedBox(height: 16),
             ExpansionTile(
               key: const PageStorageKey('workbench-raw-result'),
               expansionAnimationStyle: AnimationStyle(

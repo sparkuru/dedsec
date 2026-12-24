@@ -7,6 +7,7 @@ import '../secrets/api.dart';
 import '../secrets/flows.dart';
 import '../ui/ctos_components.dart';
 import 'api.dart';
+import 'ssh_ui.dart';
 
 enum SshHostKeyConflictAction { view, forget, cancel }
 
@@ -33,16 +34,23 @@ class SshHostKeyConflictDialog extends StatelessWidget {
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('服务器主机密钥已变化'),
     scrollable: true,
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SelectableText('$host:$port'),
-        const SizedBox(height: 12),
-        const Text('服务器提供的密钥与已保存的指纹不同，本次连接已停止。'),
-        const SizedBox(height: 8),
-        const Text('可查看或忘记旧指纹；重新连接时仍需核对服务器的新指纹。'),
-      ],
+    insetPadding: sshDialogInsetPadding(context),
+    content: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SshMetaRow(label: '目标', value: '$host:$port'),
+          const SizedBox(height: 12),
+          const SshNotice(
+            message: '服务器提供的密钥与已保存的指纹不同，本次连接已停止。',
+            tone: SshNoticeTone.error,
+          ),
+          const SizedBox(height: 8),
+          const Text('可查看或忘记旧指纹；重新连接时仍需核对服务器的新指纹。'),
+        ],
+      ),
     ),
     actions: [
       TextButton(
@@ -193,6 +201,7 @@ class _HostTrustFlow with WidgetsBindingObserver {
           child: AlertDialog(
             title: const Text('主机信任操作结果'),
             scrollable: true,
+            insetPadding: sshDialogInsetPadding(context),
             content: Text(message!),
             actions: [
               ValueListenableBuilder<bool>(
@@ -565,20 +574,35 @@ class _SshHostTrustPageState extends State<SshHostTrustPage>
         builder: (dialogContext) => AlertDialog(
           title: const Text('忘记这些旧指纹？'),
           scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SelectableText('${reviewed.host}:${reviewed.port}'),
-              const SizedBox(height: 8),
-              Text(reviewed.group.label),
-              Text(reviewed.group.path),
-              const SizedBox(height: 16),
-              Text('将忘记以下 ${reviewed.records.length} 条旧记录：'),
-              for (final row in reviewed.records) _TrustRecord(row: row),
-              const SizedBox(height: 16),
-              const Text('仅忘记这些旧记录；再次连接仍须核对服务器的新指纹。'),
-            ],
+          insetPadding: sshDialogInsetPadding(context),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SshMetaRow(
+                  label: '目标',
+                  value: '${reviewed.host}:${reviewed.port}',
+                ),
+                const SizedBox(height: 8),
+                Text(reviewed.group.label),
+                SshMetaRow(label: '信任文件', value: reviewed.group.path),
+                const SizedBox(height: 16),
+                Text('将忘记以下 ${reviewed.records.length} 条旧记录：'),
+                const SizedBox(height: 8),
+                SshGroup(
+                  children: [
+                    for (final row in reviewed.records) _TrustRecord(row: row),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const SshNotice(
+                  message: '仅忘记这些旧记录；再次连接仍须核对服务器的新指纹。',
+                  tone: SshNoticeTone.warning,
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -732,6 +756,7 @@ class _SshHostTrustPageState extends State<SshHostTrustPage>
           builder: (dialogContext) => AlertDialog(
             title: const Text('主机信任操作结果'),
             scrollable: true,
+            insetPadding: sshDialogInsetPadding(context),
             content: Text(receipt!),
             actions: [
               TextButton(
@@ -821,52 +846,56 @@ class _SshHostTrustPageState extends State<SshHostTrustPage>
           key: const Key('ssh-trust-direct-dialog'),
           title: const Text('忘记原有指纹'),
           scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SelectableText(
-                '${widget.initialTarget!.host}:${widget.initialTarget!.port}',
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                Semantics(liveRegion: true, child: Text(_error!)),
-              ] else if (_busy || query == null) ...[
-                const SizedBox(height: 16),
-                const LinearProgressIndicator(),
-                const SizedBox(height: 12),
-                Text(_working ? '正在忘记旧指纹…' : '正在准备旧指纹审阅…'),
-              ] else ...[
-                const SizedBox(height: 16),
-                if (widget.selectGroupForForget)
-                  const Text('配置可能使用其他信任文件；请核对来源后选择要忘记的记录。'),
-                for (final entries in groups!)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+          insetPadding: sshDialogInsetPadding(context),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SshMetaRow(
+                  label: '目标',
+                  value:
+                      '${widget.initialTarget!.host}:${widget.initialTarget!.port}',
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  SshNotice(message: _error!, tone: SshNoticeTone.error),
+                ] else if (_busy || query == null) ...[
+                  const SizedBox(height: 16),
+                  SshGroup(
+                    children: [
+                      const LinearProgressIndicator(),
+                      Text(_working ? '正在忘记旧指纹…' : '正在准备旧指纹审阅…'),
+                    ],
+                  ),
+                ] else ...[
+                  const SizedBox(height: 16),
+                  if (widget.selectGroupForForget)
+                    const SshNotice(
+                      message: '配置可能使用其他信任文件；请核对来源后选择要忘记的记录。',
+                      tone: SshNoticeTone.warning,
+                    ),
+                  for (final entries in groups!) ...[
+                    const SizedBox(height: 12),
+                    SshGroup(
                       children: [
                         Text(
                           entries.group.label,
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
-                        const SizedBox(height: 4),
-                        Text(entries.group.path),
+                        SshMetaRow(label: '信任文件', value: entries.group.path),
                         if (!entries.exists || entries.records.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: Text('此目标没有已保存的指纹。'),
-                          )
+                          const Text('此目标没有已保存的指纹。')
                         else ...[
                           for (final row in entries.records)
                             _TrustRecord(row: row),
                           if (!entries.canForget)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 12),
-                              child: Text('此组含受保护或共享记录，不能在此忘记。'),
+                            const SshNotice(
+                              message: '此组含受保护或共享记录，不能在此忘记。',
+                              tone: SshNoticeTone.warning,
                             )
-                          else ...[
-                            const SizedBox(height: 12),
+                          else
                             Align(
                               alignment: AlignmentDirectional.centerStart,
                               child: OutlinedButton(
@@ -879,13 +908,13 @@ class _SshHostTrustPageState extends State<SshHostTrustPage>
                                 child: const Text('审阅并忘记'),
                               ),
                             ),
-                          ],
                         ],
                       ],
                     ),
-                  ),
+                  ],
+                ],
               ],
-            ],
+            ),
           ),
           actions: [
             TextButton(
@@ -916,10 +945,10 @@ class _SshHostTrustPageState extends State<SshHostTrustPage>
       body: SafeArea(
         child: CtosReadingColumn(
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: sshPagePadding(context),
             children: [
               if (_sessionEpoch == null && _healthy) ...[
-                const Text('正在确认秘密库状态…'),
+                const SshNotice(message: '正在确认秘密库状态…'),
                 const SizedBox(height: 16),
               ],
               const Text('查看实际连接主机和端口已保存的指纹。配置中的别名不一定是实际主机名。'),
@@ -933,37 +962,46 @@ class _SshHostTrustPageState extends State<SshHostTrustPage>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextFormField(
-                      key: const Key('ssh-trust-host'),
-                      controller: _host,
-                      enabled: !_busy && _foreground && _canAct,
-                      readOnly: widget.initialTarget != null,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
-                        labelText: '主机名或 IP 地址',
-                      ),
-                      validator: (value) => sshHostError(value ?? ''),
+                    SshGroup(
+                      children: [
+                        TextFormField(
+                          key: const Key('ssh-trust-host'),
+                          controller: _host,
+                          enabled: !_busy && _foreground && _canAct,
+                          readOnly: widget.initialTarget != null,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          keyboardType: TextInputType.url,
+                          decoration: const InputDecoration(
+                            labelText: '主机名或 IP 地址',
+                          ),
+                          validator: (value) => sshHostError(value ?? ''),
+                        ),
+                        TextFormField(
+                          key: const Key('ssh-trust-port'),
+                          controller: _port,
+                          enabled: !_busy && _foreground && _canAct,
+                          readOnly: widget.initialTarget != null,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: '端口'),
+                          validator: (value) => sshPortError(value ?? ''),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      key: const Key('ssh-trust-port'),
-                      controller: _port,
-                      enabled: !_busy && _foreground && _canAct,
-                      readOnly: widget.initialTarget != null,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: '端口'),
-                      validator: (value) => sshPortError(value ?? ''),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
+                    const SizedBox(height: 12),
+                    FilledButton(
                       key: const Key('ssh-trust-query'),
                       onPressed: _busy || !_foreground || !_canAct
                           ? null
                           : () => unawaited(_lookup()),
-                      icon: const Icon(Icons.search),
-                      label: const Text('查看指纹'),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search, size: 20),
+                          SizedBox(width: 8),
+                          Text('查看指纹'),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -982,65 +1020,50 @@ class _SshHostTrustPageState extends State<SshHostTrustPage>
               ],
               if (_error != null) ...[
                 const SizedBox(height: 16),
-                Semantics(liveRegion: true, child: Text(_error!)),
+                SshNotice(message: _error!, tone: SshNoticeTone.error),
               ],
               if (_query case final query?) ...[
                 const SizedBox(height: 24),
-                SelectableText('${query.host}:${query.port}'),
-                for (final entries in query.groups)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            entries.group.label,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(entries.group.path),
-                          if (!entries.exists)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 12),
-                              child: Text('尚未保存这类连接的主机信任。'),
-                            )
-                          else if (entries.records.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 12),
-                              child: Text('此目标没有已保存的指纹。'),
-                            ),
-                          for (final row in entries.records)
-                            _TrustRecord(row: row),
-                          if (entries.records.isNotEmpty && !entries.canForget)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 12),
-                              child: Text('此组含受保护或共享记录，不能在此忘记。'),
-                            ),
-                          if (entries.records.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: OutlinedButton.icon(
-                                key: Key(
-                                  'ssh-trust-forget-${entries.group.name}',
-                                ),
-                                onPressed:
-                                    _busy ||
-                                        !_foreground ||
-                                        !_canAct ||
-                                        !entries.canForget
-                                    ? null
-                                    : () => unawaited(_forget(entries)),
-                                icon: const Icon(Icons.delete_outline),
-                                label: const Text('忘记旧指纹'),
-                              ),
-                            ),
-                          ],
-                        ],
+                SshMetaRow(label: '查询目标', value: '${query.host}:${query.port}'),
+                const SizedBox(height: 8),
+                for (final entries in query.groups) ...[
+                  SshGroup(
+                    children: [
+                      Text(
+                        entries.group.label,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                    ),
+                      SshMetaRow(label: '信任文件', value: entries.group.path),
+                      if (!entries.exists)
+                        const Text('尚未保存这类连接的主机信任。')
+                      else if (entries.records.isEmpty)
+                        const Text('此目标没有已保存的指纹。'),
+                      for (final row in entries.records) _TrustRecord(row: row),
+                      if (entries.records.isNotEmpty && !entries.canForget)
+                        SshNotice(
+                          message: '此组含受保护或共享记录，不能在此忘记。',
+                          tone: SshNoticeTone.warning,
+                        ),
+                      if (entries.records.isNotEmpty)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            key: Key('ssh-trust-forget-${entries.group.name}'),
+                            onPressed:
+                                _busy ||
+                                    !_foreground ||
+                                    !_canAct ||
+                                    !entries.canForget
+                                ? null
+                                : () => unawaited(_forget(entries)),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('忘记旧指纹'),
+                          ),
+                        ),
+                    ],
                   ),
+                  const SizedBox(height: 12),
+                ],
               ],
               const SizedBox(height: 20),
               TextButton(
@@ -1080,17 +1103,32 @@ class _TrustRecord extends StatelessWidget {
   const _TrustRecord({required this.row});
   final SshHostTrustRecord row;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${row.algorithm} · 第 ${row.line} 行'),
-        const SizedBox(height: 8),
-        SelectableText(row.fingerprint),
-        const SizedBox(height: 8),
-        Text(row.description, style: Theme.of(context).textTheme.bodySmall),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(row.algorithm, style: theme.textTheme.labelLarge),
+            Text('第 ${row.line} 行', style: theme.textTheme.bodySmall),
+          ],
+        ),
+        const SizedBox(height: 4),
+        SelectableText(
+          row.fingerprint,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontFamily: 'monospace',
+            height: 1.5,
+          ),
+        ),
+        if (row.description.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(row.description, style: theme.textTheme.bodySmall),
+        ],
       ],
-    ),
-  );
+    );
+  }
 }

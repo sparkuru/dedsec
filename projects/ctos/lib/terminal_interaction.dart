@@ -171,6 +171,7 @@ class TerminalCommandInputState extends State<TerminalCommandInput> {
       enableSuggestions: true,
       smartDashesType: SmartDashesType.disabled,
       smartQuotesType: SmartQuotesType.disabled,
+      cursorColor: Theme.of(context).colorScheme.primary,
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
         fontFamily: 'monospace',
         fontSize: 14,
@@ -391,7 +392,8 @@ class _TerminalOutputPageState extends State<TerminalOutputPage> {
         TextSpan(
           text: match.group(0),
           style: TextStyle(
-            backgroundColor: theme.colorScheme.primary.withValues(alpha: .30),
+            backgroundColor: theme.colorScheme.primaryContainer,
+            color: theme.colorScheme.onPrimaryContainer,
             fontWeight: FontWeight.bold,
           ),
         ),

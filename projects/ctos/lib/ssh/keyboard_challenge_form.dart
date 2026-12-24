@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'ssh_ui.dart';
 
 /// A single owned server round. Its key must change when the ticket changes.
 class SshKeyboardChallengeForm extends StatefulWidget {
@@ -119,101 +120,101 @@ class _SshKeyboardChallengeFormState extends State<SshKeyboardChallengeForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Form(
-        key: _form,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(
-              header: true,
-              liveRegion: true,
-              child: Text(
-                '服务器请求',
-                style: Theme.of(context).textTheme.titleLarge,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Form(
+      key: _form,
+      child: SshGroup(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                liveRegion: true,
+                child: Text('服务器请求', style: theme.textTheme.titleLarge),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(widget.target),
-            if (widget.ticket.name.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(
-                sshKeyboardDisplayText(widget.ticket.name),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ],
-            if (widget.ticket.instruction.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(sshKeyboardDisplayText(widget.ticket.instruction)),
-            ],
-            for (
-              var index = 0;
-              index < widget.ticket.prompts.length;
-              index++
-            ) ...[
-              const SizedBox(height: 20),
-              Text(sshKeyboardDisplayText(widget.ticket.prompts[index].text)),
               const SizedBox(height: 8),
-              TextFormField(
-                key: Key('ssh-keyboard-answer-$index'),
-                controller: _answers[index],
-                enabled: !_submitting && !_expired,
-                obscureText: !widget.ticket.prompts[index].echo,
-                autocorrect: false,
-                enableSuggestions: false,
-                enableIMEPersonalizedLearning: false,
-                autofillHints: null,
-                keyboardType: widget.ticket.prompts[index].echo
-                    ? TextInputType.text
-                    : TextInputType.visiblePassword,
-                textInputAction: index + 1 < _answers.length
-                    ? TextInputAction.next
-                    : TextInputAction.done,
-                decoration: InputDecoration(labelText: '回答 ${index + 1}'),
-                validator: (value) => sshKeyboardAnswerError(value ?? ''),
-                onFieldSubmitted: index + 1 == _answers.length
-                    ? (_) => unawaited(_submit())
-                    : null,
+              Text(widget.target),
+              if (widget.ticket.name.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text(
+                  sshKeyboardDisplayText(widget.ticket.name),
+                  style: theme.textTheme.titleMedium,
+                ),
+              ],
+              if (widget.ticket.instruction.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(sshKeyboardDisplayText(widget.ticket.instruction)),
+              ],
+            ],
+          ),
+          for (var index = 0; index < widget.ticket.prompts.length; index++)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('问题 ${index + 1}', style: theme.textTheme.labelMedium),
+                const SizedBox(height: 4),
+                Text(sshKeyboardDisplayText(widget.ticket.prompts[index].text)),
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: Key('ssh-keyboard-answer-$index'),
+                  controller: _answers[index],
+                  enabled: !_submitting && !_expired,
+                  obscureText: !widget.ticket.prompts[index].echo,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  enableIMEPersonalizedLearning: false,
+                  autofillHints: null,
+                  keyboardType: widget.ticket.prompts[index].echo
+                      ? TextInputType.text
+                      : TextInputType.visiblePassword,
+                  textInputAction: index + 1 < _answers.length
+                      ? TextInputAction.next
+                      : TextInputAction.done,
+                  decoration: InputDecoration(labelText: '回答 ${index + 1}'),
+                  validator: (value) => sshKeyboardAnswerError(value ?? ''),
+                  onFieldSubmitted: index + 1 == _answers.length
+                      ? (_) => unawaited(_submit())
+                      : null,
+                ),
+              ],
+            ),
+          if (_error != null)
+            SshNotice(message: _error!, tone: SshNoticeTone.error),
+          Text('回答仅用于本次连接。', style: theme.textTheme.bodySmall),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton(
+                key: const Key('ssh-keyboard-submit'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: _submitting || _expired
+                    ? null
+                    : () => unawaited(_submit()),
+                child: Text(
+                  _submitting
+                      ? '已提交，等待服务器…'
+                      : widget.ticket.prompts.isEmpty
+                      ? '继续'
+                      : '提交回答',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                key: const Key('ssh-keyboard-cancel'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: _expired ? null : _cancel,
+                child: const Text('取消连接'),
               ),
             ],
-            if (_error != null) ...[
-              const SizedBox(height: 16),
-              Semantics(liveRegion: true, child: Text(_error!)),
-            ],
-            const SizedBox(height: 20),
-            const Text('回答仅用于本次连接。'),
-            const SizedBox(height: 12),
-            FilledButton(
-              key: const Key('ssh-keyboard-submit'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              onPressed: _submitting || _expired
-                  ? null
-                  : () => unawaited(_submit()),
-              child: Text(
-                _submitting
-                    ? '已提交，等待服务器…'
-                    : widget.ticket.prompts.isEmpty
-                    ? '继续'
-                    : '提交回答',
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              key: const Key('ssh-keyboard-cancel'),
-              style: TextButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-              ),
-              onPressed: _expired ? null : _cancel,
-              child: const Text('取消连接'),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }

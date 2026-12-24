@@ -20,10 +20,10 @@ class CtosPageHeading extends StatelessWidget {
         if (eyebrow != null) ...[
           Text(
             eyebrow!,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               letterSpacing: 1.6,
-              color: CtosColors.primary,
+              color: CtosColors.of(context).primary,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -52,6 +52,41 @@ class CtosReadingColumn extends StatelessWidget {
       child: child,
     ),
   );
+}
+
+/// One rounded surface for related settings rows, separated from text start.
+class CtosGroupedList extends StatelessWidget {
+  const CtosGroupedList({
+    super.key,
+    required this.children,
+    this.dividerIndent = 56,
+  });
+  final List<Widget> children;
+  final double dividerIndent;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: CtosShapes.groupRadius),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var index = 0; index < children.length; index++) ...[
+            if (index > 0)
+              Divider(
+                height: 1,
+                thickness: .5,
+                indent: dividerIndent,
+                color: theme.dividerTheme.color,
+              ),
+            children[index],
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class CtosStatus extends StatelessWidget {

@@ -31,6 +31,13 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
       stopping ||
       closing;
   bool get editable => loaded && !busy && !active;
+  String? get editLockReason => !loaded
+      ? '配置尚未读取。'
+      : busy
+      ? '正在处理，请稍候。'
+      : active
+      ? '服务运行中，先停止服务再修改。'
+      : null;
 
   @override
   void initState() {
@@ -254,35 +261,83 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.wifi_tethering,
-                        color: status['state'] == 'failed'
-                            ? Theme.of(context).colorScheme.error
-                            : active
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        !loaded
-                            ? busy
-                                  ? '读取服务状态…'
-                                  : '状态未读取'
-                            : switch (status['state']) {
-                                'running' => '运行中 · 后台继续',
-                                'starting' => '启动中…',
-                                'stopping' => '停止中…',
-                                'failed' => '服务异常',
-                                _ => '已停止',
-                              },
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color:
+                                  (status['state'] == 'failed'
+                                          ? Theme.of(context).colorScheme.error
+                                          : active
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.primary
+                                          : Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant)
+                                      .withValues(alpha: .1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.wifi_tethering,
                               color: status['state'] == 'failed'
                                   ? Theme.of(context).colorScheme.error
                                   : active
                                   ? Theme.of(context).colorScheme.primary
-                                  : null,
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                             ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  !loaded
+                                      ? busy
+                                            ? '读取服务状态…'
+                                            : '状态未读取'
+                                      : switch (status['state']) {
+                                          'running' => '运行中 · 后台继续',
+                                          'starting' => '启动中…',
+                                          'stopping' => '停止中…',
+                                          'failed' => '服务异常',
+                                          _ => '已停止',
+                                        },
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(
+                                        color: status['state'] == 'failed'
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.error
+                                            : active
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.primary
+                                            : null,
+                                      ),
+                                ),
+                                if (active) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    status['rootRelay'] == true
+                                        ? '访问方式：Root 局域网中继'
+                                        : '访问方式：App 服务',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                       if ((status['reason'] as String? ?? '').isNotEmpty)
                         Padding(
@@ -294,18 +349,8 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                      if (active)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(
-                            status['rootRelay'] == true
-                                ? '访问方式：Root 局域网中继'
-                                : '访问方式：App 服务',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ),
                       if (status['state'] == 'running') ...[
-                        const SizedBox(height: 12),
+                        const Divider(height: 24),
                         Text(
                           '共享目录：${status['directoryName'] ?? directoryName}',
                         ),
@@ -315,7 +360,12 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
                         for (final url in status['urls'] as List? ?? [])
                           Row(
                             children: [
-                              Expanded(child: SelectableText(url as String)),
+                              Expanded(
+                                child: SelectableText(
+                                  url as String,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ),
                               IconButton(
                                 tooltip: '复制地址',
                                 onPressed: () => copy(url),
@@ -332,6 +382,16 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
               WorkbenchActions(
                 children: [
                   FilledButton.icon(
+                    style: active
+                        ? FilledButton.styleFrom(
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.error,
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.onError,
+                          )
+                        : null,
                     onPressed: busy || stopping || closing
                         ? null
                         : active
@@ -371,7 +431,7 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
               WorkbenchSection(
                 title: '服务配置',
                 icon: Icons.tune_outlined,
-                subtitle: '手动启动，通知栏可停止。先停止服务，再修改配置或目录。',
+                subtitle: editLockReason ?? '手动启动，通知栏可停止。修改后重新启动生效。',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -423,9 +483,9 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
                       controller: port,
                       enabled: editable,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: '端口',
-                        helperText: '1024–65535；不抢占其他进程的端口',
+                        helperText: editLockReason ?? '1024–65535；不抢占其他进程的端口',
                         helperMaxLines: 4,
                       ),
                     ),
@@ -434,9 +494,9 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
                       controller: maxUpload,
                       enabled: editable,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: '最大上传大小（MiB）',
-                        helperText: '1–1024；每个上传文件的大小上限',
+                        helperText: editLockReason ?? '1–1024；每个上传文件的大小上限',
                         helperMaxLines: 4,
                       ),
                     ),
@@ -456,7 +516,32 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SelectableText(directoryName),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          treeUri.isEmpty
+                              ? Icons.folder_outlined
+                              : Icons.folder_open_outlined,
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SelectableText(directoryName),
+                              const SizedBox(height: 4),
+                              Text(
+                                treeUri.isEmpty ? 'App 私有目录' : '本机 SAF 目录',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       treeUri.isEmpty
@@ -525,7 +610,13 @@ class _HftpPageState extends State<HftpPage> with WidgetsBindingObserver {
                   maintainState: true,
                   title: const Text('服务日志'),
                   subtitle: Text(
-                    logs.isEmpty ? '暂无请求' : '${logs.length} 条 · 实时更新',
+                    stopping || closing
+                        ? '服务停止中，日志暂不更新'
+                        : logsError != null
+                        ? '日志操作失败，可重试'
+                        : logs.isEmpty
+                        ? '暂无请求'
+                        : '${logs.length} 条 · 实时更新',
                   ),
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: [
