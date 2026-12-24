@@ -492,8 +492,15 @@ confirmTrust, EffectGuard)` rechecks the same binding at storage boundaries.
   cancel a fresh management/system-picker request merely because it began with
   a locked vault. Cleanup must wipe an invalidated import preview's verified
   source key/plaintext and remove old typed operations, not just the session key.
-- Bridge close is idempotent and immediately makes its session nonforeground
-  and locked. Invalidate its background callback version and remove its specific
+- Each AppSecretsBridge uses a private token for VaultSession.foreground(owner, visible).
+  Resume or visible camera adds the token. Pause, stop and close remove only that
+  token under the existing camera policy. Never retain an Activity in the session.
+  Old pause → new resume → old stop/close must preserve the new foreground,
+  epoch and usable consumers while rejecting the retired bridge. Never clear
+  shared visibility unconditionally. Last visibility loss starts background expiry.
+  Close is idempotent and locks immediately when no foreground token remains.
+  Screen-off still revokes globally. Cover both orders in VaultSessionTest and
+  AppSecretsLifecycleTest. Invalidate its background callback version and remove its specific
   pending lock Runnable before shutting down the worker. A closed bridge's
   `onStop` and delayed callback cannot change a newly resumed context or submit
   to the closed executor. Remove only owned callbacks; do not clear unrelated

@@ -6,6 +6,7 @@ import 'package:ctos/ui/home_exit_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/root_navigation.dart';
 
 const _hint = '再按一次返回键退出';
 
@@ -562,7 +563,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final entry in ['概览', '工作台', '终端', '设置']) {
       final count = exits.length;
-      await tester.tap(find.text(entry).last);
+      await tester.tap(rootDestination(entry));
       await tester.pumpAndSettle();
       if (entry == '终端') {
         await tester.tap(find.byKey(const Key('terminal-app-entry')));
@@ -590,10 +591,10 @@ void main() {
       }
       // Selecting a different entry always discards the pending confirmation.
       final next = entry == '终端' ? '概览' : '终端';
-      await tester.tap(find.text(next).last);
+      await tester.tap(rootDestination(next));
       await tester.pumpAndSettle();
       expect(find.text(_hint), findsNothing);
-      await tester.tap(find.text(entry).last);
+      await tester.tap(rootDestination(entry));
       await tester.pumpAndSettle();
       await _back(tester);
       expect(exits, hasLength(count));

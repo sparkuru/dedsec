@@ -374,11 +374,13 @@ abstract final class CtosTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
+        height: 80,
         backgroundColor: palette.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: palette.primary.withValues(alpha: dark ? .22 : .14),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
+            size: 28,
             color: states.contains(WidgetState.selected)
                 ? palette.primary
                 : palette.textSecondary,

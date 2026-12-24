@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:ctos/main.dart' as app;
+import '../test/helpers/root_navigation.dart';
 
 /// On-device forwarding test: a config-declared LocalForward and
 /// DynamicForward must carry real bytes and close on Stop.
@@ -90,7 +91,7 @@ void main() {
 
     app.main();
     await pumpSeconds(tester, 3);
-    await tester.tap(find.textContaining('终端').first);
+    await tester.tap(rootDestination('终端'));
     await pumpSeconds(tester, 1);
     await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
     await pumpSeconds(tester, 2);

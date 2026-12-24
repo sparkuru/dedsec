@@ -9,18 +9,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xterm/xterm.dart';
+import 'helpers/root_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('theme preference defaults to Dark and accepts only Light or Dark', () {
-    expect(ThemePreference.parse(null), ThemeMode.dark);
-    expect(ThemePreference.parse('system'), ThemeMode.dark);
-    expect(ThemePreference.parse('dark'), ThemeMode.dark);
-    expect(ThemePreference.parse('light'), ThemeMode.light);
-    expect(ThemePreference.encode(ThemeMode.light), 'light');
-    expect(ThemePreference.encode(ThemeMode.dark), 'dark');
-  });
+  test(
+    'theme preference defaults to system and preserves explicit choices',
+    () {
+      expect(ThemePreference.parse(null), ThemeMode.system);
+      expect(ThemePreference.parse('invalid'), ThemeMode.system);
+      expect(ThemePreference.encode(ThemeMode.system), 'system');
+      expect(ThemePreference.parse('system'), ThemeMode.system);
+      expect(ThemePreference.parse('dark'), ThemeMode.dark);
+      expect(ThemePreference.parse('light'), ThemeMode.light);
+      expect(ThemePreference.encode(ThemeMode.light), 'light');
+      expect(ThemePreference.encode(ThemeMode.dark), 'dark');
+    },
+  );
 
   test('Light and Dark theme data expose their palettes', () {
     final light = CtosTheme.light();
@@ -193,9 +199,7 @@ void main() {
     expect(terminal, same(CtosTheme.terminal));
   });
 
-  testWidgets('controller keeps only explicit, changed theme modes', (
-    tester,
-  ) async {
+  testWidgets('controller persists only changed theme modes', (tester) async {
     final saved = <String>[];
     mockHost(savedModes: saved);
     final controller = CtosThemeController();
@@ -205,8 +209,8 @@ void main() {
     await controller.setMode(ThemeMode.light);
     await controller.setMode(ThemeMode.light);
     expect(controller.mode, ThemeMode.light);
-    expect(controller.isDark, isFalse);
-    expect(saved, ['light']);
+    await controller.setMode(ThemeMode.system);
+    expect(saved, ['dark', 'light', 'system']);
   });
 
   testWidgets('late preference read does not overwrite a user choice', (
@@ -253,7 +257,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('CtosApp keeps Dark when no preference is stored', (
+  testWidgets('CtosApp follows system when no preference is stored', (
     tester,
   ) async {
     mockHost();
@@ -261,12 +265,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<MaterialApp>(find.byType(MaterialApp).first).themeMode,
-      ThemeMode.dark,
+      ThemeMode.system,
     );
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('CtosApp keeps Dark when the preference bridge fails', (
+  testWidgets('CtosApp follows system when the preference bridge fails', (
     tester,
   ) async {
     mockHost(preferenceFails: true);
@@ -274,7 +278,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<MaterialApp>(find.byType(MaterialApp).first).themeMode,
-      ThemeMode.dark,
+      ThemeMode.system,
     );
     await tester.pumpWidget(const SizedBox());
   });
@@ -299,44 +303,54 @@ void main() {
         ),
       ),
     );
-    await tester.scrollUntilVisible(
-      find.text('浅色'),
-      120,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.tap(find.text('跟随系统'));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const Key('theme-choice-light')).hitTestable(),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('theme-choice-dark')), findsOneWidget);
+    await tester.ensureVisible(find.text('深色模式'));
+    expect(find.text('深色模式').hitTestable(), findsOneWidget);
+    expect(find.text('跟随系统'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('settings switches and persists Light and Dark', (tester) async {
+  testWidgets('system tracks brightness until a manual mode is selected', (
+    tester,
+  ) async {
     final saved = <String>[];
-    mockHost(savedModes: saved);
+    mockHost(savedModes: saved, storedMode: 'system');
+    final dispatcher = tester.platformDispatcher;
+    dispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
     await tester.pumpWidget(const CtosApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('设置').last);
+    await tester.tap(rootDestination('设置'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('浅色'));
-    await tester.tap(find.text('浅色'));
+    Brightness brightness() =>
+        Theme.of(tester.element(find.text('跟随系统'))).brightness;
+    expect(brightness(), Brightness.light);
+    expect(find.text('深色模式'), findsNothing);
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<MaterialApp>(find.byType(MaterialApp).first).themeMode,
-      ThemeMode.light,
-    );
-    expect(saved, ['light']);
+    expect(brightness(), Brightness.dark);
+    expect(saved, isEmpty);
 
-    await tester.tap(find.text('深色'));
+    await tester.tap(find.text('跟随系统'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<MaterialApp>(find.byType(MaterialApp).first).themeMode,
-      ThemeMode.dark,
-    );
-    expect(saved, ['light', 'dark']);
+    expect(saved, ['dark']);
+    dispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.dark);
+
+    await tester.tap(find.text('深色模式'));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.light);
+    await tester.tap(find.text('深色模式'));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.dark);
+    await tester.tap(find.text('跟随系统'));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.light);
+    expect(find.text('深色模式'), findsNothing);
+    expect(saved, ['dark', 'light', 'dark', 'system']);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       3,

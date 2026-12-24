@@ -2,11 +2,13 @@ import 'dart:convert';
 
 import 'package:ctos/connection_state.dart';
 import 'package:ctos/main.dart';
+import 'package:ctos/ui/ctos_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/overview_navigation.dart';
+import 'helpers/root_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -57,12 +59,15 @@ void main() {
     final appTheme = Theme.of(
       tester.element(find.byKey(const Key('overview-reading-column'))),
     );
-    expect(appTheme.cardTheme.color, panel);
+    expect(
+      appTheme.cardTheme.color,
+      appTheme.extension<CtosPalette>()!.surface,
+    );
     expect(
       tester.getSize(find.byKey(const Key('overview-reading-column'))).width,
       840,
     );
-    await tester.tap(find.text('概览').last);
+    await tester.tap(rootDestination('概览'));
     await tester.pumpAndSettle();
     expect(
       tester.getSize(find.byKey(const Key('overview-reading-column'))).width,
@@ -198,7 +203,7 @@ void main() {
     expect(find.textContaining('VECTOR'), findsNothing);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('概览').last);
+    await tester.tap(rootDestination('概览'));
     await tester.pumpAndSettle();
 
     expect(find.text('系统负载'), findsNothing);
@@ -210,6 +215,20 @@ void main() {
       tester.getTopLeft(find.byType(TextField).last).dx,
     );
     expect(find.textContaining('部分结果'), findsOneWidget);
+    final rawText = find.byKey(const Key('connection-raw-text'));
+    expect(rawText, findsNothing);
+    await tester.ensureVisible(find.byTooltip('原始输出'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('原始输出'));
+    await tester.pumpAndSettle();
+    final output = tester.widget<Text>(rawText);
+    expect(output.data, contains('tcp ESTAB'));
+    expect(output.softWrap, isFalse);
+    expect(tester.getSize(rawText).width, greaterThan(360));
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(rawText, findsNothing);
+    expect(connectionCalls, 1);
     expect(find.textContaining('采集于'), findsOneWidget);
     expect(find.text('TCP'), findsOneWidget);
     expect(find.textContaining('本地  127.0.0.1:443'), findsOneWidget);
@@ -225,7 +244,7 @@ void main() {
     expect(find.textContaining('0 条匹配'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, '');
     await tester.pump();
-    await tester.tap(find.text('设置').last);
+    await tester.tap(rootDestination('设置'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('数据导出'));
     await tester.pumpAndSettle();
@@ -245,7 +264,7 @@ void main() {
     expect(exported?.containsKey('network'), isFalse);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('概览').last);
+    await tester.tap(rootDestination('概览'));
     await tester.pumpAndSettle();
     await tester.pump(connectionFreshness);
     await tester.pump();
@@ -347,9 +366,13 @@ void main() {
     await tester.pumpWidget(const CtosApp());
     await tester.pump(const Duration(milliseconds: 100));
     await selectOverviewCategory(tester, '网络');
-    await revealOverviewContent(tester, find.text('授权 Root'));
-    expect(find.text('Root 采集会话已结束，请手动重新授权。'), findsOneWidget);
-    expect(find.text('授权 Root'), findsOneWidget);
+    final recovery = find.text('Root 采集会话已结束，请手动重新授权。');
+    await revealOverviewContent(tester, recovery);
+    expect(recovery, findsOneWidget);
+    expect(find.text('授权 Root'), findsNothing);
+    await tester.tap(find.byKey(const Key('root-status-info')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, '授权 Root'), findsOneWidget);
     expect(find.byTooltip('ROOT 未连接'), findsOneWidget);
     expect(find.textContaining('VECTOR'), findsNothing);
     expect(autoRootCalls, 1);

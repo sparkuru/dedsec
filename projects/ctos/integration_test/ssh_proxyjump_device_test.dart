@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:ctos/main.dart' as app;
+import '../test/helpers/root_navigation.dart';
 
 /// On-device two-hop test in one session (integration runs uninstall the app):
 /// create the vault, write the config, directly save both hop passwords, then
@@ -194,7 +195,7 @@ void main() {
 
     app.main();
     await pumpSeconds(tester, 3);
-    await tester.tap(find.textContaining('终端').first);
+    await tester.tap(rootDestination('终端'));
     await pumpSeconds(tester, 1);
     await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
     await pumpSeconds(tester, 2);

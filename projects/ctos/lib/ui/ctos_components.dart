@@ -2,37 +2,19 @@ import 'package:flutter/material.dart';
 import 'ctos_theme.dart';
 
 class CtosPageHeading extends StatelessWidget {
-  const CtosPageHeading({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    this.eyebrow,
-  });
+  const CtosPageHeading({super.key, required this.title});
+
   final String title;
-  final String subtitle;
-  final String? eyebrow;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 24),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (eyebrow != null) ...[
-          Text(
-            eyebrow!,
-            style: TextStyle(
-              fontSize: 13,
-              letterSpacing: 1.6,
-              color: CtosColors.of(context).primary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-        Text(title, style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 8),
-        Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-      ],
+    padding: const EdgeInsets.only(bottom: 16),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(title, style: Theme.of(context).textTheme.headlineMedium),
+      ),
     ),
   );
 }

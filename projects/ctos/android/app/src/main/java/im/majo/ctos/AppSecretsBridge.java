@@ -48,6 +48,7 @@ final class AppSecretsBridge implements AutoCloseable {
     private volatile Request active;
     private volatile boolean closed;
     private volatile boolean resumed;
+    private final Object foregroundOwner = new Object();
     private boolean cameraVisible;
     private long backgroundVersion;
     private Runnable backgroundLock;
@@ -514,8 +515,8 @@ final class AppSecretsBridge implements AutoCloseable {
     private void onCameraVisibility(Request request, boolean visible) {
         if (active != request || closed) return;
         cameraVisible = visible && active == request && !closed && !request.phase.cancelled();
-        if (cameraVisible || resumed) { vault.session.foreground(true); cancelBackgroundLock(); }
-        else { vault.session.foreground(false); scheduleBackgroundLock(); }
+        if (cameraVisible || resumed) { vault.session.foreground(foregroundOwner, true); cancelBackgroundLock(); }
+        else { vault.session.foreground(foregroundOwner, false); scheduleBackgroundLock(); }
         emitState();
     }
     private void expireTotpPreview(Request request) {
@@ -925,7 +926,7 @@ final class AppSecretsBridge implements AutoCloseable {
         if (closed) return;
         KeyguardManager keyguard = activity.getSystemService(KeyguardManager.class);
         if (keyguard != null && keyguard.isKeyguardLocked()) { invalidateVault(); cancelActive(); }
-        vault.session.foreground(true);
+        vault.session.foreground(foregroundOwner, true);
         resumed = true;
         worker.execute(vault::cleanupInvalidatedContexts);
         worker.execute(totpPreviews::retireInvalid);
@@ -948,13 +949,13 @@ final class AppSecretsBridge implements AutoCloseable {
         window.background(true);
         // A same-app camera transition hands visibility to onStart/onStop; ordinary pauses
         // and external pickers retain the shared background policy.
-        if (!cameraVisible && !(active != null && active.camera != null && active.picker)) vault.session.foreground(false);
+        if (!cameraVisible && !(active != null && active.camera != null && active.picker)) vault.session.foreground(foregroundOwner, false);
         scheduleBackgroundLock();
     }
 
     void onStop() {
         if (closed) return;
-        if (!cameraVisible) vault.session.foreground(false);
+        if (!cameraVisible) vault.session.foreground(foregroundOwner, false);
         scheduleBackgroundLock();
     }
 
@@ -1013,8 +1014,9 @@ final class AppSecretsBridge implements AutoCloseable {
         sensitiveOwners.clear(); sensitiveOwnerCount = 0;
         resumed = false;
         cancelBackgroundLock();
-        vault.session.foreground(false);
-        invalidateVault();
+        vault.session.foreground(foregroundOwner, false);
+        // Keep a replacement Activity's live session; always retire our own requests.
+        if (!vault.session.foreground()) invalidateVault();
         cancelActive();
         authentication.cancel(null);
         activity.unregisterReceiver(screenOff);

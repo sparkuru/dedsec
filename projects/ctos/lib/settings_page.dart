@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'about_page.dart';
 import 'secrets/settings_page.dart';
 import 'ui/ctos_components.dart';
 import 'ui/theme_preference.dart';
@@ -12,12 +13,14 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    const rowPadding = EdgeInsets.symmetric(horizontal: 20, vertical: 8);
+    final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     final controller = CtosThemeScope.maybeOf(context);
-    final mode =
-        controller?.mode ??
-        (theme.brightness == Brightness.dark
-            ? ThemeMode.dark
-            : ThemeMode.light);
+    final mode = controller?.mode ?? ThemeMode.system;
+    final systemDark =
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     return LayoutBuilder(
       builder: (context, constraints) => ListView(
         key: const PageStorageKey('settings-scroll'),
@@ -28,15 +31,47 @@ class SettingsPage extends StatelessWidget {
           Text('外观', style: theme.textTheme.titleMedium),
           const SizedBox(height: 12),
           CtosGroupedList(
-            children: [_ThemeChoices(mode: mode, controller: controller)],
+            children: [
+              SwitchListTile(
+                key: const Key('theme-follow-system'),
+                secondary: const Icon(Icons.brightness_auto_outlined),
+                title: const Text('跟随系统'),
+                subtitle: mode == ThemeMode.system
+                    ? Text(systemDark ? '当前为深色' : '当前为浅色')
+                    : null,
+                value: mode == ThemeMode.system,
+                onChanged: controller == null
+                    ? null
+                    : (follow) => controller.setMode(
+                        follow
+                            ? ThemeMode.system
+                            : systemDark
+                            ? ThemeMode.dark
+                            : ThemeMode.light,
+                      ),
+              ),
+              if (mode != ThemeMode.system)
+                SwitchListTile(
+                  key: const Key('theme-dark-mode'),
+                  secondary: const Icon(Icons.dark_mode_outlined),
+                  title: const Text('深色模式'),
+                  value: mode == ThemeMode.dark,
+                  onChanged: controller == null
+                      ? null
+                      : (dark) => controller.setMode(
+                          dark ? ThemeMode.dark : ThemeMode.light,
+                        ),
+                ),
+            ],
           ),
           const SizedBox(height: 24),
-          Text('数据与安全', style: theme.textTheme.titleMedium),
+          Text('通用', style: theme.textTheme.titleMedium),
           const SizedBox(height: 12),
           CtosGroupedList(
             children: [
               ListTile(
-                contentPadding: const EdgeInsets.all(20),
+                contentPadding: rowPadding,
+                subtitleTextStyle: subtitleStyle,
                 leading: const Icon(Icons.ios_share),
                 title: const Text('数据导出'),
                 subtitle: Text(
@@ -47,7 +82,8 @@ class SettingsPage extends StatelessWidget {
                 onTap: onExport,
               ),
               ListTile(
-                contentPadding: const EdgeInsets.all(20),
+                contentPadding: rowPadding,
+                subtitleTextStyle: subtitleStyle,
                 leading: const Icon(Icons.security_outlined),
                 title: const Text('安全'),
                 subtitle: const Text('秘密库、主口令、快捷解锁与加密备份'),
@@ -58,109 +94,23 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
               ),
+              ListTile(
+                contentPadding: rowPadding,
+                subtitleTextStyle: subtitleStyle,
+                leading: const Icon(Icons.info_outline),
+                title: const Text('关于'),
+                subtitle: const Text('ctOS 版本与检查更新'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AboutCtosPage(),
+                  ),
+                ),
+              ),
             ],
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ThemeChoices extends StatelessWidget {
-  const _ThemeChoices({required this.mode, required this.controller});
-
-  final ThemeMode mode;
-  final CtosThemeController? controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final owner = controller;
-    final choices = [
-      _ThemeChoice(
-        key: const Key('theme-choice-light'),
-        icon: Icons.light_mode_outlined,
-        title: '浅色',
-        selected: mode == ThemeMode.light,
-        onTap: owner == null ? null : () => owner.setMode(ThemeMode.light),
-      ),
-      _ThemeChoice(
-        key: const Key('theme-choice-dark'),
-        icon: Icons.dark_mode_outlined,
-        title: '深色',
-        selected: mode == ThemeMode.dark,
-        onTap: owner == null ? null : () => owner.setMode(ThemeMode.dark),
-      ),
-    ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
-        final stacked =
-            constraints.maxWidth < 360 ||
-            (largeText && constraints.maxWidth < 560);
-        if (stacked) {
-          return Column(
-            children: [
-              choices[0],
-              Divider(
-                height: 1,
-                thickness: .5,
-                indent: 56,
-                color: theme.dividerTheme.color,
-              ),
-              choices[1],
-            ],
-          );
-        }
-        return Row(
-          children: [
-            Expanded(child: choices[0]),
-            SizedBox(
-              height: 40,
-              child: VerticalDivider(
-                width: 1,
-                thickness: .5,
-                color: theme.dividerTheme.color,
-              ),
-            ),
-            Expanded(child: choices[1]),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _ThemeChoice extends StatelessWidget {
-  const _ThemeChoice({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Icon(icon),
-      title: Text(title),
-      enabled: onTap != null,
-      selected: selected,
-      trailing: Icon(
-        selected ? Icons.check_circle : Icons.circle_outlined,
-        color: selected
-            ? theme.colorScheme.primary
-            : theme.colorScheme.onSurfaceVariant,
-      ),
-      onTap: onTap,
     );
   }
 }

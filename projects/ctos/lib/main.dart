@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
+import 'app_version.dart';
 import 'connection_info.dart';
 import 'connection_state.dart';
 import 'device_info.dart';
@@ -50,7 +51,7 @@ class _CtosAppState extends State<CtosApp> {
   void initState() {
     super.initState();
     themeController = CtosThemeController(
-      initialMode: widget.initialThemeMode ?? ThemeMode.dark,
+      initialMode: widget.initialThemeMode ?? ThemeMode.system,
     );
     if (widget.initialThemeMode == null) {
       unawaited(themeController.load());
@@ -138,7 +139,6 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
   int infoTab = 0;
   String error = '',
       rootProblem = '',
-      rootAuthorizationOutput = '',
       query = '',
       connectionQuery = '',
       selected = '',
@@ -149,6 +149,8 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
   List<Map<String, dynamic>> get interfaces =>
       ((snapshot['kernel']?['interfaces'] ?? []) as List)
           .cast<Map<String, dynamic>>();
+  // The dialog is on its own route and does not rebuild with Observatory.
+  final rootRevision = ValueNotifier<int>(0);
   bool get root => snapshot['root'] == true;
   String get rootStatus => granting
       ? 'ROOT 授权中'
@@ -311,6 +313,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
     terminalEvents?.cancel();
     sshForegroundWaiter?.complete(false);
     sshForegroundWaiter = null;
+    rootRevision.dispose();
     terminalInputFocus.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -340,6 +343,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
           rootProblem = '';
         }
       });
+      rootRevision.value++;
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -352,46 +356,45 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  void setGranting(bool value) {
+    if (!mounted) return;
+    setState(() => granting = value);
+    rootRevision.value++;
+  }
+
   Future<void> restoreRoot() async {
     try {
       final raw = await native.invokeMethod<String>('rootAuto');
       final result = jsonDecode(raw!) as Map<String, dynamic>;
       if (!mounted) return;
-      setState(() {
-        rootAuthorizationOutput = result['output'] as String? ?? '';
-        if (result['attempted'] == true && result['root'] != true)
-          rootProblem = 'Root 授权未完成，可在概览手动重试。';
-      });
+      if (result['attempted'] == true && result['root'] != true) {
+        setState(() => rootProblem = 'Root 授权未完成，可点击顶部右侧的状态图标重试。');
+      }
       if (result['root'] == true) await refresh();
     } catch (_) {
-      if (mounted) setState(() => rootProblem = 'Root 授权未完成，可在概览手动重试。');
-      notice('Root 自动授权未成功；可在概览手动重试');
+      if (mounted) setState(() => rootProblem = 'Root 授权未完成，可点击顶部右侧的状态图标重试。');
+      notice('Root 自动授权未成功，可点击顶部右侧的状态图标重试');
     } finally {
-      if (mounted) setState(() => granting = false);
+      setGranting(false);
     }
   }
 
   Future<void> authorize() async {
-    setState(() => granting = true);
+    if (!mounted || granting || root) return;
+    setGranting(true);
     try {
       final result = jsonDecode((await native.invokeMethod<String>('root'))!);
-      if (mounted) {
-        setState(() {
-          rootAuthorizationOutput = result['output'] as String? ?? '';
-          rootProblem = result['root'] == true ? '' : 'Root 授权未完成，可稍后手动重试。';
-        });
-      }
-      notice(
-        result['root'] == true
-            ? 'Root 已授权，正在读取完整接口计数'
-            : 'Root 未授权：${result['output']}',
-      );
+      if (!mounted) return;
+      final granted = result['root'] == true;
+      setState(() => rootProblem = granted ? '' : 'Root 授权未完成，可稍后手动重试。');
+      notice(granted ? 'Root 已授权' : rootProblem);
       await refresh();
-    } catch (e) {
-      if (mounted) setState(() => rootProblem = 'Root 授权未完成，可稍后手动重试。');
-      notice(e.toString());
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => rootProblem = 'Root 授权未完成，可稍后手动重试。');
+      notice(rootProblem);
     } finally {
-      if (mounted) setState(() => granting = false);
+      setGranting(false);
     }
   }
 
@@ -408,14 +411,13 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              rootProblem.isNotEmpty ? rootProblem : '未授权 Root：接口计数和连接信息可能不完整。',
+              granting
+                  ? '正在等待 Root 授权结果。'
+                  : rootProblem.isNotEmpty
+                  ? rootProblem
+                  : '完整接口计数和连接信息需要 Root 权限，请点击顶部右侧的状态图标授权。',
               style: TextStyle(color: warning, fontSize: 13),
             ),
-          ),
-          const SizedBox(width: 8),
-          TextButton(
-            onPressed: granting ? null : authorize,
-            child: Text(granting ? '等待授权…' : '授权 Root'),
           ),
         ],
       ),
@@ -773,6 +775,15 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
   }
 
   void sendTerminalControl(String label, String sequence) {
+    if (!session || terminalBusy) return;
+    // EOT is interpreted by the foreground program. Preserve the draft and
+    // its sent-text baseline so the next IME edit sends only its delta.
+    if (label == 'Ctrl-D') {
+      cancelTerminalLineSync(resetTracker: true);
+      sendTerminal(sequence);
+      terminalInputFocus.requestFocus();
+      return;
+    }
     final input = terminalInputKey.currentState;
     if (label == '↑' || label == '↓') {
       if (terminalRemote) {
@@ -916,27 +927,31 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
         floatingActionButton: exitPrompt,
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         appBar: AppBar(
+          backgroundColor: CtosColors.of(context).surface,
+          scrolledUnderElevation: 0,
+          toolbarHeight: 52,
+          titleSpacing: 20,
           title: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.hub_outlined, color: colors.primary),
-              const SizedBox(width: 10),
-              const Text(
-                'ctOS',
-                style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                key: const Key('root-status-info'),
-                tooltip: rootStatus,
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                color: root && !granting
-                    ? colors.primary
-                    : CtosColors.of(context).warning,
-                icon: const Icon(Icons.info_outline, size: 20),
-                onPressed: showRootStatus,
-              ),
+              Icon(Icons.hub_outlined, size: 20, color: colors.primary),
+              const SizedBox(width: 8),
+              Text('ctOS', style: Theme.of(context).textTheme.titleMedium),
             ],
           ),
+          actions: [
+            IconButton(
+              key: const Key('root-status-info'),
+              tooltip: rootStatus,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              color: root && !granting
+                  ? colors.primary
+                  : CtosColors.of(context).warning,
+              icon: const Icon(Icons.info_outline, size: 22),
+              onPressed: showRootStatus,
+            ),
+            const SizedBox(width: 8),
+          ],
         ),
         body: SafeArea(
           child: Row(
@@ -1001,8 +1016,9 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
                         children: [
                           readingColumn(
                             key: const Key('overview-reading-column'),
-                            builder: (padding) =>
-                                overviewPage(padding: padding),
+                            builder: (padding) => overviewPage(
+                              padding: padding.copyWith(top: 16),
+                            ),
                           ),
                           WorkbenchPage(
                             active: tab == 1,
@@ -1032,6 +1048,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
             wide || (tab == 2 && MediaQuery.viewInsetsOf(context).bottom > 0)
             ? null
             : NavigationBar(
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
                 animationDuration: CtosTheme.duration(context),
                 selectedIndex: tab,
                 onDestinationSelected: selectTab,
@@ -1062,39 +1079,65 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
     );
   }
 
-  Widget status(String label, bool live) => CtosStatus(
-    label: label,
-    color: live
-        ? Theme.of(context).colorScheme.primary
-        : CtosColors.of(context).warning,
-  );
-
   void showRootStatus() {
-    final details = [
-      if (granting) '正在等待 Root 授权结果。',
-      if (!granting && root) 'Root 采集会话在线。',
-      if (!granting && !root) 'Root 采集会话未连接，可在概览 / 网络中手动授权。',
-      if (snapshot['kernel']?['source'] case final String source)
-        '当前采集来源：$source',
-      if (rootProblem.isNotEmpty) rootProblem,
-      if (snapshot['rootError'] case final String reason) reason,
-      if (rootAuthorizationOutput.isNotEmpty) '最近授权结果：$rootAuthorizationOutput',
-    ];
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        elevation: 2,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        title: Text(rootStatus),
-        content: SingleChildScrollView(
-          child: SelectableText(details.join('\n\n')),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('关闭'),
+      builder: (context) => ValueListenableBuilder<int>(
+        valueListenable: rootRevision,
+        builder: (context, _, _) => rootStatusDialog(context),
+      ),
+    );
+  }
+
+  Widget rootStatusDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      elevation: 2,
+      backgroundColor: theme.colorScheme.surface,
+      scrollable: true,
+      titlePadding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+      title: Row(
+        children: [
+          Icon(Icons.hub_outlined, color: theme.colorScheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DefaultTextStyle(
+              style: theme.textTheme.titleMedium!,
+              child: const AppVersionLabel(),
+            ),
           ),
+          const CloseButton(),
         ],
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Divider(height: 1),
+            const SizedBox(height: 16),
+            OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              spacing: 12,
+              overflowSpacing: 12,
+              children: [
+                Text(rootStatus, style: theme.textTheme.titleMedium),
+                FilledButton(
+                  onPressed: granting || root ? null : authorize,
+                  child: Text(
+                    granting
+                        ? '授权中…'
+                        : root
+                        ? '已授权'
+                        : '授权 Root',
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1129,8 +1172,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
     child: Padding(padding: padding, child: child),
   );
 
-  Widget heading(String title, String subtitle) =>
-      CtosPageHeading(title: title, subtitle: subtitle);
+  Widget heading(String title) => CtosPageHeading(title: title);
 
   Widget overviewHeader() {
     final system = deviceSnapshot?['system'];
@@ -1339,6 +1381,74 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
     ],
   );
 
+  Future<void> chooseTrafficInterface(
+    List<String> names,
+    String current,
+  ) async {
+    final options = [current, ...names.where((name) => name != current)];
+    var filter = '';
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: math.min(480, MediaQuery.sizeOf(context).height * .6),
+            ),
+            child: StatefulBuilder(
+              builder: (context, update) {
+                final matches = options
+                    .where((name) => name.toLowerCase().contains(filter))
+                    .toList();
+                return ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    TextField(
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        hintText: '搜索网络接口',
+                      ),
+                      onChanged: (value) =>
+                          update(() => filter = value.trim().toLowerCase()),
+                    ),
+                    const SizedBox(height: 8),
+                    if (matches.isEmpty) const ListTile(title: Text('没有匹配的接口')),
+                    for (final name in matches)
+                      ListTile(
+                        key: ValueKey(name),
+                        selected: name == current,
+                        title: Text(name),
+                        trailing: name == current
+                            ? const Icon(Icons.check)
+                            : null,
+                        onTap: () => Navigator.pop(context, name),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (!interfaces.any((item) => item['name'] == choice)) {
+      notice('该接口已不可用，请重新选择');
+      return;
+    }
+    setState(() => selected = choice);
+  }
+
   Widget networkOverview(EdgeInsets padding) {
     final names = interfaces.map((i) => i['name'] as String).toList();
     final active = networks
@@ -1359,7 +1469,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
         padding: padding,
         children: [
           overviewHeader(),
-          heading('网络概览', '网络状态与实时流量'),
+          heading('网络概览'),
           if (!root) rootStatusRow(),
           card(
             Column(
@@ -1375,29 +1485,14 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     if (names.isNotEmpty)
-                      SizedBox(
-                        width: math.min(
-                          240,
-                          MediaQuery.sizeOf(context).width - 80,
-                        ),
-                        child: DropdownButton<String>(
-                          isExpanded: true,
-                          value: name,
-                          underline: const SizedBox(),
-                          items: names
-                              .map(
-                                (n) => DropdownMenuItem(
-                                  value: n,
-                                  child: Text(
-                                    n,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 14),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (n) => setState(() => selected = n!),
+                      TextButton.icon(
+                        onPressed: () => chooseTrafficInterface(names, name),
+                        iconAlignment: IconAlignment.end,
+                        icon: const Icon(Icons.expand_more),
+                        label: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                   ],
@@ -1534,13 +1629,24 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                '${network['transport']} / ${network['interface']}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  Text(
+                    '${network['transport']} / ${network['interface']}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  if (network['default'] == true)
+                    Text(
+                      '默认网络',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
               ),
             ),
-            const SizedBox(width: 8),
-            if (network['default'] == true) status('默认', true),
           ],
         ),
         const SizedBox(height: 12),
@@ -1589,7 +1695,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
       padding: padding,
       children: [
         overviewHeader(),
-        heading('网络接口', '接口、地址与链路状态'),
+        heading('网络接口'),
         TextField(
           onChanged: (value) => setState(() => query = value),
           decoration: const InputDecoration(
@@ -1598,14 +1704,9 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 16),
-        Text(
-          '${interfaces.length} 个接口${query.trim().isEmpty ? '' : ' · ${filtered.length} 个匹配'} · ${snapshot['kernel']?['source'] ?? '等待采样'}',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 12),
         if (interfaces.isEmpty)
           Text(
-            '当前权限无法读取接口计数。请在概览中授权 Root。',
+            '当前权限无法读取接口计数。请点击顶部右侧的状态图标授权。',
             style: TextStyle(color: colors.onSurfaceVariant),
           )
         else if (filtered.isEmpty)
@@ -1648,8 +1749,11 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
     final addresses = (item['addresses'] as List).join('\n');
     return ExpansionTile(
       key: PageStorageKey('interface-${item['name']}'),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
       tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       title: Row(
         children: [
           Expanded(
@@ -1701,11 +1805,16 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
           '累计值随接口或系统重置，不代表今日流量。',
           style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
         ),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: () => openInterfaceDiagnostic(item['name'] as String),
-          icon: const Icon(Icons.search),
-          label: const Text('诊断此接口'),
+        const SizedBox(height: 4),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: TextButton.icon(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => openInterfaceDiagnostic(item['name'] as String),
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.arrow_forward, size: 18),
+            label: const Text('诊断此接口'),
+          ),
         ),
       ],
     );
@@ -1731,22 +1840,19 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
     final stale = connectionState.isStaleAt(DateTime.now());
     final captured = connectionState.capturedAt;
     final filtered = report.search(connectionQuery);
-    final stateText = connectionState.loading
-        ? hasSnapshot
-              ? '正在刷新 · 暂显示上次结果'
-              : '正在读取连接…'
+    final stateText = !hasSnapshot
+        ? null
+        : connectionState.loading
+        ? '正在刷新 · 暂显示上次结果'
         : connectionState.error != null
-        ? hasSnapshot
-              ? '刷新失败 · 显示上次结果'
-              : '读取失败 · 请重试'
-        : !hasSnapshot
-        ? '尚未读取连接 · 点击刷新'
+        ? '刷新失败 · 显示上次结果'
         : stale
         ? '旧快照 · 请刷新确认当前连接'
         : connectionState.partial
         ? '部分结果 · 当前权限受限'
-        : '当前快照 · 未映射的 UID 保留原始信息';
-    final colors = Theme.of(context).colorScheme;
+        : null;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final stateColor =
         connectionState.partial || stale || connectionState.error != null
         ? CtosColors.of(context).warning
@@ -1756,7 +1862,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
       padding: padding,
       children: [
         overviewHeader(),
-        heading('连接检索', 'TCP / UDP 连接与应用映射'),
+        heading('连接检索'),
         TextField(
           onChanged: (value) => setState(() => connectionQuery = value),
           decoration: const InputDecoration(
@@ -1764,63 +1870,36 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
             hintText: 'IP、端口、状态、UID 或包名',
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Wrap(
                 spacing: 12,
-                runSpacing: 6,
+                runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                  if (hasSnapshot)
+                    Text(
+                      '${report.entries.length} 条连接${connectionQuery.trim().isEmpty ? '' : ' · ${filtered.length} 条匹配'}',
+                      style: theme.textTheme.titleSmall,
                     ),
-                    decoration: BoxDecoration(
-                      color: stateColor.withValues(alpha: .08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: stateColor.withValues(alpha: .2),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          connectionState.error != null
-                              ? Icons.error_outline
-                              : stale || connectionState.partial
-                              ? Icons.warning_amber_outlined
-                              : Icons.info_outline,
-                          size: 14,
-                          color: stateColor,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            stateText,
-                            style: TextStyle(color: stateColor, fontSize: 12),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   if (captured != null)
                     Text(
                       '采集于 ${clock(captured)}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  if (hasSnapshot)
-                    Text(
-                      '${report.entries.length} 条连接${connectionQuery.trim().isEmpty ? '' : ' · ${filtered.length} 条匹配'}${report.diagnostics.isEmpty ? '' : ' · ${report.diagnostics.length} 行采集提示'}',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                 ],
               ),
             ),
+            if (hasSnapshot)
+              IconButton(
+                tooltip: '原始输出',
+                icon: const Icon(Icons.code),
+                onPressed: () => showConnectionOutput(raw, captured),
+              ),
             IconButton(
               onPressed: connectionState.loading ? null : loadConnections,
               tooltip: '刷新连接',
@@ -1834,6 +1913,18 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
             ),
           ],
         ),
+        if (stateText != null || report.diagnostics.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            child: Text(
+              [
+                if (stateText != null) stateText,
+                if (report.diagnostics.isNotEmpty)
+                  '${report.diagnostics.length} 行采集提示，详见原始输出',
+              ].join(' · '),
+              style: theme.textTheme.bodySmall?.copyWith(color: stateColor),
+            ),
+          ),
         if (connectionState.error != null)
           ExpansionTile(
             key: const PageStorageKey('connection-error-expansion'),
@@ -1846,25 +1937,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
               ),
             ],
           ),
-        if (hasSnapshot)
-          ExpansionTile(
-            key: const PageStorageKey('connection-raw-expansion'),
-            dense: true,
-            tilePadding: EdgeInsets.zero,
-            leading: Icon(Icons.code, size: 18, color: colors.onSurfaceVariant),
-            title: Text('原始输出', style: Theme.of(context).textTheme.bodySmall),
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SelectableText(
-                  raw.isEmpty ? '原始输出为空' : raw,
-                  key: const PageStorageKey('connection-raw-text'),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                ),
-              ),
-            ],
-          ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 8),
         if (filtered.isEmpty)
           Container(
             padding: const EdgeInsets.all(24),
@@ -1904,6 +1977,46 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
     );
   }
 
+  void showConnectionOutput(String raw, DateTime? captured) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            leading: const CloseButton(),
+            title: const Text('原始输出'),
+          ),
+          body: SafeArea(
+            child: SelectionArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (captured != null) Text('采集于 ${clock(captured)} · 未筛选'),
+                    const SizedBox(height: 12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Text(
+                        raw.isEmpty ? '原始输出为空' : raw,
+                        key: const Key('connection-raw-text'),
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 14,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget connectionCard(ConnectionEntry entry) {
     final colors = Theme.of(context).colorScheme;
     return card(
@@ -1926,7 +2039,9 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
               Text(entry.state),
               if (entry.uid != null)
                 Text(
-                  'UID ${entry.uid}',
+                  entry.apps.isEmpty
+                      ? 'UID ${entry.uid} · 未映射应用'
+                      : 'UID ${entry.uid}',
                   style: TextStyle(color: colors.onSurfaceVariant),
                 ),
             ],
@@ -2036,7 +2151,6 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
 
   Widget terminalPage() {
     if (!session) {
-      final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
       final colors = Theme.of(context).colorScheme;
       final warning = CtosColors.of(context).warning;
       return readingColumn(
@@ -2045,15 +2159,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
           key: const PageStorageKey('terminal-picker-scroll'),
           padding: padding,
           children: [
-            if (!keyboardVisible)
-              const CtosPageHeading(
-                title: '选择终端会话',
-                subtitle: '打开本机 Shell 或连接 SSH 主机',
-              )
-            else ...[
-              Text('选择终端会话', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
-            ],
+            const CtosPageHeading(title: '选择终端会话'),
             if (sshScreenLockClosure case final closure?) ...[
               Card(
                 child: Padding(
@@ -2121,7 +2227,9 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
                     entry: 'root',
                     icon: Icons.admin_panel_settings_outlined,
                     title: 'Root PTY',
-                    subtitle: root ? '以已授权的 Root 权限运行' : 'Root 未连接，请先在概览授权',
+                    subtitle: root
+                        ? '以已授权的 Root 权限运行'
+                        : 'Root 未连接，请点击顶部右侧的状态图标授权',
                     available: root,
                     onTap: () => startTerminal(true),
                   ),
@@ -2257,23 +2365,24 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
         if (terminalShortcutsExpanded)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
               children: [
                 for (final entry in {
                   'Ctrl-C': '\x03',
+                  'Ctrl-D': '\x04',
                   'Tab': '\t',
                   'Esc': '\x1b',
                   '↑': '\x1b[A',
                   '↓': '\x1b[B',
                 }.entries)
                   Padding(
-                    padding: const EdgeInsets.only(right: 4),
+                    padding: const EdgeInsets.only(right: 2),
                     child: TextButton(
                       key: Key('terminal-shortcut-${entry.key}'),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: EdgeInsets.zero,
                       ),
                       onPressed: terminalBusy
                           ? null

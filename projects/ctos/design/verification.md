@@ -6,6 +6,12 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 接口诊断入口 | [展开布局](#diag1224) | 手机实测 |
+| 关于与更新 | [版本及 GitHub](#about1224) | 手机实测无正式版路径 |
+| 外观与网络 | [主题与接口](#appearance1224) | 两台设备安装一致 |
+| 概览与导航 | [双主题与安装](#nav1224) | 手机、开发板安装一致 |
+| SSH 解锁前台状态 | [Activity 交接](#vault-handoff) | 22 项单测和手机独立包 2 项通过 |
+| 应用细节 | [Root 与 Ctrl-D](#details1224) | 556 项通过，两台设备覆盖安装，待手测 |
 | 双主题与界面精修 | [Flutter 与 Android 主题通道](#ui1223) | 552 项通过，30 张合成截图，两台设备安装哈希一致 |
 | 1008 归档 | [SSH 可用性结论](#20261223-1008-close) | 以用户确认的 SSH 功能可用为准，各候选分列，保留未测边界 |
 | 1008 前台与系统交互 | [xagapro 设备 UI](#20261223-xagapro-ui) | 前台 SSH、输入与复制、配置导入、锁屏和通知 Stop 分项结果 |
@@ -26,6 +32,48 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="diag1224"></a>
+## 2026-12-24 接口诊断入口
+
+静态分析与接口诊断、概览 4 项测试通过。两台设备覆盖安装 SHA-256 均为 5995d5b717612901b5d2d2616c3b1f7694d5567f67f37e51407a1764f6e9b516。手机展开 dummy0 确认说明左对齐、文字按钮右对齐和分隔线效果，未执行诊断。
+
+<a id="about1224"></a>
+## 2026-12-24 顶栏与关于
+
+后续设置分组与信息弹窗调整通过静态分析和 35 项定向测试。手机及开发板覆盖安装哈希均为 2d51ce8f5d15ae483a0985120b5e8cc3808aa8512f98e663d3c4ca4a8ca73eef。手机实测通用组三行、弹窗版本与 Root 在线状态分行展示，已授权按钮禁用。
+
+静态分析和 45 项定向测试通过。手机 22041216UC 用户 0 和开发板用户 10 覆盖安装 SHA-256 均为 b07d31976a7535ae46d2e67ca52073cc970bbf9c41042fffeb2fbcdc5e8f5065。手机确认顶栏信息弹窗显示 ROOT 在线、ctOS 0.1.0 (1) 与禁用的已授权按钮。设置 → 关于 → 检查更新实际返回「GitHub 暂无 ctOS 正式版」，与公开 API 空列表一致。新版发布页路径仅模拟测试，未创建 Release。
+
+<a id="appearance1224"></a>
+## 2026-12-24 外观与网络
+
+Android AppearancePreferencesTest 两项通过。Flutter 全量首轮 554 项通过，3 项固定断言旧深色值失败。按当前主题校验后，分析及两个受影响文件的 14 项定向复测通过。检查浅色设置与深色概览合成图。手机用户 0、开发板用户 10 保留数据升级，安装 SHA-256 均为 d713650c809a04b2ac5ef184b19be3ddd06e3cb4c23e8510c649d624c7256681。记录位于 build/remote/details1224.ixxD9ZwL/revision/appearance。未在实机切换系统亮度。
+
+<a id="nav1224"></a>
+## 2026-12-24 概览与导航
+
+首轮 Flutter 555 项通过，一项仍查找隐藏标签。更新为长按提示与选中状态断言后，分析无问题，设置、终端和双主题渲染定向 37 项通过，生成 30 张合成截图。未重跑全套或设备集成测试。手机用户 0 和开发板用户 10 保留数据升级，安装哈希均为 4750ff79602d7b9afcf8ce9e3c41d011fb66fc6c20e8eac26ad627de0fea25d6。构建记录位于 build/remote/details1224.ixxD9ZwL/revision/polish。
+
+<a id="vault-handoff"></a>
+## 2026-12-24 SSH 解锁误报后台
+
+22041216UC 上旧版在新 MainActivity 恢复后约 121 ms 才停止旧实例，约 154 ms 后销毁旧实例。重试仍提示回到前台，回桌面再回来可调出系统验证，用户已完成验证。
+
+修复后由各 AppSecretsBridge 分别登记可见性。lab-aio 上 VaultSessionTest 22 项通过。隔离构建目录将 AppSecretsLifecycleTest 复制到 androidTestSecretsFixture 专用源码集。手机独立包使用合成数据，replacementResumesBeforeOldBridgeStopsAndCloses 与 actualHomeGraceRetainsTheSameSessionForTwoTypedConsumers 均通过。前者在同一个 Activity 上手动排列两个 bridge 的回调，后者实际回桌面再恢复。已清理两个测试包。未在修复版上验证厂商系统实际重建和真人指纹全流程。
+
+<a id="details1224"></a>
+## 2026-12-24 应用细节修复
+
+lab-aio 独立目录 /opt/android-build/work/ctos/details1224.ixxD9ZwL。工作树源码清单逐项核对，./hako flutter analyze --no-pub lib test 无问题，./hako flutter test --no-pub 共 556 项通过。首轮新增快捷键使 412 dp 下方向键越界，收紧留白后全套通过。
+
+- R1 模拟平台调用验证打开状态弹窗不申请 Root、显式授权、防重、等待期间重开、拒绝重试与成功。网络保留权限提示。
+- R2 用户确认 SSH 解锁导航已实测修复，沿用 c0046ef。R4 随双主题子任务归档。
+- R3 模拟应用 Shell、Root PTY 与 SSH，验证单次 0x04、输入焦点、草稿增量、关闭后禁发和旧代次丢弃。本轮没有发起真实授权或终端连接。
+
+2026-12-24 同一隔离目录使用 ./hako flutter build apk --release --target-platform android-arm64，生产原生门禁通过。取回 SHA-256 c8d622a83cc6d8d06e12f6e60ee1a84dc995f55950a8e5b02d9282faa6dbdf89。按原项目调试证书本地签署并校验签名及对齐，build/remote/details1224.ixxD9ZwL/ctos-details-arm64.apk SHA-256 a793311460d0d497aee7361f97274332d5d8d0612b0294c733e7f1bf0d888f40。手机 xagapro 用户 0 和开发板 AIO-3568J 用户 10 均覆盖安装成功，数据目录 inode 未变，两台 base.apk 哈希一致。用户实测 Ctrl-D 通过，反馈已授权时按钮消失、弹窗诊断信息冗余。
+
+后续修改将已授权与授权中按钮设为可见且禁用，移除采集来源与授权输出，删去工作台、终端选择页的冗余副标题并降低组标题权重。静态分析无问题，556 项 Flutter 测试通过，真实字体渲染 12 项通过、30 张合成图。新版已用 hako 构建并以原调试签名重签，手机用户 0 与开发板用户 10 保留数据升级成功。两台 base.apk 与 build/remote/details1224.ixxD9ZwL/revision/ctos-details-arm64.apk 的 SHA-256 均为 388b39c50e20996f52db6089a2a7cc16285fa972e99dc1b509f6b7b2173fcc17。未做本轮真机交互验收。SSH 敏感窗口策略未变。
 
 <a id="ui1223"></a>
 ## 2026-12-23 Material 3 双主题与前端精修

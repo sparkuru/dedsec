@@ -1,29 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Small Android preference bridge for the global Light/Dark choice.
-///
-/// Only the two explicit modes are stored; there is no system mode. A missing
-/// value, an unknown value or an unavailable host bridge keeps the documented
-/// Dark default.
+/// The saved mode is independent of the current Android brightness.
 abstract final class ThemePreference {
   static const channel = MethodChannel('ctos/preferences');
-  static const light = 'light';
-  static const dark = 'dark';
 
-  static ThemeMode parse(Object? value) =>
-      value == light ? ThemeMode.light : ThemeMode.dark;
+  static ThemeMode parse(Object? value) => switch (value) {
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
 
-  static String encode(ThemeMode mode) =>
-      mode == ThemeMode.light ? light : dark;
+  static String encode(ThemeMode mode) => mode.name;
 
   static Future<ThemeMode> load() async {
     try {
       return parse(await channel.invokeMethod<String>('getThemeMode'));
     } on PlatformException {
-      return ThemeMode.dark;
+      return ThemeMode.system;
     } on MissingPluginException {
-      return ThemeMode.dark;
+      return ThemeMode.system;
     }
   }
 
@@ -40,7 +36,7 @@ abstract final class ThemePreference {
 
 /// Owns the one global theme mode shared by the app shell and settings.
 class CtosThemeController extends ChangeNotifier {
-  CtosThemeController({ThemeMode initialMode = ThemeMode.dark})
+  CtosThemeController({ThemeMode initialMode = ThemeMode.system})
     : _mode = initialMode;
 
   ThemeMode _mode;
@@ -48,7 +44,6 @@ class CtosThemeController extends ChangeNotifier {
   bool _userSelected = false;
 
   ThemeMode get mode => _mode;
-  bool get isDark => _mode != ThemeMode.light;
 
   Future<void> load() async {
     final stored = await ThemePreference.load();
@@ -58,7 +53,7 @@ class CtosThemeController extends ChangeNotifier {
   }
 
   Future<void> setMode(ThemeMode mode) async {
-    if (_disposed || mode == ThemeMode.system) return;
+    if (_disposed) return;
     _userSelected = true;
     if (mode == _mode) return;
     _mode = mode;

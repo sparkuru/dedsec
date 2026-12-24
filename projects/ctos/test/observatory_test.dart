@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/overview_navigation.dart';
+import 'helpers/root_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -155,7 +156,7 @@ void main() {
     expect(find.textContaining('VECTOR'), findsNothing);
     expect(find.textContaining('Vector'), findsNothing);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('概览').last);
+    await tester.tap(rootDestination('概览'));
     await tester.pumpAndSettle();
     expect(find.text('设备信息'), findsOneWidget);
     await selectOverviewCategory(tester, '网络');
@@ -195,7 +196,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('工作台').last);
+    await tester.tap(rootDestination('工作台'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('设备摘要'));
     await tester.pumpAndSettle();

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:ctos/app_version.dart';
 import 'package:ctos/main.dart';
 import 'package:ctos/ui/ctos_theme.dart';
 import 'package:flutter/material.dart';
@@ -8,18 +9,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/overview_navigation.dart';
+import 'helpers/root_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   var online = false;
   String? rootError;
   Completer<String>? auto;
+  Completer<String>? manual;
   final calls = <String>[];
 
   setUp(() {
     online = false;
     rootError = null;
     auto = null;
+    manual = null;
     calls.clear();
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -30,6 +34,8 @@ void main() {
     messenger.setMockMethodCallHandler(native, (call) async {
       calls.add(call.method);
       return switch (call.method) {
+        'app.version' => {'name': '0.1.0', 'code': 1},
+        'root' => manual!.future,
         'rootAuto' =>
           auto?.future ??
               jsonEncode({
@@ -66,25 +72,48 @@ void main() {
   });
 
   testWidgets(
-    'title Root info reflects online state with metadata and no implicit authorization',
+    'App information shows version and Root state without requesting access',
     (tester) async {
       online = true;
       await tester.pumpWidget(const CtosApp());
       await tester.pumpAndSettle();
       final info = find.byKey(const Key('root-status-info'));
       expect(find.byTooltip('ROOT 在线'), findsOneWidget);
-      expect(tester.widget<IconButton>(info).color, CtosColors.primary);
+      expect(
+        tester.widget<IconButton>(info).color,
+        Theme.of(tester.element(info)).colorScheme.primary,
+      );
       expect(tester.getSize(info).width, greaterThanOrEqualTo(48));
       expect(tester.getSize(info).height, greaterThanOrEqualTo(48));
       final title = tester.getRect(find.text('ctOS'));
-      expect(tester.getRect(info).left, closeTo(title.right + 4, .01));
+      final bar = tester.getRect(find.byType(AppBar));
+      expect(
+        tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+        Theme.of(tester.element(info)).navigationBarTheme.backgroundColor,
+      );
+      expect(tester.getRect(info).left, greaterThan(title.right));
+      expect(bar.right - tester.getRect(info).right, lessThanOrEqualTo(16));
       expect(find.textContaining('APP 可用'), findsNothing);
       expect(find.text('● ROOT 在线'), findsNothing);
       await tester.tap(info);
       await tester.pumpAndSettle();
       expect(find.text('ROOT 在线'), findsOneWidget);
-      expect(find.textContaining('root / procfs'), findsOneWidget);
-      expect(find.textContaining('uid=0 (active)'), findsOneWidget);
+      expect(find.text('ctOS 0.1.0 (1)'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(AppVersionLabel),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('root / procfs'), findsNothing);
+      expect(find.textContaining('uid=0 (active)'), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '已授权'))
+            .onPressed,
+        isNull,
+      );
       expect(calls.where((method) => method == 'root'), isEmpty);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -95,29 +124,47 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(find.byTooltip('ROOT 未连接'), findsOneWidget);
-      expect(tester.widget<IconButton>(info).color, CtosColors.warning);
+      expect(
+        tester.widget<IconButton>(info).color,
+        CtosColors.of(tester.element(info)).warning,
+      );
       await tester.tap(info);
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.textContaining(rootError!), findsOneWidget);
-      expect(find.textContaining('手动重新授权'), findsOneWidget);
+      expect(find.textContaining(rootError!), findsNothing);
+      expect(find.textContaining('手动重新授权'), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '授权 Root'))
+            .onPressed,
+        isNotNull,
+      );
       expect(calls.where((method) => method == 'root'), isEmpty);
       await tester.pumpWidget(const SizedBox());
     },
   );
 
   testWidgets(
-    'granting Root is yellow then offline retains actual denial reason',
+    'pending Root action is disabled and denial does not expose host output',
     (tester) async {
       auto = Completer<String>();
       await tester.pumpWidget(const CtosApp());
       await tester.pump();
       final info = find.byKey(const Key('root-status-info'));
       expect(find.byTooltip('ROOT 授权中'), findsOneWidget);
-      expect(tester.widget<IconButton>(info).color, CtosColors.warning);
+      expect(
+        tester.widget<IconButton>(info).color,
+        CtosColors.of(tester.element(info)).warning,
+      );
       await tester.tap(info);
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.textContaining('正在等待 Root 授权结果'), findsOneWidget);
-      await tester.tap(find.text('关闭'));
+      expect(find.text('ROOT 授权中'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '授权中…'))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byType(CloseButton));
       await tester.pump(const Duration(milliseconds: 400));
       auto!.complete(
         jsonEncode({
@@ -130,12 +177,56 @@ void main() {
       expect(find.byTooltip('ROOT 未连接'), findsOneWidget);
       await tester.tap(info);
       await tester.pumpAndSettle();
-      expect(find.textContaining('permission denied'), findsOneWidget);
+      expect(find.textContaining('permission denied'), findsNothing);
+      expect(find.widgetWithText(FilledButton, '授权 Root'), findsOneWidget);
       expect(calls.where((method) => method == 'rootAuto'), hasLength(1));
       expect(calls.where((method) => method == 'root'), isEmpty);
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('manual Root request is explicit, single-flight and retryable', (
+    tester,
+  ) async {
+    manual = Completer<String>();
+    await tester.pumpWidget(const CtosApp());
+    await tester.pumpAndSettle();
+    final info = find.byKey(const Key('root-status-info'));
+    await tester.tap(info);
+    await tester.pumpAndSettle();
+    final action = find.widgetWithText(FilledButton, '授权 Root');
+    final request = tester.widget<FilledButton>(action).onPressed!;
+    expect(calls.where((method) => method == 'root'), isEmpty);
+    await tester.tap(action);
+    request(); // A second tap before the dialog rebuilds.
+    await tester.pumpAndSettle();
+    expect(calls.where((method) => method == 'root'), hasLength(1));
+    expect(action, findsNothing);
+    expect(find.text('ROOT 授权中'), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    await tester.tap(info);
+    await tester.pumpAndSettle();
+    expect(action, findsNothing);
+    manual!.complete(jsonEncode({'root': false, 'output': 'denied manually'}));
+    await tester.pumpAndSettle();
+    expect(find.text('ROOT 未连接'), findsOneWidget);
+    expect(find.textContaining('denied manually'), findsNothing);
+    expect(find.text('Root 授权未完成，可稍后手动重试。'), findsOneWidget);
+    manual = Completer<String>();
+    await tester.tap(action);
+    await tester.pump();
+    online = true;
+    manual!.complete(jsonEncode({'root': true, 'output': 'uid=0'}));
+    await tester.pumpAndSettle();
+    expect(find.text('ROOT 在线'), findsOneWidget);
+    expect(find.text('ctOS 0.1.0 (1)'), findsOneWidget);
+    expect(action, findsNothing);
+    request();
+    await tester.pump();
+    expect(calls.where((method) => method == 'root'), hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final size in [
     const Size(320, 700),
@@ -184,10 +275,11 @@ void main() {
               reason: '$label at $size / $scale',
             );
           }
-          await tester.tap(find.text('终端').last);
+          await tester.tap(rootDestination('终端'));
           await tester.pumpAndSettle();
           expect(find.text('TERMINAL / 交互'), findsNothing);
           expect(find.text('选择终端会话'), findsOneWidget);
+          expect(find.text('打开本机 Shell 或连接 SSH 主机'), findsNothing);
           await tester.pumpWidget(const SizedBox());
         },
       );

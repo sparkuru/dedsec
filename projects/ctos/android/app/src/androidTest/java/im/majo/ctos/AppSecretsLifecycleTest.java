@@ -365,6 +365,26 @@ public final class AppSecretsLifecycleTest {
         assertEquals(1, late.calls.get()); assertFalse(f.vault.session.unlocked());
         assertArrayEquals(before, f.store.actual.read()); VaultCodec.wipe(before);
     }
+    @Test public void replacementResumesBeforeOldBridgeStopsAndCloses() throws Exception {
+        Fixture f = fixture;
+        AppSecretsBridge old = f.bridge;
+        f.instrumentation.runOnMainSync(old::onPause);
+        f.replaceBridge(f.vault);
+        f.instrumentation.runOnMainSync(f.bridge::onResume);
+        f.unlock();
+        long epoch = f.vault.session.epoch();
+        f.instrumentation.runOnMainSync(old::onStop);
+        assertTrue(f.vault.session.foreground());
+        f.instrumentation.runOnMainSync(old::close);
+        assertTrue(f.vault.session.foreground());
+        assertEquals(epoch, f.vault.session.epoch());
+        rejected(old::requireSshConsumer);
+        bothConsumers(f.vault);
+        f.instrumentation.runOnMainSync(f.bridge::close);
+        assertFalse(f.vault.session.foreground());
+        assertFalse(f.vault.session.unlocked());
+    }
+
     @Test public void closedBridgeCannotAffectNewContextOrResubmitLatePickerWork() throws Exception {
         Fixture f = fixture; f.settings(5); f.unlock(); f.home();
         AppSecretsBridge old = f.bridge; Runnable oldTimer = (Runnable) field(old, "backgroundLock"); assertNotNull(oldTimer);

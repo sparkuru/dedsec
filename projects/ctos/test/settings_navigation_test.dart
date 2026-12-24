@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'helpers/overview_navigation.dart';
+import 'helpers/root_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -69,23 +70,39 @@ void main() {
       nav.destinations.cast<NavigationDestination>().map((item) => item.label),
       ['概览', '工作台', '终端', '设置'],
     );
+    expect(nav.labelBehavior, NavigationDestinationLabelBehavior.alwaysHide);
+    final terminalLabels = find.text('终端', findRichText: true);
+    final labelsBefore = terminalLabels.evaluate().length;
+    await tester.longPress(rootDestination('终端'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(terminalLabels, findsNWidgets(labelsBefore + 1));
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      0,
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
     expect(find.text('能力与恢复'), findsNothing);
     expect(find.text('网络现场'), findsNothing);
     expect(find.byTooltip('选择导出内容'), findsNothing);
     await selectOverviewCategory(tester, '网络');
-    await revealOverviewContent(tester, find.text('授权 Root'));
-    expect(find.text('授权 Root'), findsOneWidget);
+    final hint = find.textContaining('需要 Root 权限');
+    await revealOverviewContent(tester, hint);
+    expect(hint, findsOneWidget);
+    expect(find.text('授权 Root'), findsNothing);
     expect(find.textContaining('采集于'), findsOneWidget);
     final overviewSnapshots = snapshots;
     await tester.pump(const Duration(seconds: 4));
     expect(snapshots, greaterThan(overviewSnapshots));
-    await tester.tap(find.text('工作台').last);
+    await tester.tap(rootDestination('工作台'));
     await tester.pumpAndSettle();
     expect(find.text('秘密库设置'), findsNothing);
+    expect(find.text('本机工具与任务'), findsNothing);
+    expect(find.text('任务历史'), findsOneWidget);
     var before = snapshots;
     await tester.pump(const Duration(seconds: 4));
     expect(snapshots, before);
-    await tester.tap(find.text('设置').last);
+    await tester.tap(rootDestination('设置'));
     await tester.pumpAndSettle();
     expect(secretReads, 0);
     before = snapshots;

@@ -22,6 +22,8 @@ final class VaultSession {
     private final Clock clock;
     private final Invalidation invalidation;
     private long backgroundAt = -1;
+    // Opaque tokens only: the process-owned session must not retain an Activity.
+    private final java.util.Set<Object> foregroundOwners = new java.util.HashSet<>();
     private boolean foreground;
     private int timeoutSeconds = 30;
     private long epoch;
@@ -72,6 +74,13 @@ final class VaultSession {
     synchronized void assertEpoch(long expected) throws VaultException {
         check();
         if (epoch != expected) throw new VaultException("VAULT_CHANGED", "The vault context changed; try again");
+    }
+
+    // A new Activity may resume before its predecessor stops or closes.
+    synchronized void foreground(Object owner, boolean visible) {
+        if (visible) foregroundOwners.add(owner);
+        else foregroundOwners.remove(owner);
+        foreground(!foregroundOwners.isEmpty());
     }
 
     synchronized void foreground(boolean value) {

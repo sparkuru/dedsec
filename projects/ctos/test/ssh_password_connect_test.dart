@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/root_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1320,7 +1321,7 @@ void main() {
         }),
         null,
       );
-      await tester.tap(find.text('终端').last);
+      await tester.tap(rootDestination('终端'));
       await host.advance();
       expect(find.byKey(const Key('ssh-reconnect')), findsOneWidget);
       expect(host.defaultsCalls, isEmpty);
@@ -1438,7 +1439,7 @@ void main() {
           }),
           null,
         );
-        await tester.tap(find.text('终端').last);
+        await tester.tap(rootDestination('终端'));
         await host.advance();
         expect(host.connectResults, isEmpty);
         await tester.tap(find.byKey(const Key('ssh-reconnect')));
@@ -1628,7 +1629,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final host = _SshHost(tester)..notificationsEnabled = false;
     await host.mount(root: true);
-    await tester.tap(find.text('终端').last);
+    await tester.tap(rootDestination('终端'));
     await host.advance();
     await tester.ensureVisible(find.byKey(const Key('terminal-ssh-entry')));
     await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
@@ -1708,7 +1709,7 @@ void main() {
         ..notificationsEnabled = false
         ..notificationPermission = Completer<Map<String, Object>>();
       await host.mount(root: true);
-      await tester.tap(find.text('终端').last);
+      await tester.tap(rootDestination('终端'));
       await host.advance();
       await tester.ensureVisible(find.byKey(const Key('terminal-ssh-entry')));
       await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
@@ -1950,7 +1951,7 @@ void main() {
       host.calls.where((call) => call.method.startsWith('secrets.')),
       isEmpty,
     );
-    await tester.tap(find.text('终端').last);
+    await tester.tap(rootDestination('终端'));
     await host.advance();
     expect(find.byKey(const Key('terminal-app-entry')), findsOneWidget);
     expect(find.byKey(const Key('terminal-root-entry')), findsOneWidget);

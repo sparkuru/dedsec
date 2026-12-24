@@ -40,7 +40,7 @@ task-history selection and tool output saves remain local to their flows.
 Security reuses all SecretVaultSettingsPage behavior; merely opening settings
 must not initialize/read the vault. Keep network polling on foreground overview
 only, refresh connections when its category is entered/resumed/reselected via
-overview, and retain Root retry/error in overview/network. Interface-history
+overview, and show Root limitations in overview/network. Manual Root authorization belongs to the title status dialog. Interface-history
 navigation targets overview/interfaces; terminal IME guards use index 2.
 
 Tests must verify root labels/order, absent old global export/secret entries,
@@ -51,20 +51,22 @@ Overview's four-category SegmentedButton fills the reading column with
 `expandedInsets: EdgeInsets.zero`; labels occupy equal widths and are centered.
 Keep the selected fill/semantics while hiding the check icon so 320 dp / 2×
 labels fit without horizontal scrolling. Root status belongs to the 48 dp
-`root-status-info` icon immediately after the ctOS title: primary green online,
-warning yellow while granting/offline. Tooltip and the scrollable status dialog
-provide the state, source and existing failure reason; opening it must not
+`root-status-info` icon at the trailing edge of the app bar: primary green online,
+warning yellow while granting/offline. Group the installed version with the close control above the Root status and authorization action. Allow the action to wrap on narrow screens.
+Keep the authorization action visible and disabled while pending or online.
+Never show collection sources or raw command output there. Opening it must not
 request Root. Do not restore the global APP badge/body Root row or the terminal
 session selector's eyebrow. `overview_polish_test.dart` asserts bounds, colors,
 accessible labels, state changes and absence of implicit Root calls.
 
 Overview's summary contains the device name and memory/battery metrics, without
 an eyebrow or Android/uptime subtitle. Keep full system/version/uptime fields in
-DevicePage. Category subtitles describe their content scope consistently:
-device system/resources/power; network status/live traffic; interfaces/address/
-link state; TCP/UDP connections/app mapping. Count, source and capture time are
-data metadata; interface count/source stays below the filter, separate from the
-static heading description. Removing repetitive headings must not remove data
+DevicePage. Use the same title-only CtosPageHeading for all four categories
+and the terminal picker. Place interface results directly below the filter. Hide healthy device section labels while retaining errors. In
+connections, group count and time with refresh and raw output actions. Preserve
+partial, stale and failure states. Open raw text in a separate selectable,
+scrollable view so it cannot push results down. Keep the phone navigation bar
+80 dp tall with 28 dp icons, no visible labels, long-press tooltips and accessible labels. Removing repetitive headings must not remove data
 provenance or change collection/state lifetimes.
 
 ## Adaptive presentation contracts
@@ -74,7 +76,7 @@ provenance or change collection/state lifetimes.
 **Signatures:** `CtosTheme.dark() -> ThemeData`,
 `CtosTheme.withMotion(BuildContext) -> ThemeData`,
 `CtosTheme.duration(BuildContext) -> Duration`,
-`CtosPageHeading(title, subtitle, eyebrow?)`,
+`CtosPageHeading(title: ...)`,
 `CtosDataField(label, value)`, `workbenchPadding(width) -> EdgeInsets`.
 These helpers only project data; they do not own platform calls or task state.
 
@@ -157,3 +159,28 @@ asserts find.text: Scaffold's floating Snackbar can paint over it. Correct
 uses the public Scaffold layout slot and asserts non-overlapping bottom geometry. Shared
 ScaffoldMessenger cannot remove arbitrary queued Snackbar safely; do not let
 an old exit hint queue behind another operation or delete unrelated feedback.
+
+## Appearance preference
+
+- Settings uses the shared controller and Android channel ctos/preferences.
+- getThemeMode returns system on missing or invalid storage. setThemeMode
+  accepts only system, light and dark. Reject other writes with PARAMETERS.
+- Keep existing explicit choices on upgrade. Follow OS brightness live in
+  system mode. Turning follow off pins the current OS brightness, then the
+  manual switch selects light or dark independently.
+- Verify parser, persistence, live brightness and manual override with
+  AppearancePreferencesTest and theme_preference_test.dart. Never collapse
+  system to dark when serializing.
+
+## About and release checks
+
+- app.version on ctos/native returns {name: String, code: int} from BuildConfig.
+  Read it for the info dialog and About. Neither should check updates on open.
+- Only manual checks query the public sparkuru/dedsec releases API. Use a
+  15-second deadline, at most ten pages of 100 and 4 MiB per page. An incomplete
+  query is an error. Empty results never imply that the app is up to date.
+- Compare stable ctos-vX.Y.Z tags numerically, excluding drafts and prereleases.
+  app.openRelease accepts only that tag (1–9 digits per component). Reject
+  arbitrary URLs with PARAMETERS. Android constructs the GitHub URL itself.
+- about_page_test covers the empty, offline, current, newer, pending and
+  open-release cases. overview_polish_test checks version and Root state.

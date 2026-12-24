@@ -1,5 +1,13 @@
 # Changelog
 
+2026-12-24 [接口诊断入口](verification.md#diag1224)调整为右对齐文字按钮，已安装验证。
+
+2026-12-24 [顶栏与关于](overview-settings.md)分行展示版本与 Root 操作，关于并入通用组，支持手动检查 GitHub 正式版。[手机实测及双设备安装](verification.md#about1224)。
+
+2026-12-24 [外观与网络](overview-settings.md)支持跟随系统、手动深浅色与搜索流量接口，恢复底栏高度并简化状态标记。[验证及安装记录](verification.md#appearance1224)。
+
+2026-12-24 [概览与导航](overview-settings.md)统一标题，底栏仅显示图标，连接原始输出独立查看。[双设备安装验证](verification.md#nav1224)已完成。Root 手动授权迁至顶栏右侧状态弹窗，[终端](ssh-terminal.md)新增 Ctrl-D。用户确认 SSH 解锁导航已修复。另修复[新旧 Activity 交接时误报后台](verification.md#vault-handoff)。[自动化验收](verification.md#details1224)通过。用户确认 Ctrl-D 可用，后续 Root 弹窗和页头精简已通过回归并覆盖安装至手机和开发板。
+
 2026-12-23 [Material 3 双主题](DESIGN.md) 与[前端精修](ui-audit.md)已实施，覆盖设置、概览、工作台、终端、SSH 及安全页面。[验证结果](verification.md#ui1223)包含自动化、合成渲染和手机、开发板安装校验。
 
 2026-12-23 [1008 SSH 功能交付](verification.md#20261223-1008-close)。同时归档公共认证接入和综合验收，未发布新版本。

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:ctos/main.dart' as app;
+import '../test/helpers/root_navigation.dart';
 
 /// On-device tests: the real app, the real native libraries and the board.
 ///
@@ -83,8 +84,8 @@ void main() {
     expect(sshPassword, isNotEmpty, reason: 'pass --dart-define=SSH_PASSWORD');
     app.main();
     await pumpSeconds(tester, 3);
-    expect(find.textContaining('概览'), findsWidgets);
-    await tester.tap(find.textContaining('终端').first);
+    expect(rootDestination('概览'), findsOneWidget);
+    await tester.tap(rootDestination('终端'));
     await pumpSeconds(tester, 1);
     await tester.tap(find.byKey(const Key('terminal-ssh-entry')));
     final trail = <String>[];

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xterm/xterm.dart';
 
 import 'helpers/overview_navigation.dart';
+import 'helpers/root_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -93,7 +94,7 @@ void main() {
               .data,
           '—',
         );
-        await tester.tap(find.text('概览').last);
+        await tester.tap(rootDestination('概览'));
         await tester.pumpAndSettle();
         for (final label in ['网络', '接口', '连接']) {
           await selectOverviewCategory(tester, label);
@@ -136,7 +137,7 @@ void main() {
     );
     await tester.pumpWidget(const CtosApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('概览').last);
+    await tester.tap(rootDestination('概览'));
     await tester.pumpAndSettle();
     await selectOverviewCategory(tester, '接口');
     await tester.enterText(find.byType(TextField).first, 'veth-long');
@@ -152,7 +153,7 @@ void main() {
               .text,
       'veth-long',
     );
-    await tester.tap(find.text('终端').last);
+    await tester.tap(rootDestination('终端'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('terminal-app-entry')));
     await tester.pumpAndSettle();

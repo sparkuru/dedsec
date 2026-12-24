@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xterm/xterm.dart';
+import 'helpers/root_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +33,7 @@ void main() {
           'username': 'alice',
         },
       });
-      await tester.tap(find.text('终端').last);
+      await tester.tap(rootDestination('终端'));
       await tester.pumpAndSettle();
       expect(find.text('已因锁屏断开'), findsOneWidget);
       expect(find.byKey(const Key('ssh-reconnect')), findsOneWidget);
@@ -101,7 +102,7 @@ void main() {
     (tester) async {
       final host = _TerminalHost(tester);
       await host.mount();
-      await tester.tap(find.text('终端').last);
+      await tester.tap(rootDestination('终端'));
       await tester.pumpAndSettle();
       final reconnect = find.byKey(const Key('ssh-reconnect'));
 
@@ -267,17 +268,53 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  for (final mode in ['app · PTY', 'root · PTY', 'SSH']) {
+    testWidgets('Ctrl-D sends one EOT and preserves the draft for $mode', (
+      tester,
+    ) async {
+      final host = _TerminalHost(tester, root: mode == 'root · PTY');
+      await host.mount();
+      await host.emitState(1, 'running', mode: mode, remote: mode == 'SSH');
+      await tester.tap(rootDestination('终端'));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('terminal-command-input'));
+      await tester.enterText(field, 'draft');
+      await tester.pump();
+      final shortcut = find.byKey(const Key('terminal-shortcut-Ctrl-D'));
+      final press = tester.widget<TextButton>(shortcut).onPressed!;
+      await tester.tap(shortcut);
+      await tester.pump();
+      expect(host.writes, [
+        {'generation': 1, 'text': 'draft'},
+        {'generation': 1, 'text': '\x04'},
+      ]);
+      expect(host.stops, isEmpty);
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+      expect(tester.widget<TextField>(field).controller!.text, 'draft');
+      await tester.enterText(field, 'draft!');
+      await tester.pump();
+      expect(host.writes.last['text'], '!');
+      await host.emitState(1, 'closed', mode: mode, remote: mode == 'SSH');
+      press();
+      await tester.pump();
+      expect(host.writes, hasLength(3));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('queued input is discarded when its terminal generation ends', (
     tester,
   ) async {
     final host = _TerminalHost(tester);
     await host.mount();
     await host.emitState(1, 'running', remote: true);
-    await tester.tap(find.text('终端').last);
+    await tester.tap(rootDestination('终端'));
     await tester.pumpAndSettle();
     final hold = Completer<void>();
     host.holdNextWrite = hold;
     await tester.tap(find.text('Ctrl-C'));
+    await tester.pump();
+    await tester.tap(find.text('Ctrl-D'));
     await tester.pump();
     await tester.tap(find.text('↑'));
     await tester.pump();
@@ -300,7 +337,7 @@ void main() {
     final host = _TerminalHost(tester);
     await host.mount();
     await host.emitState(1, 'running', remote: true, mode: 'SSH · synthetic');
-    await tester.tap(find.text('终端').last);
+    await tester.tap(rootDestination('终端'));
     await tester.pumpAndSettle();
     expect(find.text('SSH · synthetic'), findsOneWidget);
     final renderer = tester.widget<TerminalView>(
@@ -358,7 +395,7 @@ void main() {
     final host = _TerminalHost(tester, root: true);
     host.startResult = Completer<String>();
     await host.mount();
-    await tester.tap(find.text('终端').last);
+    await tester.tap(rootDestination('终端'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('terminal-root-entry')));
     await tester.pump();
@@ -832,11 +869,11 @@ void main() {
 
     await tester.pumpWidget(const CtosApp());
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('终端').last);
+    await tester.tap(rootDestination('终端'));
     await tester.pumpAndSettle();
     expect(find.text('应用 Shell'), findsOneWidget);
     expect(find.text('Root PTY'), findsOneWidget);
-    expect(find.text('Root 未连接，请先在概览授权'), findsOneWidget);
+    expect(find.text('Root 未连接，请点击顶部右侧的状态图标授权'), findsOneWidget);
     expect(
       tester
           .widget<ListTile>(find.byKey(const Key('terminal-root-entry')))
@@ -857,9 +894,10 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pump();
     expect(tester.takeException(), isNull);
+    expect(find.text('Ctrl-D').hitTestable(), findsOneWidget);
     await tester.tap(find.byTooltip('收起快捷键'));
     await tester.pump();
-    for (final label in ['Ctrl-C', 'Tab', 'Esc', '↑', '↓']) {
+    for (final label in ['Ctrl-C', 'Ctrl-D', 'Tab', 'Esc', '↑', '↓']) {
       expect(find.text(label), findsNothing);
     }
     expect(tester.takeException(), isNull);
@@ -868,7 +906,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byTooltip('展开快捷键'));
     await tester.pump();
-    for (final label in ['Ctrl-C', 'Tab', 'Esc', '↑', '↓']) {
+    for (final label in ['Ctrl-C', 'Ctrl-D', 'Tab', 'Esc', '↑', '↓']) {
       expect(find.text(label), findsOneWidget);
     }
     for (final label in ['ip addr', 'ss', 'id']) {

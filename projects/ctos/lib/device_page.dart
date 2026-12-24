@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'device_info.dart';
+import 'ui/ctos_components.dart';
 
 class DevicePage extends StatelessWidget {
   const DevicePage({
@@ -40,15 +41,7 @@ class DevicePage extends StatelessWidget {
             ),
         children: [
           ...leading,
-          Text('设备信息', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 8),
-          Text(
-            '系统、资源与电源快照',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 24),
+          const CtosPageHeading(title: '设备信息'),
           if (loading) ...[
             const LinearProgressIndicator(semanticsLabel: '读取设备信息'),
             const SizedBox(height: 16),
@@ -168,9 +161,6 @@ class DevicePage extends StatelessWidget {
     final section = snapshot?[key];
     if (section == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final statusColor = section.available
-        ? theme.colorScheme.primary
-        : theme.colorScheme.error;
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
@@ -185,12 +175,13 @@ class DevicePage extends StatelessWidget {
               children: [
                 Icon(icon, color: theme.colorScheme.primary, size: 22),
                 Text(title, style: theme.textTheme.titleLarge),
-                Text(
-                  section.stateLabel,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: statusColor,
+                if (!section.available)
+                  Text(
+                    section.stateLabel,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: 8),

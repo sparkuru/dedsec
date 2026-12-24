@@ -95,36 +95,32 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: workbenchPadding(constraints.maxWidth),
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            runSpacing: 8,
-            children: [
-              Text('工作台', style: Theme.of(context).textTheme.headlineMedium),
-              TextButton.icon(
-                icon: const Icon(Icons.history, size: 20),
-                label: const Text('任务历史'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => TaskHistoryPage(
-                      api: widget.api,
-                      onExportSelected: widget.onExportHistory ?? (_) {},
-                      onBrowseInterfaces: widget.onBrowseInterfaces ?? () {},
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                Text('工作台', style: Theme.of(context).textTheme.headlineMedium),
+                TextButton.icon(
+                  icon: const Icon(Icons.history, size: 20),
+                  label: const Text('任务历史'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TaskHistoryPage(
+                        api: widget.api,
+                        onExportSelected: widget.onExportHistory ?? (_) {},
+                        onBrowseInterfaces: widget.onBrowseInterfaces ?? () {},
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '本机工具与任务',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Card(
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
@@ -233,7 +229,12 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
   );
   Widget _heading(BuildContext context, String title) => Padding(
     padding: const EdgeInsets.only(top: 24, bottom: 12),
-    child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+    child: Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
   );
 
   Widget _group(BuildContext context, List<WorkbenchScript> entries) => Card(

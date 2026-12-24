@@ -68,6 +68,27 @@ public final class VaultSessionTest {
         return session;
     }
 
+    @Test public void onlyLastVisibleOwnerStartsBackgroundExpiry() throws Exception {
+        VaultSession session = new VaultSession(() -> now, new Invalidation());
+        Object old = new Object(), current = new Object();
+        session.foreground(old, true);
+        session.unlock(new byte[32]);
+        session.timeout(0);
+        long epoch = session.epoch();
+        session.foreground(current, true);
+        session.foreground(current, true);
+        session.foreground(old, false);
+        session.foreground(old, false);
+        assertTrue(session.foreground());
+        assertTrue(session.unlocked());
+        assertEquals(epoch, session.epoch());
+        session.foreground(current, false);
+        assertFalse(session.foreground());
+        assertFalse(session.unlocked());
+        try { session.unlock(new byte[32]); fail("Background unlock must fail"); }
+        catch (VaultException expected) { assertEquals("VAULT_FOREGROUND_REQUIRED", expected.code); }
+    }
+
     @Test public void defaultBackgroundDeadlineIsMonotonicAndForegroundNavigationReuses() throws Exception {
         VaultSession session = session();
         session.foreground(true);

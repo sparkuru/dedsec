@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'helpers/root_navigation.dart';
 
 /// Opt-in visual review:
 ///
@@ -77,22 +78,16 @@ void main() {
             );
 
             await _openTab(tester, '设置');
-            final lightChoice = tester.widget<ListTile>(
-              find.descendant(
-                of: find.byKey(const Key('theme-choice-light')),
-                matching: find.byType(ListTile),
-              ),
+            final systemChoice = tester.widget<SwitchListTile>(
+              find.byKey(const Key('theme-follow-system')),
             );
-            final darkChoice = tester.widget<ListTile>(
-              find.descendant(
-                of: find.byKey(const Key('theme-choice-dark')),
-                matching: find.byType(ListTile),
-              ),
+            final darkChoice = tester.widget<SwitchListTile>(
+              find.byKey(const Key('theme-dark-mode')),
             );
-            expect(lightChoice.onTap, isNotNull);
-            expect(darkChoice.onTap, isNotNull);
-            expect(lightChoice.selected, theme.brightness == Brightness.light);
-            expect(darkChoice.selected, theme.brightness == Brightness.dark);
+            expect(systemChoice.onChanged, isNotNull);
+            expect(darkChoice.onChanged, isNotNull);
+            expect(systemChoice.value, isFalse);
+            expect(darkChoice.value, theme.brightness == Brightness.dark);
             await _capture(
               tester,
               boundary,
@@ -247,13 +242,7 @@ Future<void> _pump(
 }
 
 Future<void> _openTab(WidgetTester tester, String label) async {
-  final navigation = find.byWidgetPredicate(
-    (widget) => widget is NavigationBar || widget is NavigationRail,
-  );
-  final destination = find.descendant(
-    of: navigation,
-    matching: find.text(label),
-  );
+  final destination = rootDestination(label);
   expect(destination, findsOneWidget);
   await tester.tap(destination);
   await tester.pumpAndSettle();
