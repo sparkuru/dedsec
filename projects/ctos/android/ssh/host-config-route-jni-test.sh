@@ -8,7 +8,8 @@ readonly PROJECT_ROOT
 readonly CPP="$PROJECT_ROOT/android/app/src/main/cpp"
 readonly JAVA="$PROJECT_ROOT/android/app/src/main/java/im/majo/ctos"
 readonly TEST="$PROJECT_ROOT/android/app/src/test/jni-config/im/majo/ctos"
-readonly ARCHIVE="${CTOS_OPENSSH_ARCHIVE:-$PROJECT_ROOT/build/ssh-native-g1/stock-run.lOHF9Oai/inputs/openssh-10.6p1.tar.gz}"
+ARCHIVE="${CTOS_OPENSSH_ARCHIVE:-$(bash "$SCRIPT_DIR/ctos-baseline.sh" archive)}"
+readonly ARCHIVE
 readonly RELEASE_CLASSES="$PROJECT_ROOT/build/app/intermediates/javac/release/compileReleaseJavaWithJavac/classes"
 readonly JNI_HEADERS="$PROJECT_ROOT/.devhome/android-sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include"
 readonly SOURCE_SHA=a9dc9565dffe8640f64d863cd29a32bc4a3dbdec0566a7fc44c5d6ee767d5f39

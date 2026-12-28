@@ -7,7 +7,8 @@ PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd -P)"
 readonly PROJECT_ROOT
 readonly CPP="$PROJECT_ROOT/android/app/src/main/cpp"
 readonly TEST="$PROJECT_ROOT/android/app/src/test/cpp"
-readonly ARCHIVE="${CTOS_OPENSSH_ARCHIVE:-$PROJECT_ROOT/build/ssh-native-g1/stock-run.lOHF9Oai/inputs/openssh-10.6p1.tar.gz}"
+ARCHIVE="${CTOS_OPENSSH_ARCHIVE:-$(bash "$SCRIPT_DIR/ctos-baseline.sh" archive)}"
+readonly ARCHIVE
 readonly SOURCE_SHA=a9dc9565dffe8640f64d863cd29a32bc4a3dbdec0566a7fc44c5d6ee767d5f39
 readonly HOSTFILE_SHA=a786566e1842996c0282647457f4dd63558cde00bc79ae1ba6bcd552bf30484a
 readonly KEX_SHA=50a59606000dc871f1b29e33eeb6d77fb5da456f40526d2871357758b61f8785

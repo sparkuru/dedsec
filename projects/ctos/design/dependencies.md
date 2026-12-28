@@ -1,5 +1,15 @@
 # Dependency provenance
 
+<a id="baseline1228"></a>
+## 2026-12-28 清理 build 与恢复 SSH 基线
+
+生产构建仍校验 `build/ssh-native-g1/stock-run.lOHF9Oai`。项目维护的补丁、构建步骤与摘要在 `android/ssh/`。现有 `android-stock-build.sh` 生成独立运行目录，配置路径和编译对象也参与固定摘要。尚未证明从两个上游源码包能重建完全相同的树。不要更改摘要来接受新产物。
+
+1. 有完整基线的工作区执行 `bash android/ssh/ctos-baseline.sh save`。它将两个归档、兼容补丁、完整 evidence、OpenSSH 源码和构建树、OpenSSL 安装树保存到 `.devhome/ctos-baseline/stock-run.lOHF9Oai/`，约 103 MiB。不要把该目录当成普通缓存删除。旧远端仅含 source-notices 的精简副本不足以执行 save。
+2. 新工作区从可信工作区只同步上述基线目录，保留相对路径与权限。不要复制整个 .devhome、凭据或签名材料。执行 `bash android/ssh/ctos-baseline.sh restore`，再用 `bash android/ssh/ctos-baseline.sh verify` 检查。缺失、损坏或包含符号链接的输入会被拒绝，已有异常目标不会被覆盖。
+3. 日常使用 `./hako flutter clean`。这条命令在清理前保存已有基线。下次运行 hako 时，若构建目录内的基线缺失且外部副本存在，会先恢复。直接调用 flutter、手动删除和嵌套 shell 会绕过保存步骤。其他测试材料、签名包和日志仍须单独保留。
+4. 宿主测试优先使用显式的 `CTOS_OPENSSH_ARCHIVE`，否则从现有基线或外部副本读取并校验归档。需要 release Java 类或生产静态库的测试在完整清理后先执行 `./hako flutter pub get` 和 `./hako current`。
+
 2026-10-26 当前[config/无口令私钥路径](ssh-key-config-connect.md)沿固定 OpenSSH10.6p1、
 OpenSSL3.5.9 与 NDK27，没有新增运行依赖。项目自有 readconf hook 增加严格 direct-plan
 模式，仍用同一 pinned lexer；当前补丁 SHA256 为

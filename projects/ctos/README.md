@@ -34,6 +34,8 @@ ctOS
 
 ## build
 
+新工作区打包前先准备 [SSH 原生基线](design/dependencies.md#baseline1228)。保留 `.devhome/ctos-baseline/`，清理构建输出用 `./hako flutter clean`。
+
 装好 Docker, 在项目目录下跑
 
 ```sh

@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| build 清理 | [隔离恢复与打包](#cleanup1228) | 使用固定基线副本，未验证纯源码重建 |
 | 接口诊断入口 | [展开布局](#diag1224) | 手机实测 |
 | 关于与更新 | [版本及 GitHub](#about1224) | 手机实测无正式版路径 |
 | 外观与网络 | [主题与接口](#appearance1224) | 两台设备安装一致 |
@@ -32,6 +33,15 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="cleanup1228"></a>
+## 2026-12-28 清理 build
+
+本次任务内 build 从 20,901,134,336 降至 7,232,471,040 字节。外部基线副本占 107,401,216 字节。已核对 11 月隔离副本的五份测试补丁摘要，保留其测试源码和原始报告。删除该副本重复的 SDK、Flutter、Gradle 缓存与 G1 副本，23 套通过清单核验的 JRE 和重复归档、旧测试可执行文件、三次旧 G1 运行的 OpenSSL 中间树，以及应用打包中间文件。保留现用 G1、宿主测试读取的 javac 与 sshProduction、安装包、历史记录和未分类材料。
+
+隔离副本完成 save、移走 build、restore、verify 和逐文件比较。损坏输入、异常符号链接均被拒绝。改动脚本通过 bash -n 与 ShellCheck，五个宿主入口通过 --help。lab-aio 隔离快照执行 ./hako flutter pub get、./hako flutter analyze 和 ./hako current 通过。打包前没有旧 G1，hako 从[固定副本](dependencies.md#baseline1228)恢复并通过摘要校验。arm64 APK 通过 apksigner 和 SHA256SUMS 校验，SHA-256 为 `2092e681d692b0af3a0e7b168bc4fceddf6d2caab8f6b25b8397408f05604249`。该结果只用于构建验证，未正式签名发布或安装到设备。
+
+独立宿主测试在没有 build 内 G1 的情况下运行 `bash android/ssh/host-auth-open-chain-test.sh --output build/host-smoke`，通过外部缓存读取归档。合成场景 755609 项检查通过，输入未变化。未运行其他四个入口的完整场景。远端工作副本已清理，日志和摘要位于 `lab-aio:/opt/android-build/work/ctos/cleanup1228.oVd6XG0R/`。
 
 <a id="diag1224"></a>
 ## 2026-12-24 接口诊断入口

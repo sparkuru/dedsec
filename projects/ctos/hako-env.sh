@@ -109,6 +109,17 @@ main() {
 		run_step setup "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "ndk;${NDK_VERSION}"
 	fi
 
+	# Flutter clean removes the frozen native inputs along with generated files.
+	# Preserve them before clean and materialize them for the next invocation.
+	local baseline=/app/build/ssh-native-g1/stock-run.lOHF9Oai
+	if [[ $1 == flutter && ${2:-} == clean ]]; then
+		if [[ -d "$baseline" ]]; then
+			run_step setup bash /app/android/ssh/ctos-baseline.sh save
+		fi
+	elif [[ ! -e "$baseline" && -d "$DEVHOME/ctos-baseline/stock-run.lOHF9Oai" ]]; then
+		run_step setup bash /app/android/ssh/ctos-baseline.sh restore
+	fi
+
 	log_step command "$@"
 	exec "$@"
 }

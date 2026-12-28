@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-28 [清理构建目录与恢复 SSH 基线](dependencies.md#baseline1228)。[隔离构建验证](verification.md#cleanup1228)覆盖无旧 build 的 arm64 打包。
+
 2026-12-24 首版候选为 Android arm64 1.0.0（1000）。[更新检查](overview-settings.md)从 dedsec 全量发布页识别 `ctos-v1.0.0-1000.apk`。正式签名和内部升级签名分离。尚未发布。
 
 2026-12-24 [接口诊断入口](verification.md#diag1224)调整为右对齐文字按钮，已安装验证。
