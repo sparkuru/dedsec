@@ -1,0 +1,13 @@
+{
+  "history": [
+    {
+      "time": "2026-12-28T09:02:12.635006+00:00",
+      "task": "12-28-build-cleanup",
+      "revision": "70417eb3409b6558f8bffa41fa4025336599b195",
+      "policy": "normal",
+      "source": "project",
+      "result": "passed",
+      "reason": "lab-aio 无旧 build 的 pub get、analyze、hako current、签名与校验和、无 G1 的 host-auth-open-chain 均通过。ShellCheck、bash -n、五入口帮助、隔离恢复比对和损坏检测通过。未验证纯源码重建。"
+    }
+  ]
+}

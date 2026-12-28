@@ -1,0 +1,3 @@
+{"file":".heap/spec/backend/ssh-native.md","reason":"核对固定原生输入及构建完整性要求"}
+{"file":".heap/spec/backend/ssh-development-workflow.md","reason":"核对 SSH 变更及验证边界"}
+{"file":"design/dependencies.md","reason":"核对工具链、来源、补丁及许可记录"}

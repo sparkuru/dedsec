@@ -1,5 +1,10 @@
 # SSH Native Gates
 
+Before removing build outputs, preserve the frozen G1 inputs with the
+[baseline procedure](../../../design/dependencies.md#baseline1228). Keep the
+verified copy outside build. A freshly compiled stock run cannot substitute
+for the pinned tree without matching the original manifest.
+
 For all SSH work, follow the [implementation-first and testing limits](ssh-development-workflow.md), including the current user instruction to stop tests.
 
 2026-11-18 current increment: native live clients and CONFIG evaluators reserve each borrow
