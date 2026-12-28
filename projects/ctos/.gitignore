@@ -17,3 +17,10 @@ android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 
 # Local release conventions
 /.release
+
+# Keep previously tracked task archives visible after the move to Heap.
+!/.heap/tasks/archive/
+/.heap/tasks/archive/2026-12/12-07-ssh-config-import-security/
+/.heap/tasks/archive/2026-12/12-07-ssh-forwarding-completion/
+/.heap/tasks/archive/2026-12/12-07-ssh-proxyjump-completion/
+/.heap/tasks/archive/2026-12/12-07-ssh-trust-stop-ownership/
