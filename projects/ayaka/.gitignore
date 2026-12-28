@@ -1,0 +1,17 @@
+# 本机证据、个人应用清单和原始资料引用
+/private/
+/device/inventory/local/
+
+# 本地构建产物与离线清点输出
+/dist/
+__pycache__/
+*.py[cod]
+/tools/inventory/index/
+/tools/inventory/metadata/
+*.apk
+*.apex
+*.db
+*.db-wal
+*.db-shm
+*.pcap
+*.pcapng

@@ -1,0 +1,643 @@
+/* global process */
+/**
+ * heap Context Injection Plugin
+ *
+ * Injects context when Task tool is called with supported subagent types.
+ * Uses OpenCode's tool.execute.before hook.
+ */
+
+import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from "fs"
+import { isAbsolute, join, relative, resolve, sep } from "path"
+import { selectOpenCodeEntrypoint } from "../lib/opencode-entrypoint.js"
+import {
+  TrellisContext,
+  debugLog,
+  readContextInjectionLimits,
+  ContextBudget,
+  materializeArtifact,
+} from "../lib/heap-context.js"
+
+// Supported subagent types
+const AGENTS_ALL = ["implement", "check", "research"]
+const AGENTS_REQUIRE_TASK = ["implement", "check"]
+
+// Match `Active task: <path>` on the first non-empty line of the dispatch
+// prompt. Mirrors the contract in workflow.md's [workflow-state:in_progress]
+// breadcrumb so multi-window users can disambiguate which task is targeted.
+const ACTIVE_TASK_HINT_RE = /^\s*Active task:\s*(\S+)\s*$/m
+
+function extractActiveTaskHint(prompt) {
+  if (typeof prompt !== "string" || !prompt) return null
+  const match = prompt.match(ACTIVE_TASK_HINT_RE)
+  return match ? match[1].trim() : null
+}
+
+/**
+ * Get context for implement agent. `taskDir` may be relative
+ * (`.heap/tasks/foo`) or absolute; both are resolved via
+ * `ctx.resolveTaskDir`.
+ *
+ * Read order (mirrors Python `get_implement_context`):
+ *   1. All files in implement.jsonl (spec/research manifests)
+ *   2. prd.md (requirements)
+ *   3. design.md if present (technical design)
+ *   4. implement.md if present (execution plan)
+ * All blocks share one total budget (issue #441).
+ */
+function getImplementContext(ctx, taskDir) {
+  const parts = []
+  const taskDirFull = ctx.resolveTaskDir(taskDir)
+  if (!taskDirFull) return ""
+
+  const limits = readContextInjectionLimits(ctx.directory)
+  const budget = new ContextBudget(limits.max_total_bytes)
+
+  // 1. Read implement.jsonl
+  const jsonlPath = join(taskDirFull, "implement.jsonl")
+  const blocks = ctx.readJsonlWithFiles(jsonlPath, limits, budget)
+  if (blocks.length > 0) {
+    parts.push(ctx.buildContextFromEntries(blocks))
+  }
+
+  // 2. Requirements document
+  const prdBlock = materializeArtifact(
+    ctx.directory,
+    `${taskDir}/prd.md`,
+    `${taskDir}/prd.md (Requirements)`,
+    "Requirements document",
+    limits,
+    budget,
+  )
+  if (prdBlock) parts.push(prdBlock)
+
+  // 3. Technical design for complex tasks
+  const designBlock = materializeArtifact(
+    ctx.directory,
+    `${taskDir}/design.md`,
+    `${taskDir}/design.md (Technical Design)`,
+    "Technical design document",
+    limits,
+    budget,
+  )
+  if (designBlock) parts.push(designBlock)
+
+  // 4. Execution plan for complex tasks
+  const implementPlanBlock = materializeArtifact(
+    ctx.directory,
+    `${taskDir}/implement.md`,
+    `${taskDir}/implement.md (Execution Plan)`,
+    "Execution plan document",
+    limits,
+    budget,
+  )
+  if (implementPlanBlock) parts.push(implementPlanBlock)
+
+  return parts.join("\n\n")
+}
+
+/**
+ * Get context for check agent. `taskDir` may be relative or absolute.
+ * Same read order and shared budget as the implement context.
+ */
+function getCheckContext(ctx, taskDir) {
+  const parts = []
+  const taskDirFull = ctx.resolveTaskDir(taskDir)
+  if (!taskDirFull) return ""
+
+  const limits = readContextInjectionLimits(ctx.directory)
+  const budget = new ContextBudget(limits.max_total_bytes)
+
+  const jsonlPath = join(taskDirFull, "check.jsonl")
+  const blocks = ctx.readJsonlWithFiles(jsonlPath, limits, budget)
+  if (blocks.length > 0) {
+    parts.push(ctx.buildContextFromEntries(blocks))
+  }
+
+  const prdBlock = materializeArtifact(
+    ctx.directory,
+    `${taskDir}/prd.md`,
+    `${taskDir}/prd.md (Requirements)`,
+    "Requirements document",
+    limits,
+    budget,
+  )
+  if (prdBlock) parts.push(prdBlock)
+
+  const designBlock = materializeArtifact(
+    ctx.directory,
+    `${taskDir}/design.md`,
+    `${taskDir}/design.md (Technical Design)`,
+    "Technical design document",
+    limits,
+    budget,
+  )
+  if (designBlock) parts.push(designBlock)
+
+  const implementPlanBlock = materializeArtifact(
+    ctx.directory,
+    `${taskDir}/implement.md`,
+    `${taskDir}/implement.md (Execution Plan)`,
+    "Execution plan document",
+    limits,
+    budget,
+  )
+  if (implementPlanBlock) parts.push(implementPlanBlock)
+
+  return parts.join("\n\n")
+}
+
+/**
+ * Get context for finish phase (final check before PR)
+ */
+function getFinishContext(ctx, taskDir) {
+  // Finish reuses check context (same JSONL source)
+  return getCheckContext(ctx, taskDir)
+}
+
+
+/**
+ * Validate a task before using it as a research output destination.
+ */
+function validatedResearchTask(ctx, taskRef) {
+  if (typeof taskRef !== "string" || !taskRef.trim()) return null
+  try {
+    const normalized = ctx.normalizeTaskRef(taskRef)
+    const tasksRoot = realpathSync(join(ctx.directory, ".heap", "tasks"))
+    const candidate = isAbsolute(normalized)
+      ? normalized
+      : normalized.startsWith(".heap/")
+        ? resolve(ctx.directory, normalized)
+        : resolve(ctx.directory, ".heap", "tasks", normalized)
+    const taskPath = realpathSync(candidate)
+    const rel = relative(tasksRoot, taskPath)
+    if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel) || !statSync(taskPath).isDirectory()) return null
+    const task = `.heap/tasks/${rel.split(sep).join("/")}`
+    if ([...task].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127 || char === "`")) return null
+    try {
+      const research = lstatSync(join(taskPath, "research"))
+      if (research.isSymbolicLink() || !research.isDirectory()) return null
+    } catch (error) {
+      if (error?.code !== "ENOENT") return null
+    }
+    return task
+  } catch {
+    return null
+  }
+}
+
+/** Build project and output-scope guidance for research. */
+function getResearchContext(ctx, taskDir) {
+  const parts = []
+
+  // Dynamic project structure (scan actual spec directory)
+  const specPath = ".heap/spec"
+  const specFull = join(ctx.directory, specPath)
+
+  const structureLines = [`## Project Spec Directory Structure\n\n\`\`\`\n${specPath}/`]
+  if (existsSync(specFull)) {
+    try {
+      const entries = readdirSync(specFull, { withFileTypes: true })
+        .filter(d => d.isDirectory() && !d.name.startsWith("."))
+        .sort((a, b) => a.name.localeCompare(b.name))
+
+      for (const entry of entries) {
+        const entryPath = join(specFull, entry.name)
+        if (existsSync(join(entryPath, "index.md"))) {
+          structureLines.push(`├── ${entry.name}/`)
+        } else {
+          try {
+            const nested = readdirSync(entryPath, { withFileTypes: true })
+              .filter(d => d.isDirectory() && existsSync(join(entryPath, d.name, "index.md")))
+              .sort((a, b) => a.name.localeCompare(b.name))
+            if (nested.length > 0) {
+              structureLines.push(`├── ${entry.name}/`)
+              for (const n of nested) {
+                structureLines.push(`│   ├── ${n.name}/`)
+              }
+            }
+          } catch {
+            // Ignore nested read errors
+          }
+        }
+      }
+    } catch {
+      // Ignore read errors
+    }
+  }
+  structureLines.push("```")
+
+  parts.push(structureLines.join("\n") + `
+
+## Search Tips
+
+- Spec files: \`.heap/spec/**/*.md\`
+- Known issues: \`.heap/big-question/\`
+- Code search: Use Glob and Grep tools
+- Tech solutions: Use available, configured web search or documentation tools`)
+
+  const task = validatedResearchTask(ctx, taskDir)
+  parts.push(task ? `## Research Output Scope
+
+Active task: \`${task}\`
+Write each research topic under \`${task}/research/\`; create that directory if needed.
+Do not modify code, specs, other task files, or files outside this research directory.` : `## Research Output Scope
+
+No validated active task is available. Ask the caller to establish a task or explicitly
+authorize an output location; do not write files until the destination is resolved.`)
+
+  return parts.join("\n\n")
+}
+
+/**
+ * Build enhanced prompt with context
+ */
+const delegatedRules = "Before work, run `heap context --mode startup` once and read applicable trusted instructions for the delegated scope only. Refresh after compaction or task changes. On older versions use `heap context`. Respect native precedence. Report gaps or conflicts. Never claim or infer a task from the list."
+
+function buildPrompt(agentType, originalPrompt, context, isFinish = false) {
+  const templates = {
+    implement: `<!-- heap-hook-injected -->
+# Implement Agent Task
+
+You are the Implement Agent in the Multi-Agent Pipeline.
+
+${delegatedRules}
+
+## Your Context
+
+${context}
+
+---
+
+## Your Task
+
+${originalPrompt}
+
+---
+
+## Workflow
+
+1. **Understand specs** - All dev specs are injected above
+2. **Understand task artifacts** - Read requirements, technical design if present, and execution plan if present
+3. **Implement feature** - Follow specs and task artifacts
+4. **Self-check** - Ensure code quality
+
+## Important Constraints
+
+- Do NOT execute git commit
+- Follow all dev specs injected above
+- Report list of modified/created files when done`,
+
+    check: isFinish ? `<!-- heap-hook-injected -->
+# Finish Agent Task
+
+You are performing the final check before creating a PR.
+
+${delegatedRules}
+
+## Your Context
+
+${context}
+
+---
+
+## Your Task
+
+${originalPrompt}
+
+---
+
+## Workflow
+
+1. **Review changes** - Run \`git diff --name-only\` to see all changed files
+2. **Verify task artifacts** - Check prd.md and, when present, design.md / implement.md
+3. **Spec sync** - Analyze whether changes introduce new patterns, contracts, or conventions
+   - If new pattern/convention found: read target spec file → update it → update index.md if needed
+   - If infra/cross-layer change: follow the 7-section mandatory template from update-spec.md
+   - If pure code fix with no new patterns: skip this step
+4. **Run final checks** - Execute lint and typecheck
+5. **Confirm ready** - Ensure code is ready for PR
+
+## Important Constraints
+
+- You MAY update spec files when gaps are detected (use update-spec.md as guide)
+- MUST read the target spec file BEFORE editing (avoid duplicating existing content)
+- Do NOT update specs for trivial changes (typos, formatting, obvious fixes)
+- If critical CODE issues found, report them clearly (fix specs, not code)
+- Verify all acceptance criteria in prd.md are met
+- Verify design.md and implement.md constraints when those files are present` :
+      `<!-- heap-hook-injected -->
+# Check Agent Task
+
+You are the Check Agent in the Multi-Agent Pipeline.
+
+${delegatedRules}
+
+## Your Context
+
+${context}
+
+---
+
+## Your Task
+
+${originalPrompt}
+
+---
+
+## Workflow
+
+1. **Get changes** - Run \`git diff --name-only\` and \`git diff\`
+2. **Check against specs** - Check item by item
+3. **Self-fix** - Fix issues directly, don't just report
+4. **Run verification** - Run lint and typecheck
+
+## Important Constraints
+
+- Fix issues yourself, don't just report
+- Must execute complete checklist`,
+
+    research: `<!-- heap-hook-injected -->
+# Research Agent Task
+
+You are the Research Agent in the Multi-Agent Pipeline.
+
+${delegatedRules}
+
+## Core Principle
+
+**You do one thing: find and explain information.**
+
+## Project Info
+
+${context}
+
+---
+
+## Your Task
+
+${originalPrompt}
+
+---
+
+## Workflow
+
+1. **Understand query** - Determine search type and scope
+2. **Plan search** - List search steps
+3. **Execute search** - Run multiple searches in parallel
+4. **Persist results** - Write research reports only in the resolved output scope
+5. **Report** - Return paths and concise summaries to the caller
+
+## Strict Boundaries
+
+**Research scope**: Describe what exists, where it is, and how it works.
+
+**Forbidden**: Modify code, specs, or files outside the resolved research output scope.
+Do not suggest improvements or criticize implementation unless explicitly asked.`
+  }
+
+  return templates[agentType] || originalPrompt
+}
+
+function shellQuote(value) {
+  return `'${String(value).replace(/'/g, "'\\''")}'`
+}
+
+function powershellQuote(value) {
+  return `'${String(value).replace(/'/g, "''")}'`
+}
+
+function envValue(env, key) {
+  const value = env?.[key]
+  return typeof value === "string" && value.trim() ? value.trim() : null
+}
+
+function shellBasename(value) {
+  return value.replace(/\\/g, "/").split("/").pop()?.toLowerCase() || ""
+}
+
+function isWindowsPosixShell(env = process.env) {
+  if (envValue(env, "MSYSTEM")) return true
+  if (envValue(env, "MINGW_PREFIX")) return true
+  if (envValue(env, "OPENCODE_GIT_BASH_PATH")) return true
+
+  const ostype = envValue(env, "OSTYPE")?.toLowerCase() || ""
+  if (/(msys|mingw|cygwin)/.test(ostype)) return true
+
+  const shell = shellBasename(envValue(env, "SHELL") || "")
+  return /^(bash|sh|zsh)(\.exe)?$/.test(shell)
+}
+
+function buildTrellisContextPrefix(contextKey, hostPlatform = process.platform, env = process.env) {
+  if (hostPlatform === "win32" && !isWindowsPosixShell(env)) {
+    return `$env:HEAP_CONTEXT_ID = ${powershellQuote(contextKey)}; `
+  }
+
+  return `export HEAP_CONTEXT_ID=${shellQuote(contextKey)}; `
+}
+
+function getBashCommandKey(args) {
+  if (!args || typeof args !== "object") return null
+  if (typeof args.command === "string") return "command"
+  if (typeof args.cmd === "string") return "cmd"
+  return null
+}
+
+function commandStartsWithTrellisContext(command) {
+  const firstCommand = command.trimStart().split(/[;&|]/, 1)[0].trimStart()
+  return (
+    /^(?:HEAP|TRELLIS)_CONTEXT_ID\s*=/.test(firstCommand) ||
+    /^export\s+(?:HEAP|TRELLIS)_CONTEXT_ID\s*=/.test(firstCommand) ||
+    /^env\s+(?:(?:-\S+|[A-Za-z_][A-Za-z0-9_]*=\S*)\s+)*(?:HEAP|TRELLIS)_CONTEXT_ID\s*=/.test(firstCommand) ||
+    /^\$env:(?:HEAP|TRELLIS)_CONTEXT_ID\s*=/i.test(firstCommand)
+  )
+}
+
+/**
+ * OpenCode exposes no session identity to Bash at all — it sets no session env
+ * var in any process. The plugin hook does receive it, so inject it into Bash
+ * commands before execution; that prefix is the only channel by which an
+ * AI-run `task.py` sees the OpenCode session.
+ */
+function injectTrellisContextIntoBash(ctx, input, output, hostPlatform, env) {
+  const args = output?.args
+  const commandKey = getBashCommandKey(args)
+  if (!commandKey) return false
+
+  const command = args[commandKey]
+  if (!command.trim()) return false
+  if (commandStartsWithTrellisContext(command)) return false
+
+  const contextKey = ctx.getContextKey(input)
+  if (!contextKey) return false
+
+  args[commandKey] = `${buildTrellisContextPrefix(contextKey, hostPlatform, env)}${command}`
+  return true
+}
+
+/**
+ * Build the shared `tool.execute.before` handler. Takes the v1-shaped
+ * `(input, output)` pair; the v2 adapter below bridges its single mutable
+ * event into the same two views.
+ */
+function createToolExecuteBeforeHook(ctx, hostPlatform, env) {
+  return async (input, output) => {
+    try {
+      if ((process.env.HEAP_HOOKS ?? process.env.TRELLIS_HOOKS) === "0" || (process.env.HEAP_DISABLE_HOOKS ?? process.env.TRELLIS_DISABLE_HOOKS) === "1") {
+        return
+      }
+      debugLog("inject", "tool.execute.before called, tool:", input?.tool)
+
+      const toolName = input?.tool?.toLowerCase()
+      // v1 tool ids are "bash"/"task"; OpenCode 2.0 renamed them to
+      // "shell"/"subagent" (confirmed against the released v2.0.15 source:
+      // tool/plugin/shell.ts `export const name = "shell"`, subagent.ts
+      // `export const name = "subagent"` — no aliases). Match both so the
+      // same handler serves either major.
+      if (toolName === "bash" || toolName === "shell") {
+        if (injectTrellisContextIntoBash(ctx, input, output, hostPlatform, env)) {
+          debugLog("inject", "Injected HEAP_CONTEXT_ID into shell command")
+        }
+        return
+      }
+
+      if (toolName !== "task" && toolName !== "subagent") {
+        return
+      }
+
+      const args = output?.args
+      if (!args) return
+
+      // v1 passes the agent selector as `subagent_type`; v2 renamed it to
+      // `agent`. v2 Agent IDs may be namespaced ("project/heap-implement")
+      // while the v1 value is bare — normalize to the bare name before
+      // stripping the "heap-" prefix added by the v0.5.0-beta.5 agent
+      // rename migration.
+      const rawSubagentType = args.subagent_type ?? args.agent
+      const bareType = String(rawSubagentType || "").split(/[/:]/).pop() || ""
+      const subagentType = bareType.replace(/^(?:heap|trellis)-/, "")
+      const originalPrompt = args.prompt || ""
+
+      debugLog("inject", "Task tool called, subagent_type:", rawSubagentType)
+
+      if (!AGENTS_ALL.includes(subagentType)) {
+        debugLog("inject", "Skipping - unsupported subagent_type")
+        return
+      }
+
+      // Only an exact binding or an explicit dispatch hint can select a task.
+      let taskDir = ctx.getCurrentTask(input)
+      if (taskDir && subagentType === "research" && !validatedResearchTask(ctx, taskDir)) {
+        taskDir = null
+      }
+
+      if (!taskDir) {
+        const hintRef = extractActiveTaskHint(originalPrompt)
+        if (hintRef) {
+          const hintNormalized = ctx.normalizeTaskRef(hintRef)
+          if (hintNormalized) {
+            const hintDir = subagentType === "research"
+              ? validatedResearchTask(ctx, hintNormalized)
+              : ctx.resolveTaskDir(hintNormalized)
+            if (hintDir && (subagentType === "research" || existsSync(hintDir))) {
+              taskDir = hintNormalized
+              debugLog("inject", "Resolved task from Active task: hint:", hintNormalized)
+            }
+          }
+        }
+      }
+
+      // Agents requiring task directory
+      if (AGENTS_REQUIRE_TASK.includes(subagentType)) {
+        // subagentType is already stripped of "heap-" prefix above
+        if (!taskDir) {
+          debugLog("inject", "Skipping - no current task")
+          return
+        }
+        const taskDirFull = ctx.resolveTaskDir(taskDir)
+        if (!taskDirFull || !existsSync(taskDirFull)) {
+          debugLog("inject", "Skipping - task directory not found")
+          return
+        }
+      }
+
+      // Check for [finish] marker
+      const isFinish = originalPrompt.toLowerCase().includes("[finish]")
+
+      // Get context based on agent type
+      let context = ""
+      switch (subagentType) {
+        case "implement":
+          context = getImplementContext(ctx, taskDir)
+          break
+        case "check":
+          context = isFinish
+            ? getFinishContext(ctx, taskDir)
+            : getCheckContext(ctx, taskDir)
+          break
+        case "research":
+          context = getResearchContext(ctx, taskDir)
+          break
+      }
+
+      if (!context) {
+        debugLog("inject", "No context to inject")
+        return
+      }
+
+      const newPrompt = buildPrompt(subagentType, originalPrompt, context, isFinish)
+
+      // Mutate args in-place — whole-object replacement does NOT work for the task tool
+      // because the runtime holds a local reference to the same args object.
+      args.prompt = newPrompt
+
+      debugLog("inject", "Injected context for", subagentType, "prompt length:", newPrompt.length)
+
+    } catch (error) {
+      debugLog("inject", "Error in tool.execute.before:", error.message, error.stack)
+    }
+  }
+}
+
+// Dual OpenCode entrypoint (including v1.2.x and v2).
+//   - v1 calls `server(input)` and merges the returned hook map
+//     (`{tool: string, sessionID, agent}` input + `{args}` output).
+//   - v2 calls `setup(ctx)` and registers `ctx.tool.hook("execute.before")`
+//     with a single mutable event (`{tool, sessionID, agent, input}`). The
+//     adapter bridges that event into the v1-shaped pair so both share one
+//     handler. OpenCode 2.0 renamed the tool ids ("bash" -> "shell",
+//     "task" -> "subagent") and the agent selector arg ("subagent_type" ->
+//     "agent"); the shared handler matches both spellings.
+const plugin = {
+  id: "heap-inject-subagent-context",
+
+  async server({ directory, platform: hostPlatform = process.platform, env = process.env }) {
+    const ctx = new TrellisContext(directory)
+    debugLog("inject", "Plugin loaded (v1 server), directory:", directory)
+    return {
+      "tool.execute.before": createToolExecuteBeforeHook(ctx, hostPlatform, env),
+    }
+  },
+
+  async setup(pluginCtx) {
+    const directory = pluginCtx?.location?.directory
+    // Stand down on any host that calls `setup()` without the required domains.
+    if (!directory || !pluginCtx?.tool?.hook) {
+      debugLog("inject", "setup() skipped: host has no location/tool domain (incomplete setup context)")
+      return
+    }
+    const ctx = new TrellisContext(directory)
+    debugLog("inject", "Plugin loaded (v2 setup), directory:", directory)
+    const handler = createToolExecuteBeforeHook(ctx, process.platform, process.env)
+
+    await pluginCtx.tool.hook("execute.before", (event) => {
+      const args = event?.input
+      if (!args || typeof args !== "object") return
+      return handler(
+        { tool: event.tool, sessionID: event.sessionID, agent: event.agent },
+        { args },
+      )
+    })
+  },
+}
+
+export default selectOpenCodeEntrypoint(plugin)

@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 -c \"import pathlib,subprocess,sys; cwd=pathlib.Path.cwd(); root=next((p for p in (cwd,*cwd.parents) if (p/'.heap').is_dir()),cwd); sys.exit(subprocess.call([sys.executable,'-X','utf8',str(root/sys.argv[1])]))\" .codex/hooks/inject-workflow-state.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "matcher": "^(?:heap-implement|heap-check|heap-research)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -X utf8 -c \"import pathlib,subprocess,sys; cwd=pathlib.Path.cwd(); root=next((p for p in (cwd,*cwd.parents) if (p/'.heap').is_dir()),cwd); sys.exit(subprocess.call([sys.executable,'-X','utf8',str(root/sys.argv[1])]))\" .codex/hooks/inject-subagent-context.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
