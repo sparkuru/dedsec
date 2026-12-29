@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 大型单 APK | [外部打开与覆盖升级](#apk-large1229) | Firefly 270 MiB 同签升级成功，2 GiB 仅策略边界验证 |
 | 分类与外观 | [分类外框与跟随系统](#scope-theme1229) | 选中尺寸不变，跟随时深色模式禁用，体验包待真机体验 |
 | 应用管理一期 | [清空分类与安装入口](#app-scope1229) · [检查报告与搜索](#apk-report1229) · [工作台、分类和预览](#apps-ux1229) · [前版双机交付](#apps-delivery1229) · [默认打开](#apps1229) | 各版本的设备覆盖范围见对应记录 |
 | build 清理 | [隔离恢复与打包](#cleanup1228) | 使用固定基线副本，未验证纯源码重建 |
@@ -35,6 +36,17 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="apk-large1229"></a>
+## 2026-12-29 大型单 APK 与外部打开
+
+lab-aio 隔离 hako 构建 arm64 release。首次 --no-pub 遇到 integration_test 注册残留，标准 Flutter release 重新生成成功。应用管理 Flutter 30 项、AppManagerPolicyTest 13 项通过，覆盖 2 GiB 含边界、超限、未知长度、空间下降、写入失败和取消清理。lintRelease 0 错误，原有 DataExtractionRules 和 StaticFieldLeak 各一条警告。
+
+Firefly Android 11 用户 10 使用匹配原安装的内部签名，AppManagerDeviceTest 3 项通过。独立测试应用发出标准隐式 VIEW 和一次性读取授权，从系统选择器选 ctOS 仅此一次。270 MiB 无代码测试包预览显示 1.0 (1) → 2.0 (2) 同签兼容。未授权时提示允许安装未知应用，临时授权并重新打开后，经系统确认显示安装成功。版本码回读 2，来源 im.majo.ctos，CE inode 573468 不变，设备 base.apk 与样本 SHA-256 同为 dffd80f5b0b4449792a509dc6b66d40b015bd4cdb24590e3557267f258143719。已恢复默认安装授权并移除三个临时测试包。截图位于 build/remote/apk-large-1229/screens/。
+
+既有安装只读查询中，xagapro 返回系统选择器，PLR110 的匹配列表含 ctOS，当前默认仍为系统安装器。未改默认项，未实测始终使用、TapTap、Google Play、2 GiB 实包或大型包 Root 安装。
+
+正式签名体验包 build/remote/apk-large-1229/plr110/ctos-v1.0.0-1000.apk，SHA-256 为 8ecc032a81c3b10a936dd72e7e2db67b40bf81dcceda6da280ac3a398edb91cb。与上一版正式证书匹配，签名、对齐与 149 项非 META-INF 内容比对通过。未在 PLR110 安装，未发布。
 
 <a id="scope-theme1229"></a>
 ## 2026-12-29 分类外框与跟随系统

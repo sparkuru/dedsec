@@ -25,7 +25,6 @@ import io.flutter.plugin.common.MethodChannel;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -58,7 +57,6 @@ import java.util.zip.ZipFile;
 final class AppManagerBridge implements AutoCloseable {
     static final String CHANNEL = "ctos/apps";
     static final String APK_MIME = AppManagerPolicy.APK_MIME;
-    static final long MAX_APK_BYTES = 256L * 1024 * 1024;
     static final long TOKEN_TTL_MS = 10L * 60 * 1000;
     private static final int PICK_REQUEST = 85;
     private static final int PACKAGE_FLAGS = PackageManager.GET_PERMISSIONS
@@ -781,7 +779,8 @@ final class AppManagerBridge implements AutoCloseable {
 
     private void runSystemInstall(Operation operation) {
         Snapshot selected = operation.snapshot;
-        if (!selected.file.isFile()) {
+        if (!AppManagerPolicy.validApkSize(selected.size) || !selected.file.isFile()
+                || selected.file.length() != selected.size) {
             postFinish(operation, failure("TOKEN_EXPIRED", "APK 预览文件已不可用，请重新选择 APK"));
             return;
         }
@@ -809,8 +808,9 @@ final class AppManagerBridge implements AutoCloseable {
                     int count;
                     while ((count = input.read(buffer)) != -1) {
                         if (count == 0) continue;
+                        if (count > selected.size - copied)
+                            throw new Failure("TOKEN_EXPIRED", "APK 预览快照已变化，请重新选择 APK");
                         copied += count;
-                        if (copied > MAX_APK_BYTES) throw new Failure("TOO_LARGE", "APK 文件超过大小限制");
                         digest.update(buffer, 0, count);
                         output.write(buffer, 0, count);
                     }
@@ -843,7 +843,8 @@ final class AppManagerBridge implements AutoCloseable {
 
     private void runRootInstall(Operation operation) {
         Snapshot selected = operation.snapshot;
-        if (!selected.file.isFile()) {
+        if (!AppManagerPolicy.validApkSize(selected.size) || !selected.file.isFile()
+                || selected.file.length() != selected.size) {
             postFinish(operation, failure("TOKEN_EXPIRED", "APK 预览文件已不可用，请重新选择 APK"));
             return;
         }
@@ -874,7 +875,7 @@ final class AppManagerBridge implements AutoCloseable {
     }
 
     private static boolean snapshotIntegrityMatches(Snapshot selected) throws Exception {
-        if (!selected.file.isFile()) return false;
+        if (!AppManagerPolicy.validApkSize(selected.size) || !selected.file.isFile()) return false;
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         long count = 0;
         try (InputStream input = new FileInputStream(selected.file)) {
@@ -882,8 +883,8 @@ final class AppManagerBridge implements AutoCloseable {
             int read;
             while ((read = input.read(buffer)) != -1) {
                 if (read == 0) continue;
+                if (read > selected.size - count) return false;
                 count += read;
-                if (count > MAX_APK_BYTES) return false;
                 digest.update(buffer, 0, read);
             }
         }
@@ -1010,7 +1011,7 @@ final class AppManagerBridge implements AutoCloseable {
         map.put("rootAvailable", rootAccess.isAuthorized());
         map.put("minSdk", selected.minSdk);
         map.put("abis", new ArrayList<>(selected.abis));
-        map.put("size", (int) Math.min(Integer.MAX_VALUE, Math.max(0, selected.size)));
+        map.put("size", selected.size);
         return map;
     }
 
@@ -1085,8 +1086,8 @@ final class AppManagerBridge implements AutoCloseable {
         try {
             root = cacheDir.getCanonicalFile();
             if (!root.isDirectory() && !root.mkdirs()) throw new IOException("Cannot create cache directory");
-        } catch (IOException error) {
-            throw new Failure("IO", "无法创建 APK 临时缓存目录");
+        } catch (IOException | SecurityException error) {
+            throw new Failure("STORAGE", "无法创建 APK 临时缓存目录，请检查存储空间和写入权限");
         }
         File temporary = new File(root, token + ".partial");
         File target = new File(root, token + ".apk");
@@ -1094,17 +1095,11 @@ final class AppManagerBridge implements AutoCloseable {
         long total = 0;
         try {
             digest = MessageDigest.getInstance("SHA-256");
-            try (InputStream input = openUri(uri); FileOutputStream output = new FileOutputStream(temporary)) {
-                byte[] buffer = new byte[64 * 1024];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    if (count == 0) continue;
-                    total += count;
-                    if (total > MAX_APK_BYTES) throw new Failure("TOO_LARGE", "APK 文件超过 256 MB 大小限制");
-                    digest.update(buffer, 0, count);
-                    output.write(buffer, 0, count);
-                }
-                output.getFD().sync();
+            try (InputStream input = openUri(uri)) {
+                total = AppManagerPolicy.copySnapshot(input, temporary, digest, root::getUsableSpace,
+                        () -> importIsCurrent(token));
+            } catch (AppManagerPolicy.SnapshotCopyException error) {
+                throw new Failure(error.code, error.getMessage());
             } catch (Failure failure) {
                 deleteQuietly(temporary);
                 throw failure;
@@ -1113,7 +1108,11 @@ final class AppManagerBridge implements AutoCloseable {
                 throw new Failure("PERMISSION_DENIED", "没有读取所选 APK 的权限，请重新选择文件");
             } catch (IOException error) {
                 deleteQuietly(temporary);
-                throw new Failure("IO", "读取 APK 文件失败，请重试");
+                throw new Failure("IO", "读取或关闭 APK 文件失败，请重新选择文件后重试");
+            }
+            if (!importIsCurrent(token)) {
+                deleteQuietly(temporary);
+                throw new Failure("CANCELLED", "APK 读取已取消，请重新选择文件");
             }
             if (total <= 0) {
                 deleteQuietly(temporary);
@@ -1127,21 +1126,28 @@ final class AppManagerBridge implements AutoCloseable {
                 Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException | SecurityException error) {
                 deleteQuietly(temporary);
-                throw new Failure("IO", "保存 APK 临时副本失败，请重试");
+                throw new Failure("STORAGE", "保存 APK 临时副本失败，请检查存储空间和写入权限后重试");
             }
+            boolean parsed = false;
             try {
-                return parseSnapshot(activity, target, token, total, digest.digest());
-            } catch (Failure failure) {
-                deleteQuietly(target);
-                throw failure;
+                Snapshot result = parseSnapshot(activity, target, token, total, digest.digest());
+                parsed = true;
+                return result;
             } catch (RuntimeException error) {
-                deleteQuietly(target);
                 throw new Failure("INVALID_APK", "APK 文件损坏或不是有效的 Android 安装包");
+            } finally {
+                if (!parsed) deleteQuietly(target);
             }
         } catch (java.security.NoSuchAlgorithmException impossible) {
             deleteQuietly(temporary);
             deleteQuietly(target);
             throw new Failure("IO", "无法校验 APK 文件");
+        }
+    }
+
+    private boolean importIsCurrent(String token) {
+        synchronized (lock) {
+            return !closed && importRequest != null && importRequest.token.equals(token);
         }
     }
 

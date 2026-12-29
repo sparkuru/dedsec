@@ -5,11 +5,20 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 
 public final class AppManagerPolicyTest {
@@ -75,7 +84,7 @@ public final class AppManagerPolicyTest {
                 // Root installs are limited to a valid current user id.
             }
         }
-        for (long size : new long[] {0L, -1L, 256L * 1024 * 1024 + 1}) {
+        for (long size : new long[] {0L, -1L, AppManagerPolicy.MAX_APK_BYTES + 1, Long.MAX_VALUE}) {
             try {
                 AppManagerPolicy.rootInstallCommand(SNAPSHOT, 0, size);
                 fail("Accepted invalid size: " + size);
@@ -83,6 +92,173 @@ public final class AppManagerPolicyTest {
                 // -S must receive the verified byte count of one bounded snapshot.
             }
         }
+    }
+
+    @Test public void apkLimitIncludesTwoGibAndPreservesLongRootSize() throws Exception {
+        long max = 2L * 1024 * 1024 * 1024;
+        for (long size : new long[] {1, 256L * 1024 * 1024 + 1, Integer.MAX_VALUE, max - 1, max}) {
+            assertTrue(AppManagerPolicy.validApkSize(size));
+            assertEquals("pm install --user 0 -r -S " + size + " < '" + SNAPSHOT + "'",
+                    AppManagerPolicy.rootInstallCommand(SNAPSHOT, 0, size));
+        }
+        assertEquals(max, AppManagerPolicy.checkedApkBytes(max - 1, 1));
+        for (long[] pair : new long[][] {{max, 1}, {Long.MAX_VALUE, 1}, {-1, 1}, {1, -1}}) {
+            try {
+                AppManagerPolicy.checkedApkBytes(pair[0], pair[1]);
+                fail("Accepted an invalid byte count");
+            } catch (AppManagerPolicy.SnapshotCopyException expected) {
+                assertEquals("TOO_LARGE", expected.code);
+            }
+        }
+    }
+
+    @Test public void unknownLengthStreamIsCopiedAndHashedWithoutAskingItsSize() throws Exception {
+        byte[] source = new byte[150_000];
+        for (int i = 0; i < source.length; i++) source[i] = (byte) (i * 31);
+        InputStream input = new ByteArrayInputStream(source) {
+            @Override public int available() { throw new AssertionError("length must not be required"); }
+        };
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        assertEquals(source.length, AppManagerPolicy.copyApk(input, output, digest,
+                () -> AppManagerPolicy.SNAPSHOT_SPACE_RESERVE + source.length, () -> true));
+        assertTrue(Arrays.equals(source, output.toByteArray()));
+        assertTrue(MessageDigest.isEqual(MessageDigest.getInstance("SHA-256").digest(source), digest.digest()));
+    }
+
+    @Test public void shrinkingSpaceStopsTheCopyAndRemovesThePartialFile() throws Exception {
+        File directory = Files.createTempDirectory("ctos-apk-copy").toFile();
+        File partial = new File(directory, "snapshot.partial");
+        AtomicInteger probes = new AtomicInteger();
+        InputStream unknownLength = repeatingInput(2L * 1024 * 1024);
+        try {
+            try {
+                AppManagerPolicy.copySnapshot(unknownLength, partial, MessageDigest.getInstance("SHA-256"),
+                        () -> AppManagerPolicy.SNAPSHOT_SPACE_RESERVE
+                                + (probes.getAndIncrement() == 0 ? 1024L * 1024 : 0),
+                        () -> true);
+                fail("Copy continued after storage was exhausted");
+            } catch (AppManagerPolicy.SnapshotCopyException expected) {
+                assertEquals("STORAGE", expected.code);
+                assertTrue(expected.getMessage().contains("空间不足"));
+            }
+            assertTrue("space must be checked again while copying", probes.get() >= 2);
+            assertFalse("failed copies must not leave partial files", partial.exists());
+        } finally {
+            Files.deleteIfExists(partial.toPath());
+            Files.deleteIfExists(directory.toPath());
+        }
+    }
+
+    @Test public void copyRequiresSpaceForTheNextBytesAboveTheReserve() throws Exception {
+        for (long extra : new long[] {0, 1}) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            try {
+                long count = AppManagerPolicy.copyApk(new ByteArrayInputStream(new byte[] {7}), output,
+                        MessageDigest.getInstance("SHA-256"),
+                        () -> AppManagerPolicy.SNAPSHOT_SPACE_RESERVE + extra, () -> true);
+                assertEquals(1, extra);
+                assertEquals(1, count);
+                assertEquals(7, output.toByteArray()[0]);
+            } catch (AppManagerPolicy.SnapshotCopyException expected) {
+                assertEquals(0, extra);
+                assertEquals("STORAGE", expected.code);
+                assertEquals(0, output.size());
+            }
+        }
+    }
+
+    @Test public void existingPartialFileIsNotOverwrittenOrRemoved() throws Exception {
+        File directory = Files.createTempDirectory("ctos-apk-existing").toFile();
+        File partial = new File(directory, "snapshot.partial");
+        try {
+            Files.write(partial.toPath(), new byte[] {42});
+            try {
+                AppManagerPolicy.copySnapshot(new ByteArrayInputStream(new byte[] {1}), partial,
+                        MessageDigest.getInstance("SHA-256"), () -> Long.MAX_VALUE, () -> true);
+                fail("Existing partial file was overwritten");
+            } catch (AppManagerPolicy.SnapshotCopyException expected) {
+                assertEquals("IO", expected.code);
+            }
+            assertTrue(Arrays.equals(new byte[] {42}, Files.readAllBytes(partial.toPath())));
+        } finally {
+            Files.deleteIfExists(partial.toPath());
+            Files.deleteIfExists(directory.toPath());
+        }
+    }
+
+    @Test public void sourceFailureAndCancellationRemovePartialFiles() throws Exception {
+        File directory = Files.createTempDirectory("ctos-apk-fail").toFile();
+        File partial = new File(directory, "snapshot.partial");
+        try {
+            InputStream broken = new InputStream() {
+                private boolean first = true;
+                @Override public int read() throws IOException { throw new IOException("source failed"); }
+                @Override public int read(byte[] buffer, int offset, int length) throws IOException {
+                    if (!first) throw new IOException("source failed");
+                    first = false;
+                    buffer[offset] = 42;
+                    return 1;
+                }
+            };
+            try {
+                AppManagerPolicy.copySnapshot(broken, partial, MessageDigest.getInstance("SHA-256"),
+                        () -> Long.MAX_VALUE, () -> true);
+                fail("Read failure was ignored");
+            } catch (AppManagerPolicy.SnapshotCopyException expected) {
+                assertEquals("IO", expected.code);
+            }
+            assertFalse(partial.exists());
+
+            AtomicInteger checks = new AtomicInteger();
+            try {
+                AppManagerPolicy.copySnapshot(repeatingInput(128 * 1024), partial,
+                        MessageDigest.getInstance("SHA-256"), () -> Long.MAX_VALUE,
+                        () -> checks.getAndIncrement() == 0);
+                fail("Cancelled copy continued");
+            } catch (AppManagerPolicy.SnapshotCopyException expected) {
+                assertEquals("CANCELLED", expected.code);
+            }
+            assertFalse(partial.exists());
+        } finally {
+            Files.deleteIfExists(partial.toPath());
+            Files.deleteIfExists(directory.toPath());
+        }
+    }
+
+    @Test public void diskWriteFailureIsReportedClearly() throws Exception {
+        OutputStream broken = new OutputStream() {
+            @Override public void write(int value) throws IOException { throw new IOException("disk full"); }
+            @Override public void write(byte[] bytes, int offset, int length) throws IOException {
+                throw new IOException("disk full");
+            }
+        };
+        try {
+            AppManagerPolicy.copyApk(new ByteArrayInputStream(new byte[] {1}), broken,
+                    MessageDigest.getInstance("SHA-256"), () -> Long.MAX_VALUE, () -> true);
+            fail("Disk failure was ignored");
+        } catch (AppManagerPolicy.SnapshotCopyException expected) {
+            assertEquals("STORAGE", expected.code);
+            assertTrue(expected.getMessage().contains("存储空间"));
+        }
+    }
+
+    private static InputStream repeatingInput(long length) {
+        return new InputStream() {
+            long remaining = length;
+            @Override public int read() {
+                if (remaining == 0) return -1;
+                remaining--;
+                return 1;
+            }
+            @Override public int read(byte[] buffer, int offset, int count) {
+                if (remaining == 0) return -1;
+                int result = (int) Math.min(remaining, count);
+                Arrays.fill(buffer, offset, offset + result, (byte) 1);
+                remaining -= result;
+                return result;
+            }
+        };
     }
 
     @Test public void versionCodePreservesTheFullLongValue() {

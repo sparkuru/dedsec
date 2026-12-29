@@ -1,16 +1,27 @@
 package im.majo.ctos;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
-/** Pure application-management policy. Android API ownership stays in AppManagerBridge. */
+/** Application-management bounds and snapshot copying; Android API ownership stays in AppManagerBridge. */
 final class AppManagerPolicy {
     static final String APK_MIME = "application/vnd.android.package-archive";
+    static final long MAX_APK_BYTES = 2L * 1024 * 1024 * 1024;
+    static final long SNAPSHOT_SPACE_RESERVE = 64L * 1024 * 1024;
+    private static final long SPACE_CHECK_INTERVAL = 1024L * 1024;
     private static final Pattern PACKAGE = Pattern.compile("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");
     private static final Pattern TOKEN = Pattern.compile("[a-f0-9]{32}");
     private static final Pattern SNAPSHOT_NAME = Pattern.compile("[a-f0-9]{32}\\.apk");
@@ -39,10 +50,102 @@ final class AppManagerPolicy {
         return "'" + value.replace("'", "'\\''") + "'";
     }
 
+    static boolean validApkSize(long size) {
+        return size > 0 && size <= MAX_APK_BYTES;
+    }
+
+    static final class SnapshotCopyException extends Exception {
+        final String code;
+
+        SnapshotCopyException(String code, String message) {
+            super(message);
+            this.code = code;
+        }
+    }
+
+    static long checkedApkBytes(long total, long count) throws SnapshotCopyException {
+        if (total < 0 || total > MAX_APK_BYTES || count < 0 || count > MAX_APK_BYTES - total)
+            throw new SnapshotCopyException("TOO_LARGE", "APK 文件超过 2 GiB 大小限制");
+        return total + count;
+    }
+
+    /** Copy an unknown-length source without trusting its reported size or buffering the APK. */
+    static long copyApk(InputStream input, OutputStream output, MessageDigest digest,
+            LongSupplier usableSpace, BooleanSupplier current) throws SnapshotCopyException {
+        byte[] buffer = new byte[64 * 1024];
+        long total = 0, spaceBudget = 0;
+        int emptyReads = 0;
+        while (true) {
+            if (!current.getAsBoolean())
+                throw new SnapshotCopyException("CANCELLED", "APK 读取已取消，请重新选择文件");
+            int count;
+            try {
+                count = input.read(buffer);
+            } catch (SecurityException error) {
+                throw new SnapshotCopyException("PERMISSION_DENIED", "没有读取所选 APK 的权限，请重新选择文件");
+            } catch (IOException error) {
+                throw new SnapshotCopyException("IO", "读取 APK 文件失败，请重新选择文件后重试");
+            }
+            if (count < 0) return total;
+            if (count == 0) {
+                if (++emptyReads >= 16)
+                    throw new SnapshotCopyException("IO", "读取 APK 文件没有进展，请重新选择文件后重试");
+                continue;
+            }
+            emptyReads = 0;
+            long next = checkedApkBytes(total, count);
+            if (spaceBudget < count) {
+                long available;
+                try {
+                    available = usableSpace.getAsLong();
+                } catch (RuntimeException error) {
+                    throw new SnapshotCopyException("STORAGE", "无法检查 APK 临时缓存空间，请检查存储后重试");
+                }
+                if (available < SNAPSHOT_SPACE_RESERVE || available - SNAPSHOT_SPACE_RESERVE < count)
+                    throw new SnapshotCopyException("STORAGE", "存储空间不足，无法保存 APK 临时副本，请清理空间后重试");
+                spaceBudget = Math.min(SPACE_CHECK_INTERVAL, available - SNAPSHOT_SPACE_RESERVE);
+            }
+            try {
+                output.write(buffer, 0, count);
+            } catch (IOException | SecurityException error) {
+                throw new SnapshotCopyException("STORAGE", "保存 APK 临时副本失败，请检查存储空间和写入权限后重试");
+            }
+            digest.update(buffer, 0, count);
+            total = next;
+            spaceBudget -= count;
+        }
+    }
+
+    /** Own the partial file and remove it on every unsuccessful copy, sync or close. */
+    static long copySnapshot(InputStream input, File partial, MessageDigest digest,
+            LongSupplier usableSpace, BooleanSupplier current) throws SnapshotCopyException {
+        boolean created = false, complete = false;
+        try {
+            if (!partial.createNewFile())
+                throw new SnapshotCopyException("IO", "无法创建 APK 临时副本，请重试");
+            created = true;
+            long total;
+            try (FileOutputStream output = new FileOutputStream(partial)) {
+                total = copyApk(input, output, digest, usableSpace, current);
+                if (!current.getAsBoolean())
+                    throw new SnapshotCopyException("CANCELLED", "APK 读取已取消，请重新选择文件");
+                output.getFD().sync();
+            }
+            complete = true;
+            return total;
+        } catch (IOException | SecurityException error) {
+            throw new SnapshotCopyException("STORAGE", "保存 APK 临时副本失败，请检查存储空间和写入权限后重试");
+        } finally {
+            if (created && !complete) {
+                try { partial.delete(); } catch (SecurityException ignored) { }
+            }
+        }
+    }
+
     /** One fixed Root install invocation: only the owned snapshot path, size and current user vary. */
     static String rootInstallCommand(String canonicalPath, int userId, long size) {
         if (userId < 0 || userId >= 100000) throw new IllegalArgumentException("Invalid current user");
-        if (size <= 0 || size > 256L * 1024 * 1024) throw new IllegalArgumentException("Invalid APK size");
+        if (!validApkSize(size)) throw new IllegalArgumentException("Invalid APK size");
         if (canonicalPath == null || canonicalPath.isEmpty() || canonicalPath.length() > 4096
                 || !canonicalPath.startsWith("/") || canonicalPath.indexOf('\0') >= 0
                 || canonicalPath.indexOf('\n') >= 0 || canonicalPath.indexOf('\r') >= 0
