@@ -257,6 +257,65 @@ public final class AppManagerDeviceTest {
         }
     }
 
+    @Test(timeout = 45000) public void permissionRowsReturnTypedCurrentUserPackageMetadata() throws Exception {
+        Context context = instrumentation.getTargetContext();
+        Activity activity = startMain();
+        FakeRoot root = new FakeRoot();
+        AppManagerBridge bridge = startBridge(activity, root);
+        try {
+            int currentUserId = context.getApplicationInfo().uid / 100_000;
+            RecordingResult result = invoke(bridge, "permissionRows", null);
+            assertTrue(result.success);
+            assertNull(result.code);
+            assertTrue(result.value instanceof List);
+
+            Set<String> uniqueRows = new HashSet<>();
+            boolean foundOwnInternet = false;
+            for (Object value : (List<?>) result.value) {
+                assertTrue(value instanceof Map);
+                Map<?, ?> row = (Map<?, ?>) value;
+                assertTrue(row.get("package") instanceof String);
+                assertTrue(row.get("label") instanceof String);
+                assertTrue(row.get("permission") instanceof String);
+                assertTrue(row.get("title") instanceof String);
+                assertFalse(((String) row.get("title")).isEmpty());
+                assertTrue(java.util.Arrays.asList("runtime", "appop", "special", "other", "unknown")
+                        .contains(row.get("kind")));
+                assertTrue(row.get("granted") == null || row.get("granted") instanceof Boolean);
+                assertTrue(row.get("system") instanceof Boolean);
+                assertTrue(row.get("uid") instanceof Integer);
+                assertTrue(row.get("userId") instanceof Integer);
+                assertTrue(row.get("versionCode") instanceof Long);
+                assertTrue(row.get("lastUpdateTime") instanceof Long);
+                int uid = (Integer) row.get("uid");
+                int userId = (Integer) row.get("userId");
+                assertTrue(uid >= 0);
+                assertEquals(currentUserId, userId);
+                assertEquals(uid / 100_000, userId);
+                String packageName = (String) row.get("package");
+                String permission = (String) row.get("permission");
+                assertTrue("Duplicate package permission", uniqueRows.add(packageName + ":" + permission));
+                if (context.getPackageName().equals(packageName)
+                        && "android.permission.INTERNET".equals(permission)) foundOwnInternet = true;
+            }
+            assertTrue("The current app's declared permission must be visible", foundOwnInternet);
+            assertEquals(0, root.calls);
+
+            RecordingResult invalidArguments = invoke(bridge, "permissionRows",
+                    Collections.singletonMap("package", context.getPackageName()));
+            assertFalse(invalidArguments.success);
+            assertEquals("PARAMETERS", invalidArguments.code);
+
+            instrumentation.runOnMainSync(bridge::close);
+            RecordingResult unavailable = invoke(bridge, "permissionRows", null);
+            assertFalse(unavailable.success);
+            assertEquals("UNAVAILABLE", unavailable.code);
+        } finally {
+            instrumentation.runOnMainSync(bridge::close);
+            instrumentation.runOnMainSync(activity::finish);
+        }
+    }
+
     @Test(timeout = 45000) public void importProgressAndCancellationMatchTheActiveRequest() throws Exception {
         Activity activity = startMain();
         AppManagerBridge bridge = startBridge(activity, new FakeRoot());

@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 权限查看 | [二期验收](#perm-view1229) | 详见下方设备和验证范围 |
 | APK 打开方式 | [处理器检测和设置引导](#apk-handler1229) | Firefly 真机核对系统选择器和设置往返，ColorOS 未实测 |
 | 大型单 APK | [动态导入](#apk-stream1229) · [前版外部打开与覆盖升级](#apk-large1229) | Android 11 真机与 Android 16 验收壳均完成超过 2 GiB 的同签升级 |
 | 分类与外观 | [分类外框与跟随系统](#scope-theme1229) | 选中尺寸不变，跟随时深色模式禁用，体验包待真机体验 |
@@ -37,6 +38,11 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="perm-view1229"></a>
+## 2026-12-29 权限查看
+
+lab-aio 的 Flutter 回归分批覆盖 64 项。修复筛选控件重名和窄屏大字懒加载滚动定位后，权限测试 6 项全过，分析通过。策略测试 22 项、Firefly Android 11 用户 10 instrumentation 6 项通过，lint 0 错误、2 项既有警告。覆盖同签 arm64 测试包后读到 1376 条记录，点击 READ_PROFILE 反查 5 个应用。截图在 `build/remote/permissions1229/screens/`。
 
 <a id="apk-handler1229"></a>
 ## 2026-12-29 APK 打开方式与合并体验包

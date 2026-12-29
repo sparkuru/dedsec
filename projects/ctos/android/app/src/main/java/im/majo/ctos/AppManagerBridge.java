@@ -1,6 +1,7 @@
 package im.majo.ctos;
 
 import android.app.Activity;
+import android.app.AppOpsManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
@@ -14,6 +15,7 @@ import android.content.pm.InstallSourceInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.content.pm.PermissionInfo;
 import android.content.pm.ResolveInfo;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
@@ -87,6 +89,8 @@ final class AppManagerBridge implements AutoCloseable {
             daemonThreadFactory("ctos-apk-stream-close"), new ThreadPoolExecutor.AbortPolicy());
     private static final int PACKAGE_FLAGS = PackageManager.GET_PERMISSIONS
             | PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES;
+    private static final int PERMISSION_QUERY_FLAGS = PackageManager.GET_PERMISSIONS;
+    private static final int PERMISSION_METADATA_CACHE_LIMIT = 2048;
     private static final String ACTION_INSTALL_RESULT = "im.majo.ctos.action.APP_INSTALL_RESULT";
     private static final String ACTION_UNINSTALL_RESULT = "im.majo.ctos.action.APP_UNINSTALL_RESULT";
     private static final Uri APK_HANDLER_PROBE_URI = Uri.parse("content://im.majo.ctos.probe/test.apk");
@@ -442,6 +446,8 @@ final class AppManagerBridge implements AutoCloseable {
     private final AtomicInteger pendingRequestCode = new AtomicInteger(0x51000000);
     private final MethodChannel channel;
     private final Object lock = new Object();
+    private final Object permissionMetadataLock = new Object();
+    private final Map<String, PermissionMetadata> permissionMetadataCache = new LinkedHashMap<>(128, 0.75f, true);
     private volatile boolean closed;
     private boolean receiverRegistered;
     private Snapshot snapshot;
@@ -491,6 +497,10 @@ final class AppManagerBridge implements AutoCloseable {
                 case "list":
                     requireNoArgs(call);
                     list(result);
+                    return true;
+                case "permissionRows":
+                    requireNoArgs(call);
+                    permissionRows(result);
                     return true;
                 case "detail": {
                     Map<?, ?> args = requireArgs(call, "package");
@@ -611,6 +621,22 @@ final class AppManagerBridge implements AutoCloseable {
             } catch (RuntimeException error) {
                 main.post(() -> {
                     if (!closed) result.error("APPS", "读取应用列表失败，请重试", null);
+                });
+            }
+        });
+    }
+
+    private void permissionRows(MethodChannel.Result result) throws Failure {
+        if (closed) throw new Failure("UNAVAILABLE", "应用管理已关闭");
+        worker.execute(() -> {
+            try {
+                List<Map<String, Object>> rows = collectPermissionRows(activity);
+                main.post(() -> {
+                    if (!closed) result.success(rows);
+                });
+            } catch (RuntimeException error) {
+                main.post(() -> {
+                    if (!closed) result.error("APPS", "读取权限列表失败，请重试", null);
                 });
             }
         });
@@ -1864,6 +1890,138 @@ final class AppManagerBridge implements AutoCloseable {
         List<Map<String, Object>> rows = new ArrayList<>(apps.size());
         for (AppInfo app : apps) rows.add(app.toMap());
         return rows;
+    }
+
+    private List<Map<String, Object>> collectPermissionRows(Context context) {
+        PackageManager manager = context.getPackageManager();
+        List<PackageInfo> packages = installedPackages(manager, PERMISSION_QUERY_FLAGS);
+        if (packages == null) throw new IllegalStateException("PackageManager returned no package inventory");
+        int currentUserId = AppManagerPolicy.userIdForUid(context.getApplicationInfo().uid);
+        if (currentUserId < 0) throw new IllegalStateException("Current Android user is unavailable");
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (PackageInfo info : packages) {
+            if (info == null || info.applicationInfo == null || !AppManagerPolicy.validPackage(info.packageName))
+                continue;
+            ApplicationInfo application = info.applicationInfo;
+            int uid = application.uid;
+            int userId = AppManagerPolicy.userIdForUid(uid);
+            if (userId < 0 || userId != currentUserId) continue;
+
+            String label;
+            try {
+                CharSequence value = manager.getApplicationLabel(application);
+                label = sanitizeText(value == null ? "" : value.toString(), 512);
+            } catch (RuntimeException error) {
+                label = "";
+            }
+            if (label.isEmpty()) label = info.packageName;
+            boolean system = (application.flags
+                    & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+            List<String> declared = declaredPermissions(info);
+            long versionCode = AppManagerPolicy.versionCode(info.getLongVersionCode());
+            long lastUpdateTime = info.lastUpdateTime;
+            for (String permission : declared) {
+                PermissionMetadata metadata = permissionMetadata(manager, permission);
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("package", info.packageName);
+                row.put("label", label);
+                row.put("permission", permission);
+                row.put("title", metadata.title);
+                row.put("kind", metadata.kind);
+                // PackageManager grant state does not reveal effective AppOps or special access.
+                row.put("granted", packagePermissionGranted(manager, info, permission));
+                row.put("system", system);
+                row.put("uid", uid);
+                row.put("userId", userId);
+                row.put("versionCode", versionCode);
+                row.put("lastUpdateTime", lastUpdateTime);
+                rows.add(row);
+            }
+        }
+        rows.sort((left, right) -> {
+            int compared = String.CASE_INSENSITIVE_ORDER.compare(
+                    (String) left.get("label"), (String) right.get("label"));
+            if (compared != 0) return compared;
+            compared = String.CASE_INSENSITIVE_ORDER.compare(
+                    (String) left.get("package"), (String) right.get("package"));
+            if (compared != 0) return compared;
+            compared = String.CASE_INSENSITIVE_ORDER.compare(
+                    (String) left.get("title"), (String) right.get("title"));
+            return compared != 0 ? compared : ((String) left.get("permission")).compareTo(
+                    (String) right.get("permission"));
+        });
+        return rows;
+    }
+
+    private static final class PermissionMetadata {
+        final String title;
+        final String kind;
+
+        PermissionMetadata(String title, String kind) {
+            this.title = title;
+            this.kind = kind;
+        }
+    }
+
+    private PermissionMetadata permissionMetadata(PackageManager manager, String permission) {
+        synchronized (permissionMetadataLock) {
+            PermissionMetadata cached = permissionMetadataCache.get(permission);
+            if (cached != null) return cached;
+        }
+
+        PermissionInfo info = null;
+        try {
+            info = manager.getPermissionInfo(permission, 0);
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) { }
+        boolean appOp = false;
+        try {
+            String op = AppOpsManager.permissionToOp(permission);
+            appOp = op != null && !op.isEmpty();
+        } catch (RuntimeException ignored) { }
+        boolean specialAccess = AppManagerPolicy.isSpecialAccessPermission(permission);
+        boolean dangerous = info != null
+                && (info.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE)
+                        == PermissionInfo.PROTECTION_DANGEROUS;
+        String title = permission;
+        if (info != null) {
+            try {
+                CharSequence value = info.loadLabel(manager);
+                String loaded = sanitizeText(value == null ? "" : value.toString(), 512);
+                if (!loaded.isEmpty()) title = loaded;
+            } catch (RuntimeException ignored) { }
+        }
+        PermissionMetadata resolved = new PermissionMetadata(title,
+                AppManagerPolicy.permissionKind(info != null, dangerous, appOp, specialAccess));
+        synchronized (permissionMetadataLock) {
+            PermissionMetadata cached = permissionMetadataCache.get(permission);
+            if (cached != null) return cached;
+            if (permissionMetadataCache.size() >= PERMISSION_METADATA_CACHE_LIMIT) {
+                String eldest = permissionMetadataCache.keySet().iterator().next();
+                permissionMetadataCache.remove(eldest);
+            }
+            permissionMetadataCache.put(permission, resolved);
+        }
+        return resolved;
+    }
+
+    private static Boolean packagePermissionGranted(PackageManager manager, PackageInfo info,
+            String permission) {
+        String[] requested = info.requestedPermissions;
+        int[] flags = info.requestedPermissionsFlags;
+        if (requested != null) {
+            for (int index = 0; index < requested.length; index++) {
+                if (!permission.equals(requested[index])) continue;
+                if (flags != null && index < flags.length)
+                    return (flags[index] & PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0;
+                break;
+            }
+        }
+        try {
+            return manager.checkPermission(permission, info.packageName) == PackageManager.PERMISSION_GRANTED;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     static Map<String, Object> collectInstalledApp(Context context, String packageName) throws Failure {

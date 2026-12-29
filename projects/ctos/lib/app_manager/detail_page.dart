@@ -4,6 +4,7 @@ import '../ui/ctos_components.dart';
 import '../ui/ctos_theme.dart';
 import '../workbench/controls.dart';
 import 'api.dart';
+import 'permissions_page.dart';
 
 class AppDetailPage extends StatefulWidget {
   const AppDetailPage({
@@ -105,6 +106,17 @@ class _AppDetailPageState extends State<AppDetailPage> {
     });
   }
 
+  Future<void> _openPermissions(String package) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AppPermissionsPage(
+          api: widget.api,
+          initialPackage: package,
+        ),
+      ),
+    );
+  }
+
   String _resultText(AppOperationResult result) {
     final message = result.message.trim();
     if (message.isNotEmpty) return message;
@@ -146,54 +158,62 @@ class _AppDetailPageState extends State<AppDetailPage> {
       title: '权限',
       icon: Icons.security_outlined,
       subtitle: subtitle,
-      child: permissions.isEmpty
-          ? const Text('无权限信息。')
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final permission in permissions)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          granted.contains(permission)
-                              ? Icons.check_circle_outline
-                              : Icons.remove_circle_outline,
-                          size: 18,
-                          color: granted.contains(permission)
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SelectableText(
-                                permission,
-                                style: theme.textTheme.bodySmall?.merge(
-                                  const TextStyle(fontFamily: 'monospace'),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                granted.contains(permission) ? '已授权' : '未授权',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: granted.contains(permission)
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (permissions.isEmpty)
+            const Text('无权限信息。')
+          else
+            for (final permission in permissions)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      granted.contains(permission)
+                          ? Icons.check_circle_outline
+                          : Icons.remove_circle_outline,
+                      size: 18,
+                      color: granted.contains(permission)
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
                     ),
-                  ),
-              ],
-            ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SelectableText(
+                            permission,
+                            style: theme.textTheme.bodySmall?.merge(
+                              const TextStyle(fontFamily: 'monospace'),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            granted.contains(permission) ? '已授权' : '未授权',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: granted.contains(permission)
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('app-detail-permissions-open'),
+            onPressed: () => _openPermissions(app.package),
+            icon: const Icon(Icons.manage_search_outlined),
+            label: const Text('查看权限状态'),
+          ),
+        ],
+      ),
     );
   }
 

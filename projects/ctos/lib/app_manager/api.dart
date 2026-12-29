@@ -4,8 +4,11 @@ import 'package:flutter/services.dart';
 const appsChannel = MethodChannel('ctos/apps');
 
 const _invalidApp = FormatException('应用数据无效');
+const _invalidPermissionRow = FormatException('权限数据无效');
 const _invalidPreview = FormatException('APK 预览无效');
 const _invalidApkHandler = FormatException('APK 处理方式状态无效');
+
+const _permissionKinds = {'runtime', 'appop', 'special', 'other', 'unknown'};
 
 Map<String, dynamic> _map(Object? value, FormatException error) {
   if (value is! Map) throw error;
@@ -105,6 +108,71 @@ class ManagedApp {
   String get title => label.isEmpty ? package : label;
   String get versionText => version.isEmpty ? '$versionCode' : '$version ($versionCode)';
   bool isGranted(String permission) => granted.contains(permission);
+}
+
+@immutable
+class AppPermissionRow {
+  const AppPermissionRow({
+    required this.package,
+    required this.label,
+    required this.permission,
+    required this.title,
+    required this.kind,
+    required this.granted,
+    required this.system,
+    required this.uid,
+    required this.userId,
+    required this.versionCode,
+    required this.lastUpdateTime,
+  });
+
+  factory AppPermissionRow.fromMap(Object? raw) {
+    final value = _map(raw, _invalidPermissionRow);
+    final kind = _text(value['kind'], _invalidPermissionRow);
+    if (!_permissionKinds.contains(kind)) throw _invalidPermissionRow;
+    return AppPermissionRow(
+      package: _text(value['package'], _invalidPermissionRow),
+      label: _text(value['label'], _invalidPermissionRow, empty: true),
+      permission: _text(value['permission'], _invalidPermissionRow),
+      title: _text(value['title'], _invalidPermissionRow, empty: true),
+      kind: kind,
+      granted: _optionalBoolean(value['granted'], _invalidPermissionRow),
+      system: _boolean(value['system'], _invalidPermissionRow),
+      uid: _integer(value['uid'], _invalidPermissionRow),
+      userId: _integer(value['userId'], _invalidPermissionRow),
+      versionCode: _integer(value['versionCode'], _invalidPermissionRow),
+      lastUpdateTime: _integer(value['lastUpdateTime'], _invalidPermissionRow),
+    );
+  }
+
+  final String package, label, permission, title, kind;
+  final bool? granted;
+  final bool system;
+  final int uid, userId, versionCode, lastUpdateTime;
+
+  String get appTitle => label.trim().isEmpty ? package : label;
+  String get permissionTitle => title.trim().isEmpty ? permission : title;
+
+  String get kindLabel => switch (kind) {
+    'runtime' => '运行时权限',
+    'appop' => 'AppOps',
+    'special' => '特殊访问',
+    'other' => '其他权限',
+    _ => '类型未知',
+  };
+
+  String get grantLabel => switch (granted) {
+    true => '包已授权',
+    false => '包未授权',
+    null => '授权状态未知',
+  };
+
+  String? get effectiveStateNote => switch (kind) {
+    'appop' => 'AppOps 实际状态未知',
+    'special' => '特殊访问状态未知',
+    'unknown' => '权限类型未知，实际状态未判定',
+    _ => null,
+  };
 }
 
 enum ApkHandlerState { self, other, chooser, unknown }
@@ -455,6 +523,12 @@ class AppManagerApi {
       'package': package,
     });
     return ManagedApp.fromMap(raw);
+  }
+
+  Future<List<AppPermissionRow>> permissionRows() async {
+    final raw = await channel.invokeMethod<Object?>('permissionRows');
+    if (raw is! List) throw const FormatException('权限列表格式无效');
+    return List.unmodifiable(raw.map(AppPermissionRow.fromMap));
   }
 
   Future<ApkHandlerStatus> apkHandlerStatus() async {

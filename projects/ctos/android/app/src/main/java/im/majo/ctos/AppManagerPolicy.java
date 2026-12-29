@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -21,16 +22,46 @@ final class AppManagerPolicy {
     static final long MIN_SNAPSHOT_SPACE_RESERVE = 64L * 1024 * 1024;
     static final long MAX_SNAPSHOT_SPACE_RESERVE = 1024L * 1024 * 1024;
     static final int ROOT_INSTALL_TIMEOUT_SECONDS = 180;
+    private static final int UID_PER_USER_RANGE = 100_000;
     private static final long SPACE_CHECK_INTERVAL = 1024L * 1024;
     private static final Pattern PACKAGE = Pattern.compile("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");
     private static final Pattern TOKEN = Pattern.compile("[a-f0-9]{32}");
     private static final Pattern SNAPSHOT_NAME = Pattern.compile("[a-f0-9]{32}\\.apk");
     private static final Pattern SNAPSHOT_PATH = Pattern.compile("/.+/app-manager/[a-f0-9]{32}\\.apk");
+    private static final Set<String> SPECIAL_ACCESS_PERMISSIONS = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList(
+                    "android.permission.ACCESS_NOTIFICATION_POLICY",
+                    "android.permission.MANAGE_EXTERNAL_STORAGE",
+                    "android.permission.MANAGE_MEDIA",
+                    "android.permission.PACKAGE_USAGE_STATS",
+                    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+                    "android.permission.REQUEST_INSTALL_PACKAGES",
+                    "android.permission.SCHEDULE_EXACT_ALARM",
+                    "android.permission.SYSTEM_ALERT_WINDOW",
+                    "android.permission.USE_EXACT_ALARM",
+                    "android.permission.USE_FULL_SCREEN_INTENT",
+                    "android.permission.WRITE_SETTINGS")));
 
     private AppManagerPolicy() { }
 
     static boolean validPackage(String packageName) {
         return packageName != null && packageName.length() <= 255 && PACKAGE.matcher(packageName).matches();
+    }
+
+    static String permissionKind(boolean metadataKnown, boolean dangerous, boolean appOp,
+            boolean specialAccess) {
+        if (dangerous) return "runtime";
+        if (specialAccess) return "special";
+        if (appOp) return "appop";
+        return metadataKnown ? "other" : "unknown";
+    }
+
+    static boolean isSpecialAccessPermission(String permission) {
+        return SPECIAL_ACCESS_PERMISSIONS.contains(permission);
+    }
+
+    static int userIdForUid(int uid) {
+        return uid < 0 ? -1 : uid / UID_PER_USER_RANGE;
     }
 
     static String apkHandlerState(String selfPackage, String resolvedPackage, String resolvedClass,

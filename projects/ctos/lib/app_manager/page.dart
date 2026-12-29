@@ -6,6 +6,7 @@ import '../workbench/controls.dart';
 import 'api.dart';
 import 'detail_page.dart';
 import 'import_flow.dart';
+import 'permissions_page.dart';
 
 class AppManagerPage extends StatefulWidget {
   const AppManagerPage({super.key, this.api = const AppManagerApi()});
@@ -125,16 +126,31 @@ class _AppManagerPageState extends State<AppManagerPage> {
     if (mounted) _load();
   }
 
-  Future<void> _openDetail(ManagedApp app) async {
+  Future<void> _openDetail(ManagedApp app) => _openDetailPackage(app.package);
+
+  Future<void> _openDetailPackage(String package) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AppDetailPage(
-          package: app.package,
+          package: package,
           api: widget.api,
         ),
       ),
     );
     if (mounted) _refresh();
+  }
+
+  Future<void> _openPermissions() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AppPermissionsPage(
+          api: widget.api,
+          onOpenApplication: (package) {
+            _openDetailPackage(package);
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openHandlerDetails() async {
@@ -375,6 +391,12 @@ class _AppManagerPageState extends State<AppManagerPage> {
       appBar: AppBar(
         title: const Text('应用管理'),
         actions: [
+          IconButton(
+            key: const Key('app-manager-permissions'),
+            tooltip: '查看应用权限',
+            onPressed: _openPermissions,
+            icon: const Icon(Icons.security_outlined),
+          ),
           IconButton(
             key: const Key('app-manager-refresh'),
             tooltip: '刷新应用列表',

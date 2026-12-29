@@ -47,6 +47,22 @@ public final class AppManagerPolicyTest {
         return new AppManagerPolicy.SignatureFacts(List.of(current), history, false, true);
     }
 
+    @Test public void permissionKindsSeparateRuntimeAppOpsSpecialAndUnknown() {
+        assertEquals("runtime", AppManagerPolicy.permissionKind(true, true, true, false));
+        assertEquals("special", AppManagerPolicy.permissionKind(false, false, true, true));
+        assertEquals("appop", AppManagerPolicy.permissionKind(false, false, true, false));
+        assertEquals("other", AppManagerPolicy.permissionKind(true, false, false, false));
+        assertEquals("unknown", AppManagerPolicy.permissionKind(false, false, false, false));
+        assertTrue(AppManagerPolicy.isSpecialAccessPermission("android.permission.WRITE_SETTINGS"));
+        assertFalse(AppManagerPolicy.isSpecialAccessPermission("android.permission.INTERNET"));
+    }
+
+    @Test public void permissionRowsStayWithinTheUidUserRange() {
+        assertEquals(0, AppManagerPolicy.userIdForUid(10_042));
+        assertEquals(10, AppManagerPolicy.userIdForUid(1_010_042));
+        assertEquals(-1, AppManagerPolicy.userIdForUid(-1));
+    }
+
     @Test public void validatesPackagesTokensAndSnapshotNames() {
         assertTrue(AppManagerPolicy.validPackage("android"));
         assertTrue(AppManagerPolicy.validPackage("im.majo.ctos"));
