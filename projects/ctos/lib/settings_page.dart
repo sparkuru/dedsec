@@ -19,8 +19,10 @@ class SettingsPage extends StatelessWidget {
     );
     final controller = CtosThemeScope.maybeOf(context);
     final mode = controller?.mode ?? ThemeMode.system;
+    final following = mode == ThemeMode.system;
     final systemDark =
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final disabledColor = theme.colorScheme.onSurface.withValues(alpha: .38);
     return LayoutBuilder(
       builder: (context, constraints) => ListView(
         key: const PageStorageKey('settings-scroll'),
@@ -36,10 +38,7 @@ class SettingsPage extends StatelessWidget {
                 key: const Key('theme-follow-system'),
                 secondary: const Icon(Icons.brightness_auto_outlined),
                 title: const Text('跟随系统'),
-                subtitle: mode == ThemeMode.system
-                    ? Text(systemDark ? '当前为深色' : '当前为浅色')
-                    : null,
-                value: mode == ThemeMode.system,
+                value: following,
                 onChanged: controller == null
                     ? null
                     : (follow) => controller.setMode(
@@ -50,18 +49,23 @@ class SettingsPage extends StatelessWidget {
                             : ThemeMode.light,
                       ),
               ),
-              if (mode != ThemeMode.system)
-                SwitchListTile(
-                  key: const Key('theme-dark-mode'),
-                  secondary: const Icon(Icons.dark_mode_outlined),
-                  title: const Text('深色模式'),
-                  value: mode == ThemeMode.dark,
-                  onChanged: controller == null
-                      ? null
-                      : (dark) => controller.setMode(
-                          dark ? ThemeMode.dark : ThemeMode.light,
-                        ),
+              SwitchListTile(
+                key: const Key('theme-dark-mode'),
+                secondary: Icon(
+                  Icons.dark_mode_outlined,
+                  color: following ? disabledColor : null,
                 ),
+                title: Text(
+                  '深色模式',
+                  style: following ? TextStyle(color: disabledColor) : null,
+                ),
+                value: following ? systemDark : mode == ThemeMode.dark,
+                onChanged: following || controller == null
+                    ? null
+                    : (dark) => controller.setMode(
+                        dark ? ThemeMode.dark : ThemeMode.light,
+                      ),
+              ),
             ],
           ),
           const SizedBox(height: 24),

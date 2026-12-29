@@ -167,37 +167,38 @@ class _AppManagerPageState extends State<AppManagerPage> {
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final background =
+        theme.chipTheme.backgroundColor ?? colors.surfaceContainerLow;
     return FilterChip(
       key: key,
       selected: selected,
       onSelected: (_) => onSelected(),
       showCheckmark: false,
-      avatarBoxConstraints: const BoxConstraints.tightFor(
-        width: 14,
-        height: 14,
-      ),
-      avatar: SizedBox.square(
-        dimension: 14,
-        child: selected
-            ? Icon(Icons.check, size: 14, color: colors.primary)
-            : null,
-      ),
-      selectedColor: colors.primary.withValues(alpha: .18),
+      backgroundColor: background,
+      selectedColor: background,
       side: BorderSide(
         color: selected ? colors.primary : colors.outlineVariant,
-        width: 1,
+        width: selected ? 2 : 1,
       ),
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: EdgeInsets.all(selected ? 3 : 4),
       label: Wrap(
+        alignment: WrapAlignment.center,
+        runAlignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 4,
         children: [
-          Text(label, maxLines: 3, softWrap: true),
+          Text(
+            label,
+            maxLines: 3,
+            softWrap: true,
+            textAlign: TextAlign.center,
+          ),
           Text(
             '$count',
             maxLines: 1,
             softWrap: false,
+            textAlign: TextAlign.center,
             style: theme.textTheme.labelSmall,
           ),
         ],

@@ -928,39 +928,55 @@ void main() {
       ('app-filter-third-party', '第三方应用', '168'),
       ('app-filter-system', '系统预装应用', '394'),
     ];
+    FilterChip chipOf(String key) =>
+        tester.widget<FilterChip>(find.byKey(Key(key)));
+    final colors = Theme.of(
+      tester.element(find.byKey(const Key('app-filter-all'))),
+    ).colorScheme;
     for (final (key, label, count) in chips) {
-      final chip = find.byKey(Key(key));
+      final chipFinder = find.byKey(Key(key));
+      final chipRect = tester.getRect(chipFinder);
       final labelRect = tester.getRect(
-        find.descendant(of: chip, matching: find.text(label)),
+        find.descendant(of: chipFinder, matching: find.text(label)),
       );
       final countRect = tester.getRect(
-        find.descendant(of: chip, matching: find.text(count)),
+        find.descendant(of: chipFinder, matching: find.text(count)),
       );
       expect(countRect.left, greaterThan(labelRect.right));
       expect(
         countRect.center.dy,
         moreOrLessEquals(labelRect.center.dy, epsilon: 2),
       );
+      expect(
+        labelRect.left - chipRect.left,
+        moreOrLessEquals(chipRect.right - countRect.right, epsilon: 2),
+      );
+      final chip = chipOf(key);
+      expect(chip.avatar, isNull);
+      expect(chip.avatarBoxConstraints, isNull);
+      expect(chip.showCheckmark, isFalse);
+      expect(chip.backgroundColor, isNotNull);
+      expect(chip.selectedColor, chip.backgroundColor);
     }
     final sizes = {
       for (final (key, _, _) in chips)
         key: tester.getSize(find.byKey(Key(key))),
     };
-    Finder checkIn(String key) => find.descendant(
-      of: find.byKey(Key(key)),
-      matching: find.byIcon(Icons.check),
-    );
-    expect(checkIn('app-filter-third-party'), findsOneWidget);
-    expect(checkIn('app-filter-all'), findsNothing);
+    expect(chipOf('app-filter-third-party').side!.width, 2);
+    expect(chipOf('app-filter-third-party').side!.color, colors.primary);
+    expect(chipOf('app-filter-all').side!.width, 1);
+    expect(chipOf('app-filter-all').side!.color, colors.outlineVariant);
+    expect(find.byIcon(Icons.check), findsNothing);
     final pickTopLeft = tester.getTopLeft(find.byKey(const Key('pick-apk')));
 
     await tester.tap(find.byKey(const Key('app-filter-system')));
     await tester.pumpAndSettle();
     for (final (key, _, _) in chips) {
       expect(tester.getSize(find.byKey(Key(key))), sizes[key]);
+      expect(chipOf(key).side!.width, 2);
     }
     expect(tester.getTopLeft(find.byKey(const Key('pick-apk'))), pickTopLeft);
-    expect(checkIn('app-filter-all'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNothing);
 
     await tester.tap(find.byKey(const Key('app-filter-all')));
     await tester.pumpAndSettle();
@@ -968,7 +984,9 @@ void main() {
       expect(tester.getSize(find.byKey(Key(key))), sizes[key]);
     }
     expect(tester.getTopLeft(find.byKey(const Key('pick-apk'))), pickTopLeft);
-    expect(checkIn('app-filter-system'), findsNothing);
+    expect(chipOf('app-filter-third-party').side!.width, 2);
+    expect(chipOf('app-filter-all').side!.width, 1);
+    expect(chipOf('app-filter-system').side!.width, 1);
 
     tester.view.physicalSize = const Size(320, 1400);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -984,11 +1002,13 @@ void main() {
     await tester.pumpAndSettle();
     for (final (key, _, _) in chips) {
       expect(tester.getSize(find.byKey(Key(key))), narrowSizes[key]);
+      expect(chipOf(key).side!.width, 2);
     }
     expect(
       tester.getTopLeft(find.byKey(const Key('pick-apk'))),
       narrowPickTopLeft,
     );
+    expect(find.byIcon(Icons.check), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

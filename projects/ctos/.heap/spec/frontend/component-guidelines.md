@@ -17,6 +17,9 @@ route observer stable when changing themes. See `design/DESIGN.md`.
   actions reachable with the keyboard visible and support large text.
 - Give icon-only buttons a tooltip or semantic label. Preserve Material touch
   targets (at least 48 dp where practical) and visible permission/error states.
+- When a FilterChip uses a thicker selected border, compensate for the added
+  width in its padding. Verify the chip size and the position of the next
+  control before and after selection, including with three-digit counts.
 - Product copy describes an action, its effect, actual state, or recovery. Put
   architecture and implementation history in `design/`, not in page headers.
 

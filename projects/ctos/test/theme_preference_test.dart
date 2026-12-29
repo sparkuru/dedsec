@@ -326,31 +326,63 @@ void main() {
 
     Brightness brightness() =>
         Theme.of(tester.element(find.text('跟随系统'))).brightness;
+    SwitchListTile followRow() =>
+        tester.widget(find.byKey(const Key('theme-follow-system')));
+    SwitchListTile darkRow() =>
+        tester.widget(find.byKey(const Key('theme-dark-mode')));
+    Rect rowRect(String key) => tester.getRect(find.byKey(Key(key)));
+    final followRect = rowRect('theme-follow-system');
+    final darkRect = rowRect('theme-dark-mode');
+    void expectRowsStayPut() {
+      expect(rowRect('theme-follow-system'), followRect);
+      expect(rowRect('theme-dark-mode'), darkRect);
+    }
+
     expect(brightness(), Brightness.light);
-    expect(find.text('深色模式'), findsNothing);
+    expect(followRow().value, isTrue);
+    expect(darkRow().value, isFalse);
+    expect(darkRow().onChanged, isNull);
+    expect(find.text('深色模式'), findsOneWidget);
     dispatcher.platformBrightnessTestValue = Brightness.dark;
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.dark);
+    expect(darkRow().value, isTrue);
+    expect(darkRow().onChanged, isNull);
     expect(saved, isEmpty);
+    expectRowsStayPut();
 
     await tester.tap(find.text('跟随系统'));
     await tester.pumpAndSettle();
+    expect(followRow().value, isFalse);
+    expect(darkRow().value, isTrue);
+    expect(darkRow().onChanged, isNotNull);
     expect(saved, ['dark']);
+    expectRowsStayPut();
     dispatcher.platformBrightnessTestValue = Brightness.light;
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.dark);
+    expect(darkRow().value, isTrue);
+    expect(darkRow().onChanged, isNotNull);
+    expectRowsStayPut();
 
     await tester.tap(find.text('深色模式'));
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.light);
+    expect(darkRow().value, isFalse);
+    expectRowsStayPut();
     await tester.tap(find.text('深色模式'));
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.dark);
+    expect(darkRow().value, isTrue);
+    expectRowsStayPut();
     await tester.tap(find.text('跟随系统'));
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.light);
-    expect(find.text('深色模式'), findsNothing);
+    expect(followRow().value, isTrue);
+    expect(darkRow().value, isFalse);
+    expect(darkRow().onChanged, isNull);
     expect(saved, ['dark', 'light', 'dark', 'system']);
+    expectRowsStayPut();
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       3,

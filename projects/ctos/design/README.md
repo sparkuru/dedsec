@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-29 [应用分类](app-management.md)通过加粗外框标记选中，[设置](overview-settings.md)在跟随系统时保留深色模式行。[验收记录](verification.md#scope-theme1229)。
+
 2026-12-29 工作台 → 资源管理 → [应用管理](app-management.md)支持清空分类和安装本地 APK。[分类交互](verification.md#app-scope1229) · [检查报告验收](verification.md#apk-report1229) · [入口和筛选](verification.md#apps-ux1229) · [前版双机验收](verification.md#apps-delivery1229)。
 
 2026-12-29 [应用与文件管理路线图](app-management.md)从应用列表和单 APK 安装卸载开始，批量权限、文件活动和文件浏览分期推进。

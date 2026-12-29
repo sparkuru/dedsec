@@ -93,6 +93,45 @@ void main() {
               boundary,
               'settings_${theme.id}_${viewport.id}.png',
             );
+            tester.platformDispatcher.platformBrightnessTestValue =
+                theme.brightness;
+            addTearDown(
+              tester.platformDispatcher.clearPlatformBrightnessTestValue,
+            );
+            final follow = find.byKey(const Key('theme-follow-system'));
+            final darkMode = find.byKey(const Key('theme-dark-mode'));
+            final followTop = tester.getTopLeft(follow);
+            final darkModeTop = tester.getTopLeft(darkMode);
+            await tester.tap(follow);
+            await tester.pumpAndSettle();
+            final followingDark = tester.widget<SwitchListTile>(darkMode);
+            expect(
+              tester.widget<SwitchListTile>(follow).value,
+              isTrue,
+            );
+            expect(
+              followingDark.value,
+              theme.brightness == Brightness.dark,
+            );
+            expect(followingDark.onChanged, isNull);
+            expect(tester.getTopLeft(follow), followTop);
+            expect(tester.getTopLeft(darkMode), darkModeTop);
+            await _capture(
+              tester,
+              boundary,
+              'settings_follow_${theme.id}_${viewport.id}.png',
+            );
+            await tester.tap(follow);
+            await tester.pumpAndSettle();
+            final app = tester.widget<MaterialApp>(
+              find.byType(MaterialApp).first,
+            );
+            expect(
+              app.themeMode,
+              theme.brightness == Brightness.dark
+                  ? ThemeMode.dark
+                  : ThemeMode.light,
+            );
             // At 320 dp with doubled text the data rows are outside the lazy
             // first screen, so find them only after the appearance capture.
             final settingsScroll = find
