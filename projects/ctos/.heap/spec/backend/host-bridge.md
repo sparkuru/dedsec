@@ -25,8 +25,8 @@ APIs directly.
 ## Capability and lifetime ownership
 
 - Declare a fixed operation and requirement with `ToolExecutionContext` before
-  using privileged behavior. A declaration is not authorization. The current
-  Root adapter is only for `hftp.networkRelay`; never pass Python a generic
+  using privileged behavior. A declaration is not authorization. The HFTP
+  Root adapter is limited to `hftp.networkRelay`; never pass Python a generic
   Root handle, shell, or filesystem access.
 - `PythonRunner` owns one short job, its task ID, cancellation, output bounds,
   and process cleanup. Persistent HFTP is owned by `HftpService`, not by a
@@ -44,3 +44,17 @@ APIs directly.
 Reference files: `MainActivity.java`, `ToolExecutionContext.java`,
 `RootOperationAdapter.java`, `PythonRunner.java`, `HftpService.java`,
 `Pty.java`, and `pty.c`.
+
+## Application management
+
+- MainActivity binds AppManagerBridge to the dedicated `ctos/apps` channel.
+  Keep the StandardMessageCodec fields aligned with `lib/app_manager/api.dart`.
+  Version codes are 64-bit integers. A missing permission grant is distinct
+  from a removed declaration.
+- Treat VIEW and picker URIs as untrusted. Import a bounded private snapshot.
+  Never accept a path or install command from a caller. Only explicit confirmation
+  may submit its current token. Preserve nonce and session checks on callbacks
+  and match the callback URI scheme in the registered filter.
+- The `apps.install` Root operation checks the host-owned session and streams
+  the verified snapshot to the current user. It must never escalate a picker,
+  query, or external intent on its own. Test doubles cannot certify real Root.

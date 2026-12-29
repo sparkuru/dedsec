@@ -1,5 +1,7 @@
 # Changelog
 
+2026-12-29 [应用管理一期](app-management.md)增加当前用户应用查询、单 APK 预览、安装和系统卸载入口。[验收记录](verification.md#apps1229)。
+
 2026-12-28 清理历史测试工具链、重复 JRE、旧原生中间文件与 Gradle 输出。增加[固定基线的校验、保存和恢复](dependencies.md#baseline1228)，五个宿主测试入口支持直接读取缓存归档。[验证记录](verification.md#cleanup1228)。
 
 2026-12-24 首版候选为 Android arm64 1.0.0（1000）。[更新检查](overview-settings.md)从 dedsec 全量发布页识别 `ctos-v1.0.0-1000.apk`。正式签名和内部升级签名分离。尚未发布。

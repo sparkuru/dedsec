@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 应用管理一期 | [远端构建和默认打开](#apps1229) | API 36 x86_64 实测，arm64 构建和签名验证 |
 | build 清理 | [隔离恢复与打包](#cleanup1228) | 使用固定基线副本，未验证纯源码重建 |
 | 接口诊断入口 | [展开布局](#diag1224) | 手机实测 |
 | 关于与更新 | [版本及 GitHub](#about1224) | 手机实测无正式版路径 |
@@ -33,6 +34,18 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="apps1229"></a>
+## 2026-12-29 应用管理一期
+
+基于 4661208 工作树，lab-aio 隔离目录，固定 hako 镜像和 stock-run.lOHF9Oai。版本 1.0.0（1000），未发布。以下均在远端运行。
+
+- Flutter analyze --no-pub lib test 无问题，flutter test --no-pub 全部 583 项通过。已修复初次分析、异常构造、滚动和设置导航问题。
+- Gradle testReleaseUnitTest 共 1284 项通过，含 6 项应用策略测试。随后修改动态接收器注册和不可达捕获分支，重新执行 assembleRelease、assembleReleaseAndroidTest、lintRelease。lint 0 错误，原有 DataExtractionRules 和 SshSessionService StaticFieldLeak 两项警告。release 先用标准 flutter build apk --release --target-platform android-arm64 生成正确的插件注册，避免 --no-pub 残留 integration_test。
+- 最终 arm64 APK SHA-256 `52f6b768035aefebfebf8dc9bcfbb4bd4ba0c81079ea61a3f4786589ba6111aa`，apksigner verify 及保存后校验通过。临时调试签名，不能假设可覆盖已有安装。
+- Android 16 API 36 独立无外网模拟器，Gradle -Ptarget-platform=android-x64 测试包 `82664f01e128c0d6dbf672701e6befbd40afd33a1d224edba51dfa0306af1a54`。AppManagerDeviceTest 3/3 通过（修正测试用 setType 清空 URI，改用 setDataAndType）。包含损坏包、非授权输入和模拟 Root 代理。
+- 系统文件管理器打开 Download 中的 im.majo.ctos.test，选择 ctOS 和始终。观察到同版、签名一致、ABI 与权限说明。未授权时提示允许安装未知应用，授权后系统确认更新成功。按包名检索 183 项命中 1 项，详情页和系统分别确认卸载，包列表核对已移除。再次点文件直接进入新装预览，取消后重试安装成功，包列表复核存在。
+- 未验证真实 Root 安装、arm64 设备、ColorOS、TapTap、其他 API 及跨版本升级。测试包不代表扩展生产 ABI。未连接个人设备。
 
 <a id="cleanup1228"></a>
 ## 2026-12-28 清理 build

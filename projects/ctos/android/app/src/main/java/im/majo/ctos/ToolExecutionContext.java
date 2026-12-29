@@ -5,7 +5,8 @@ final class ToolExecutionContext {
     enum Requirement { APP, ROOT }
     enum Operation {
         HFTP_SERVICE("hftp", Requirement.APP),
-        HFTP_NETWORK_RELAY("hftp.networkRelay", Requirement.ROOT);
+        HFTP_NETWORK_RELAY("hftp.networkRelay", Requirement.ROOT),
+        APP_MANAGER_INSTALL("apps.install", Requirement.ROOT);
         final String id;
         final Requirement requirement;
         Operation(String id, Requirement requirement) { this.id = id; this.requirement = requirement; }
@@ -31,5 +32,10 @@ final class ToolExecutionContext {
     void requireRootRelay() {
         if (operation != Operation.HFTP_NETWORK_RELAY || requirement != Requirement.ROOT)
             throw new IllegalArgumentException("Only hftp.networkRelay may use the Root operation adapter");
+    }
+
+    void requireRootInstall() {
+        if (operation != Operation.APP_MANAGER_INSTALL || requirement != Requirement.ROOT)
+            throw new IllegalArgumentException("Only apps.install may use the Root package installer");
     }
 }

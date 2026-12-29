@@ -1,0 +1,389 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+const appsChannel = MethodChannel('ctos/apps');
+
+const _invalidApp = FormatException('应用数据无效');
+const _invalidPreview = FormatException('APK 预览无效');
+
+Map<String, dynamic> _map(Object? value, FormatException error) {
+  if (value is! Map) throw error;
+  final result = <String, dynamic>{};
+  for (final entry in value.entries) {
+    if (entry.key is! String) throw error;
+    result[entry.key as String] = entry.value;
+  }
+  return result;
+}
+
+String _text(
+  Object? value,
+  FormatException error, {
+  bool empty = false,
+}) {
+  if (value is! String ||
+      (!empty && value.isEmpty) ||
+      value.contains('\u0000')) {
+    throw error;
+  }
+  return value;
+}
+
+int _integer(Object? value, FormatException error) {
+  if (value is! int || value < 0) throw error;
+  return value;
+}
+
+bool _boolean(Object? value, FormatException error) {
+  if (value is! bool) throw error;
+  return value;
+}
+
+List<String> _stringList(
+  Object? value,
+  FormatException error, {
+  bool optional = false,
+}) {
+  if (value == null && optional) return const [];
+  if (value is! List || value.length > 4096) throw error;
+  final result = <String>[];
+  for (final item in value) {
+    result.add(_text(item, error));
+  }
+  return List.unmodifiable(result);
+}
+
+@immutable
+class ManagedApp {
+  const ManagedApp({
+    required this.package,
+    required this.label,
+    required this.version,
+    required this.versionCode,
+    required this.uid,
+    required this.system,
+    required this.source,
+    this.certs = const [],
+    this.permissions = const [],
+    this.granted = const [],
+  });
+
+  factory ManagedApp.fromMap(Object? raw) {
+    final value = _map(raw, _invalidApp);
+    return ManagedApp(
+      package: _text(value['package'], _invalidApp),
+      label: _text(value['label'], _invalidApp, empty: true),
+      version: _text(value['version'], _invalidApp, empty: true),
+      versionCode: _integer(value['versionCode'], _invalidApp),
+      uid: _integer(value['uid'], _invalidApp),
+      system: _boolean(value['system'], _invalidApp),
+      source: _text(value['source'], _invalidApp, empty: true),
+      certs: _stringList(value['certs'], _invalidApp, optional: true),
+      permissions: _stringList(
+        value['permissions'],
+        _invalidApp,
+        optional: true,
+      ),
+      granted: _stringList(value['granted'], _invalidApp, optional: true),
+    );
+  }
+
+  final String package, label, version, source;
+  final int versionCode, uid;
+  final bool system;
+  final List<String> certs, permissions, granted;
+
+  String get title => label.isEmpty ? package : label;
+  String get versionText => version.isEmpty ? '$versionCode' : '$version ($versionCode)';
+  bool isGranted(String permission) => granted.contains(permission);
+}
+
+@immutable
+class ApkPreview {
+  const ApkPreview({
+    required this.app,
+    required this.token,
+    required this.installed,
+    required this.signature,
+    required this.compatibility,
+    required this.rootAvailable,
+    required this.minSdk,
+    required this.abis,
+    required this.size,
+  });
+
+  factory ApkPreview.fromMap(Object? raw) {
+    final value = _map(raw, _invalidPreview);
+    final installedRaw = value['installed'];
+    return ApkPreview(
+      app: ManagedApp.fromMap(value),
+      token: _text(value['token'], _invalidPreview),
+      installed: installedRaw == null
+          ? null
+          : ManagedApp.fromMap(installedRaw),
+      signature: _text(value['signature'], _invalidPreview, empty: true),
+      compatibility: _text(value['compatibility'], _invalidPreview, empty: true),
+      rootAvailable: _boolean(value['rootAvailable'], _invalidPreview),
+      minSdk: _integer(value['minSdk'], _invalidPreview),
+      abis: _stringList(value['abis'], _invalidPreview),
+      size: _integer(value['size'], _invalidPreview),
+    );
+  }
+
+  final ManagedApp app;
+  final String token;
+  final ManagedApp? installed;
+  final String signature, compatibility;
+  final bool rootAvailable;
+  final int minSdk, size;
+  final List<String> abis;
+}
+
+@immutable
+class AppOperationResult {
+  const AppOperationResult({
+    required this.ok,
+    required this.message,
+    required this.code,
+  });
+
+  factory AppOperationResult.fromMap(Object? raw) {
+    final value = _map(raw, const FormatException('操作结果无效'));
+    return AppOperationResult(
+      ok: _boolean(value['ok'], const FormatException('操作结果无效')),
+      message: _text(
+        value['message'],
+        const FormatException('操作结果无效'),
+        empty: true,
+      ),
+      code: _text(
+        value['code'],
+        const FormatException('操作结果无效'),
+        empty: true,
+      ),
+    );
+  }
+
+  factory AppOperationResult.fromError(Object error) => AppOperationResult(
+    ok: false,
+    message: appManagerError(error),
+    code: error is PlatformException
+        ? error.code
+        : error is MissingPluginException
+        ? 'UNSUPPORTED'
+        : error is FormatException
+        ? 'INVALID_RESPONSE'
+        : 'FAILED',
+  );
+
+  final bool ok;
+  final String message, code;
+}
+
+enum AppVersionRelation { install, upgrade, same, downgrade }
+
+@immutable
+class AppVersionDiff {
+  const AppVersionDiff({
+    required this.relation,
+    required this.previousText,
+    required this.nextText,
+  });
+
+  final AppVersionRelation relation;
+  final String? previousText;
+  final String nextText;
+
+  String get label => switch (relation) {
+    AppVersionRelation.install => '新装',
+    AppVersionRelation.upgrade => '升级',
+    AppVersionRelation.same => '同版',
+    AppVersionRelation.downgrade => '降级',
+  };
+}
+
+AppVersionDiff compareVersions(ManagedApp? installed, ManagedApp incoming) {
+  final next = incoming.versionText;
+  if (installed == null) {
+    return AppVersionDiff(
+      relation: AppVersionRelation.install,
+      previousText: null,
+      nextText: next,
+    );
+  }
+  final relation = incoming.versionCode > installed.versionCode
+      ? AppVersionRelation.upgrade
+      : incoming.versionCode == installed.versionCode
+      ? AppVersionRelation.same
+      : AppVersionRelation.downgrade;
+  return AppVersionDiff(
+    relation: relation,
+    previousText: installed.versionText,
+    nextText: next,
+  );
+}
+
+@immutable
+class AppPermissionDiff {
+  const AppPermissionDiff({
+    required this.isNew,
+    required this.added,
+    required this.removed,
+    required this.declared,
+  });
+
+  final bool isNew;
+  final List<String> added, removed, declared;
+
+  bool get unchanged => added.isEmpty && removed.isEmpty;
+}
+
+AppPermissionDiff comparePermissions(
+  ManagedApp? installed,
+  ManagedApp incoming,
+) {
+  final declared = incoming.permissions.toSet().toList()..sort();
+  if (installed == null) {
+    return AppPermissionDiff(
+      isNew: true,
+      added: const [],
+      removed: const [],
+      declared: List.unmodifiable(declared),
+    );
+  }
+  final before = installed.permissions.toSet();
+  final after = incoming.permissions.toSet();
+  final added = after.difference(before).toList()..sort();
+  final removed = before.difference(after).toList()..sort();
+  return AppPermissionDiff(
+    isNew: false,
+    added: List.unmodifiable(added),
+    removed: List.unmodifiable(removed),
+    declared: List.unmodifiable(declared),
+  );
+}
+
+bool isCancelledCode(String code) =>
+    code.toUpperCase().contains('CANCEL');
+
+bool isCancelledResult(AppOperationResult result) =>
+    !result.ok &&
+    (isCancelledCode(result.code) || result.message.contains('取消'));
+
+bool isTokenRejectedCode(String code) {
+  final upper = code.toUpperCase();
+  if (upper.contains('EXPIRED') || upper.contains('STALE')) return true;
+  if (!upper.contains('TOKEN')) return false;
+  return upper.contains('INVALID') ||
+      upper.contains('UNKNOWN') ||
+      upper.contains('REJECT') ||
+      upper.contains('NOT_FOUND') ||
+      upper.contains('MISSING');
+}
+
+String formatAppSize(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  final kb = bytes / 1024;
+  if (kb < 1024) return '${kb.toStringAsFixed(1)} KB';
+  final mb = kb / 1024;
+  if (mb < 1024) return '${mb.toStringAsFixed(1)} MB';
+  return '${(mb / 1024).toStringAsFixed(1)} GB';
+}
+
+String _fallbackCodeMessage(String code) {
+  final upper = code.toUpperCase();
+  if (isTokenRejectedCode(upper)) return 'APK 预览已过期，请重新选择 APK。';
+  if (upper.contains('CANCEL')) return '操作已取消。';
+  if (upper.contains('PERMISSION') ||
+      upper.contains('SECURITY') ||
+      upper.contains('DENIED') ||
+      upper.contains('AUTH')) {
+    return '权限不足或未获授权，请重新选择 APK 后重试。';
+  }
+  if (upper.contains('PARSE') ||
+      upper.contains('INVALID') ||
+      upper.contains('NOT_APK') ||
+      upper.contains('CORRUPT')) {
+    return '所选文件损坏或不是有效的 APK。';
+  }
+  if (upper.contains('COMPAT') || upper.contains('SDK')) {
+    return '此 APK 与当前系统不兼容。';
+  }
+  if (upper.contains('SIGN')) return 'APK 签名不满足安装要求。';
+  if (upper.contains('ROOT')) return 'Root 不可用或授权失败，请改用系统安装。';
+  if (upper.contains('IO') || upper.contains('READ')) {
+    return '读取或写入 APK 失败，请重试。';
+  }
+  if (upper.contains('UNSUPPORTED')) return '当前设备不支持此操作。';
+  return '操作未完成，请稍后重试。';
+}
+
+String appManagerError(Object error) {
+  if (error is PlatformException) {
+    final message = error.message?.trim();
+    if (message != null && message.isNotEmpty) return message;
+    return _fallbackCodeMessage(error.code);
+  }
+  if (error is MissingPluginException) return '当前版本不支持应用管理。';
+  if (error is FormatException) {
+    final message = error.message.trim();
+    return message.isEmpty ? '应用管理返回了无效数据。' : message;
+  }
+  return '应用管理操作失败，请重试。';
+}
+
+class AppManagerApi {
+  const AppManagerApi({this.channel = appsChannel});
+
+  final MethodChannel channel;
+
+  Future<List<ManagedApp>> list() async {
+    final raw = await channel.invokeMethod<Object?>('list');
+    if (raw is! List) throw const FormatException('应用列表格式无效');
+    final apps = <ManagedApp>[];
+    final packages = <String>{};
+    for (final item in raw) {
+      final app = ManagedApp.fromMap(item);
+      if (!packages.add(app.package)) {
+        throw const FormatException('应用列表包含重复包名');
+      }
+      apps.add(app);
+    }
+    return List.unmodifiable(apps);
+  }
+
+  Future<ManagedApp> detail(String package) async {
+    final raw = await channel.invokeMethod<Object?>('detail', {
+      'package': package,
+    });
+    return ManagedApp.fromMap(raw);
+  }
+
+  Future<ApkPreview?> pick() async {
+    final raw = await channel.invokeMethod<Object?>('pick');
+    return raw == null ? null : ApkPreview.fromMap(raw);
+  }
+
+  Future<ApkPreview?> pending() async {
+    final raw = await channel.invokeMethod<Object?>('pending');
+    return raw == null ? null : ApkPreview.fromMap(raw);
+  }
+
+  Future<AppOperationResult> install(String token, {required bool root}) async {
+    final raw = await channel.invokeMethod<Object?>('install', {
+      'token': token,
+      'root': root,
+    });
+    return AppOperationResult.fromMap(raw);
+  }
+
+  Future<AppOperationResult> uninstall(String package) async {
+    final raw = await channel.invokeMethod<Object?>('uninstall', {
+      'package': package,
+    });
+    return AppOperationResult.fromMap(raw);
+  }
+
+  Future<void> discard(String token) =>
+      channel.invokeMethod<void>('discard', {'token': token});
+}

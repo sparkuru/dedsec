@@ -34,6 +34,7 @@ public final class MainActivity extends FlutterActivity {
     private ToolFiles toolFiles;
     private HftpBridge hftpBridge;
     private AppSecretsBridge appSecrets;
+    private AppManagerBridge appManager;
     private SshPasswordConnectBridge sshPasswordConnect;
     private final Object rootLock = new Object();
     private volatile boolean root;
@@ -71,6 +72,9 @@ public final class MainActivity extends FlutterActivity {
         hftpBridge = new HftpBridge(this);
         appSecrets = new AppSecretsBridge(this);
         appSecrets.attachEvents(engine.getDartExecutor().getBinaryMessenger());
+        appManager = new AppManagerBridge(this, engine.getDartExecutor().getBinaryMessenger(), appRootAccess());
+        Intent initial = getIntent();
+        if (appManager.handleIntent(initial, false) && initial != null) initial.setAction(null);
         sshPasswordConnect = new SshPasswordConnectBridge(this, appSecrets,
                 engine.getDartExecutor().getBinaryMessenger(), this::attachAuthenticatedSsh);
         new EventChannel(engine.getDartExecutor().getBinaryMessenger(), "ctos/terminal").setStreamHandler(
@@ -126,6 +130,8 @@ public final class MainActivity extends FlutterActivity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (appManager != null && appManager.handleIntent(intent, true) && intent != null)
+            intent.setAction(null);
         if (terminalSink != null) consumeSshIntent();
     }
 
@@ -203,6 +209,37 @@ public final class MainActivity extends FlutterActivity {
 
     private void setAutoRootEnabled(boolean enabled) {
         getSharedPreferences(ROOT_PREFERENCES, MODE_PRIVATE).edit().putBoolean(AUTO_ROOT, enabled).apply();
+    }
+
+    private AppManagerBridge.RootAccess appRootAccess() {
+        return new AppManagerBridge.RootAccess() {
+            @Override public boolean isAuthorized() { return root && !destroyed; }
+
+            @Override public AppManagerBridge.RootCommandResult installApk(java.io.File apk, long size, int userId) throws Exception {
+                ToolExecutionContext execution = ToolExecutionContext.declare(
+                        "apps.install", ToolExecutionContext.Requirement.ROOT);
+                execution.requireRootInstall();
+                String path = AppManagerBridge.ownedSnapshotPath(MainActivity.this, apk);
+                if (size <= 0 || new java.io.File(path).length() != size)
+                    throw new SecurityException("APK snapshot size changed");
+                String command = AppManagerPolicy.rootInstallCommand(path, userId, size);
+                synchronized (rootLock) {
+                    if (!root) throw new IllegalStateException("Root is not authorized");
+                    try {
+                        JSONObject result = Collector.command(command, true, 180);
+                        return new AppManagerBridge.RootCommandResult(result.optInt("exit", -1),
+                                result.optString("output", ""), result.optBoolean("timeout", false));
+                    } catch (Exception error) {
+                        root = false;
+                        Collector.closeRoot();
+                        if (!destroyed) setAutoRootEnabled(false);
+                        if (error instanceof java.util.concurrent.TimeoutException)
+                            return new AppManagerBridge.RootCommandResult(-1, "", true);
+                        throw error;
+                    }
+                }
+            }
+        };
     }
 
     private JSONObject authorizeRoot() throws Exception {
@@ -528,6 +565,7 @@ public final class MainActivity extends FlutterActivity {
         if (appSecrets != null && appSecrets.onActivityResult(requestCode, resultCode, data)) return;
         if (hftpBridge != null && hftpBridge.onActivityResult(requestCode, resultCode, data)) return;
         if (toolFiles != null && toolFiles.onActivityResult(requestCode, resultCode, data)) return;
+        if (appManager != null && appManager.onActivityResult(requestCode, resultCode, data)) return;
         if (requestCode != 81 || exportResult == null) return;
         try {
             if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
@@ -587,6 +625,7 @@ public final class MainActivity extends FlutterActivity {
         pythonRunner.close();
         toolFiles.close();
         hftpBridge.close();
+        if (appManager != null) appManager.close();
         pythonWorker.shutdownNow();
         Collector.closeRoot();
         super.onDestroy();

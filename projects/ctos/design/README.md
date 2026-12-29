@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-29 [应用与文件管理路线图](app-management.md)从应用列表和单 APK 安装卸载开始，批量权限、文件活动和文件浏览分期推进。
+
 2026-12-28 [清理构建目录与恢复 SSH 基线](dependencies.md#baseline1228)。[隔离构建验证](verification.md#cleanup1228)覆盖无旧 build 的 arm64 打包。
 
 2026-12-24 首版候选为 Android arm64 1.0.0（1000）。[更新检查](overview-settings.md)从 dedsec 全量发布页识别 `ctos-v1.0.0-1000.apk`。正式签名和内部升级签名分离。尚未发布。
