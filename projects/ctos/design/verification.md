@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 批量权限处理 | [二期验收](#perm-batch1229) | 详见下方设备和验证范围 |
 | 单项权限控制 | [二期验收](#perm-control1229) | 详见下方设备和验证范围 |
 | 权限查看 | [二期验收](#perm-view1229) | 详见下方设备和验证范围 |
 | APK 打开方式 | [处理器检测和设置引导](#apk-handler1229) | Firefly 真机核对系统选择器和设置往返，ColorOS 未实测 |
@@ -39,6 +40,11 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="perm-batch1229"></a>
+## 2026-12-29 批量权限处理
+
+lab-aio 权限测试 15 项和分析通过，覆盖部分失败、重试、后台停止、取消后重新确认和路由退出时首项延迟完成。原生代码沿用单项控制版本。Firefly 用户 10 覆盖同签最终包，选择两条系统应用权限后批量撤销预览显示 0 项可执行、2 项跳过，取消返回，已移除测试组件。实机未执行生产 Root 批量变更。截图在 `build/remote/permissions1229/screens/`。正式签名包 `build/remote/permissions1229/batch/plr110/ctos-v1.0.0-1000.apk` 的 SHA-256 为 `9eaaa2de392f909330e843de0912771054d4faef490abd1eb540508c2b9397ee`。本机签名，lab-aio 核对上版证书、16 KiB 对齐及 149 项非 META-INF 文件名和解压内容一致。未发布，未操作 PLR110。
 
 <a id="perm-control1229"></a>
 ## 2026-12-29 单项权限控制

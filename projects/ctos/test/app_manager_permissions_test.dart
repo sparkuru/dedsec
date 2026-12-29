@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ctos/app_manager/api.dart';
 import 'package:ctos/app_manager/detail_page.dart';
 import 'package:ctos/app_manager/page.dart';
@@ -35,6 +37,11 @@ Map<String, Object?> _permissionRow({
   'versionCode': versionCode,
   'lastUpdateTime': lastUpdateTime,
 };
+
+Key _permissionSelectKey(Map<String, Object?> row) => Key(
+  'permission-select-${row['userId']}-${row['package']}-${row['uid']}-'
+  '${row['versionCode']}-${row['lastUpdateTime']}-${row['permission']}',
+);
 
 Map<String, Object?> _appMap({
   String package = 'com.example.notes',
@@ -107,6 +114,46 @@ Future<void> _scrollTo(
   }
   await tester.ensureVisible(target);
   await tester.pumpAndSettle();
+}
+
+Future<void> _beginPermissionSelection(WidgetTester tester) async {
+  const key = Key('permission-multiselect-toggle');
+  await _scrollTo(tester, find.byKey(key), 'app-permissions-scroll');
+  await tester.tap(find.byKey(key));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selectPermissionRow(
+  WidgetTester tester,
+  Map<String, Object?> row, {
+  AxisDirection direction = AxisDirection.down,
+}) async {
+  final key = _permissionSelectKey(row);
+  await _scrollTo(
+    tester,
+    find.byKey(key),
+    'app-permissions-scroll',
+    direction: direction,
+  );
+  await tester.tap(find.byKey(key));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _confirmPermissionBatch(
+  WidgetTester tester, {
+  required bool grant,
+  AxisDirection direction = AxisDirection.down,
+}) async {
+  final key = Key(grant ? 'permission-batch-grant' : 'permission-batch-revoke');
+  await _scrollTo(
+    tester,
+    find.byKey(key),
+    'app-permissions-scroll',
+    direction: direction,
+  );
+  await tester.tap(find.byKey(key));
+  await tester.pumpAndSettle();
+  expect(find.byKey(const Key('permission-batch-confirm')), findsOneWidget);
 }
 
 void _useSmallLargeView(WidgetTester tester) {
@@ -624,31 +671,32 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final rows = [
+      _permissionRow(),
+      _permissionRow(
+        package: 'com.example.system',
+        system: true,
+        uid: 1000,
+      ),
+      _permissionRow(
+        package: 'com.example.fixed',
+        blockedReason: '由系统策略固定，只读。',
+        uid: 10200,
+      ),
+      _permissionRow(
+        package: 'com.example.appop',
+        kind: 'appop',
+        uid: 10201,
+      ),
+      _permissionRow(
+        package: 'com.example.unknown',
+        granted: null,
+        uid: 10202,
+      ),
+    ];
     _mockApps((call) async {
       if (call.method != 'permissionRows') return null;
-      return [
-        _permissionRow(),
-        _permissionRow(
-          package: 'com.example.system',
-          system: true,
-          uid: 1000,
-        ),
-        _permissionRow(
-          package: 'com.example.fixed',
-          blockedReason: '由系统策略固定，只读。',
-          uid: 10200,
-        ),
-        _permissionRow(
-          package: 'com.example.appop',
-          kind: 'appop',
-          uid: 10201,
-        ),
-        _permissionRow(
-          package: 'com.example.unknown',
-          granted: null,
-          uid: 10202,
-        ),
-      ];
+      return rows;
     });
 
     await tester.pumpWidget(_app(const AppPermissionsPage()));
@@ -662,21 +710,39 @@ void main() {
       ),
       findsOneWidget,
     );
-    for (final package in [
-      'com.example.system',
-      'com.example.fixed',
-      'com.example.appop',
-      'com.example.unknown',
-    ]) {
+    final readOnlyRows = rows.skip(1).toList()
+      ..sort(
+        (left, right) => (left['package'] as String).compareTo(
+          right['package'] as String,
+        ),
+      );
+    for (final row in readOnlyRows) {
+      await _scrollTo(
+        tester,
+        find.byKey(
+          Key(
+            'permission-by-app-${row['userId']}-${row['package']}-${row['permission']}',
+          ),
+        ),
+        'app-permissions-scroll',
+      );
       expect(
         find.byKey(
-          Key('permission-change-0-$package-android.permission.CAMERA'),
+          Key(
+            'permission-change-${row['userId']}-${row['package']}-${row['permission']}',
+          ),
         ),
         findsNothing,
       );
+      if (row['blockedReason'] is String) {
+        expect(
+          find.text(row['blockedReason'] as String),
+          findsOneWidget,
+        );
+      } else if (row['granted'] == null) {
+        expect(find.text('授权状态未知，无法调整。'), findsOneWidget);
+      }
     }
-    expect(find.text('由系统策略固定，只读。'), findsOneWidget);
-    expect(find.text('授权状态未知，无法调整。'), findsOneWidget);
   });
 
   testWidgets('permission change errors are shown and state is refreshed once', (
@@ -759,4 +825,423 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('app-permissions-empty')), findsOneWidget);
   });
+
+  testWidgets(
+    'batch preview includes mixed skips and selection survives both views',
+    (tester) async {
+      _useSmallLargeView(tester);
+      final executable = _permissionRow(
+        package: 'com.example.camera',
+        label: '相机应用',
+        granted: false,
+        uid: 10201,
+      );
+      final alreadyGranted = _permissionRow(
+        package: 'com.example.already',
+        label: '已授权应用',
+        granted: true,
+        uid: 10202,
+      );
+      final readOnly = _permissionRow(
+        package: 'com.example.system',
+        label: '系统应用',
+        granted: false,
+        system: true,
+        uid: 1000,
+      );
+      var currentRows = [executable, alreadyGranted, readOnly];
+      final changes = <MethodCall>[];
+      _mockApps((call) async {
+        if (call.method == 'permissionRows') {
+          return currentRows.map((row) => Map<String, Object?>.of(row)).toList();
+        }
+        if (call.method == 'changePermission') {
+          changes.add(call);
+          final args = call.arguments as Map;
+          final package = args['package'] as String;
+          final grant = args['grant'] as bool;
+          currentRows = currentRows
+              .map(
+                (row) => row['package'] == package
+                    ? {...row, 'granted': grant}
+                    : row,
+              )
+              .toList();
+          return {
+            'ok': true,
+            'code': 'OK',
+            'message': '',
+            'granted': grant,
+          };
+        }
+        return null;
+      });
+
+      await tester.pumpWidget(_app(const AppPermissionsPage()));
+      await tester.pumpAndSettle();
+      await _beginPermissionSelection(tester);
+      await _selectPermissionRow(tester, alreadyGranted);
+      await _selectPermissionRow(tester, executable);
+
+      await _scrollTo(
+        tester,
+        find.text('按权限'),
+        'app-permissions-scroll',
+        direction: AxisDirection.up,
+      );
+      await tester.tap(find.text('按权限'));
+      await tester.pumpAndSettle();
+      await _selectPermissionRow(tester, readOnly);
+      await _confirmPermissionBatch(
+        tester,
+        grant: true,
+        direction: AxisDirection.up,
+      );
+
+      expect(
+        find.text('共 3 项：1 项将执行，2 项跳过。每项按顺序单独复核。'),
+        findsOneWidget,
+      );
+      final previewList = find.byKey(
+        const Key('permission-batch-preview-list'),
+      );
+      final systemReason = find.descendant(
+        of: previewList,
+        matching: find.textContaining('系统应用权限只读'),
+      );
+      await tester.scrollUntilVisible(
+        systemReason,
+        120,
+        scrollable: find
+            .descendant(of: previewList, matching: find.byType(Scrollable))
+            .first,
+      );
+      expect(
+        systemReason,
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('permission-batch-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(changes, hasLength(1));
+      expect((changes.single.arguments as Map)['package'], executable['package']);
+      await _scrollTo(
+        tester,
+        find.byKey(const Key('app-permissions-batch-summary')),
+        'app-permissions-scroll',
+        direction: AxisDirection.up,
+      );
+      expect(
+        find.textContaining('成功 1 项，失败 0 项，跳过 2 项，未知 0 项'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('batch records partial failure and retries only failed rows', (
+    tester,
+  ) async {
+    final first = _permissionRow(
+      package: 'com.example.success',
+      label: '成功目标',
+      granted: false,
+      uid: 10211,
+    );
+    final second = _permissionRow(
+      package: 'com.example.retry',
+      label: '重试目标',
+      granted: false,
+      uid: 10212,
+    );
+    var currentRows = [first, second];
+    var secondAttempts = 0;
+    final changes = <MethodCall>[];
+    _mockApps((call) async {
+      if (call.method == 'permissionRows') {
+        return currentRows.map((row) => Map<String, Object?>.of(row)).toList();
+      }
+      if (call.method == 'changePermission') {
+        changes.add(call);
+        final args = call.arguments as Map;
+        final package = args['package'] as String;
+        final grant = args['grant'] as bool;
+        if (package == second['package'] && secondAttempts++ == 0) {
+          return {
+            'ok': false,
+            'code': 'ROOT_FAILED',
+            'message': '第二项操作失败。',
+            'granted': false,
+          };
+        }
+        currentRows = currentRows
+            .map(
+              (row) => row['package'] == package
+                  ? {...row, 'granted': grant}
+                  : row,
+            )
+            .toList();
+        return {
+          'ok': true,
+          'code': 'OK',
+          'message': '',
+          'granted': grant,
+        };
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppPermissionsPage()));
+    await tester.pumpAndSettle();
+    await _beginPermissionSelection(tester);
+    await _selectPermissionRow(tester, first);
+    await _selectPermissionRow(tester, second);
+    await _confirmPermissionBatch(tester, grant: true);
+    await tester.tap(find.byKey(const Key('permission-batch-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(changes, hasLength(2));
+    await _scrollTo(
+      tester,
+      find.byKey(const Key('app-permissions-batch-summary')),
+      'app-permissions-scroll',
+      direction: AxisDirection.up,
+    );
+    expect(
+      find.textContaining('成功 1 项，失败 1 项，跳过 0 项，未知 0 项'),
+      findsOneWidget,
+    );
+    final retryKey = const Key('permission-batch-retry-failed');
+    await _scrollTo(tester, find.byKey(retryKey), 'app-permissions-scroll');
+    await tester.tap(find.byKey(retryKey));
+    await tester.pumpAndSettle();
+    final previewList = find.byKey(const Key('permission-batch-preview-list'));
+    expect(
+      find.descendant(
+        of: previewList,
+        matching: find.textContaining('com.example.retry'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: previewList,
+        matching: find.textContaining('com.example.success'),
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const Key('permission-batch-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(changes, hasLength(3));
+    expect(
+      (changes[0].arguments as Map)['package'],
+      'com.example.success',
+    );
+    expect(
+      (changes[1].arguments as Map)['package'],
+      'com.example.retry',
+    );
+    expect(
+      (changes[2].arguments as Map)['package'],
+      'com.example.retry',
+    );
+    await _scrollTo(
+      tester,
+      find.byKey(const Key('app-permissions-batch-summary')),
+      'app-permissions-scroll',
+      direction: AxisDirection.up,
+    );
+    expect(
+      find.textContaining('成功 2 项，失败 0 项，跳过 0 项，未知 0 项'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('backgrounding stops the next batch permission change', (
+    tester,
+  ) async {
+    final first = _permissionRow(
+      package: 'com.example.first',
+      label: '第一项',
+      granted: false,
+      uid: 10221,
+    );
+    final second = _permissionRow(
+      package: 'com.example.second',
+      label: '第二项',
+      granted: false,
+      uid: 10222,
+    );
+    final firstChange = Completer<Object?>();
+    final changes = <MethodCall>[];
+    var currentRows = [first, second];
+    var permissionReads = 0;
+    _mockApps((call) async {
+      if (call.method == 'permissionRows') {
+        permissionReads++;
+        return currentRows;
+      }
+      if (call.method == 'changePermission') {
+        changes.add(call);
+        if ((call.arguments as Map)['package'] == first['package']) {
+          return firstChange.future;
+        }
+        return {
+          'ok': true,
+          'code': 'OK',
+          'message': '',
+          'granted': true,
+        };
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppPermissionsPage()));
+    await tester.pumpAndSettle();
+    await _beginPermissionSelection(tester);
+    await _selectPermissionRow(tester, first);
+    await _selectPermissionRow(tester, second);
+    await _confirmPermissionBatch(tester, grant: true);
+    await tester.tap(find.byKey(const Key('permission-batch-confirm')));
+    await tester.pump();
+
+    expect(changes, hasLength(1));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    currentRows = currentRows
+        .map(
+          (row) => row['package'] == first['package']
+              ? {...row, 'granted': true}
+              : row,
+        )
+        .toList();
+    firstChange.complete({
+      'ok': true,
+      'code': 'OK',
+      'message': '',
+      'granted': true,
+    });
+    await tester.pumpAndSettle();
+
+    expect(changes, hasLength(1));
+    await _scrollTo(
+      tester,
+      find.byKey(const Key('app-permissions-batch-summary')),
+      'app-permissions-scroll',
+      direction: AxisDirection.up,
+    );
+    expect(
+      find.textContaining('成功 1 项，失败 0 项，跳过 1 项，未知 0 项'),
+      findsOneWidget,
+    );
+    final backgroundReason = find.textContaining(
+      '应用已退到后台，后续项目未执行。',
+    );
+    await _scrollTo(tester, backgroundReason, 'app-permissions-scroll');
+    expect(backgroundReason, findsOneWidget);
+    expect(permissionReads, 1);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(permissionReads, 2);
+    expect(changes, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'cancelled preview can reopen and route exit stops after delayed first item',
+    (tester) async {
+      final first = _permissionRow(
+        package: 'com.example.delayed',
+        label: '延迟项目',
+        granted: false,
+        uid: 10231,
+      );
+      final second = _permissionRow(
+        package: 'com.example.after',
+        label: '后续项目',
+        granted: false,
+        uid: 10232,
+      );
+      final firstChange = Completer<Object?>();
+      final changes = <MethodCall>[];
+      var permissionReads = 0;
+      _mockApps((call) async {
+        if (call.method == 'permissionRows') {
+          permissionReads++;
+          return [first, second];
+        }
+        if (call.method == 'changePermission') {
+          changes.add(call);
+          return firstChange.future;
+        }
+        return null;
+      });
+
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          theme: CtosTheme.dark(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  key: const Key('open-permission-page'),
+                  onPressed: () {
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AppPermissionsPage(),
+                      ),
+                    );
+                  },
+                  child: const Text('打开权限页'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('open-permission-page')));
+      await tester.pumpAndSettle();
+      await _beginPermissionSelection(tester);
+      await _selectPermissionRow(tester, first);
+      await _selectPermissionRow(tester, second);
+
+      await _confirmPermissionBatch(tester, grant: true);
+      await tester.tap(find.byKey(const Key('permission-batch-cancel')));
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+      expect(
+        find.byKey(const Key('permission-batch-confirm')),
+        findsNothing,
+      );
+
+      await _confirmPermissionBatch(tester, grant: true);
+      await tester.tap(find.byKey(const Key('permission-batch-confirm')));
+      await tester.pumpAndSettle();
+      expect(changes, hasLength(1));
+
+      navigatorKey.currentState!.pop();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(AppPermissionsPage), findsOneWidget);
+      firstChange.complete({
+        'ok': true,
+        'code': 'OK',
+        'message': '',
+        'granted': true,
+      });
+      await tester.pump();
+
+      expect(changes, hasLength(1));
+      expect(permissionReads, 1);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppPermissionsPage), findsNothing);
+      expect(changes, hasLength(1));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
