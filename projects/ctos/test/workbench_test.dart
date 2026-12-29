@@ -109,7 +109,7 @@ void main() {
     await tester.tap(find.byKey(const Key('workbench-app-manager')));
     await tester.pumpAndSettle();
     expect(find.byType(AppManagerPage), findsOneWidget);
-    expect(find.text('选择 APK'), findsOneWidget);
+    expect(find.text('安装本地 APK'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -100,6 +100,48 @@ void main() {
     );
   }
 
+  testWidgets('light empty selection renders at 360x800', (tester) async {
+    const theme = _ThemeCase('light', Brightness.light, 1.0);
+    _configureViewport(tester, theme);
+    final boundary = GlobalKey();
+    _mockApps((call) async {
+      if (call.method == 'list') {
+        return _appList.map(_summary).toList(growable: false);
+      }
+      return null;
+    });
+
+    await _withAppHost(tester, () async {
+      await _pump(tester, theme, const AppManagerPage(), boundary);
+      final thirdParty = find.byKey(const Key('app-filter-third-party'));
+      expect(tester.widget<FilterChip>(thirdParty).selected, isTrue);
+      await tester.tap(thirdParty);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(thirdParty).selected, isFalse);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('app-search')))
+            .decoration!
+            .hintText,
+        '搜索应用名称、包名或版本',
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('app-empty-filtered')),
+          matching: find.text('请选择应用分类'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('pick-apk')))
+            .onPressed,
+        isNotNull,
+      );
+      await _capture(tester, boundary, 'apps-empty-light-360x800.png');
+    });
+  });
+
   testWidgets(
     'light all filter keeps APK picker in place on narrow screen',
     (tester) async {

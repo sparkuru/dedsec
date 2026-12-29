@@ -376,9 +376,30 @@ void main() {
 
     await tester.tap(find.byKey(const Key('app-filter-system')));
     await tester.pump();
-    expect(selected('app-filter-system'), isTrue);
-    expect(find.text('系统设置'), findsOneWidget);
-    expect(find.text('显示 1 / 3 个应用'), findsOneWidget);
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isFalse);
+    expect(find.text('阿尔法'), findsNothing);
+    expect(find.text('系统设置'), findsNothing);
+    expect(find.text('显示 0 / 3 个应用'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('app-search')))
+          .decoration!
+          .hintText,
+      '搜索应用名称、包名或版本',
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('app-empty-filtered')),
+        matching: find.text('请选择应用分类'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<FilledButton>(find.byKey(const Key('pick-apk'))).onPressed,
+      isNotNull,
+    );
 
     await tester.tap(find.byKey(const Key('app-filter-all')));
     await tester.pump();
@@ -388,6 +409,20 @@ void main() {
     expect(find.text('阿尔法'), findsOneWidget);
     expect(find.text('系统设置'), findsOneWidget);
     expect(find.text('共 3 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isFalse);
+    expect(find.text('阿尔法'), findsNothing);
+    expect(find.text('系统设置'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pump();
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isTrue);
+    expect(find.text('系统设置'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -437,25 +472,46 @@ void main() {
 
     await tester.tap(find.byKey(const Key('app-filter-system')));
     await tester.pump();
+    bool selected(String key) =>
+        tester.widget<FilterChip>(find.byKey(Key(key))).selected;
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isFalse);
+    expect(find.text('系统设置'), findsNothing);
     expect(
       tester
-          .widget<FilterChip>(find.byKey(const Key('app-filter-system')))
-          .selected,
-      isTrue,
+          .widget<TextField>(find.byKey(const Key('app-search')))
+          .decoration!
+          .hintText,
+      '搜索应用名称、包名或版本',
     );
-    expect(find.text('系统设置'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('app-empty-filtered')),
+        matching: find.text('请选择应用分类'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('显示 0 / 1 个应用'), findsOneWidget);
 
     onlySystem = false;
     await tester.tap(find.byKey(const Key('app-manager-refresh')));
     await tester.pumpAndSettle();
-    expect(find.text('没有系统预装应用。'), findsOneWidget);
+    expect(selected('app-filter-system'), isFalse);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('app-empty-filtered')),
+        matching: find.text('请选择应用分类'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('阿尔法'), findsNothing);
     expect(find.text('显示 0 / 1 个应用'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('app-filter-third-party')));
     await tester.pump();
     expect(find.text('阿尔法'), findsOneWidget);
-    expect(find.text('共 1 个应用'), findsOneWidget);
+    expect(find.text('显示 1 / 1 个应用'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('app-search')), '无此应用');
     await tester.pump();
@@ -628,12 +684,14 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('list all filter restores previous categories and keeps one', (
+  testWidgets('list clears category, keeps filters and restores empty on all', (
     tester,
   ) async {
     _useTallView(tester);
+    var loads = 0;
     _mockApps((call) async {
       if (call.method == 'list') {
+        loads++;
         return [
           _summaryApp(_appMap(package: 'com.example.alpha', label: '阿尔法')),
           _summaryApp(
@@ -656,34 +714,91 @@ void main() {
     await tester.pumpAndSettle();
     bool selected(String key) =>
         tester.widget<FilterChip>(find.byKey(Key(key))).selected;
+    String hint() =>
+        tester.widget<TextField>(find.byKey(const Key('app-search')))
+            .decoration!
+            .hintText!;
+    expect(find.text('安装本地 APK'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('pick-apk')),
+        matching: find.byIcon(Icons.install_mobile_outlined),
+      ),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.byKey(const Key('app-filter-third-party')));
-    await tester.pump();
-    expect(selected('app-filter-third-party'), isTrue);
-    expect(selected('app-filter-system'), isFalse);
-    expect(find.text('阿尔法'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('app-filter-system')));
-    await tester.pump();
-    expect(selected('app-filter-all'), isTrue);
-    expect(selected('app-filter-third-party'), isTrue);
-    expect(selected('app-filter-system'), isTrue);
-
-    await tester.tap(find.byKey(const Key('app-filter-all')));
-    await tester.pump();
-    expect(selected('app-filter-all'), isFalse);
-    expect(selected('app-filter-third-party'), isTrue);
-    expect(selected('app-filter-system'), isFalse);
-    expect(find.text('阿尔法'), findsOneWidget);
-    expect(find.text('系统设置'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('app-filter-all')));
-    await tester.pump();
     await tester.tap(find.byKey(const Key('app-filter-third-party')));
     await tester.pump();
     expect(selected('app-filter-all'), isFalse);
     expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isFalse);
+    expect(find.text('阿尔法'), findsNothing);
+    expect(find.text('系统设置'), findsNothing);
+    expect(find.text('显示 0 / 2 个应用'), findsOneWidget);
+    expect(hint(), '搜索应用名称、包名或版本');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('app-empty-filtered')),
+        matching: find.text('请选择应用分类'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<FilledButton>(find.byKey(const Key('pick-apk'))).onPressed,
+      isNotNull,
+    );
+
+    await tester.enterText(find.byKey(const Key('app-search')), 'settings');
+    await tester.pump();
+    expect(find.text('系统设置'), findsNothing);
+    expect(find.byKey(const Key('app-search-all-categories')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('app-manager-refresh')));
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('app-search')))
+          .controller!
+          .text,
+      'settings',
+    );
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isFalse);
+    expect(find.text('系统设置'), findsNothing);
+    expect(hint(), '搜索应用名称、包名或版本');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('app-empty-filtered')),
+        matching: find.text('请选择应用分类'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isTrue);
+    expect(selected('app-filter-third-party'), isTrue);
     expect(selected('app-filter-system'), isTrue);
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('阿尔法'), findsNothing);
+    expect(find.text('显示 1 / 2 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isFalse);
+    expect(find.text('系统设置'), findsNothing);
+    expect(hint(), '搜索应用名称、包名或版本');
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isTrue);
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(hint(), '在 1 个系统预装应用中搜索');
 
     await tester.tap(find.byKey(const Key('app-filter-all')));
     await tester.pump();
@@ -693,7 +808,6 @@ void main() {
     expect(selected('app-filter-third-party'), isFalse);
     expect(selected('app-filter-system'), isTrue);
     expect(find.text('系统设置'), findsOneWidget);
-    expect(find.text('阿尔法'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -1453,7 +1567,7 @@ void main() {
     expect(entry.hitTestable(), findsOneWidget);
     await tester.tap(entry);
     await tester.pumpAndSettle();
-    expect(find.text('选择 APK'), findsOneWidget);
+    expect(find.text('安装本地 APK'), findsOneWidget);
     final appTitle = find.text('示例应用');
     await _scrollTo(tester, appTitle, 'app-manager-scroll');
     expect(appTitle, findsOneWidget);

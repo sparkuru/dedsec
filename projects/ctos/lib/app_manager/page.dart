@@ -123,9 +123,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
   void _selectAllCategories() {
     if (_allCategoriesSelected) {
       setState(() {
-        _categories = _previousCategories.isEmpty
-            ? {_AppCategory.thirdParty}
-            : Set<_AppCategory>.of(_previousCategories);
+        _categories = Set<_AppCategory>.of(_previousCategories);
       });
       return;
     }
@@ -138,7 +136,6 @@ class _AppManagerPageState extends State<AppManagerPage> {
   void _toggleCategory(_AppCategory category) {
     final next = Set<_AppCategory>.of(_categories);
     if (!next.remove(category)) next.add(category);
-    if (next.isEmpty) return;
     setState(() {
       _categories = next;
       if (next.length < 2) {
@@ -293,24 +290,30 @@ class _AppManagerPageState extends State<AppManagerPage> {
           (app) => _matchesCategory(app) && _matchesQuery(app, query),
         )
         .toList(growable: false);
-    final globalMatchCount = query.isNotEmpty && visible.isEmpty
+    final globalMatchCount =
+        _categories.isNotEmpty && query.isNotEmpty && visible.isEmpty
         ? _apps.where((app) => _matchesQuery(app, query)).length
         : 0;
     final canSearchAll = globalMatchCount > 0;
     final narrowed = !showAll || query.isNotEmpty;
-    final String searchScopeLabel;
-    final int searchScopeCount;
-    if (showAll) {
-      searchScopeLabel = '应用';
-      searchScopeCount = _apps.length;
-    } else if (_categories.contains(_AppCategory.thirdParty)) {
-      searchScopeLabel = '第三方应用';
-      searchScopeCount = thirdPartyCount;
+    final String searchHint;
+    if (_categories.isEmpty) {
+      searchHint = '搜索应用名称、包名或版本';
     } else {
-      searchScopeLabel = '系统预装应用';
-      searchScopeCount = systemCount;
+      final String searchScopeLabel;
+      final int searchScopeCount;
+      if (showAll) {
+        searchScopeLabel = '应用';
+        searchScopeCount = _apps.length;
+      } else if (_categories.contains(_AppCategory.thirdParty)) {
+        searchScopeLabel = '第三方应用';
+        searchScopeCount = thirdPartyCount;
+      } else {
+        searchScopeLabel = '系统预装应用';
+        searchScopeCount = systemCount;
+      }
+      searchHint = '在 $searchScopeCount 个$searchScopeLabel中搜索';
     }
-    final searchHint = '在 $searchScopeCount 个$searchScopeLabel中搜索';
     return Scaffold(
       appBar: AppBar(
         title: const Text('应用管理'),
@@ -390,8 +393,8 @@ class _AppManagerPageState extends State<AppManagerPage> {
                             dimension: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.folder_open_outlined),
-                    label: Text(_picking ? '正在打开…' : '选择 APK'),
+                        : const Icon(Icons.install_mobile_outlined),
+                    label: Text(_picking ? '正在打开…' : '安装本地 APK'),
                   ),
                 ],
               ),
@@ -451,7 +454,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
                 WorkbenchNotice(
                   key: const Key('app-empty-filtered'),
                   text: _emptyFilteredText(query),
-                  icon: query.isEmpty
+                  icon: query.isEmpty || _categories.isEmpty
                       ? Icons.filter_alt_off_outlined
                       : Icons.search_off,
                 ),
@@ -485,6 +488,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
   }
 
   String _emptyFilteredText(String query) {
+    if (_categories.isEmpty) return '请选择应用分类';
     if (query.isNotEmpty) return '没有匹配的应用。';
     final thirdParty = _categories.contains(_AppCategory.thirdParty);
     final system = _categories.contains(_AppCategory.system);
