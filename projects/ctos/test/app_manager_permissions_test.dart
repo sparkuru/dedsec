@@ -118,8 +118,59 @@ Future<void> _scrollTo(
 
 Future<void> _beginPermissionSelection(WidgetTester tester) async {
   const key = Key('permission-multiselect-toggle');
-  await _scrollTo(tester, find.byKey(key), 'app-permissions-scroll');
   await tester.tap(find.byKey(key));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _expandPermissionRow(
+  WidgetTester tester,
+  Map<String, Object?> row, {
+  AxisDirection direction = AxisDirection.down,
+  bool byApplication = true,
+}) async {
+  final rowKey = byApplication
+      ? Key(
+          'permission-by-app-${row['userId']}-${row['package']}-${row['permission']}',
+        )
+      : Key('permission-by-permission-${row['userId']}-${row['package']}');
+  final groupKey = byApplication
+      ? Key('permission-group-app-${row['userId']}-${row['package']}')
+      : Key('permission-group-permission-${row['permission']}');
+  if (find.byKey(rowKey).evaluate().isNotEmpty) return;
+  await _scrollTo(
+    tester,
+    find.byKey(groupKey),
+    'app-permissions-scroll',
+    direction: direction,
+  );
+  await tester.tap(find.byKey(groupKey));
+  await tester.pumpAndSettle();
+  await _scrollTo(
+    tester,
+    find.byKey(rowKey),
+    'app-permissions-scroll',
+    direction: direction,
+  );
+}
+
+Future<void> _openPermissionDetails(
+  WidgetTester tester,
+  Map<String, Object?> row, {
+  AxisDirection direction = AxisDirection.down,
+  bool byApplication = true,
+}) async {
+  await _expandPermissionRow(
+    tester,
+    row,
+    direction: direction,
+    byApplication: byApplication,
+  );
+  final rowKey = byApplication
+      ? Key(
+          'permission-by-app-${row['userId']}-${row['package']}-${row['permission']}',
+        )
+      : Key('permission-by-permission-${row['userId']}-${row['package']}');
+  await tester.tap(find.byKey(rowKey));
   await tester.pumpAndSettle();
 }
 
@@ -127,14 +178,16 @@ Future<void> _selectPermissionRow(
   WidgetTester tester,
   Map<String, Object?> row, {
   AxisDirection direction = AxisDirection.down,
+  bool byApplication = true,
 }) async {
   final key = _permissionSelectKey(row);
-  await _scrollTo(
+  await _expandPermissionRow(
     tester,
-    find.byKey(key),
-    'app-permissions-scroll',
+    row,
     direction: direction,
+    byApplication: byApplication,
   );
+  await _scrollTo(tester, find.byKey(key), 'app-permissions-scroll', direction: direction);
   await tester.tap(find.byKey(key));
   await tester.pumpAndSettle();
 }
@@ -145,12 +198,7 @@ Future<void> _confirmPermissionBatch(
   AxisDirection direction = AxisDirection.down,
 }) async {
   final key = Key(grant ? 'permission-batch-grant' : 'permission-batch-revoke');
-  await _scrollTo(
-    tester,
-    find.byKey(key),
-    'app-permissions-scroll',
-    direction: direction,
-  );
+  await tester.ensureVisible(find.byKey(key));
   await tester.tap(find.byKey(key));
   await tester.pumpAndSettle();
   expect(find.byKey(const Key('permission-batch-confirm')), findsOneWidget);
@@ -239,6 +287,25 @@ void main() {
     expect(appOp.readOnlyReason, '仅支持调整运行时权限。');
   });
 
+  test('common permission identifiers have Chinese display names', () {
+    expect(
+      AppPermissionRow.fromMap(_permissionRow(title: '')).permissionTitle,
+      '相机',
+    );
+    expect(
+      AppPermissionRow.fromMap(_permissionRow(title: 'Camera')).permissionTitle,
+      '相机',
+    );
+    expect(
+      permissionDisplayName('android.permission.RECORD_AUDIO'),
+      '麦克风',
+    );
+    expect(
+      permissionDisplayName('example.permission.CUSTOM'),
+      'example.permission.CUSTOM',
+    );
+  });
+
   test(
     'changePermission sends the exact identity snapshot and parses readback',
     () async {
@@ -298,6 +365,7 @@ void main() {
         if (call.method == 'permissionRows') {
           return [
             _permissionRow(),
+            _permissionRow(title: '重复相机标签'),
             _permissionRow(
               permission: 'android.permission.INTERNET',
               title: '网络访问',
@@ -311,6 +379,7 @@ void main() {
               title: '所有文件访问',
               kind: 'special',
               granted: null,
+              system: true,
               uid: 10422,
             ),
           ];
@@ -327,11 +396,21 @@ void main() {
       await _scrollTo(tester, entry, 'app-manager-scroll');
       expect(tester.getSize(entry).height, greaterThanOrEqualTo(48));
       expect(entry.hitTestable(), findsOneWidget);
+      expect(find.text('查看权限并调整支持的运行时授权'), findsOneWidget);
       await tester.tap(entry);
       await tester.pumpAndSettle();
 
       await _scrollTo(tester, find.text('便签'), 'app-permissions-scroll');
       expect(find.text('便签'), findsOneWidget);
+      expect(
+        find.byKey(
+          const Key('permission-by-app-0-com.example.notes-android.permission.CAMERA'),
+        ),
+        findsNothing,
+      );
+      expect(find.text('android.permission.CAMERA'), findsNothing);
+      await _expandPermissionRow(tester, _permissionRow());
+      expect(find.text('重复相机标签'), findsNothing);
       final cameraRow = find.byKey(
         const Key(
           'permission-by-app-0-com.example.notes-android.permission.CAMERA',
@@ -339,6 +418,12 @@ void main() {
       );
       await _scrollTo(tester, cameraRow, 'app-permissions-scroll');
       expect(find.text('相机'), findsOneWidget);
+      await tester.tap(cameraRow);
+      await tester.pumpAndSettle();
+      expect(find.text('权限标识'), findsOneWidget);
+      expect(find.text('android.permission.CAMERA'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('permission-detail-close')));
+      await tester.pumpAndSettle();
       await _scrollTo(
         tester,
         find.byKey(const Key('permission-filter-not-granted')),
@@ -353,13 +438,17 @@ void main() {
         'app-permissions-scroll',
       );
       expect(find.text('显示 1 条权限记录'), findsOneWidget);
-      await _scrollTo(
+      await _expandPermissionRow(
         tester,
-        find.text('android.permission.INTERNET'),
-        'app-permissions-scroll',
+        _permissionRow(
+          permission: 'android.permission.INTERNET',
+          title: '网络访问',
+          kind: 'other',
+          granted: false,
+        ),
         direction: AxisDirection.up,
       );
-      expect(find.text('android.permission.INTERNET'), findsOneWidget);
+      expect(find.text('网络访问'), findsOneWidget);
       expect(find.text('相机'), findsNothing);
 
       await _scrollTo(
@@ -404,10 +493,10 @@ void main() {
       await tester.pumpAndSettle();
       await _scrollTo(
         tester,
-        find.text('显示 3 条权限记录'),
+        find.text('显示 2 条权限记录'),
         'app-permissions-scroll',
       );
-      expect(find.text('显示 3 条权限记录'), findsOneWidget);
+      expect(find.text('显示 2 条权限记录'), findsOneWidget);
       await _scrollTo(
         tester,
         find.text('按权限'),
@@ -425,14 +514,27 @@ void main() {
       expect(selectedBrowseMode.data, '按权限');
       await _scrollTo(
         tester,
+        find.byKey(const Key('permission-app-filter-system')),
+        'app-permissions-scroll',
+        direction: AxisDirection.up,
+      );
+      await tester.tap(find.byKey(const Key('permission-app-filter-system')));
+      await tester.pumpAndSettle();
+      await _scrollTo(
+        tester,
         find.byKey(const Key('app-permissions-search')),
         'app-permissions-scroll',
         direction: AxisDirection.up,
       );
-      await _scrollTo(
+      await _expandPermissionRow(
         tester,
-        find.text('android.permission.INTERNET'),
-        'app-permissions-scroll',
+        _permissionRow(
+          permission: 'android.permission.INTERNET',
+          title: '网络访问',
+          kind: 'other',
+          granted: false,
+        ),
+        byApplication: false,
       );
       expect(find.text('网络访问'), findsOneWidget);
       await _scrollTo(
@@ -451,17 +553,22 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('permission-filter-unknown')));
       await tester.pumpAndSettle();
-      await _scrollTo(
+      await _openPermissionDetails(
         tester,
-        find.text('特殊访问状态未知'),
-        'app-permissions-scroll',
+        _permissionRow(
+          package: 'com.example.backup',
+          label: '备份应用',
+          permission: 'android.permission.MANAGE_EXTERNAL_STORAGE',
+          title: '所有文件访问',
+          kind: 'special',
+          granted: null,
+          system: true,
+          uid: 10422,
+        ),
+        direction: AxisDirection.up,
+        byApplication: false,
       );
-      expect(find.text('特殊访问状态未知'), findsOneWidget);
-      final backupRow = find.byKey(
-        const Key('permission-by-permission-0-com.example.backup'),
-      );
-      await _scrollTo(tester, backupRow, 'app-permissions-scroll');
-      await tester.tap(backupRow);
+      await tester.tap(find.byKey(const Key('permission-detail-close')));
       await tester.pumpAndSettle();
       await _scrollTo(
         tester,
@@ -472,19 +579,6 @@ void main() {
       expect(find.text('按应用'), findsOneWidget);
       await _scrollTo(
         tester,
-        find.text('备份应用'),
-        'app-permissions-scroll',
-      );
-      expect(find.text('备份应用'), findsOneWidget);
-      await _scrollTo(
-        tester,
-        find.text('显示 1 条权限记录'),
-        'app-permissions-scroll',
-        direction: AxisDirection.up,
-      );
-      expect(find.text('显示 1 条权限记录'), findsOneWidget);
-      await _scrollTo(
-        tester,
         find.byKey(const Key('app-permissions-search')),
         'app-permissions-scroll',
         direction: AxisDirection.up,
@@ -493,90 +587,43 @@ void main() {
         tester.widget<TextField>(find.byKey(const Key('app-permissions-search')))
             .controller
             ?.text,
-        'com.example.backup',
+        '',
       );
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'permission management refreshes install access after settings return',
-    (tester) async {
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      var canInstall = false;
-      var statusCalls = 0;
-      var settingsCalls = 0;
-      messenger.setMockMethodCallHandler(appsChannel, (call) async {
-        switch (call.method) {
-          case 'list':
-            return const [];
-          case 'permissionRows':
-            return const [];
-          case 'apkHandlerStatus':
-            statusCalls++;
-            return {
-              'state': 'unknown',
-              'candidate': null,
-              'canInstall': canInstall,
-              'label': null,
-            };
-          case 'openInstallPermissionSettings':
-            settingsCalls++;
-            return true;
-        }
-        return null;
-      });
-      addTearDown(() => messenger.setMockMethodCallHandler(appsChannel, null));
-
-      await tester.pumpWidget(_app(const AppManagerPage()));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('app-manager-permissions')), findsNothing);
-      final entry = find.byKey(
-        const Key('app-manager-permission-management-entry'),
-      );
-      expect(entry.hitTestable(), findsOneWidget);
-      await tester.tap(entry);
-      await tester.pumpAndSettle();
-
-      expect(find.text('权限管理'), findsOneWidget);
-      expect(find.text('尚未允许 ctOS 安装未知来源应用。'), findsOneWidget);
       await _scrollTo(
         tester,
-        find.byKey(const Key('app-permissions-empty')),
-        'app-permissions-scroll',
-      );
-      expect(find.byKey(const Key('app-permissions-empty')), findsOneWidget);
-      await _scrollTo(
-        tester,
-        find.byKey(const Key('install-permission-settings')),
+        find.byKey(const Key('permission-app-filter-all')),
         'app-permissions-scroll',
         direction: AxisDirection.up,
       );
-      await tester.tap(find.byKey(const Key('install-permission-settings')));
+      await tester.tap(find.byKey(const Key('permission-app-filter-all')));
       await tester.pumpAndSettle();
-      expect(settingsCalls, 1);
-
-      canInstall = true;
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.tap(
+        find.byKey(const Key('permission-app-filter-third-party')),
+      );
       await tester.pumpAndSettle();
-      expect(statusCalls, 3);
-      expect(find.text('已允许 ctOS 安装未知来源应用。'), findsOneWidget);
+      expect(find.text('请选择应用分类，或调整搜索和状态筛选。'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('permission-app-filter-all')));
+      await tester.pumpAndSettle();
+      await _scrollTo(
+        tester,
+        find.text('所有文件访问'),
+        'app-permissions-scroll',
+      );
+      expect(find.text('所有文件访问'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('install authorization shows unavailable and settings errors', (
+  testWidgets('permission management does not duplicate APK install access', (
     tester,
   ) async {
+    final calls = <MethodCall>[];
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    var failRead = false;
     messenger.setMockMethodCallHandler(appsChannel, (call) async {
+      calls.add(call);
       if (call.method == 'permissionRows') return const [];
       if (call.method == 'apkHandlerStatus') {
-        if (failRead) throw MissingPluginException('status unavailable');
         return {
           'state': 'unknown',
           'candidate': null,
@@ -584,36 +631,127 @@ void main() {
           'label': null,
         };
       }
-      if (call.method == 'openInstallPermissionSettings') return false;
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(appsChannel, null));
 
     await tester.pumpWidget(_app(const AppPermissionsPage()));
     await tester.pumpAndSettle();
-    expect(find.text('系统未提供安装授权状态。'), findsOneWidget);
-    await _scrollTo(
-      tester,
-      find.byKey(const Key('app-permissions-empty')),
-      'app-permissions-scroll',
-    );
-    expect(find.byKey(const Key('app-permissions-empty')), findsOneWidget);
 
-    await _scrollTo(
-      tester,
-      find.byKey(const Key('install-permission-settings')),
-      'app-permissions-scroll',
-      direction: AxisDirection.up,
-    );
-    await tester.tap(find.byKey(const Key('install-permission-settings')));
-    await tester.pumpAndSettle();
-    expect(find.text('无法打开系统安装授权设置。'), findsOneWidget);
-
-    failRead = true;
-    await tester.tap(find.byKey(const Key('app-permissions-refresh')));
-    await tester.pumpAndSettle();
-    expect(find.text('当前版本不支持读取安装授权状态。'), findsOneWidget);
+    expect(calls.map((call) => call.method), ['permissionRows']);
+    expect(find.text('安装未知来源应用'), findsNothing);
+    expect(find.byKey(const Key('install-permission-settings')), findsNothing);
   });
+
+  testWidgets(
+    'long permission identifiers stay in scrollable details at large text',
+    (tester) async {
+      _useSmallLargeView(tester);
+      final suffix = List.filled(40, 'LONG_IDENTIFIER').join('_');
+      final permission = 'example.permission.$suffix';
+      const applicationName = '这是一个用于验证详情标题截断的超长应用名称';
+      final row = _permissionRow(
+        package: 'com.example.longlabel',
+        label: applicationName,
+        permission: permission,
+        title: permission,
+      );
+      _mockApps((call) async {
+        if (call.method == 'permissionRows') return [row];
+        return null;
+      });
+
+      await tester.pumpWidget(_app(const AppPermissionsPage()));
+      await tester.pumpAndSettle();
+      await _openPermissionDetails(tester, row);
+
+      final title = tester.widget<Text>(
+        find.byKey(const Key('permission-detail-title')),
+      );
+      expect(title.data, '权限详情');
+      expect(title.maxLines, 2);
+      expect(title.overflow, TextOverflow.ellipsis);
+      final application = tester.widget<Text>(
+        find.byKey(const Key('permission-detail-application')),
+      );
+      expect(application.maxLines, 1);
+      expect(application.overflow, TextOverflow.ellipsis);
+
+      final detailScroll = find.byKey(
+        const PageStorageKey('permission-detail-scroll'),
+      );
+      expect(
+        find.descendant(of: detailScroll, matching: find.text(permission)),
+        findsOneWidget,
+      );
+      await _scrollTo(
+        tester,
+        find.descendant(
+          of: detailScroll,
+          matching: find.text(applicationName),
+        ),
+        'permission-detail-scroll',
+      );
+      expect(
+        find.descendant(
+          of: detailScroll,
+          matching: find.text(applicationName),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      final action = find.byKey(
+        Key('permission-change-0-com.example.longlabel-$permission'),
+      );
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      expect(find.text('撤销此权限？'), findsOneWidget);
+      expect(find.textContaining('权限：$permission'), findsOneWidget);
+      expect(
+        find.textContaining('权限：$permission（$permission）'),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'application summaries distinguish same names and mark system apps read only',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      _mockApps((call) async {
+        if (call.method != 'permissionRows') return null;
+        return [
+          _permissionRow(
+            package: 'com.example.alpha',
+            label: '同名应用',
+            uid: 10201,
+          ),
+          _permissionRow(
+            package: 'com.example.beta',
+            label: '同名应用',
+            system: true,
+            uid: 1000,
+          ),
+        ];
+      });
+
+      await tester.pumpWidget(_app(const AppPermissionsPage()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('permission-app-filter-system')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('同名应用'), findsNWidgets(2));
+      expect(find.text('com.example.alpha'), findsOneWidget);
+      expect(find.text('com.example.beta'), findsOneWidget);
+      expect(find.textContaining('系统应用 · 只读'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('app detail opens permissions filtered to its package', (
     tester,
@@ -623,10 +761,21 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     _mockApps((call) async {
-      if (call.method == 'detail') return _appMap();
+      if (call.method == 'detail') {
+        return _appMap(
+          package: 'com.android.settings',
+          label: '系统设置',
+          system: true,
+        );
+      }
       if (call.method == 'permissionRows') {
         return [
-          _permissionRow(),
+          _permissionRow(
+            package: 'com.android.settings',
+            label: '系统设置',
+            system: true,
+            uid: 1000,
+          ),
           _permissionRow(
             package: 'com.example.other',
             label: '其他应用',
@@ -641,7 +790,9 @@ void main() {
       return null;
     });
 
-    await tester.pumpWidget(_app(const AppDetailPage(package: 'com.example.notes')));
+    await tester.pumpWidget(
+      _app(const AppDetailPage(package: 'com.android.settings')),
+    );
     await tester.pumpAndSettle();
     final entry = find.byKey(const Key('app-detail-permissions-open'));
     await _scrollTo(tester, entry, 'app-detail-scroll');
@@ -656,13 +807,15 @@ void main() {
       'app-permissions-scroll',
     );
     expect(find.text('显示 1 条权限记录'), findsOneWidget);
-    await _scrollTo(
-      tester,
-      find.text('便签'),
-      'app-permissions-scroll',
-    );
-    expect(find.text('便签'), findsOneWidget);
+    await _scrollTo(tester, find.text('系统设置'), 'app-permissions-scroll');
+    expect(find.text('系统设置'), findsOneWidget);
     expect(find.text('其他应用'), findsNothing);
+    expect(
+      tester.widget<FilterChip>(
+        find.byKey(const Key('permission-app-filter-system')),
+      ).selected,
+      isTrue,
+    );
     await _scrollTo(
       tester,
       find.byKey(const Key('app-permissions-search')),
@@ -673,7 +826,7 @@ void main() {
       tester.widget<TextField>(find.byKey(const Key('app-permissions-search')))
           .controller
           ?.text,
-      'com.example.notes',
+        'com.android.settings',
     );
     expect(tester.takeException(), isNull);
   });
@@ -688,10 +841,11 @@ void main() {
       var granted = true;
       var permissionReads = 0;
       final changes = <MethodCall>[];
+      final row = _permissionRow(granted: true);
       _mockApps((call) async {
         if (call.method == 'permissionRows') {
           permissionReads++;
-          return [_permissionRow(granted: granted)];
+          return [{...row, 'granted': granted}];
         }
         if (call.method == 'changePermission') {
           changes.add(call);
@@ -711,23 +865,30 @@ void main() {
       const actionKey = Key(
         'permission-change-0-com.example.notes-android.permission.CAMERA',
       );
-      await _scrollTo(tester, find.byKey(actionKey), 'app-permissions-scroll');
-
+      await _openPermissionDetails(tester, row);
+      expect(find.byKey(actionKey), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byKey(actionKey)).onPressed,
+        isNotNull,
+      );
+      expect(find.byKey(actionKey).hitTestable(), findsOneWidget);
       await tester.tap(find.byKey(actionKey));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('permission-detail-close')), findsNothing);
+      expect(find.byKey(const Key('permission-change-confirm')), findsOneWidget);
       expect(find.text('撤销此权限？'), findsOneWidget);
       expect(
         find.textContaining('目标：便签（com.example.notes）'),
         findsOneWidget,
       );
       expect(find.textContaining('撤销可能导致应用进程结束或重启。'), findsOneWidget);
-      expect(tester.widget<TextButton>(find.byKey(actionKey)).onPressed, isNull);
       expect(changes, isEmpty);
 
       await tester.tap(find.byKey(const Key('permission-change-cancel')));
       await tester.pumpAndSettle();
       expect(changes, isEmpty);
 
+      await _openPermissionDetails(tester, row);
       await tester.tap(find.byKey(actionKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('permission-change-confirm')));
@@ -754,14 +915,8 @@ void main() {
       );
       await tester.tap(find.text('按权限'));
       await tester.pumpAndSettle();
-      await _scrollTo(tester, find.byKey(actionKey), 'app-permissions-scroll');
-      expect(
-        find.descendant(
-          of: find.byKey(actionKey),
-          matching: find.text('授权'),
-        ),
-        findsOneWidget,
-      );
+      await _openPermissionDetails(tester, row, byApplication: false);
+      expect(find.text('授权权限'), findsOneWidget);
       await tester.tap(find.byKey(actionKey));
       await tester.pumpAndSettle();
       expect(find.text('授权此权限？'), findsOneWidget);
@@ -813,6 +968,12 @@ void main() {
         granted: null,
         uid: 10202,
       ),
+      _permissionRow(
+        package: 'com.example.special',
+        kind: 'special',
+        granted: null,
+        uid: 10203,
+      ),
     ];
     _mockApps((call) async {
       if (call.method != 'permissionRows') return null;
@@ -822,6 +983,12 @@ void main() {
     await tester.pumpWidget(_app(const AppPermissionsPage()));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('permission-app-filter-all')));
+    await tester.pumpAndSettle();
+
+    final changeableRow = rows.first;
+    await _openPermissionDetails(tester, changeableRow);
+    expect(find.text('UID'), findsOneWidget);
     expect(
       find.byKey(
         const Key(
@@ -830,6 +997,8 @@ void main() {
       ),
       findsOneWidget,
     );
+    await tester.tap(find.byKey(const Key('permission-detail-close')));
+    await tester.pumpAndSettle();
     final readOnlyRows = rows.skip(1).toList()
       ..sort(
         (left, right) => (left['package'] as String).compareTo(
@@ -837,15 +1006,7 @@ void main() {
         ),
       );
     for (final row in readOnlyRows) {
-      await _scrollTo(
-        tester,
-        find.byKey(
-          Key(
-            'permission-by-app-${row['userId']}-${row['package']}-${row['permission']}',
-          ),
-        ),
-        'app-permissions-scroll',
-      );
+      await _openPermissionDetails(tester, row);
       expect(
         find.byKey(
           Key(
@@ -859,9 +1020,18 @@ void main() {
           find.text(row['blockedReason'] as String),
           findsOneWidget,
         );
+      } else if (row['system'] == true) {
+        expect(find.text('系统应用权限只读。'), findsOneWidget);
+      } else if (row['kind'] == 'special') {
+        expect(find.text('特殊访问状态未知'), findsOneWidget);
+        expect(find.text('仅支持调整运行时权限。'), findsOneWidget);
       } else if (row['granted'] == null) {
         expect(find.text('授权状态未知，无法调整。'), findsOneWidget);
+      } else if (row['kind'] == 'appop') {
+        expect(find.text('仅支持调整运行时权限。'), findsOneWidget);
       }
+      await tester.tap(find.byKey(const Key('permission-detail-close')));
+      await tester.pumpAndSettle();
     }
   });
 
@@ -889,10 +1059,11 @@ void main() {
 
     await tester.pumpWidget(_app(const AppPermissionsPage()));
     await tester.pumpAndSettle();
+    final row = _permissionRow();
     const actionKey = Key(
       'permission-change-0-com.example.notes-android.permission.CAMERA',
     );
-    await _scrollTo(tester, find.byKey(actionKey), 'app-permissions-scroll');
+    await _openPermissionDetails(tester, row);
     await tester.tap(find.byKey(actionKey));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('permission-change-confirm')));
@@ -1011,7 +1182,17 @@ void main() {
       );
       await tester.tap(find.text('按权限'));
       await tester.pumpAndSettle();
-      await _selectPermissionRow(tester, readOnly);
+      await _scrollTo(
+        tester,
+        find.byKey(const Key('permission-app-filter-system')),
+        'app-permissions-scroll',
+        direction: AxisDirection.up,
+      );
+      await tester.tap(
+        find.byKey(const Key('permission-app-filter-system')),
+      );
+      await tester.pumpAndSettle();
+      await _selectPermissionRow(tester, readOnly, byApplication: false);
       await _confirmPermissionBatch(
         tester,
         grant: true,

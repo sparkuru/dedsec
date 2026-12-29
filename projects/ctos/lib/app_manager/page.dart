@@ -500,7 +500,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '查看应用权限和安装授权',
+                                '查看权限并调整支持的运行时授权',
                                 style: theme.textTheme.bodySmall,
                               ),
                             ],

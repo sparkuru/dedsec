@@ -24,7 +24,11 @@ enum _PermissionBrowseMode { application, permission }
 
 enum _PermissionStateFilter { all, granted, notGranted, unknown }
 
+enum _PermissionAppCategory { thirdParty, system }
+
 enum _PermissionBatchStatus { success, failed, skipped, unknown }
+
+enum _PermissionDetailAction { grant, revoke, openApplication }
 
 String _permissionIdentity(AppPermissionRow row) => [
   '${row.userId}',
@@ -42,7 +46,8 @@ class _PermissionListEntry {
   const _PermissionListEntry.group({
     required this.row,
     required this.mode,
-    required this.count,
+    required this.groupKey,
+    required this.rows,
   }) : result = null,
        isGroupHeader = true;
 
@@ -50,20 +55,25 @@ class _PermissionListEntry {
     required this.row,
     required this.mode,
   }) : result = null,
-       count = 0,
+       groupKey = '',
+       rows = const [],
        isGroupHeader = false;
 
   const _PermissionListEntry.batchResult(this.result)
     : row = null,
       mode = null,
-      count = 0,
+      groupKey = '',
+      rows = const [],
       isGroupHeader = false;
 
   final AppPermissionRow? row;
   final _PermissionBrowseMode? mode;
-  final int count;
+  final String groupKey;
+  final List<AppPermissionRow> rows;
   final _PermissionBatchResult? result;
   final bool isGroupHeader;
+
+  int get count => rows.length;
 }
 
 class _PermissionBatchPlan {
@@ -106,7 +116,8 @@ class _PermissionBatchResult {
 class _ApplicationPermissionGroup {
   _ApplicationPermissionGroup(List<AppPermissionRow> rows)
     : rows = List.unmodifiable(
-        rows..sort((a, b) => _compareText(a.permissionTitle, b.permissionTitle)),
+        _deduplicatePermissionRows(rows)
+          ..sort((a, b) => _compareText(a.permissionTitle, b.permissionTitle)),
       );
 
   final List<AppPermissionRow> rows;
@@ -117,7 +128,8 @@ class _ApplicationPermissionGroup {
 class _PermissionApplicationGroup {
   _PermissionApplicationGroup(List<AppPermissionRow> rows)
     : rows = List.unmodifiable(
-        rows..sort((a, b) => _compareText(a.appTitle, b.appTitle)),
+        _deduplicateApplicationRows(rows)
+          ..sort((a, b) => _compareText(a.appTitle, b.appTitle)),
       );
 
   final List<AppPermissionRow> rows;
@@ -128,12 +140,57 @@ class _PermissionApplicationGroup {
 int _compareText(String left, String right) =>
     left.toLowerCase().compareTo(right.toLowerCase());
 
+List<AppPermissionRow> _deduplicatePermissionRows(
+  Iterable<AppPermissionRow> rows,
+) {
+  final unique = <String, AppPermissionRow>{};
+  for (final row in rows) {
+    final previous = unique[row.permission];
+    if (previous == null || _preferPermissionRow(row, previous)) {
+      unique[row.permission] = row;
+    }
+  }
+  return unique.values.toList();
+}
+
+List<AppPermissionRow> _deduplicateApplicationRows(
+  Iterable<AppPermissionRow> rows,
+) {
+  final unique = <String, AppPermissionRow>{};
+  for (final row in rows) {
+    final key = '${row.userId}\u0000${row.package}';
+    final previous = unique[key];
+    if (previous == null || _preferPermissionRow(row, previous)) {
+      unique[key] = row;
+    }
+  }
+  return unique.values.toList();
+}
+
+bool _preferPermissionRow(AppPermissionRow candidate, AppPermissionRow current) {
+  if (candidate.canChangeRuntimePermission !=
+      current.canChangeRuntimePermission) {
+    return candidate.canChangeRuntimePermission;
+  }
+  if ((candidate.granted != null) != (current.granted != null)) {
+    return candidate.granted != null;
+  }
+  return false;
+}
+
 class _AppPermissionsPageState extends State<AppPermissionsPage>
     with WidgetsBindingObserver {
   final _search = TextEditingController();
   List<AppPermissionRow> _rows = const [];
   Map<String, AppPermissionRow> _selectedRows = {};
   List<_PermissionBatchResult> _batchResults = const [];
+  Set<String> _expandedGroups = <String>{};
+  Set<_PermissionAppCategory> _categories = {
+    _PermissionAppCategory.thirdParty,
+  };
+  Set<_PermissionAppCategory> _previousCategories = {
+    _PermissionAppCategory.thirdParty,
+  };
   _PermissionBrowseMode _mode = _PermissionBrowseMode.application;
   _PermissionStateFilter _stateFilter = _PermissionStateFilter.all;
   bool _loading = true;
@@ -145,21 +202,11 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
   bool _appBackgrounded = false;
   bool _refreshOnResume = false;
   bool _changeNoticeError = false;
-  ApkHandlerStatus? _installPermissionStatus;
-  bool _installPermissionLoading = true;
-  bool _installPermissionSettingsOpening = false;
-  bool _installPermissionSettingsOpened = false;
-  bool _installPermissionSettingsLeftApp = false;
-  bool _installPermissionResumePending = false;
   String? _error;
-  String? _installPermissionError;
-  String? _installPermissionActionError;
   String? _changeNotice;
   String? _batchStopReason;
   bool? _lastBatchGrant;
   int _loadGeneration = 0;
-  int _installPermissionGeneration = 0;
-  int _installPermissionSettingsGeneration = 0;
 
   bool get _busy => _changing || _batchBusy;
 
@@ -167,9 +214,16 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _search.text = widget.initialPackage?.trim() ?? '';
+    final initialPackage = widget.initialPackage?.trim() ?? '';
+    _search.text = initialPackage;
+    if (initialPackage.isNotEmpty) {
+      _categories = {
+        _PermissionAppCategory.thirdParty,
+        _PermissionAppCategory.system,
+      };
+      _previousCategories = Set.of(_categories);
+    }
     _load();
-    _loadInstallPermissionStatus();
   }
 
   @override
@@ -183,30 +237,11 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appBackgrounded = false;
-      if (_installPermissionSettingsLeftApp) {
-        _installPermissionSettingsLeftApp = false;
-        if (_installPermissionSettingsOpening) {
-          _installPermissionResumePending = true;
-        } else if (_installPermissionSettingsOpened) {
-          _installPermissionSettingsOpened = false;
-          _loadInstallPermissionStatus();
-        }
-      }
       if (_refreshOnResume && mounted && !_batchBusy) {
         _refreshOnResume = false;
         _load();
       }
       return;
-    }
-
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      if (_installPermissionSettingsOpening ||
-          _installPermissionSettingsOpened) {
-        _installPermissionSettingsLeftApp = true;
-      }
     }
 
     if (state == AppLifecycleState.hidden ||
@@ -244,142 +279,17 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
     }
   }
 
-  Future<void> _loadInstallPermissionStatus() async {
-    final generation = ++_installPermissionGeneration;
-    setState(() {
-      _installPermissionLoading = true;
-      _installPermissionError = null;
-    });
-    try {
-      final status = await widget.api.apkHandlerStatus();
-      if (!mounted || generation != _installPermissionGeneration) return;
-      setState(() {
-        _installPermissionStatus = status;
-        _installPermissionError = null;
-      });
-    } catch (error) {
-      if (mounted && generation == _installPermissionGeneration) {
-        setState(() {
-          _installPermissionStatus = null;
-          _installPermissionError = _installPermissionStatusError(error);
-        });
-      }
-    } finally {
-      if (mounted && generation == _installPermissionGeneration) {
-        setState(() => _installPermissionLoading = false);
-      }
-    }
-  }
-
-  void _refresh() {
-    _load();
-    _loadInstallPermissionStatus();
-  }
-
-  Future<void> _openInstallPermissionSettings() async {
-    if (_installPermissionSettingsOpening ||
-        _installPermissionSettingsOpened ||
-        _busy) {
-      return;
-    }
-    final generation = ++_installPermissionSettingsGeneration;
-    setState(() {
-      _installPermissionSettingsOpening = true;
-      _installPermissionSettingsOpened = false;
-      _installPermissionSettingsLeftApp = false;
-      _installPermissionResumePending = false;
-      _installPermissionActionError = null;
-    });
-
-    var opened = false;
-    String? errorText;
-    try {
-      opened = await widget.api.openInstallPermissionSettings();
-    } catch (error) {
-      errorText = _installPermissionSettingsError(error);
-    }
-    if (!mounted || generation != _installPermissionSettingsGeneration) return;
-
-    final refreshNow = opened && _installPermissionResumePending;
-    setState(() {
-      _installPermissionSettingsOpening = false;
-      _installPermissionSettingsOpened = opened && !refreshNow;
-      _installPermissionSettingsLeftApp = false;
-      _installPermissionResumePending = false;
-      _installPermissionActionError = errorText ??
-          (opened ? null : '无法打开系统安装授权设置。');
-    });
-    if (refreshNow) _loadInstallPermissionStatus();
-  }
-
-  Widget _installPermissionCard() {
-    final status = _installPermissionStatus;
-    final statusText = _installPermissionLoading && status == null
-        ? '正在读取安装授权状态…'
-        : status == null
-        ? _installPermissionError ?? '无法读取安装授权状态。'
-        : switch (status.canInstall) {
-            true => '已允许 ctOS 安装未知来源应用。',
-            false => '尚未允许 ctOS 安装未知来源应用。',
-            null => '系统未提供安装授权状态。',
-          };
-    final theme = Theme.of(context);
-    return Card(
-      key: const Key('install-permission-status'),
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('安装未知来源应用', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 4),
-            Text(statusText, style: theme.textTheme.bodyMedium),
-            if (_installPermissionActionError != null) ...[
-              const SizedBox(height: 8),
-              WorkbenchNotice(
-                key: const Key('install-permission-settings-error'),
-                text: _installPermissionActionError!,
-                error: true,
-                icon: Icons.error_outline,
-              ),
-            ],
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                key: const Key('install-permission-settings'),
-                onPressed: _installPermissionSettingsOpening ||
-                        _installPermissionSettingsOpened ||
-                        _busy
-                    ? null
-                    : _openInstallPermissionSettings,
-                icon: _installPermissionSettingsOpening
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.settings_outlined),
-                label: Text(
-                  _installPermissionSettingsOpening
-                      ? '正在打开…'
-                      : _installPermissionSettingsOpened
-                      ? '等待返回…'
-                      : '打开系统授权设置',
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _changePermission(
     AppPermissionRow row, {
     required bool grant,
   }) async {
     if (_loading || _busy || !row.canChangeRuntimePermission) return;
+    final appIdentity = row.appTitle == row.package
+        ? row.package
+        : '${row.appTitle}（${row.package}）';
+    final permissionIdentity = row.permissionTitle == row.permission
+        ? row.permission
+        : '${row.permissionTitle}（${row.permission}）';
     setState(() {
       _changing = true;
       _changeNotice = null;
@@ -393,9 +303,9 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
           ),
           title: Text(grant ? '授权此权限？' : '撤销此权限？'),
           content: Text(
-            '目标：${row.appTitle}（${row.package}）\n'
+            '目标：$appIdentity\n'
             '用户 ${row.userId} · UID ${row.uid}\n'
-            '权限：${row.permissionTitle}（${row.permission}）\n'
+            '权限：$permissionIdentity\n'
             '当前状态：${row.grantLabel}\n'
             '确认后将${grant ? '授权' : '撤销'}此运行时权限。'
             '${grant ? '' : '\n撤销可能导致应用进程结束或重启。'}',
@@ -748,17 +658,56 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
     await _reviewBatch(failed, grant: grant, retryOnly: true);
   }
 
-  List<AppPermissionRow> get _visibleRows {
-    final query = _search.text.trim().toLowerCase();
-    return _rows.where((row) {
-      final matchesState = switch (_stateFilter) {
-        _PermissionStateFilter.all => true,
-        _PermissionStateFilter.granted => row.granted == true,
-        _PermissionStateFilter.notGranted => row.granted == false,
-        _PermissionStateFilter.unknown => row.granted == null,
+  bool _matchesSelectedCategory(AppPermissionRow row) => _categories.contains(
+    row.system ? _PermissionAppCategory.system : _PermissionAppCategory.thirdParty,
+  );
+
+  bool get _allCategoriesSelected =>
+      _categories.contains(_PermissionAppCategory.thirdParty) &&
+      _categories.contains(_PermissionAppCategory.system);
+
+  void _selectAllCategories() {
+    if (_allCategoriesSelected) {
+      setState(() => _categories = Set.of(_previousCategories));
+      return;
+    }
+    setState(() {
+      _previousCategories = Set.of(_categories);
+      _categories = {
+        _PermissionAppCategory.thirdParty,
+        _PermissionAppCategory.system,
       };
-      if (!matchesState || query.isEmpty) return matchesState;
-      return [
+    });
+  }
+
+  void _toggleCategory(_PermissionAppCategory category) {
+    final next = Set<_PermissionAppCategory>.of(_categories);
+    if (!next.remove(category)) next.add(category);
+    setState(() {
+      _categories = next;
+      if (next.length < 2) _previousCategories = Set.of(next);
+    });
+  }
+
+  int _appCountFor(_PermissionAppCategory category) => _rows
+      .where((row) =>
+          (row.system
+              ? _PermissionAppCategory.system
+              : _PermissionAppCategory.thirdParty) ==
+          category)
+      .map((row) => '${row.userId}\u0000${row.package}')
+      .toSet()
+      .length;
+
+  bool _matchesState(AppPermissionRow row) => switch (_stateFilter) {
+    _PermissionStateFilter.all => true,
+    _PermissionStateFilter.granted => row.granted == true,
+    _PermissionStateFilter.notGranted => row.granted == false,
+    _PermissionStateFilter.unknown => row.granted == null,
+  };
+
+  bool _matchesQuery(AppPermissionRow row, String query) => query.isEmpty ||
+      [
         row.appTitle,
         row.package,
         row.permissionTitle,
@@ -768,7 +717,21 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
         '${row.userId}',
         '${row.versionCode}',
       ].any((value) => value.toLowerCase().contains(query));
+
+  List<AppPermissionRow> get _visibleRows {
+    final query = _search.text.trim().toLowerCase();
+    return _rows.where((row) {
+      return _matchesSelectedCategory(row) &&
+          _matchesState(row) &&
+          _matchesQuery(row, query);
     }).toList(growable: false);
+  }
+
+  int get _allCategoryMatchCount {
+    final query = _search.text.trim().toLowerCase();
+    return _rows
+        .where((row) => _matchesState(row) && _matchesQuery(row, query))
+        .length;
   }
 
   List<_ApplicationPermissionGroup> get _applicationGroups {
@@ -793,7 +756,7 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
   List<_PermissionApplicationGroup> get _permissionGroups {
     final grouped = <String, List<AppPermissionRow>>{};
     for (final row in _visibleRows) {
-      final key = '${row.permission}\u0000${row.kind}';
+      final key = row.permission;
       grouped.putIfAbsent(key, () => []).add(row);
     }
     final groups = grouped.values.map(_PermissionApplicationGroup.new).toList();
@@ -811,22 +774,6 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
     return groups;
   }
 
-  void _showPermission(String permission) {
-    _search.value = TextEditingValue(
-      text: permission,
-      selection: TextSelection.collapsed(offset: permission.length),
-    );
-    setState(() => _mode = _PermissionBrowseMode.permission);
-  }
-
-  void _showApplication(String package) {
-    _search.value = TextEditingValue(
-      text: package,
-      selection: TextSelection.collapsed(offset: package.length),
-    );
-    setState(() => _mode = _PermissionBrowseMode.application);
-  }
-
   Widget _stateFilterChip({
     required Key key,
     required String label,
@@ -837,7 +784,7 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
         selected: _stateFilter == value,
         showCheckmark: false,
         label: Text(label),
-        onSelected: (_) => setState(() => _stateFilter = value),
+        onSelected: _busy ? null : (_) => setState(() => _stateFilter = value),
       );
 
   IconData _statusIcon(AppPermissionRow row) => switch (row.granted) {
@@ -847,7 +794,11 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
   };
 
   Color _statusColor(AppPermissionRow row, ColorScheme colors) =>
-      row.granted == true ? colors.primary : colors.onSurfaceVariant;
+      row.granted == true
+          ? colors.primary
+          : row.granted == null
+          ? colors.tertiary
+          : colors.onSurfaceVariant;
 
   Widget _selectionControl(AppPermissionRow row) => SizedBox(
     width: 48,
@@ -859,268 +810,319 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
     ),
   );
 
-  Widget _itemCard(Widget child) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Card(
-      margin: EdgeInsets.zero,
-      child: Padding(padding: const EdgeInsets.all(12), child: child),
-    ),
-  );
-
-  Widget _permissionRow(AppPermissionRow row, ColorScheme colors) =>
-      _itemCard(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              key: Key(
-                'permission-by-app-${row.userId}-${row.package}-${row.permission}',
-              ),
-              borderRadius: BorderRadius.circular(8),
-              onTap: _selecting ? null : () => _showPermission(row.permission),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  Future<void> _showPermissionDetail(AppPermissionRow row) async {
+    final action = await showModalBottomSheet<_PermissionDetailAction>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final grant = row.granted == false;
+        return FractionallySizedBox(
+          heightFactor: 0.88,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    if (_selecting)
-                      _selectionControl(row)
-                    else ...[
-                      Icon(
-                        _statusIcon(row),
-                        size: 20,
-                        color: _statusColor(row, colors),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(row.permissionTitle),
-                          const SizedBox(height: 2),
-                          SelectableText(
-                            row.permission,
-                            style: Theme.of(context).textTheme.bodySmall?.merge(
-                              const TextStyle(fontFamily: 'monospace'),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${row.kindLabel} · ${row.grantLabel}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          if (row.effectiveStateNote case final note?) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              note,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                          if (row.readOnlyReason case final reason?) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              reason,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ],
+                      child: Text(
+                        row.permissionTitle == row.permission
+                            ? '权限详情'
+                            : row.permissionTitle,
+                        key: const Key('permission-detail-title'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge,
                       ),
                     ),
-                    if (!_selecting) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.chevron_right,
-                        size: 20,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ],
+                    IconButton(
+                      key: const Key('permission-detail-close'),
+                      tooltip: '关闭详情',
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close),
+                    ),
                   ],
                 ),
-              ),
+                Text(
+                  row.appTitle,
+                  key: const Key('permission-detail-application'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                Text(
+                  row.grantLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: ListView(
+                    key: const PageStorageKey('permission-detail-scroll'),
+                    children: [
+                      if (row.permissionTitle != row.permission)
+                        _detailValue('权限名称', row.permissionTitle),
+                      _detailValue('权限标识', row.permission, monospace: true),
+                      _detailValue('类型', row.kindLabel),
+                      _detailValue('授权状态', row.grantLabel),
+                      _detailValue('应用', row.appTitle),
+                      _detailValue('包名', row.package, monospace: true),
+                      _detailValue('用户 ID', '${row.userId}'),
+                      _detailValue('UID', '${row.uid}'),
+                      _detailValue('版本号', '${row.versionCode}'),
+                      _detailValue(
+                        '更新时间',
+                        DateTime.fromMillisecondsSinceEpoch(
+                          row.lastUpdateTime,
+                        ).toLocal().toString(),
+                      ),
+                      _detailValue('应用类型', row.system ? '系统应用' : '第三方应用'),
+                      if (row.effectiveStateNote case final note?)
+                        _detailValue('状态说明', note),
+                      if (row.readOnlyReason case final reason?)
+                        _detailValue('只读原因', reason),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (widget.onOpenApplication != null)
+                      OutlinedButton.icon(
+                        key: Key('permission-detail-open-app-${row.package}'),
+                        onPressed: () => Navigator.pop(
+                          sheetContext,
+                          _PermissionDetailAction.openApplication,
+                        ),
+                        icon: const Icon(Icons.open_in_new_outlined),
+                        label: const Text('应用详情'),
+                      ),
+                    if (row.canChangeRuntimePermission)
+                      FilledButton.icon(
+                        key: Key(
+                          'permission-change-${row.userId}-${row.package}-${row.permission}',
+                        ),
+                        onPressed: _loading || _busy
+                            ? null
+                            : () => Navigator.pop(
+                                sheetContext,
+                                grant
+                                    ? _PermissionDetailAction.grant
+                                    : _PermissionDetailAction.revoke,
+                              ),
+                        icon: Icon(
+                          grant
+                              ? Icons.lock_open_outlined
+                              : Icons.lock_outline,
+                        ),
+                        label: Text(grant ? '授权权限' : '撤销权限'),
+                      ),
+                  ],
+                ),
+              ],
             ),
-            if (row.canChangeRuntimePermission && !_selecting)
-              Padding(
-                padding: const EdgeInsets.only(left: 30),
-                child: _permissionChangeButton(row),
-              ),
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    switch (action) {
+      case _PermissionDetailAction.grant:
+        await _changePermission(row, grant: true);
+        break;
+      case _PermissionDetailAction.revoke:
+        await _changePermission(row, grant: false);
+        break;
+      case _PermissionDetailAction.openApplication:
+        widget.onOpenApplication?.call(row.package);
+        break;
+      case null:
+        break;
+    }
+  }
+
+  Widget _detailValue(String label, String value, {bool monospace = false}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.labelMedium),
+            const SizedBox(height: 3),
+            SelectableText(
+              value,
+              style: monospace
+                  ? Theme.of(context).textTheme.bodyMedium?.merge(
+                      const TextStyle(fontFamily: 'monospace'),
+                    )
+                  : Theme.of(context).textTheme.bodyMedium,
+            ),
           ],
         ),
       );
 
-  Widget _permissionChangeButton(AppPermissionRow row) {
-    final grant = row.granted == false;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        key: Key(
-          'permission-change-${row.userId}-${row.package}-${row.permission}',
-        ),
-        onPressed: _loading || _busy
-            ? null
-            : () => _changePermission(row, grant: grant),
-        icon: Icon(grant ? Icons.lock_open_outlined : Icons.lock_outline),
-        label: Text(grant ? '授权' : '撤销'),
-      ),
-    );
+  void _beginSelectionWith(AppPermissionRow row) {
+    if (_busy) return;
+    setState(() {
+      _selecting = true;
+      _selectedRows[_permissionIdentity(row)] = row;
+    });
   }
 
-  Widget _applicationHeader(
-    AppPermissionRow app,
-    int permissionCount,
-    ColorScheme colors,
-  ) =>
-      _itemCard(
-        InkWell(
-          key: Key('permission-app-detail-${app.userId}-${app.package}'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: widget.onOpenApplication == null
-              ? null
-              : () => widget.onOpenApplication!(app.package),
+  void _toggleExpanded(String groupKey) {
+    setState(() {
+      if (!_expandedGroups.remove(groupKey)) _expandedGroups.add(groupKey);
+    });
+  }
+
+  Widget _permissionRow(AppPermissionRow row, ColorScheme colors) => Column(
+    children: [
+      ListTile(
+        key: Key(
+          'permission-by-app-${row.userId}-${row.package}-${row.permission}',
+        ),
+        contentPadding: const EdgeInsets.only(left: 28, right: 4),
+        leading: _selecting
+            ? _selectionControl(row)
+            : Icon(
+                _statusIcon(row),
+                size: 20,
+                color: _statusColor(row, colors),
+              ),
+        title: Text(
+          row.permissionTitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text('${row.kindLabel} · ${row.grantLabel}'),
+        trailing: _selecting
+            ? null
+            : Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+        onTap: _selecting
+            ? () => _toggleSelected(row)
+            : () => _showPermissionDetail(row),
+        onLongPress: _selecting
+            ? () => _toggleSelected(row)
+            : () => _beginSelectionWith(row),
+      ),
+      const Divider(height: 1, indent: 76),
+    ],
+  );
+
+  Widget _applicationRow(AppPermissionRow row, ColorScheme colors) => Column(
+    children: [
+      ListTile(
+        key: Key('permission-by-permission-${row.userId}-${row.package}'),
+        contentPadding: const EdgeInsets.only(left: 28, right: 4),
+        leading: _selecting
+            ? _selectionControl(row)
+            : Icon(Icons.android_outlined, color: colors.primary),
+        title: Text(
+          row.appTitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text('用户 ${row.userId} · ${row.grantLabel}'),
+        trailing: _selecting
+            ? null
+            : Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+        onTap: _selecting
+            ? () => _toggleSelected(row)
+            : () => _showPermissionDetail(row),
+        onLongPress: _selecting
+            ? () => _toggleSelected(row)
+            : () => _beginSelectionWith(row),
+      ),
+      const Divider(height: 1, indent: 76),
+    ],
+  );
+
+  Widget _groupHeader(_PermissionListEntry entry, ColorScheme colors) {
+    final row = entry.row!;
+    final isApplication = entry.mode == _PermissionBrowseMode.application;
+    final granted = entry.rows.where((item) => item.granted == true).length;
+    final notGranted = entry.rows.where((item) => item.granted == false).length;
+    final unknown = entry.rows.where((item) => item.granted == null).length;
+    final noun = isApplication ? '项权限' : '个应用';
+    final status = '已授权 $granted · 未授权 $notGranted · 未知 $unknown';
+    final appCategory = row.system ? '系统应用 · 只读' : '第三方应用';
+    final subtitle = isApplication
+        ? '$appCategory · ${entry.count} $noun\n$status'
+        : '${row.kindLabel} · ${entry.count} $noun\n$status';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: Key(entry.groupKey),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _toggleExpanded(entry.groupKey),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.android_outlined, color: colors.primary),
+                Icon(
+                  isApplication ? Icons.android_outlined : Icons.security_outlined,
+                  color: colors.primary,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        app.appTitle,
+                        isApplication ? row.appTitle : row.permissionTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      const SizedBox(height: 2),
-                      SelectableText(
-                        app.package,
-                        style: Theme.of(context).textTheme.bodySmall?.merge(
-                          const TextStyle(fontFamily: 'monospace'),
+                      if (isApplication && row.appTitle != row.package)
+                        Text(
+                          row.package,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall,
                         ),
-                      ),
                       const SizedBox(height: 2),
                       Text(
-                        '${app.system ? '系统应用' : '用户应用'} · 用户 ${app.userId} · UID ${app.uid} · 版本 ${app.versionCode} · $permissionCount 项权限',
+                        subtitle,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),
                 ),
-                if (widget.onOpenApplication != null)
-                  Icon(
-                    Icons.chevron_right,
-                    size: 20,
-                    color: colors.onSurfaceVariant,
+                if (isApplication && widget.onOpenApplication != null)
+                  IconButton(
+                    key: Key(
+                      'permission-app-detail-${row.userId}-${row.package}',
+                    ),
+                    tooltip: '打开应用详情',
+                    onPressed: () => widget.onOpenApplication!(row.package),
+                    icon: const Icon(Icons.open_in_new_outlined),
                   ),
+                Icon(
+                  _expandedGroups.contains(entry.groupKey)
+                      ? Icons.expand_less
+                      : Icons.expand_more,
+                  color: colors.onSurfaceVariant,
+                ),
               ],
             ),
           ),
         ),
-      );
-
-  Widget _applicationRow(AppPermissionRow row, ColorScheme colors) =>
-      _itemCard(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              key: Key('permission-by-permission-${row.userId}-${row.package}'),
-              borderRadius: BorderRadius.circular(8),
-              onTap: _selecting ? null : () => _showApplication(row.package),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_selecting)
-                      _selectionControl(row)
-                    else ...[
-                      Icon(Icons.android_outlined, size: 20, color: colors.primary),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(row.appTitle),
-                          const SizedBox(height: 2),
-                          SelectableText(
-                            row.package,
-                            style: Theme.of(context).textTheme.bodySmall?.merge(
-                              const TextStyle(fontFamily: 'monospace'),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '用户 ${row.userId} · UID ${row.uid} · ${row.grantLabel}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          if (row.effectiveStateNote case final note?) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              note,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                          if (row.readOnlyReason case final reason?) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              reason,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (!_selecting) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.chevron_right,
-                        size: 20,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            if (row.canChangeRuntimePermission && !_selecting)
-              Padding(
-                padding: const EdgeInsets.only(left: 30),
-                child: _permissionChangeButton(row),
-              ),
-          ],
-        ),
-      );
-
-  Widget _permissionHeader(
-    AppPermissionRow permission,
-    int applicationCount,
-  ) =>
-      _itemCard(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              permission.permissionTitle,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 2),
-            SelectableText(
-              permission.permission,
-              style: Theme.of(context).textTheme.bodySmall?.merge(
-                const TextStyle(fontFamily: 'monospace'),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${permission.kindLabel} · $applicationCount 个应用',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      );
+      ),
+    );
+  }
 
   List<_PermissionListEntry> _listEntries(List<AppPermissionRow> rows) {
     final entries = <_PermissionListEntry>[
@@ -1131,38 +1133,46 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
 
     if (_mode == _PermissionBrowseMode.application) {
       for (final group in _applicationGroups) {
+        final groupKey = 'permission-group-app-${group.app.userId}-${group.app.package}';
         entries.add(
           _PermissionListEntry.group(
             row: group.app,
             mode: _PermissionBrowseMode.application,
-            count: group.rows.length,
+            groupKey: groupKey,
+            rows: group.rows,
           ),
         );
-        for (final row in group.rows) {
-          entries.add(
-            _PermissionListEntry.permission(
-              row: row,
-              mode: _PermissionBrowseMode.application,
-            ),
-          );
+        if (_expandedGroups.contains(groupKey)) {
+          for (final row in group.rows) {
+            entries.add(
+              _PermissionListEntry.permission(
+                row: row,
+                mode: _PermissionBrowseMode.application,
+              ),
+            );
+          }
         }
       }
     } else {
       for (final group in _permissionGroups) {
+        final groupKey = 'permission-group-permission-${group.permission.permission}';
         entries.add(
           _PermissionListEntry.group(
             row: group.permission,
             mode: _PermissionBrowseMode.permission,
-            count: group.rows.length,
+            groupKey: groupKey,
+            rows: group.rows,
           ),
         );
-        for (final row in group.rows) {
-          entries.add(
-            _PermissionListEntry.permission(
-              row: row,
-              mode: _PermissionBrowseMode.permission,
-            ),
-          );
+        if (_expandedGroups.contains(groupKey)) {
+          for (final row in group.rows) {
+            entries.add(
+              _PermissionListEntry.permission(
+                row: row,
+                mode: _PermissionBrowseMode.permission,
+              ),
+            );
+          }
         }
       }
     }
@@ -1171,15 +1181,42 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
 
   List<Widget> _headerWidgets(List<AppPermissionRow> rows) {
     final children = <Widget>[
-      _installPermissionCard(),
-      const SizedBox(height: 12),
+      Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          _categoryChip(
+            key: const Key('permission-app-filter-all'),
+            label: '全部',
+            count: _appCountFor(_PermissionAppCategory.thirdParty) +
+                _appCountFor(_PermissionAppCategory.system),
+            selected: _allCategoriesSelected,
+            onSelected: _selectAllCategories,
+          ),
+          _categoryChip(
+            key: const Key('permission-app-filter-third-party'),
+            label: '第三方应用',
+            count: _appCountFor(_PermissionAppCategory.thirdParty),
+            selected: _categories.contains(_PermissionAppCategory.thirdParty),
+            onSelected: () => _toggleCategory(_PermissionAppCategory.thirdParty),
+          ),
+          _categoryChip(
+            key: const Key('permission-app-filter-system'),
+            label: '系统预装应用',
+            count: _appCountFor(_PermissionAppCategory.system),
+            selected: _categories.contains(_PermissionAppCategory.system),
+            onSelected: () => _toggleCategory(_PermissionAppCategory.system),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
       TextField(
         key: const Key('app-permissions-search'),
         controller: _search,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           prefixIcon: const Icon(Icons.search),
-          hintText: '搜索应用名称、包名或权限',
+          hintText: _searchHint,
           suffixIcon: _search.text.isEmpty
               ? null
               : IconButton(
@@ -1194,7 +1231,7 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
         ),
         onChanged: (_) => setState(() {}),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
       SegmentedButton<_PermissionBrowseMode>(
         segments: const [
           ButtonSegment(
@@ -1216,7 +1253,7 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
                 setState(() => _mode = selected.first);
               },
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
       Wrap(
         spacing: 6,
         runSpacing: 6,
@@ -1243,13 +1280,12 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
           ),
         ],
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 6),
       Text(
-        '授权状态只反映包级授予情况；AppOps 与特殊访问的实际状态可能未知。',
+        '仅显示当前用户的包级权限状态；特殊访问的实际状态可能未知。',
         style: Theme.of(context).textTheme.bodySmall,
       ),
       const SizedBox(height: 8),
-      _batchToolbar(),
     ];
 
     if (_batchResults.isNotEmpty) {
@@ -1346,17 +1382,32 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
       children.add(
         const WorkbenchNotice(
           key: Key('app-permissions-no-match'),
-          text: '没有匹配的权限。',
+          text: '请选择应用分类，或调整搜索和状态筛选。',
           icon: Icons.search_off,
         ),
       );
+      if (_categories.isNotEmpty &&
+          _search.text.trim().isNotEmpty &&
+          _allCategoryMatchCount > 0) {
+        children.add(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('permission-search-all-apps'),
+              onPressed: _selectAllCategories,
+              icon: const Icon(Icons.search),
+              label: Text('在全部应用中搜索（$_allCategoryMatchCount 项匹配）'),
+            ),
+          ),
+        );
+      }
     }
     if (rows.isNotEmpty) {
       children.add(
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            '显示 ${rows.length} 条权限记录',
+            '显示 ${_permissionRecordCount(rows)} 条权限记录',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
@@ -1365,65 +1416,114 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
     return children;
   }
 
-  Widget _batchToolbar() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          OutlinedButton.icon(
-            key: const Key('permission-multiselect-toggle'),
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    if (_selecting) {
-                      _selecting = false;
-                      _selectedRows.clear();
-                    } else {
-                      _selecting = true;
-                    }
-                  }),
-            icon: Icon(
-              _selecting ? Icons.close : Icons.checklist_outlined,
-            ),
-            label: Text(_selecting ? '取消多选' : '多选'),
-          ),
-          if (_selecting)
-            OutlinedButton.icon(
-              key: const Key('permission-batch-grant'),
-              onPressed: _loading || _busy || _selectedRows.isEmpty
-                  ? null
-                  : () => _reviewBatch(
-                      _selectedRows.values.toList(growable: false),
-                      grant: true,
-                    ),
-              icon: const Icon(Icons.lock_open_outlined),
-              label: const Text('批量授权'),
-            ),
-          if (_selecting)
-            OutlinedButton.icon(
-              key: const Key('permission-batch-revoke'),
-              onPressed: _loading || _busy || _selectedRows.isEmpty
-                  ? null
-                  : () => _reviewBatch(
-                      _selectedRows.values.toList(growable: false),
-                      grant: false,
-                    ),
-              icon: const Icon(Icons.lock_outline),
-              label: const Text('批量撤销'),
-            ),
-        ],
+  String get _searchHint {
+    if (_categories.isEmpty) return '搜索应用名称、包名或权限';
+    if (_allCategoriesSelected) return '搜索应用名称、包名或权限';
+    final count = _appCountFor(
+      _categories.contains(_PermissionAppCategory.thirdParty)
+          ? _PermissionAppCategory.thirdParty
+          : _PermissionAppCategory.system,
+    );
+    final scope = _categories.contains(_PermissionAppCategory.thirdParty)
+        ? '第三方应用'
+        : '系统预装应用';
+    return '在 $count 个${scope}中搜索';
+  }
+
+  int _permissionRecordCount(Iterable<AppPermissionRow> rows) => rows
+      .map((row) => '${row.userId}\u0000${row.package}\u0000${row.permission}')
+      .toSet()
+      .length;
+
+  Widget _categoryChip({
+    required Key key,
+    required String label,
+    required int count,
+    required bool selected,
+    required VoidCallback onSelected,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return FilterChip(
+      key: key,
+      selected: selected,
+      showCheckmark: false,
+      onSelected: _busy ? null : (_) => onSelected(),
+      backgroundColor: theme.chipTheme.backgroundColor,
+      selectedColor: theme.chipTheme.backgroundColor,
+      side: BorderSide(
+        color: selected ? colors.primary : colors.outlineVariant,
+        width: selected ? 2 : 1,
       ),
-      if (_selecting) ...[
-        const SizedBox(height: 4),
-        Text(
-          '已选 ${_selectedRows.length} 项权限记录。选择跨视图保留；执行前会重新核对身份和状态。',
-          style: Theme.of(context).textTheme.bodySmall,
+      label: Text('$label · $count'),
+    );
+  }
+
+  Widget _selectionBar() {
+    final theme = Theme.of(context);
+    final hasSelection = _selectedRows.isNotEmpty;
+    final targets = _selectedRows.values.toList(growable: false);
+    return SafeArea(
+      top: false,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        elevation: 6,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '已选 ${_selectedRows.length} 项权限',
+                      key: const Key('permission-selection-count'),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('permission-selection-cancel'),
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                            _selecting = false;
+                            _selectedRows.clear();
+                          }),
+                    child: const Text('取消'),
+                  ),
+                ],
+              ),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    key: const Key('permission-batch-grant'),
+                    onPressed: _loading || _busy || !hasSelection
+                        ? null
+                        : () => _reviewBatch(targets, grant: true),
+                    icon: const Icon(Icons.lock_open_outlined),
+                    label: const Text('批量授权'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('permission-batch-revoke'),
+                    onPressed: _loading || _busy || !hasSelection
+                        ? null
+                        : () => _reviewBatch(targets, grant: false),
+                    icon: const Icon(Icons.lock_outline),
+                    label: const Text('批量撤销'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ],
-    ],
-  );
+      ),
+    );
+  }
 
   String _batchSummaryText() {
     final counts = {
@@ -1447,27 +1547,23 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
       _PermissionBatchStatus.skipped => colors.onSurfaceVariant,
       _PermissionBatchStatus.unknown => colors.tertiary,
     };
-    return _itemCard(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${result.statusLabel} · ${result.row.appTitle} · ${result.row.permissionTitle}',
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: statusColor,
-            ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: ListTile(
+        key: Key('permission-batch-result-${_permissionSelectionKey(result.row)}'),
+        tileColor: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        title: Text(
+          '${result.statusLabel} · ${result.row.appTitle} · ${result.row.permissionTitle}',
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            color: statusColor,
           ),
-          const SizedBox(height: 2),
-          SelectableText(result.row.package),
-          Text(
-            '${result.row.permission} · 用户 ${result.row.userId} · UID ${result.row.uid}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          Text(
-            '目标：${result.grant ? '授权' : '撤销'} · ${result.detail}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
+        ),
+        subtitle: Text(
+          '${result.row.package} · 用户 ${result.row.userId} · UID ${result.row.uid}\n'
+          '目标：${result.grant ? '授权' : '撤销'} · ${result.detail}',
+        ),
+        isThreeLine: true,
       ),
     );
   }
@@ -1478,9 +1574,7 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
     }
     final row = entry.row!;
     if (entry.isGroupHeader) {
-      return entry.mode == _PermissionBrowseMode.application
-          ? _applicationHeader(row, entry.count, colors)
-          : _permissionHeader(row, entry.count);
+      return _groupHeader(entry, colors);
     }
     return entry.mode == _PermissionBrowseMode.application
         ? _permissionRow(row, colors)
@@ -1505,11 +1599,26 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
           title: const Text('权限管理'),
           actions: [
             IconButton(
-              key: const Key('app-permissions-refresh'),
-              tooltip: '刷新权限和授权状态',
-              onPressed: _loading || _busy || _installPermissionLoading
+              key: const Key('permission-multiselect-toggle'),
+              tooltip: _selecting ? '取消多选' : '多选',
+              onPressed: _busy
                   ? null
-                  : _refresh,
+                  : () => setState(() {
+                      if (_selecting) {
+                        _selecting = false;
+                        _selectedRows.clear();
+                      } else {
+                        _selecting = true;
+                      }
+                    }),
+              icon: Icon(
+                _selecting ? Icons.close : Icons.checklist_outlined,
+              ),
+            ),
+            IconButton(
+              key: const Key('app-permissions-refresh'),
+              tooltip: '刷新权限列表',
+              onPressed: _loading || _busy ? null : _load,
               icon: const Icon(Icons.refresh),
             ),
           ],
@@ -1526,6 +1635,7 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
             ),
           ),
         ),
+        bottomNavigationBar: _selecting ? _selectionBar() : null,
       ),
     );
   }
@@ -1537,17 +1647,5 @@ String _permissionRowsError(Object error) {
     final message = error.message.toString().trim();
     return message.isEmpty ? '权限数据无效，请重试。' : message;
   }
-  return appManagerError(error);
-}
-
-String _installPermissionStatusError(Object error) {
-  if (error is MissingPluginException) return '当前版本不支持读取安装授权状态。';
-  if (error is FormatException) return '系统返回了无效的安装授权状态。';
-  return appManagerError(error);
-}
-
-String _installPermissionSettingsError(Object error) {
-  if (error is MissingPluginException) return '当前版本不支持打开安装授权设置。';
-  if (error is FormatException) return '系统返回了无效的安装授权设置结果。';
   return appManagerError(error);
 }

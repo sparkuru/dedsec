@@ -184,6 +184,11 @@ class _AppDetailPageState extends State<AppDetailPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (permissionDisplayName(permission) != permission)
+                            Text(
+                              permissionDisplayName(permission),
+                              style: theme.textTheme.bodyMedium,
+                            ),
                           SelectableText(
                             permission,
                             style: theme.textTheme.bodySmall?.merge(

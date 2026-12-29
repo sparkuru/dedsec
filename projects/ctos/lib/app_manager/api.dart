@@ -12,6 +12,33 @@ const _invalidInstallPermissionSettings =
 
 const _permissionKinds = {'runtime', 'appop', 'special', 'other', 'unknown'};
 
+const _permissionDisplayNames = <String, String>{
+  'android.permission.ACCESS_BACKGROUND_LOCATION': '后台位置',
+  'android.permission.ACCESS_COARSE_LOCATION': '大致位置',
+  'android.permission.ACCESS_FINE_LOCATION': '精确位置',
+  'android.permission.ACTIVITY_RECOGNITION': '身体活动',
+  'android.permission.BLUETOOTH_CONNECT': '附近设备',
+  'android.permission.CALL_PHONE': '拨打电话',
+  'android.permission.CAMERA': '相机',
+  'android.permission.INTERNET': '网络访问',
+  'android.permission.MANAGE_EXTERNAL_STORAGE': '所有文件访问',
+  'android.permission.POST_NOTIFICATIONS': '通知',
+  'android.permission.READ_CONTACTS': '读取联系人',
+  'android.permission.READ_MEDIA_AUDIO': '音乐和音频',
+  'android.permission.READ_MEDIA_IMAGES': '照片和图片',
+  'android.permission.READ_MEDIA_VIDEO': '视频',
+  'android.permission.READ_PHONE_STATE': '读取手机状态',
+  'android.permission.READ_SMS': '读取短信',
+  'android.permission.READ_EXTERNAL_STORAGE': '读取共享存储',
+  'android.permission.RECORD_AUDIO': '麦克风',
+  'android.permission.SEND_SMS': '发送短信',
+  'android.permission.WRITE_CONTACTS': '修改联系人',
+  'android.permission.WRITE_EXTERNAL_STORAGE': '写入共享存储',
+};
+
+String permissionDisplayName(String permission) =>
+    _permissionDisplayNames[permission] ?? permission;
+
 Map<String, dynamic> _map(Object? value, FormatException error) {
   if (value is! Map) throw error;
   final result = <String, dynamic>{};
@@ -164,7 +191,9 @@ class AppPermissionRow {
   final int uid, userId, versionCode, lastUpdateTime;
 
   String get appTitle => label.trim().isEmpty ? package : label;
-  String get permissionTitle => title.trim().isEmpty ? permission : title;
+  String get permissionTitle =>
+      _permissionDisplayNames[permission] ??
+      (title.trim().isEmpty ? permission : title.trim());
 
   bool get canChangeRuntimePermission =>
       !system &&
