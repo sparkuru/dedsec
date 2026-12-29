@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-29 [应用管理一期内部体验包](verification.md#apps-delivery1229)已覆盖安装到 xagapro 和 Firefly，入口为概览 → 设备 → 应用管理。
+
 2026-12-29 [应用与文件管理路线图](app-management.md)从应用列表和单 APK 安装卸载开始，批量权限、文件活动和文件浏览分期推进。
 
 2026-12-28 [清理构建目录与恢复 SSH 基线](dependencies.md#baseline1228)。[隔离构建验证](verification.md#cleanup1228)覆盖无旧 build 的 arm64 打包。

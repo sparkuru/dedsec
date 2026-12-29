@@ -1,5 +1,7 @@
 # Changelog
 
+2026-12-29 [应用管理一期真机验收与内部交付](verification.md#apps-delivery1229)完成。沿用 1.0.0（1000）与原内部证书，保留双机数据目录，未发布。
+
 2026-12-29 [应用管理一期](app-management.md)增加当前用户应用查询、单 APK 预览、安装和系统卸载入口。[验收记录](verification.md#apps1229)。
 
 2026-12-28 清理历史测试工具链、重复 JRE、旧原生中间文件与 Gradle 输出。增加[固定基线的校验、保存和恢复](dependencies.md#baseline1228)，五个宿主测试入口支持直接读取缓存归档。[验证记录](verification.md#cleanup1228)。

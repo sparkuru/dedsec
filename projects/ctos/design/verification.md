@@ -6,7 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
-| 应用管理一期 | [远端构建和默认打开](#apps1229) | API 36 x86_64 实测，arm64 构建和签名验证 |
+| 应用管理一期 | [双机交付与真机验收](#apps-delivery1229) · [远端构建和默认打开](#apps1229) | 双机覆盖并打开应用管理，xagapro 独立测试包实测 Root 安装 |
 | build 清理 | [隔离恢复与打包](#cleanup1228) | 使用固定基线副本，未验证纯源码重建 |
 | 接口诊断入口 | [展开布局](#diag1224) | 手机实测 |
 | 关于与更新 | [版本及 GitHub](#about1224) | 手机实测无正式版路径 |
@@ -35,6 +35,25 @@
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
 
+<a id="apps-delivery1229"></a>
+## 2026-12-29 应用管理一期真机验收与内部交付
+
+本次交付使用 e2fddcd 对应的[远端 arm64 产物](#apps1229)。取回后用原项目内部调试证书在本机重签，密钥留在本机。lab-aio 上验证新旧证书 SHA-256 均为 `8d36c8be418174cb4cda0b897ff3e32b2da6f84032819726e8e5671872df52ef`，apksigner、zipalign -c 4 通过，排除 META-INF 后条目清单和解压内容流摘要一致。没有修改源码或版本号。
+
+- 体验包 `build/remote/app-manager-1229/ctos-1.0.0-1000-app-manager-arm64.apk`，包名 im.majo.ctos，1.0.0（1000），SHA-256 `5d465239b96d9308b1c4359bdf536469215d7c32bc4819eb0798885681858c50`。仅内部使用，未正式发布。
+- 两台设备原 APK 摘要均为 `f692a30184ce5a3b73755528e59271ad9f62b6540f05f3e22b4e84ea18f00dee`。按当前用户执行 adb install -r，未卸载或清除数据。两台安装后 base.apk 摘要均与体验包相同，系统均列出 ctOS 为 APK VIEW 候选，未替用户设置默认值。
+- xagapro，Android 15，用户 0，UID 10235、CE/DE inode 97670/97673 不变。冷启动后 Root 在线，应用管理显示 279 个应用和选择 APK 入口。
+- Firefly AIO-3568J，Android 11，用户 10，UID 1010182、CE/DE inode 573444/573445 不变，用户 0 仍未安装。冷启动后 Root 未连接，应用管理显示 160 个应用和选择 APK 入口。目录标识只证明沿用原数据目录，未逐项核对业务数据。
+
+### 覆盖前的隔离测试
+
+以下操作使用同一实现的独立 arm64 包 im.majo.ctos.secretsfixture，均由 lab-aio 构建。上述内部交付包只复核了覆盖、启动、入口与列表。
+
+- 双机 AppManagerDeviceTest 各 3/3，通过当前用户查询、APK 解析、异常输入和模拟 Root 代理检查。双机均经系统文件管理器选择仅此一次打开，核对预览、安装来源、确认卸载和包列表。
+- Firefly 用户 10 从内部存储 Download 选择样本，未授权时提示允许安装未知应用，授权后系统确认同版更新成功。未取得 Root。
+- xagapro 系统新装与卸载成功。预览现有 ctOS 和异签同版候选时识别签名冲突、arm64 和新增 QUERY_ALL_PACKAGES、REQUEST_INSTALL_PACKAGES、REQUEST_DELETE_PACKAGES 三项声明，未提交冲突包。
+- xagapro 在 Magisk 单独授权测试包后，选择样本并确认 Root 安装，界面返回成功，实际 base.apk 与样本 SHA-256 均为 `5e3922b68bd9417b0e721963edcfbb47508371e61a68b78deb021dfdaef8f4df`，未知来源安装权限维持默认。已撤销测试授权、移除测试包及样本，原版授权保留。未验证 ColorOS、TapTap 和跨版本升级。
+
 <a id="apps1229"></a>
 ## 2026-12-29 应用管理一期
 
@@ -45,7 +64,7 @@
 - 最终 arm64 APK SHA-256 `52f6b768035aefebfebf8dc9bcfbb4bd4ba0c81079ea61a3f4786589ba6111aa`，apksigner verify 及保存后校验通过。临时调试签名，不能假设可覆盖已有安装。
 - Android 16 API 36 独立无外网模拟器，Gradle -Ptarget-platform=android-x64 测试包 `82664f01e128c0d6dbf672701e6befbd40afd33a1d224edba51dfa0306af1a54`。AppManagerDeviceTest 3/3 通过（修正测试用 setType 清空 URI，改用 setDataAndType）。包含损坏包、非授权输入和模拟 Root 代理。
 - 系统文件管理器打开 Download 中的 im.majo.ctos.test，选择 ctOS 和始终。观察到同版、签名一致、ABI 与权限说明。未授权时提示允许安装未知应用，授权后系统确认更新成功。按包名检索 183 项命中 1 项，详情页和系统分别确认卸载，包列表核对已移除。再次点文件直接进入新装预览，取消后重试安装成功，包列表复核存在。
-- 未验证真实 Root 安装、arm64 设备、ColorOS、TapTap、其他 API 及跨版本升级。测试包不代表扩展生产 ABI。未连接个人设备。
+- 该轮仅验证模拟器，生产 ABI 仍为 arm64。后续结果见[真机验收与交付](#apps-delivery1229)。
 
 <a id="cleanup1228"></a>
 ## 2026-12-28 清理 build
