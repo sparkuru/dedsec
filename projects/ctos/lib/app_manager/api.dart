@@ -70,6 +70,7 @@ class ManagedApp {
     required this.system,
     required this.source,
     this.certs = const [],
+    this.pastCerts = const [],
     this.permissions = const [],
     this.granted = const [],
   });
@@ -85,6 +86,7 @@ class ManagedApp {
       system: _boolean(value['system'], _invalidApp),
       source: _text(value['source'], _invalidApp, empty: true),
       certs: _stringList(value['certs'], _invalidApp, optional: true),
+      pastCerts: _stringList(value['pastCerts'], _invalidApp, optional: true),
       permissions: _stringList(
         value['permissions'],
         _invalidApp,
@@ -97,7 +99,7 @@ class ManagedApp {
   final String package, label, version, source;
   final int versionCode, uid;
   final bool system;
-  final List<String> certs, permissions, granted;
+  final List<String> certs, pastCerts, permissions, granted;
 
   String get title => label.isEmpty ? package : label;
   String get versionText => version.isEmpty ? '$versionCode' : '$version ($versionCode)';

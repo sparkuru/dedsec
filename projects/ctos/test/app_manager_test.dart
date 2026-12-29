@@ -628,6 +628,256 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('list all filter restores previous categories and keeps one', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    _mockApps((call) async {
+      if (call.method == 'list') {
+        return [
+          _summaryApp(_appMap(package: 'com.example.alpha', label: '阿尔法')),
+          _summaryApp(
+            _appMap(
+              package: 'com.android.settings',
+              label: '系统设置',
+              system: true,
+              source: '',
+              certs: [],
+              permissions: [],
+              granted: [],
+            ),
+          ),
+        ];
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppManagerPage()));
+    await tester.pumpAndSettle();
+    bool selected(String key) =>
+        tester.widget<FilterChip>(find.byKey(Key(key))).selected;
+
+    await tester.tap(find.byKey(const Key('app-filter-third-party')));
+    await tester.pump();
+    expect(selected('app-filter-third-party'), isTrue);
+    expect(selected('app-filter-system'), isFalse);
+    expect(find.text('阿尔法'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isTrue);
+    expect(selected('app-filter-third-party'), isTrue);
+    expect(selected('app-filter-system'), isTrue);
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isTrue);
+    expect(selected('app-filter-system'), isFalse);
+    expect(find.text('阿尔法'), findsOneWidget);
+    expect(find.text('系统设置'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('app-filter-third-party')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isTrue);
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isTrue);
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('阿尔法'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('list search hint follows scope and offers global matches', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    _mockApps((call) async {
+      if (call.method == 'list') {
+        return [
+          _summaryApp(_appMap(package: 'com.example.alpha', label: '阿尔法')),
+          _summaryApp(
+            _appMap(
+              package: 'com.android.settings',
+              label: '系统设置',
+              system: true,
+              source: '',
+              certs: [],
+              permissions: [],
+              granted: [],
+            ),
+          ),
+        ];
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppManagerPage()));
+    await tester.pumpAndSettle();
+    String hint() =>
+        tester.widget<TextField>(find.byKey(const Key('app-search')))
+            .decoration!
+            .hintText!;
+    expect(hint(), '在 1 个第三方应用中搜索');
+
+    await tester.enterText(find.byKey(const Key('app-search')), 'settings');
+    await tester.pump();
+    expect(find.text('系统设置'), findsNothing);
+    expect(find.text('没有匹配的应用。'), findsOneWidget);
+    expect(
+      find.byKey(const Key('app-search-all-categories')),
+      findsOneWidget,
+    );
+    expect(find.text('在全部应用中搜索（1 个匹配）'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-search-all-categories')));
+    await tester.pump();
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(hint(), '在 2 个应用中搜索');
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    expect(hint(), '在 1 个第三方应用中搜索');
+    expect(find.text('系统设置'), findsNothing);
+    expect(
+      find.byKey(const Key('app-search-all-categories')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pump();
+    expect(hint(), '在 2 个应用中搜索');
+    await tester.tap(find.byKey(const Key('app-filter-third-party')));
+    await tester.pump();
+    expect(hint(), '在 1 个系统预装应用中搜索');
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(
+      find.byKey(const Key('app-search-all-categories')),
+      findsNothing,
+    );
+
+    await tester.enterText(find.byKey(const Key('app-search')), '无此应用');
+    await tester.pump();
+    expect(find.text('没有匹配的应用。'), findsOneWidget);
+    expect(find.byKey(const Key('app-search-all-categories')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('list chips keep size and pair three-digit counts on 400dp', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    _mockApps((call) async {
+      if (call.method == 'list') {
+        return [
+          for (var index = 0; index < 168; index++)
+            _summaryApp(
+              _appMap(
+                package: 'com.example.p$index',
+                label: '应用$index',
+              ),
+            ),
+          for (var index = 0; index < 394; index++)
+            _summaryApp(
+              _appMap(
+                package: 'com.android.s$index',
+                label: '系统$index',
+                system: true,
+                source: '',
+                certs: [],
+                permissions: [],
+                granted: [],
+              ),
+            ),
+        ];
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppManagerPage()));
+    await tester.pumpAndSettle();
+    const chips = [
+      ('app-filter-all', '全部', '562'),
+      ('app-filter-third-party', '第三方应用', '168'),
+      ('app-filter-system', '系统预装应用', '394'),
+    ];
+    for (final (key, label, count) in chips) {
+      final chip = find.byKey(Key(key));
+      final labelRect = tester.getRect(
+        find.descendant(of: chip, matching: find.text(label)),
+      );
+      final countRect = tester.getRect(
+        find.descendant(of: chip, matching: find.text(count)),
+      );
+      expect(countRect.left, greaterThan(labelRect.right));
+      expect(
+        countRect.center.dy,
+        moreOrLessEquals(labelRect.center.dy, epsilon: 2),
+      );
+    }
+    final sizes = {
+      for (final (key, _, _) in chips)
+        key: tester.getSize(find.byKey(Key(key))),
+    };
+    Finder checkIn(String key) => find.descendant(
+      of: find.byKey(Key(key)),
+      matching: find.byIcon(Icons.check),
+    );
+    expect(checkIn('app-filter-third-party'), findsOneWidget);
+    expect(checkIn('app-filter-all'), findsNothing);
+    final pickTopLeft = tester.getTopLeft(find.byKey(const Key('pick-apk')));
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pumpAndSettle();
+    for (final (key, _, _) in chips) {
+      expect(tester.getSize(find.byKey(Key(key))), sizes[key]);
+    }
+    expect(tester.getTopLeft(find.byKey(const Key('pick-apk'))), pickTopLeft);
+    expect(checkIn('app-filter-all'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pumpAndSettle();
+    for (final (key, _, _) in chips) {
+      expect(tester.getSize(find.byKey(Key(key))), sizes[key]);
+    }
+    expect(tester.getTopLeft(find.byKey(const Key('pick-apk'))), pickTopLeft);
+    expect(checkIn('app-filter-system'), findsNothing);
+
+    tester.view.physicalSize = const Size(320, 1400);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+    final narrowSizes = {
+      for (final (key, _, _) in chips)
+        key: tester.getSize(find.byKey(Key(key))),
+    };
+    final narrowPickTopLeft = tester.getTopLeft(
+      find.byKey(const Key('pick-apk')),
+    );
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pumpAndSettle();
+    for (final (key, _, _) in chips) {
+      expect(tester.getSize(find.byKey(Key(key))), narrowSizes[key]);
+    }
+    expect(
+      tester.getTopLeft(find.byKey(const Key('pick-apk'))),
+      narrowPickTopLeft,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('list shows loading, error and retry recovery', (tester) async {
     final completer = Completer<Object?>();
     var attempts = 0;
@@ -729,8 +979,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('新装 · 2.0.0 (20)'), findsOneWidget);
-    expect(find.text('签名一致'), findsOneWidget);
-    expect(find.text('与当前系统兼容'), findsOneWidget);
     expect(find.text('26'), findsOneWidget);
     expect(find.text('arm64-v8a, armeabi-v7a'), findsOneWidget);
     expect(find.text('1.5 MB'), findsOneWidget);
@@ -738,6 +986,12 @@ void main() {
     expect(find.textContaining('android.permission.CAMERA'), findsOneWidget);
     expect(find.byKey(const Key('apk-install-root')), findsOneWidget);
     expect(calls.where((call) => call.method == 'install'), isEmpty);
+
+    await _scrollTo(tester, find.text('检查详情'), 'apk-preview-scroll');
+    await tester.tap(find.text('检查详情'));
+    await tester.pumpAndSettle();
+    expect(find.text('签名一致'), findsOneWidget);
+    expect(find.text('与当前系统兼容'), findsOneWidget);
 
     await _scrollTo(
       tester,
@@ -794,6 +1048,9 @@ void main() {
       find.textContaining('升级 · 1.2.3 (10) → 2.0.0 (20)'),
       findsOneWidget,
     );
+    await _scrollTo(tester, find.text('检查详情'), 'apk-preview-scroll');
+    await tester.tap(find.text('检查详情'));
+    await tester.pumpAndSettle();
     expect(find.text('签名轮换已核实'), findsOneWidget);
     expect(find.text('允许升级，部分权限变化'), findsOneWidget);
     expect(find.textContaining('当前已安装'), findsOneWidget);

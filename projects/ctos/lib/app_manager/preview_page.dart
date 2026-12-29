@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../ui/ctos_theme.dart';
 import '../workbench/controls.dart';
@@ -38,6 +39,16 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _copyCertificate(String value) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+    } catch (_) {
+      if (mounted) _showMessage('复制失败，请重试。');
+      return;
+    }
+    if (mounted) _showMessage('已复制证书。');
   }
 
   Future<void> _install(bool root) async {
@@ -178,25 +189,21 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
     ),
   );
 
-  Widget _permissionSection(ApkPreview preview) {
+  Widget? _permissionSection(ApkPreview preview) {
     final diff = comparePermissions(preview.installed, preview.app);
+    if (diff.isNew ? diff.declared.isEmpty : diff.unchanged) return null;
     final theme = Theme.of(context);
-    return WorkbenchSection(
+    return _PreviewCard(
       title: '权限变化',
       icon: Icons.security_outlined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (diff.isNew)
-            Text(
-              diff.declared.isEmpty
-                  ? '新安装未声明权限。'
-                  : '新安装将声明 ${diff.declared.length} 项权限。',
-            )
-          else if (diff.unchanged)
-            const Text('权限声明无变化。')
-          else
-            Text('新增 ${diff.added.length} 项，移除 ${diff.removed.length} 项。'),
+          Text(
+            diff.isNew
+                ? '新安装将声明 ${diff.declared.length} 项权限。'
+                : '新增 ${diff.added.length} 项，移除 ${diff.removed.length} 项。',
+          ),
           if (diff.added.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text('新增权限', style: theme.textTheme.labelLarge),
@@ -239,6 +246,47 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
           : cancelled
           ? Icons.cancel_outlined
           : Icons.error_outline,
+    );
+  }
+
+  Widget _checksDetails(ApkPreview preview) {
+    final installed = preview.installed;
+    final incoming = preview.app;
+    List<Widget> certs(String label, List<String> values, {required bool empty}) => [
+      if (values.isEmpty && empty)
+        _FieldRow(label: label, value: '未提供')
+      else
+        for (var i = 0; i < values.length; i++)
+          _FieldRow(
+            label: values.length == 1 ? label : '$label ${i + 1}',
+            value: values[i],
+            stacked: true,
+            onCopy: () => _copyCertificate(values[i]),
+          ),
+    ];
+    List<Widget> side(String label, String history, ManagedApp app) => [
+      ...certs(label, app.certs, empty: true),
+      ...certs(history, app.pastCerts, empty: false),
+    ];
+    return ExpansionTile(
+      key: const PageStorageKey('apk-check-details'),
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(top: 4),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      title: Text('检查详情', style: Theme.of(context).textTheme.titleSmall),
+      children: [
+        _FieldRow(
+          label: '签名说明',
+          value: preview.signature.isEmpty ? '未提供' : preview.signature,
+        ),
+        _FieldRow(
+          label: '兼容性说明',
+          value: preview.compatibility.isEmpty ? '未提供' : preview.compatibility,
+        ),
+        if (installed != null) ...side('已安装证书', '已安装历史证书', installed),
+        ...side('APK 证书', 'APK 历史证书', incoming),
+      ],
     );
   }
 
@@ -320,83 +368,90 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
       color = theme.colorScheme.primary;
     }
 
-    final signatureText = preview.signature.isEmpty
-        ? '未提供'
-        : preview.signature;
-    final compatibilityText = preview.compatibility.isEmpty
-        ? '未提供'
-        : preview.compatibility;
-    final permissionBrief = permissions.isNew
+    final signatureState = _signatureState(preview);
+    final compatibilityState = _compatibilityState(preview);
+    final installedCerts = installed?.certs.toSet() ?? const <String>{};
+    final incomingCerts = preview.app.certs.toSet();
+    final hasCerts =
+        installed != null &&
+        installedCerts.isNotEmpty &&
+        incomingCerts.isNotEmpty;
+    final sameCerts =
+        hasCerts &&
+        installedCerts.length == incomingCerts.length &&
+        installedCerts.containsAll(incomingCerts);
+    final signaturePass =
+        preview.signatureValid == true &&
+        preview.signatureCompatible == true;
+    final signatureText = signatureInvalid
+        ? '签名无效'
+        : signatureMismatch
+        ? (hasCerts && !sameCerts ? '签名不一致' : '未通过')
+        : signaturePass
+        ? (installed == null
+              ? '签名有效'
+              : sameCerts
+              ? '签名一致'
+              : '签名兼容')
+        : '未知';
+    final compatibilityText = switch (compatibilityState) {
+      _CheckState.pass => '兼容',
+      _CheckState.fail => '不兼容',
+      _CheckState.unknown => '未知',
+    };
+    final sameVersion =
+        version.relation == AppVersionRelation.same &&
+        version.previousText == version.nextText;
+    final versionText =
+        version.previousText == null || sameVersion
+        ? '${version.label} · ${version.nextText}'
+        : '${version.label} · ${version.previousText} → ${version.nextText}';
+    final permissionText = permissions.isNew
         ? (permissions.declared.isEmpty
               ? '未声明权限'
               : '新声明 ${permissions.declared.length} 项')
         : permissions.unchanged
         ? '无变化'
         : '新增 ${permissions.added.length} · 移除 ${permissions.removed.length}';
+    Color? stateColor(_CheckState state) => state == _CheckState.fail
+        ? theme.colorScheme.error
+        : state == _CheckState.unknown
+        ? theme.colorScheme.onSurfaceVariant
+        : null;
 
-    return Container(
+    return _PreviewCard(
       key: const Key('apk-preview-verdict'),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .08),
-        borderRadius: CtosShapes.groupRadius,
-        border: Border.all(color: color.withValues(alpha: .32)),
-      ),
+      title: title,
+      icon: icon,
+      titleColor: color,
+      iconColor: color,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 28, color: color),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (detail != null) ...[
-                      const SizedBox(height: 4),
-                      Text(detail, style: theme.textTheme.bodySmall),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _ReasonRow(
+          _FieldRow(label: '版本', value: versionText),
+          _FieldRow(
             label: '签名',
             value: signatureText,
-            state: _signatureState(preview),
+            valueColor: stateColor(signatureState),
           ),
-          const SizedBox(height: 8),
-          _ReasonRow(
+          _FieldRow(
             label: '兼容性',
             value: compatibilityText,
-            state: _compatibilityState(preview),
+            valueColor: stateColor(compatibilityState),
           ),
-          Divider(
-            height: 20,
-            color: color.withValues(alpha: .22),
-          ),
-          Text(
-            version.previousText == null
-                ? '${version.label} · ${version.nextText}'
-                : '${version.label} · ${version.previousText} → ${version.nextText}',
-            style: theme.textTheme.bodyMedium?.merge(CtosTheme.numeric),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '权限摘要：$permissionBrief',
-            style: theme.textTheme.bodyMedium?.merge(CtosTheme.numeric),
-          ),
+          _FieldRow(label: '权限', value: permissionText),
+          if (detail != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              detail,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 4),
+          const Divider(height: 24),
+          _checksDetails(preview),
         ],
       ),
     );
@@ -409,6 +464,7 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
     final installed = preview.installed;
     final version = compareVersions(installed, app);
     final permissions = comparePermissions(installed, app);
+    final permissionSection = _permissionSection(preview);
     final blocked = _isBlocked(preview);
     final theme = Theme.of(context);
     return PopScope(
@@ -458,14 +514,14 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                 ),
                 const SizedBox(height: 16),
                 if (installed != null) ...[
-                  WorkbenchSection(
+                  _PreviewCard(
                     title: '当前已安装',
                     icon: Icons.inventory_2_outlined,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _CompactField(label: 'UID', value: '${installed.uid}'),
-                        _CompactField(
+                        _FieldRow(label: 'UID', value: '${installed.uid}'),
+                        _FieldRow(
                           label: '来源',
                           value: installed.source.isEmpty
                               ? '未知'
@@ -476,28 +532,24 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                   ),
                   const SizedBox(height: 16),
                 ],
-                _permissionSection(preview),
-                const SizedBox(height: 16),
-                WorkbenchSection(
+                if (permissionSection != null) ...[
+                  permissionSection,
+                  const SizedBox(height: 16),
+                ],
+                _PreviewCard(
                   title: '技术参数',
                   icon: Icons.tune_outlined,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _CompactField(
-                        label: '最低 SDK',
-                        value: '${preview.minSdk}',
-                      ),
-                      _CompactField(
+                      _FieldRow(label: '最低 SDK', value: '${preview.minSdk}'),
+                      _FieldRow(
                         label: 'ABI',
                         value: preview.abis.isEmpty
                             ? '未提供'
                             : preview.abis.join(', '),
                       ),
-                      _CompactField(
-                        label: '大小',
-                        value: formatAppSize(preview.size),
-                      ),
+                      _FieldRow(label: '大小', value: formatAppSize(preview.size)),
                     ],
                   ),
                 ),
@@ -547,7 +599,9 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                         )
                       else
                         Text(
-                          '未检测到已授权的 Root，仅可使用系统安装。',
+                          blocked
+                              ? '未检测到已授权的 Root。'
+                              : '未检测到已授权的 Root，仅可使用系统安装。',
                           style: theme.textTheme.bodySmall,
                         ),
                       OutlinedButton.icon(
@@ -569,91 +623,125 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
 
 enum _CheckState { pass, fail, unknown }
 
-class _ReasonRow extends StatelessWidget {
-  const _ReasonRow({
-    required this.label,
-    required this.value,
-    required this.state,
+class _PreviewCard extends StatelessWidget {
+  const _PreviewCard({
+    super.key,
+    required this.title,
+    required this.child,
+    this.icon,
+    this.titleColor,
+    this.iconColor,
   });
 
-  final String label;
-  final String value;
-  final _CheckState state;
+  final String title;
+  final Widget child;
+  final IconData? icon;
+  final Color? titleColor;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (icon, color) = switch (state) {
-      _CheckState.pass => (
-        Icons.check_circle_outline,
-        theme.colorScheme.primary,
-      ),
-      _CheckState.fail => (Icons.error_outline, theme.colorScheme.error),
-      _CheckState.unknown => (
-        Icons.help_outline,
-        theme.colorScheme.onSurfaceVariant,
-      ),
-    };
-    final failed = state == _CheckState.fail;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: 18, color: color),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 2,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.bodySmall?.copyWith(color: color),
-              ),
-              Text(
-                value,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: failed
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.onSurface,
-                  fontWeight: failed ? FontWeight.w600 : null,
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 22,
+                    color: iconColor ?? theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: titleColor,
+                      fontWeight: titleColor == null ? null : FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            child,
+          ],
         ),
-      ],
+      ),
     );
   }
 }
 
-class _CompactField extends StatelessWidget {
-  const _CompactField({required this.label, required this.value});
+class _FieldRow extends StatelessWidget {
+  const _FieldRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.stacked = false,
+    this.onCopy,
+  });
 
   final String label;
   final String value;
+  final Color? valueColor;
+  final bool stacked;
+  final VoidCallback? onCopy;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: theme.textTheme.bodySmall),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value,
-              style: theme.textTheme.bodyMedium?.merge(CtosTheme.numeric),
-            ),
+    final style = theme.textTheme.bodyMedium
+        ?.merge(CtosTheme.numeric)
+        .copyWith(color: valueColor);
+    final labelWidget = Text(label, style: theme.textTheme.bodySmall);
+    final valueRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: Text(value, style: style)),
+        if (onCopy != null)
+          IconButton(
+            tooltip: '复制证书',
+            visualDensity: VisualDensity.compact,
+            onPressed: onCopy,
+            icon: const Icon(Icons.copy_outlined, size: 18),
           ),
-        ],
-      ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow =
+            stacked ||
+            constraints.maxWidth < 220 ||
+            MediaQuery.textScalerOf(context).scale(14) > 20;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: narrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    labelWidget,
+                    const SizedBox(height: 4),
+                    valueRow,
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(width: 72, child: labelWidget),
+                    const SizedBox(width: 12),
+                    Expanded(child: valueRow),
+                  ],
+                ),
+        );
+      },
     );
   }
 }

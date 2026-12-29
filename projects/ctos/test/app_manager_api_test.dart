@@ -11,6 +11,7 @@ Map<String, dynamic> _app({
   bool system = false,
   String source = '应用商店',
   List<String>? certs = const ['AA:BB'],
+  List<String>? pastCerts,
   List<String>? permissions = const ['android.permission.INTERNET'],
   List<String>? granted = const ['android.permission.INTERNET'],
 }) => {
@@ -22,6 +23,7 @@ Map<String, dynamic> _app({
   'system': system,
   'source': source,
   if (certs != null) 'certs': certs,
+  if (pastCerts != null) 'pastCerts': pastCerts,
   if (permissions != null) 'permissions': permissions,
   if (granted != null) 'granted': granted,
 };
@@ -38,8 +40,9 @@ Map<String, dynamic> _preview({
   int minSdk = 26,
   List<String> abis = const ['arm64-v8a'],
   int size = 1024,
+  List<String>? pastCerts,
 }) => {
-  ..._app(version: '2.0.0', versionCode: 20),
+  ..._app(version: '2.0.0', versionCode: 20, pastCerts: pastCerts),
   'token': token,
   'installed': installed,
   'signature': signature,
@@ -62,14 +65,30 @@ void main() {
     expect(summary.title, '示例应用');
     expect(summary.versionText, '1.0.0 (10)');
     expect(summary.certs, isEmpty);
+    expect(summary.pastCerts, isEmpty);
     expect(summary.permissions, isEmpty);
     expect(summary.granted, isEmpty);
 
+    final rotated = ManagedApp.fromMap(
+      _app(certs: ['AA:BB'], pastCerts: ['00:11']),
+    );
+    expect(rotated.certs, ['AA:BB']);
+    expect(rotated.pastCerts, ['00:11']);
+
     final preview = ApkPreview.fromMap(
-      _preview(installed: _app(version: '0.9.0', versionCode: 9)),
+      _preview(
+        pastCerts: ['11:22'],
+        installed: _app(
+          version: '0.9.0',
+          versionCode: 9,
+          pastCerts: ['00:11'],
+        ),
+      ),
     );
     expect(preview.token, 'tok-1');
+    expect(preview.app.pastCerts, ['11:22']);
     expect(preview.installed?.versionCode, 9);
+    expect(preview.installed?.pastCerts, ['00:11']);
     expect(preview.signature, '签名一致');
     expect(preview.compatibility, '兼容当前系统');
     expect(preview.signatureValid, isTrue);
@@ -123,6 +142,17 @@ void main() {
     );
     expect(
       () => ManagedApp.fromMap({..._app(), 'permissions': ['ok', 3]}),
+      throwsFormatException,
+    );
+    expect(
+      () => ManagedApp.fromMap({..._app(), 'pastCerts': 'AA:BB'}),
+      throwsFormatException,
+    );
+    expect(
+      () => ManagedApp.fromMap({
+        ..._app(),
+        'pastCerts': ['AA:BB', 1],
+      }),
       throwsFormatException,
     );
     expect(

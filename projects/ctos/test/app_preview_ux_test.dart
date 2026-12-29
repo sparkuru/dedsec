@@ -8,6 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 Map<String, dynamic> _appMap({
   String version = '1.2.3',
   int versionCode = 10,
+  List<String> certs = const ['OLD'],
+  List<String> pastCerts = const [],
+  List<String> permissions = const ['p.old', 'p.keep'],
 }) => {
   'package': 'com.example.demo',
   'label': '示例应用',
@@ -16,8 +19,9 @@ Map<String, dynamic> _appMap({
   'uid': 10001,
   'system': false,
   'source': '应用商店',
-  'certs': ['OLD'],
-  'permissions': ['p.old', 'p.keep'],
+  'certs': certs,
+  'pastCerts': pastCerts,
+  'permissions': permissions,
   'granted': ['p.keep'],
 };
 
@@ -31,8 +35,11 @@ Map<String, dynamic> _previewMap({
   bool? signatureValid,
   bool? signatureCompatible,
   bool? compatible,
+  bool rootAvailable = true,
+  List<String> certs = const ['OLD'],
+  List<String> permissions = const ['p.new', 'p.keep'],
 }) => {
-  ..._appMap(version: version, versionCode: versionCode),
+  ..._appMap(version: version, versionCode: versionCode, certs: certs),
   'token': token,
   'installed': installed,
   'signature': signature,
@@ -41,11 +48,11 @@ Map<String, dynamic> _previewMap({
   if (signatureCompatible != null)
     'signatureCompatible': signatureCompatible,
   if (compatible != null) 'compatible': compatible,
-  'rootAvailable': true,
+  'rootAvailable': rootAvailable,
   'minSdk': 26,
   'abis': ['arm64-v8a'],
   'size': 1572864,
-  'permissions': ['p.new', 'p.keep'],
+  'permissions': permissions,
   'granted': [],
 };
 
@@ -117,8 +124,8 @@ void main() {
     expect(find.byKey(const Key('apk-preview-verdict')), findsOneWidget);
     expect(find.text('不能覆盖安装'), findsOneWidget);
     expect(find.text('请选择与已安装应用同签名的 APK。'), findsOneWidget);
-    expect(find.text(signature), findsOneWidget);
-    expect(find.text(compatibility), findsOneWidget);
+    expect(find.text('未通过'), findsOneWidget);
+    expect(find.text(signature), findsNothing);
     expect(
       find.textContaining('升级 · 1.2.3 (10) → 2.0.0 (20)'),
       findsOneWidget,
@@ -133,6 +140,14 @@ void main() {
       tester.getTopLeft(find.text('权限变化')).dy,
       lessThan(tester.getTopLeft(find.text('技术参数')).dy),
     );
+
+    await _scrollTo(tester, find.text('检查详情'));
+    await tester.tap(find.text('检查详情'));
+    await tester.pumpAndSettle();
+    expect(find.text(signature), findsOneWidget);
+    expect(find.text(compatibility), findsOneWidget);
+    expect(find.text('OLD'), findsNWidgets(2));
+    expect(find.byTooltip('复制证书'), findsNWidgets(2));
 
     await _scrollTo(tester, find.byKey(const Key('apk-install-system')));
     expect(
@@ -239,12 +254,134 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('可以尝试升级覆盖'), findsOneWidget);
+    await _scrollTo(tester, find.text('检查详情'));
+    await tester.tap(find.text('检查详情'));
+    await tester.pumpAndSettle();
     expect(find.text('签名一致（新选择）'), findsOneWidget);
     expect(calls.where((call) => call.method == 'install'), isEmpty);
     expect(
       calls.where((call) => call.method == 'discard').single.arguments,
       {'token': 'tok-ux'},
     );
+  });
+
+  testWidgets('same version conflict hides duplicate permission card and expands details', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    _mockApps((call) async => null);
+    const signature = '签名不一致：证书不同且没有有效的签名轮换历史，不能覆盖安装';
+    const compatibility = '与当前系统兼容';
+    const permissions = ['p.old', 'p.keep'];
+    final installed = _appMap(
+      version: '2.0.0',
+      versionCode: 20,
+      certs: const ['OLD'],
+      pastCerts: const ['PAST'],
+      permissions: permissions,
+    );
+
+    await tester.pumpWidget(
+      _app(
+        ApkPreviewPage(
+          preview: _preview(
+            _previewMap(
+              installed: installed,
+              version: '2.0.0',
+              versionCode: 20,
+              certs: const ['NEW'],
+              permissions: permissions,
+              signature: signature,
+              compatibility: compatibility,
+              signatureValid: true,
+              signatureCompatible: false,
+              compatible: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('apk-preview-verdict')),
+        matching: find.byType(Card),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('不能覆盖安装'), findsOneWidget);
+    expect(find.text('请选择与已安装应用同签名的 APK。'), findsOneWidget);
+    expect(find.text('签名不一致'), findsOneWidget);
+    expect(find.textContaining('同版 · 2.0.0 (20)'), findsOneWidget);
+    expect(find.textContaining('→'), findsNothing);
+    expect(find.text('权限变化'), findsNothing);
+    expect(find.text('权限声明无变化。'), findsNothing);
+    expect(find.text('无变化'), findsOneWidget);
+    expect(find.text(signature), findsNothing);
+    expect(find.text('OLD'), findsNothing);
+    expect(find.text('PAST'), findsNothing);
+    expect(find.text('NEW'), findsNothing);
+
+    await _scrollTo(tester, find.text('检查详情'));
+    await tester.tap(find.text('检查详情'));
+    await tester.pumpAndSettle();
+    expect(find.text(signature), findsOneWidget);
+    expect(find.text(compatibility), findsOneWidget);
+    expect(find.text('已安装历史证书'), findsOneWidget);
+    expect(find.text('OLD'), findsOneWidget);
+    expect(find.text('PAST'), findsOneWidget);
+    expect(find.text('NEW'), findsOneWidget);
+    expect(find.byTooltip('复制证书'), findsNWidgets(3));
+
+    await _scrollTo(tester, find.byKey(const Key('apk-install-system')));
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('apk-install-system')))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('apk-install-root')))
+          .onPressed,
+      isNull,
+    );
+    await _scrollTo(tester, find.byKey(const Key('apk-pick-another')));
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('apk-pick-another')))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('blocked preview without root does not claim system-only install', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    _mockApps((call) async => null);
+    await tester.pumpWidget(
+      _app(
+        ApkPreviewPage(
+          preview: _preview(
+            _previewMap(
+              installed: _appMap(),
+              rootAvailable: false,
+              signatureValid: true,
+              signatureCompatible: false,
+              compatible: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('不能覆盖安装'), findsOneWidget);
+    expect(find.byKey(const Key('apk-install-root')), findsNothing);
+    await _scrollTo(tester, find.byKey(const Key('apk-pick-another')));
+    expect(find.text('未检测到已授权的 Root。'), findsOneWidget);
+    expect(find.text('未检测到已授权的 Root，仅可使用系统安装。'), findsNothing);
   });
 
   testWidgets('preview warns downgrade may be rejected without promising', (

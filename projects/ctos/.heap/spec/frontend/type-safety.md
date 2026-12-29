@@ -24,6 +24,10 @@ before UI code depends on them.
   A false value blocks both installation paths. Missing facts are unknown.
   Keep localized signature and compatibility messages for display only.
   Native validation remains authoritative when the user submits the APK.
+  A compatible signer can be a rotated signer. Only describe identical,
+  non-empty current certificate sets as equal. `pastCerts` contains optional
+  historical SHA-256 fingerprints excluding current signers. Its order
+  carries no chronology and older host responses can omit the field.
 
 Reference examples: `HftpSettings.fromJson` and `_decode` in
 `lib/workbench/api.dart`, `DeviceSnapshot.fromJson` in

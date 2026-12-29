@@ -21,6 +21,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
   final _search = TextEditingController();
   List<ManagedApp> _apps = const [];
   Set<_AppCategory> _categories = {_AppCategory.thirdParty};
+  Set<_AppCategory> _previousCategories = {_AppCategory.thirdParty};
   bool _loading = true;
   bool _picking = false;
   String? _error;
@@ -115,8 +116,21 @@ class _AppManagerPageState extends State<AppManagerPage> {
     if (mounted) _load();
   }
 
+  bool get _allCategoriesSelected =>
+      _categories.contains(_AppCategory.thirdParty) &&
+      _categories.contains(_AppCategory.system);
+
   void _selectAllCategories() {
+    if (_allCategoriesSelected) {
+      setState(() {
+        _categories = _previousCategories.isEmpty
+            ? {_AppCategory.thirdParty}
+            : Set<_AppCategory>.of(_previousCategories);
+      });
+      return;
+    }
     setState(() {
+      _previousCategories = Set<_AppCategory>.of(_categories);
       _categories = {_AppCategory.thirdParty, _AppCategory.system};
     });
   }
@@ -125,7 +139,12 @@ class _AppManagerPageState extends State<AppManagerPage> {
     final next = Set<_AppCategory>.of(_categories);
     if (!next.remove(category)) next.add(category);
     if (next.isEmpty) return;
-    setState(() => _categories = next);
+    setState(() {
+      _categories = next;
+      if (next.length < 2) {
+        _previousCategories = Set<_AppCategory>.of(next);
+      }
+    });
   }
 
   bool _matchesCategory(ManagedApp app) {
@@ -155,21 +174,35 @@ class _AppManagerPageState extends State<AppManagerPage> {
       key: key,
       selected: selected,
       onSelected: (_) => onSelected(),
-      showCheckmark: true,
-      checkmarkColor: colors.primary,
+      showCheckmark: false,
+      avatarBoxConstraints: const BoxConstraints.tightFor(
+        width: 14,
+        height: 14,
+      ),
+      avatar: SizedBox.square(
+        dimension: 14,
+        child: selected
+            ? Icon(Icons.check, size: 14, color: colors.primary)
+            : null,
+      ),
       selectedColor: colors.primary.withValues(alpha: .18),
       side: BorderSide(
         color: selected ? colors.primary : colors.outlineVariant,
-        width: selected ? 1.5 : 1,
+        width: 1,
       ),
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       label: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 4,
         children: [
-          Text(label),
-          Text('$count', style: theme.textTheme.labelSmall),
+          Text(label, maxLines: 3, softWrap: true),
+          Text(
+            '$count',
+            maxLines: 1,
+            softWrap: false,
+            style: theme.textTheme.labelSmall,
+          ),
         ],
       ),
     );
@@ -254,15 +287,30 @@ class _AppManagerPageState extends State<AppManagerPage> {
     final query = _search.text.trim().toLowerCase();
     final thirdPartyCount = _apps.where((app) => !app.system).length;
     final systemCount = _apps.length - thirdPartyCount;
-    final showAll =
-        _categories.contains(_AppCategory.thirdParty) &&
-        _categories.contains(_AppCategory.system);
+    final showAll = _allCategoriesSelected;
     final visible = _apps
         .where(
           (app) => _matchesCategory(app) && _matchesQuery(app, query),
         )
         .toList(growable: false);
+    final globalMatchCount = query.isNotEmpty && visible.isEmpty
+        ? _apps.where((app) => _matchesQuery(app, query)).length
+        : 0;
+    final canSearchAll = globalMatchCount > 0;
     final narrowed = !showAll || query.isNotEmpty;
+    final String searchScopeLabel;
+    final int searchScopeCount;
+    if (showAll) {
+      searchScopeLabel = '应用';
+      searchScopeCount = _apps.length;
+    } else if (_categories.contains(_AppCategory.thirdParty)) {
+      searchScopeLabel = '第三方应用';
+      searchScopeCount = thirdPartyCount;
+    } else {
+      searchScopeLabel = '系统预装应用';
+      searchScopeCount = systemCount;
+    }
+    final searchHint = '在 $searchScopeCount 个$searchScopeLabel中搜索';
     return Scaffold(
       appBar: AppBar(
         title: const Text('应用管理'),
@@ -287,7 +335,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: '搜索应用名称、包名或版本',
+                  hintText: searchHint,
                   suffixIcon: query.isEmpty
                       ? null
                       : IconButton(
@@ -303,7 +351,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
               ),
               const SizedBox(height: 12),
               Wrap(
-                spacing: 8,
+                spacing: 4,
                 runSpacing: 8,
                 children: [
                   _filterChip(
@@ -399,7 +447,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
                   text: '未找到当前用户应用。',
                   icon: Icons.apps_outlined,
                 ),
-              if (_apps.isNotEmpty && visible.isEmpty)
+              if (_apps.isNotEmpty && visible.isEmpty) ...[
                 WorkbenchNotice(
                   key: const Key('app-empty-filtered'),
                   text: _emptyFilteredText(query),
@@ -407,6 +455,23 @@ class _AppManagerPageState extends State<AppManagerPage> {
                       ? Icons.filter_alt_off_outlined
                       : Icons.search_off,
                 ),
+                if (canSearchAll) ...[
+                  const SizedBox(height: 8),
+                  WorkbenchActions(
+                    compact: true,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const Key('app-search-all-categories'),
+                        onPressed: _selectAllCategories,
+                        icon: const Icon(Icons.search),
+                        label: Text(
+                          '在全部应用中搜索（$globalMatchCount 个匹配）',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
               for (final app in visible)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),

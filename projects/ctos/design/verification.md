@@ -6,7 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
-| 应用管理一期 | [工作台、分类和预览](#apps-ux1229) · [前版双机交付](#apps-delivery1229) · [默认打开](#apps1229) | 新版已通过界面回归和签名校验，尚未真机安装 |
+| 应用管理一期 | [检查报告与搜索](#apk-report1229) · [工作台、分类和预览](#apps-ux1229) · [前版双机交付](#apps-delivery1229) · [默认打开](#apps1229) | 新版已通过界面回归和签名校验，尚未真机安装 |
 | build 清理 | [隔离恢复与打包](#cleanup1228) | 使用固定基线副本，未验证纯源码重建 |
 | 接口诊断入口 | [展开布局](#diag1224) | 手机实测 |
 | 关于与更新 | [版本及 GitHub](#about1224) | 手机实测无正式版路径 |
@@ -34,6 +34,17 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="apk-report1229"></a>
+## 2026-12-29 APK 检查报告和分类搜索
+
+lab-aio 上通过 hako 验收。应用管理静态分析通过。三份 Flutter 测试文件首次完整执行时 36 项通过，1 项发现选中后宽度增加 1 dp。固定描边和勾选占位后，相关列表回归 9 项全部通过。覆盖全选恢复、跨分类搜索、同版异签、展开历史指纹、权限无变化、禁用安装和重选。
+
+真实字体模拟数据渲染 5 项通过，筛选调整后重跑列表渲染 3 项通过。使用 168 个第三方、394 个系统应用，覆盖 320 dp 窄屏切换和 360 dp 亮色、深色双倍字号。窄屏允许换行。截图在本地 build/remote/apk-report-1229/screens。
+
+直接 Gradle 构建遇到 integration_test 注册残留，用标准 Flutter release 重新生成后，Android 策略单测 6 项、独立 Android 16 模拟器 AppManagerDeviceTest 3 项通过。Lint 0 错误，原有 DataExtractionRules 和 StaticFieldLeak 警告各 1 条。模拟器验证了 Java 层，未实装真实轮换证书样本。
+
+最终 arm64-v8a 构建 SHA-256 为 `2dbcf2c0e5b0c87d64744c0be0e3380cc00e77319fc91866a5b041a6ccc249a0`。本地正式签名后在 lab-aio 核对 PLR110 原版证书、对齐和 149 项非 META-INF 内容通过。体验包 `build/remote/apk-report-1229/plr110/ctos-v1.0.0-1000.apk` 的 SHA-256 为 `caf7eaf34131670a1c5190d5f17adc5c2cf6bfda31019f192aea17528f37c4b7`。版本 1.0.0（1000），未发布，未在真机安装。
 
 <a id="apps-ux1229"></a>
 ## 2026-12-29 工作台资源管理、分类和 APK 预览

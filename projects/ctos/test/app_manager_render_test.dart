@@ -22,6 +22,7 @@ const _render = bool.fromEnvironment('UI_RENDER');
 const _captureRatio = 2.0;
 const _sansFamily = 'ctOSCJK';
 const _viewport = Size(360, 800);
+const _narrowViewport = Size(320, 700);
 
 final _reviewDirectory =
     Platform.environment['UI_REVIEW_DIR'] ?? 'build/ui-review';
@@ -58,7 +59,10 @@ void main() {
       await _withAppHost(tester, () async {
         await _pump(tester, theme, const AppManagerPage(), boundary);
         expect(listed, isTrue);
-        expect(find.byKey(const Key('app-com.example.notes')), findsOneWidget);
+        expect(
+          find.byKey(const Key('app-com.example.app001')),
+          findsOneWidget,
+        );
         await _capture(
           tester,
           boundary,
@@ -95,6 +99,36 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'light all filter keeps APK picker in place on narrow screen',
+    (tester) async {
+      const theme = _ThemeCase('light', Brightness.light, 1.0);
+      _configureViewport(tester, theme, size: _narrowViewport);
+      final boundary = GlobalKey();
+      _mockApps((call) async {
+        if (call.method == 'list') {
+          return _appList.map(_summary).toList(growable: false);
+        }
+        return null;
+      });
+
+      await _withAppHost(tester, () async {
+        await _pump(tester, theme, const AppManagerPage(), boundary);
+        final pick = find.byKey(const Key('pick-apk'));
+        final all = find.byKey(const Key('app-filter-all'));
+        final before = tester.getTopLeft(pick);
+        expect(tester.widget<FilterChip>(all).selected, isFalse);
+
+        await tester.tap(all);
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<FilterChip>(all).selected, isTrue);
+        expect(tester.getTopLeft(pick), before);
+        await _capture(tester, boundary, 'apps-list-all-light-320x700.png');
+      });
+    },
+  );
 }
 
 final class _ThemeCase {
@@ -105,8 +139,12 @@ final class _ThemeCase {
   final double textScale;
 }
 
-void _configureViewport(WidgetTester tester, _ThemeCase theme) {
-  tester.view.physicalSize = _viewport;
+void _configureViewport(
+  WidgetTester tester,
+  _ThemeCase theme, {
+  Size size = _viewport,
+}) {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = theme.textScale;
   tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -252,56 +290,45 @@ Map<String, dynamic> _summary(Map<String, dynamic> app) =>
       ..remove('permissions')
       ..remove('granted');
 
+const _thirdPartyAppCount = 168;
+const _systemAppCount = 394;
+
+String _packageName(String prefix, int index) =>
+    'com.example.$prefix${(index + 1).toString().padLeft(3, '0')}';
+
 final _appList = [
-  _app(
-    'com.example.notes',
-    '便签',
-    version: '1.2.3',
-    versionCode: 123,
-    uid: 10123,
-  ),
-  _app(
-    'com.example.weather',
-    '天气',
-    version: '2.4.0',
-    versionCode: 240,
-    uid: 10124,
-  ),
-  _app(
-    'com.example.reader',
-    '阅读',
-    version: '3.1.0',
-    versionCode: 310,
-    uid: 10125,
-    source: '本地安装',
-  ),
-  _app(
-    'com.android.settings',
-    '系统设置',
-    version: '16',
-    versionCode: 16000,
-    uid: 1000,
-    system: true,
-    source: '',
-  ),
+  for (var index = 0; index < _thirdPartyAppCount; index++)
+    _app(
+      _packageName('app', index),
+      '示例应用 ${index + 1}',
+      uid: 10100 + index,
+    ),
+  for (var index = 0; index < _systemAppCount; index++)
+    _app(
+      _packageName('system', index),
+      '系统应用 ${index + 1}',
+      uid: 1000,
+      system: true,
+      source: '',
+    ),
 ];
 
 final _conflictPreview = ApkPreview.fromMap({
   ..._app(
     'com.example.demo',
     '示例应用',
-    version: '2.0.0',
-    versionCode: 20,
+    version: '1.0.0',
+    versionCode: 1000,
     source: '文件选择',
     certs: const ['DD:EE:FF'],
-    permissions: const [
-      'android.permission.INTERNET',
-      'android.permission.CAMERA',
-    ],
-    granted: const [],
   ),
   'token': 'render-token',
-  'installed': _app('com.example.demo', '示例应用', version: '1.2.3'),
+  'installed': _app(
+    'com.example.demo',
+    '示例应用',
+    version: '1.0.0',
+    versionCode: 1000,
+  ),
   'signature': '签名不一致：证书不同且没有有效的签名轮换历史，不能覆盖安装',
   'signatureValid': true,
   'signatureCompatible': false,

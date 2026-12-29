@@ -98,10 +98,17 @@ final class AppManagerBridge implements AutoCloseable {
         final long versionCode;
         final int uid;
         final boolean system;
-        final List<String> certs, permissions, granted;
+        final List<String> certs, pastCerts, permissions, granted;
 
         AppInfo(String packageName, String label, String version, long versionCode, int uid, boolean system,
                 String source, List<String> certs, List<String> permissions, List<String> granted) {
+            this(packageName, label, version, versionCode, uid, system, source, certs,
+                    Collections.emptyList(), permissions, granted);
+        }
+
+        AppInfo(String packageName, String label, String version, long versionCode, int uid, boolean system,
+                String source, List<String> certs, List<String> pastCerts, List<String> permissions,
+                List<String> granted) {
             this.packageName = packageName;
             this.label = label;
             this.version = version;
@@ -110,6 +117,7 @@ final class AppManagerBridge implements AutoCloseable {
             this.system = system;
             this.source = source;
             this.certs = Collections.unmodifiableList(new ArrayList<>(certs));
+            this.pastCerts = Collections.unmodifiableList(new ArrayList<>(pastCerts));
             this.permissions = Collections.unmodifiableList(new ArrayList<>(permissions));
             this.granted = Collections.unmodifiableList(new ArrayList<>(granted));
         }
@@ -124,6 +132,7 @@ final class AppManagerBridge implements AutoCloseable {
             map.put("system", system);
             map.put("source", source);
             map.put("certs", new ArrayList<>(certs));
+            map.put("pastCerts", new ArrayList<>(pastCerts));
             map.put("permissions", new ArrayList<>(permissions));
             map.put("granted", new ArrayList<>(granted));
             return map;
@@ -1255,6 +1264,7 @@ final class AppManagerBridge implements AutoCloseable {
                 installed != null && installed.system,
                 "本地 APK",
                 candidateSigning.facts.current,
+                pastCerts(candidateSigning.facts),
                 declared,
                 Collections.emptyList());
         return new Snapshot(token, file, size, digest == null ? new byte[0] : digest,
@@ -1281,11 +1291,19 @@ final class AppManagerBridge implements AutoCloseable {
                 & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
         SignatureFactsHolder signing = signingFacts(info);
         List<String> certs = signing.facts == null ? Collections.emptyList() : signing.facts.current;
+        List<String> past = pastCerts(signing.facts);
         List<String> declared = declaredPermissions(info);
         List<String> granted = grantedPermissions(info, declared, manager);
         return new AppInfo(info.packageName, label, sanitizeText(info.versionName, 256),
                 AppManagerPolicy.versionCode(info.getLongVersionCode()), Math.max(0, application.uid),
-                system, installSource(manager, info.packageName, system), certs, declared, granted);
+                system, installSource(manager, info.packageName, system), certs, past, declared, granted);
+    }
+
+    private static List<String> pastCerts(AppManagerPolicy.SignatureFacts facts) {
+        if (facts == null || facts.multiple || !facts.hasPast) return Collections.emptyList();
+        TreeSet<String> past = new TreeSet<>(facts.history);
+        past.removeAll(facts.current);
+        return new ArrayList<>(past);
     }
 
     private static String archiveLabel(PackageManager manager, ApplicationInfo application,
