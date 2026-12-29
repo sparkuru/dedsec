@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:ctos/app_manager/api.dart';
+import 'package:ctos/app_manager/page.dart';
 import 'package:ctos/main.dart';
 import 'package:ctos/settings_page.dart';
 import 'package:ctos/ui/ctos_theme.dart';
@@ -133,6 +135,70 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'overview drops app manager and workbench resources open it during catalogue failure',
+    (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('ctos/terminal'),
+        (_) async => null,
+      );
+      messenger.setMockMethodCallHandler(native, (call) async {
+        switch (call.method) {
+          case 'rootAuto':
+            return jsonEncode({'root': false, 'attempted': false});
+          case 'snapshot':
+            return jsonEncode({
+              'root': false,
+              'networks': [],
+              'kernel': {
+                'source': 'test',
+                'elapsed': 1000,
+                'interfaces': [],
+                'routes': '',
+              },
+            });
+          case 'deviceSnapshot':
+            return jsonEncode({});
+          case 'pythonCatalog':
+            throw PlatformException(code: 'PYTHON', message: 'Not ready');
+        }
+        return null;
+      });
+      messenger.setMockMethodCallHandler(appsChannel, (call) async {
+        if (call.method == 'list') return <Object?>[];
+        if (call.method == 'pending') return null;
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(native, null);
+        messenger.setMockMethodCallHandler(appsChannel, null);
+        messenger.setMockMethodCallHandler(
+          const MethodChannel('ctos/terminal'),
+          null,
+        );
+      });
+
+      await tester.pumpWidget(
+        const CtosApp(initialThemeMode: ThemeMode.dark),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('overview-app-manager')), findsNothing);
+      expect(find.text('应用管理'), findsNothing);
+      await tester.tap(rootDestination('工作台'));
+      await tester.pumpAndSettle();
+      expect(find.text('环境暂时不可用'), findsOneWidget);
+      expect(find.text('资源管理'), findsOneWidget);
+      expect(find.byKey(const Key('workbench-app-manager')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('workbench-app-manager')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppManagerPage), findsOneWidget);
+      expect(find.text('选择 APK'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   for (final size in [
     const Size(320, 700),

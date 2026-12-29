@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../ui/ctos_components.dart';
 import '../ui/ctos_theme.dart';
 import '../workbench/controls.dart';
 import 'api.dart';
@@ -42,7 +41,7 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
   }
 
   Future<void> _install(bool root) async {
-    if (_busy || _tokenRejected) return;
+    if (_busy || _tokenRejected || _isBlocked(widget.preview)) return;
     if (root) {
       final confirmed = await _confirmRootInstall();
       if (confirmed != true || !mounted) return;
@@ -126,6 +125,34 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
     );
   }
 
+  static bool _isBlocked(ApkPreview preview) =>
+      preview.signatureValid == false ||
+      preview.signatureCompatible == false ||
+      preview.compatible == false;
+
+  static bool _checksComplete(ApkPreview preview) =>
+      preview.signatureValid != null &&
+      preview.signatureCompatible != null &&
+      preview.compatible != null;
+
+  static _CheckState _signatureState(ApkPreview preview) {
+    if (preview.signatureValid == false ||
+        preview.signatureCompatible == false) {
+      return _CheckState.fail;
+    }
+    if (preview.signatureValid == true && preview.signatureCompatible == true) {
+      return _CheckState.pass;
+    }
+    return _CheckState.unknown;
+  }
+
+  static _CheckState _compatibilityState(ApkPreview preview) =>
+      switch (preview.compatible) {
+        true => _CheckState.pass,
+        false => _CheckState.fail,
+        null => _CheckState.unknown,
+      };
+
   Widget _permissionRow(String mark, String permission, Color color) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
@@ -140,7 +167,7 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
         ),
         const SizedBox(width: 6),
         Expanded(
-          child: SelectableText(
+          child: Text(
             permission,
             style: Theme.of(context).textTheme.bodySmall?.merge(
               const TextStyle(fontFamily: 'monospace'),
@@ -215,16 +242,175 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
     );
   }
 
+  Widget _verdictCard({
+    required ApkPreview preview,
+    required AppVersionDiff version,
+    required AppPermissionDiff permissions,
+  }) {
+    final theme = Theme.of(context);
+    final palette = CtosColors.of(context);
+    final installed = preview.installed;
+    final blocked = _isBlocked(preview);
+    final checksComplete = _checksComplete(preview);
+    final signatureInvalid = preview.signatureValid == false;
+    final signatureMismatch = preview.signatureCompatible == false;
+    final incompatible = preview.compatible == false;
+    final signatureBlocked = signatureInvalid || signatureMismatch;
+
+    final String title;
+    final String? detail;
+    final IconData icon;
+    final Color color;
+
+    if (blocked) {
+      color = theme.colorScheme.error;
+      if (signatureBlocked && incompatible) {
+        title = '无法安装';
+        detail = '请更换匹配签名且适配设备的 APK。';
+        icon = Icons.block;
+      } else if (incompatible) {
+        title = '与当前系统不兼容';
+        detail = '请选择适配当前设备的 APK。';
+        icon = Icons.phonelink_erase_outlined;
+      } else if (signatureInvalid) {
+        title = '签名无效，无法安装';
+        detail = '请重新签名或选择有效 APK。';
+        icon = Icons.gpp_bad_outlined;
+      } else {
+        title = installed == null ? '签名不匹配，无法安装' : '不能覆盖安装';
+        detail = installed == null
+            ? '请选择有效签名的 APK。'
+            : '请选择与已安装应用同签名的 APK。';
+        icon = Icons.gpp_bad_outlined;
+      }
+    } else if (version.relation == AppVersionRelation.downgrade) {
+      title = '降级可能被拒绝';
+      detail = checksComplete
+          ? '检查结果正常，但系统可能拒绝降级。'
+          : '部分检查信息未提供，且系统可能拒绝降级。';
+      icon = Icons.warning_amber_outlined;
+      color = palette.warning;
+    } else if (!checksComplete) {
+      title = '部分检查信息未提供';
+      detail = '由系统或 Root 在安装时复核。';
+      icon = Icons.help_outline;
+      color = theme.colorScheme.onSurfaceVariant;
+    } else {
+      final decision = switch (version.relation) {
+        AppVersionRelation.upgrade => (
+          '可以尝试升级覆盖',
+          Icons.system_update_alt_outlined,
+        ),
+        AppVersionRelation.same => (
+          '可以尝试覆盖安装',
+          Icons.replay_outlined,
+        ),
+        AppVersionRelation.install => (
+          '可以尝试安装',
+          Icons.install_mobile_outlined,
+        ),
+        AppVersionRelation.downgrade => (
+          '降级可能被拒绝',
+          Icons.warning_amber_outlined,
+        ),
+      };
+      title = decision.$1;
+      icon = decision.$2;
+      detail = null;
+      color = theme.colorScheme.primary;
+    }
+
+    final signatureText = preview.signature.isEmpty
+        ? '未提供'
+        : preview.signature;
+    final compatibilityText = preview.compatibility.isEmpty
+        ? '未提供'
+        : preview.compatibility;
+    final permissionBrief = permissions.isNew
+        ? (permissions.declared.isEmpty
+              ? '未声明权限'
+              : '新声明 ${permissions.declared.length} 项')
+        : permissions.unchanged
+        ? '无变化'
+        : '新增 ${permissions.added.length} · 移除 ${permissions.removed.length}';
+
+    return Container(
+      key: const Key('apk-preview-verdict'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .08),
+        borderRadius: CtosShapes.groupRadius,
+        border: Border.all(color: color.withValues(alpha: .32)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 28, color: color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (detail != null) ...[
+                      const SizedBox(height: 4),
+                      Text(detail, style: theme.textTheme.bodySmall),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _ReasonRow(
+            label: '签名',
+            value: signatureText,
+            state: _signatureState(preview),
+          ),
+          const SizedBox(height: 8),
+          _ReasonRow(
+            label: '兼容性',
+            value: compatibilityText,
+            state: _compatibilityState(preview),
+          ),
+          Divider(
+            height: 20,
+            color: color.withValues(alpha: .22),
+          ),
+          Text(
+            version.previousText == null
+                ? '${version.label} · ${version.nextText}'
+                : '${version.label} · ${version.previousText} → ${version.nextText}',
+            style: theme.textTheme.bodyMedium?.merge(CtosTheme.numeric),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '权限摘要：$permissionBrief',
+            style: theme.textTheme.bodyMedium?.merge(CtosTheme.numeric),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final preview = widget.preview;
     final app = preview.app;
     final installed = preview.installed;
     final version = compareVersions(installed, app);
+    final permissions = comparePermissions(installed, app);
+    final blocked = _isBlocked(preview);
     final theme = Theme.of(context);
-    final versionText = version.previousText == null
-        ? '${version.label} · ${version.nextText}'
-        : '${version.label} · ${version.previousText} → ${version.nextText}';
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
@@ -253,7 +439,7 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                             style: theme.textTheme.titleLarge,
                           ),
                           const SizedBox(height: 2),
-                          SelectableText(
+                          Text(
                             app.package,
                             style: theme.textTheme.bodySmall?.merge(
                               CtosTheme.numeric,
@@ -264,54 +450,22 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                WorkbenchSection(
-                  title: '安装检查',
-                  icon: Icons.fact_check_outlined,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      CtosDataField(label: '版本变化', value: versionText),
-                      CtosDataField(
-                        label: '签名',
-                        value: preview.signature.isEmpty
-                            ? '未提供'
-                            : preview.signature,
-                      ),
-                      CtosDataField(
-                        label: '兼容性',
-                        value: preview.compatibility.isEmpty
-                            ? '未提供'
-                            : preview.compatibility,
-                      ),
-                      CtosDataField(label: '最低 SDK', value: '${preview.minSdk}'),
-                      CtosDataField(
-                        label: 'ABI',
-                        value: preview.abis.isEmpty
-                            ? '未提供'
-                            : preview.abis.join(', '),
-                      ),
-                      CtosDataField(
-                        label: '大小',
-                        value: formatAppSize(preview.size),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 16),
+                _verdictCard(
+                  preview: preview,
+                  version: version,
+                  permissions: permissions,
                 ),
+                const SizedBox(height: 16),
                 if (installed != null) ...[
-                  const SizedBox(height: 16),
                   WorkbenchSection(
                     title: '当前已安装',
                     icon: Icons.inventory_2_outlined,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        CtosDataField(
-                          label: '版本',
-                          value: installed.versionText,
-                        ),
-                        CtosDataField(label: 'UID', value: '${installed.uid}'),
-                        CtosDataField(
+                        _CompactField(label: 'UID', value: '${installed.uid}'),
+                        _CompactField(
                           label: '来源',
                           value: installed.source.isEmpty
                               ? '未知'
@@ -320,9 +474,33 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 16),
                 ],
-                const SizedBox(height: 16),
                 _permissionSection(preview),
+                const SizedBox(height: 16),
+                WorkbenchSection(
+                  title: '技术参数',
+                  icon: Icons.tune_outlined,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _CompactField(
+                        label: '最低 SDK',
+                        value: '${preview.minSdk}',
+                      ),
+                      _CompactField(
+                        label: 'ABI',
+                        value: preview.abis.isEmpty
+                            ? '未提供'
+                            : preview.abis.join(', '),
+                      ),
+                      _CompactField(
+                        label: '大小',
+                        value: formatAppSize(preview.size),
+                      ),
+                    ],
+                  ),
+                ),
                 if (_result != null) ...[
                   const SizedBox(height: 16),
                   _resultNotice(_result!),
@@ -352,7 +530,7 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                     children: [
                       FilledButton.icon(
                         key: const Key('apk-install-system'),
-                        onPressed: _busy || _tokenRejected
+                        onPressed: _busy || _tokenRejected || blocked
                             ? null
                             : () => _install(false),
                         icon: const Icon(Icons.install_mobile_outlined),
@@ -361,7 +539,7 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                       if (preview.rootAvailable)
                         OutlinedButton.icon(
                           key: const Key('apk-install-root'),
-                          onPressed: _busy || _tokenRejected
+                          onPressed: _busy || _tokenRejected || blocked
                               ? null
                               : () => _install(true),
                           icon: const Icon(Icons.admin_panel_settings_outlined),
@@ -384,6 +562,97 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+enum _CheckState { pass, fail, unknown }
+
+class _ReasonRow extends StatelessWidget {
+  const _ReasonRow({
+    required this.label,
+    required this.value,
+    required this.state,
+  });
+
+  final String label;
+  final String value;
+  final _CheckState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (icon, color) = switch (state) {
+      _CheckState.pass => (
+        Icons.check_circle_outline,
+        theme.colorScheme.primary,
+      ),
+      _CheckState.fail => (Icons.error_outline, theme.colorScheme.error),
+      _CheckState.unknown => (
+        Icons.help_outline,
+        theme.colorScheme.onSurfaceVariant,
+      ),
+    };
+    final failed = state == _CheckState.fail;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 18, color: color),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(color: color),
+              ),
+              Text(
+                value,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: failed
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.onSurface,
+                  fontWeight: failed ? FontWeight.w600 : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CompactField extends StatelessWidget {
+  const _CompactField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: theme.textTheme.bodySmall),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              style: theme.textTheme.bodyMedium?.merge(CtosTheme.numeric),
+            ),
+          ),
+        ],
       ),
     );
   }

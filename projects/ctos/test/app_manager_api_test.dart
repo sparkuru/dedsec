@@ -31,6 +31,9 @@ Map<String, dynamic> _preview({
   String token = 'tok-1',
   String signature = '签名一致',
   String compatibility = '兼容当前系统',
+  bool signatureValid = true,
+  bool signatureCompatible = true,
+  bool compatible = true,
   bool rootAvailable = true,
   int minSdk = 26,
   List<String> abis = const ['arm64-v8a'],
@@ -41,6 +44,9 @@ Map<String, dynamic> _preview({
   'installed': installed,
   'signature': signature,
   'compatibility': compatibility,
+  'signatureValid': signatureValid,
+  'signatureCompatible': signatureCompatible,
+  'compatible': compatible,
   'rootAvailable': rootAvailable,
   'minSdk': minSdk,
   'abis': abis,
@@ -66,6 +72,9 @@ void main() {
     expect(preview.installed?.versionCode, 9);
     expect(preview.signature, '签名一致');
     expect(preview.compatibility, '兼容当前系统');
+    expect(preview.signatureValid, isTrue);
+    expect(preview.signatureCompatible, isTrue);
+    expect(preview.compatible, isTrue);
     expect(preview.rootAvailable, isTrue);
     expect(preview.minSdk, 26);
     expect(preview.abis, ['arm64-v8a']);
@@ -73,6 +82,29 @@ void main() {
 
     final fresh = ApkPreview.fromMap(_preview(installed: null));
     expect(fresh.installed, isNull);
+
+    final flagged = ApkPreview.fromMap(
+      _preview(
+        signatureValid: false,
+        signatureCompatible: false,
+        compatible: false,
+      ),
+    );
+    expect(flagged.signatureValid, isFalse);
+    expect(flagged.signatureCompatible, isFalse);
+    expect(flagged.compatible, isFalse);
+
+    final absent = ApkPreview.fromMap({
+      ..._preview(),
+    }..removeWhere(
+        (key, _) =>
+            key == 'signatureValid' ||
+            key == 'signatureCompatible' ||
+            key == 'compatible',
+      ));
+    expect(absent.signatureValid, isNull);
+    expect(absent.signatureCompatible, isNull);
+    expect(absent.compatible, isNull);
   });
 
   test('rejects malformed app and preview payloads', () {
@@ -108,6 +140,18 @@ void main() {
     expect(
       () => ApkPreview.fromMap({..._preview(), 'installed': {'package': 'x'}}),
       throwsFormatException,
+    );
+    expect(
+      () => ApkPreview.fromMap({..._preview(), 'signatureValid': 'true'}),
+      throwsFormatException,
+    );
+    expect(
+      () => ApkPreview.fromMap({..._preview(), 'signatureCompatible': 1}),
+      throwsFormatException,
+    );
+    expect(
+      ApkPreview.fromMap({..._preview(), 'compatible': null}).compatible,
+      isNull,
     );
   });
 

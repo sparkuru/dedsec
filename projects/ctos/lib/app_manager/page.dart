@@ -15,9 +15,12 @@ class AppManagerPage extends StatefulWidget {
   State<AppManagerPage> createState() => _AppManagerPageState();
 }
 
+enum _AppCategory { thirdParty, system }
+
 class _AppManagerPageState extends State<AppManagerPage> {
   final _search = TextEditingController();
   List<ManagedApp> _apps = const [];
+  Set<_AppCategory> _categories = {_AppCategory.thirdParty};
   bool _loading = true;
   bool _picking = false;
   String? _error;
@@ -112,66 +115,135 @@ class _AppManagerPageState extends State<AppManagerPage> {
     if (mounted) _load();
   }
 
+  void _selectAllCategories() {
+    setState(() {
+      _categories = {_AppCategory.thirdParty, _AppCategory.system};
+    });
+  }
+
+  void _toggleCategory(_AppCategory category) {
+    final next = Set<_AppCategory>.of(_categories);
+    if (!next.remove(category)) next.add(category);
+    if (next.isEmpty) return;
+    setState(() => _categories = next);
+  }
+
+  bool _matchesCategory(ManagedApp app) {
+    final category = app.system ? _AppCategory.system : _AppCategory.thirdParty;
+    return _categories.contains(category);
+  }
+
+  bool _matchesQuery(ManagedApp app, String query) {
+    if (query.isEmpty) return true;
+    return app.label.toLowerCase().contains(query) ||
+        app.package.toLowerCase().contains(query) ||
+        app.version.toLowerCase().contains(query) ||
+        app.source.toLowerCase().contains(query) ||
+        '${app.uid}'.contains(query);
+  }
+
+  Widget _filterChip({
+    required Key key,
+    required String label,
+    required int count,
+    required bool selected,
+    required VoidCallback onSelected,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return FilterChip(
+      key: key,
+      selected: selected,
+      onSelected: (_) => onSelected(),
+      showCheckmark: true,
+      checkmarkColor: colors.primary,
+      selectedColor: colors.primary.withValues(alpha: .18),
+      side: BorderSide(
+        color: selected ? colors.primary : colors.outlineVariant,
+        width: selected ? 1.5 : 1,
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      label: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 4,
+        children: [
+          Text(label),
+          Text('$count', style: theme.textTheme.labelSmall),
+        ],
+      ),
+    );
+  }
+
   Widget _appTile(ManagedApp app) {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      child: ListTile(
+      child: InkWell(
         key: Key('app-${app.package}'),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: CircleAvatar(
-          backgroundColor: theme.colorScheme.primary.withValues(alpha: .12),
-          foregroundColor: theme.colorScheme.primary,
-          child: const Icon(Icons.android_outlined),
-        ),
-        title: Text(
-          app.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            SelectableText(
-              app.package,
-              maxLines: 1,
-              style: theme.textTheme.bodySmall?.merge(CtosTheme.numeric),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '版本 ${app.versionText} · UID ${app.uid}',
-              style: theme.textTheme.bodySmall,
-            ),
-            if (app.source.isNotEmpty)
-              Text(
-                '来源 ${app.source}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
-              ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (app.system)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text('系统', style: theme.textTheme.labelSmall),
-              ),
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => _openDetail(app),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            app.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        if (app.system) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '系统',
+                              style: theme.textTheme.labelSmall,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    _PackageText(
+                      app.package,
+                      key: Key('app-package-${app.package}'),
+                      style: theme.textTheme.bodySmall?.merge(
+                        CtosTheme.numeric,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '版本 ${app.versionText} · UID ${app.uid}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, size: 20),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -180,18 +252,17 @@ class _AppManagerPageState extends State<AppManagerPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final query = _search.text.trim().toLowerCase();
-    final visible = query.isEmpty
-        ? _apps
-        : _apps
-              .where(
-                (app) =>
-                    app.label.toLowerCase().contains(query) ||
-                    app.package.toLowerCase().contains(query) ||
-                    app.version.toLowerCase().contains(query) ||
-                    app.source.toLowerCase().contains(query) ||
-                    '${app.uid}'.contains(query),
-              )
-              .toList(growable: false);
+    final thirdPartyCount = _apps.where((app) => !app.system).length;
+    final systemCount = _apps.length - thirdPartyCount;
+    final showAll =
+        _categories.contains(_AppCategory.thirdParty) &&
+        _categories.contains(_AppCategory.system);
+    final visible = _apps
+        .where(
+          (app) => _matchesCategory(app) && _matchesQuery(app, query),
+        )
+        .toList(growable: false);
+    final narrowed = !showAll || query.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
         title: const Text('应用管理'),
@@ -213,6 +284,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
               TextField(
                 key: const Key('app-search'),
                 controller: _search,
+                textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
                   hintText: '搜索应用名称、包名或版本',
@@ -228,6 +300,35 @@ class _AppManagerPageState extends State<AppManagerPage> {
                         ),
                 ),
                 onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _filterChip(
+                    key: const Key('app-filter-all'),
+                    label: '全部',
+                    count: _apps.length,
+                    selected: showAll,
+                    onSelected: _selectAllCategories,
+                  ),
+                  _filterChip(
+                    key: const Key('app-filter-third-party'),
+                    label: '第三方应用',
+                    count: thirdPartyCount,
+                    selected: _categories.contains(_AppCategory.thirdParty),
+                    onSelected: () =>
+                        _toggleCategory(_AppCategory.thirdParty),
+                  ),
+                  _filterChip(
+                    key: const Key('app-filter-system'),
+                    label: '系统预装应用',
+                    count: systemCount,
+                    selected: _categories.contains(_AppCategory.system),
+                    onSelected: () => _toggleCategory(_AppCategory.system),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               WorkbenchActions(
@@ -285,22 +386,26 @@ class _AppManagerPageState extends State<AppManagerPage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                    query.isEmpty
-                        ? '共 ${_apps.length} 个应用'
-                        : '显示 ${visible.length} / ${_apps.length} 个应用',
+                    narrowed
+                        ? '显示 ${visible.length} / ${_apps.length} 个应用'
+                        : '共 ${_apps.length} 个应用',
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
               ],
               if (!_loading && _error == null && _apps.isEmpty)
                 const WorkbenchNotice(
+                  key: Key('app-empty'),
                   text: '未找到当前用户应用。',
                   icon: Icons.apps_outlined,
                 ),
               if (_apps.isNotEmpty && visible.isEmpty)
-                const WorkbenchNotice(
-                  text: '没有匹配的应用。',
-                  icon: Icons.search_off,
+                WorkbenchNotice(
+                  key: const Key('app-empty-filtered'),
+                  text: _emptyFilteredText(query),
+                  icon: query.isEmpty
+                      ? Icons.filter_alt_off_outlined
+                      : Icons.search_off,
                 ),
               for (final app in visible)
                 Padding(
@@ -312,5 +417,93 @@ class _AppManagerPageState extends State<AppManagerPage> {
         ),
       ),
     );
+  }
+
+  String _emptyFilteredText(String query) {
+    if (query.isNotEmpty) return '没有匹配的应用。';
+    final thirdParty = _categories.contains(_AppCategory.thirdParty);
+    final system = _categories.contains(_AppCategory.system);
+    if (thirdParty && !system) return '没有第三方应用。';
+    if (!thirdParty && system) return '没有系统预装应用。';
+    return '没有匹配的应用。';
+  }
+}
+
+class _PackageText extends StatelessWidget {
+  const _PackageText(this.package, {super.key, required this.style});
+
+  final String package;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveStyle = style ?? Theme.of(context).textTheme.bodySmall;
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fitted = _fitPackage(
+          package,
+          effectiveStyle,
+          textDirection,
+          textScaler,
+          constraints.maxWidth,
+        );
+        return Text(
+          fitted,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.clip,
+          style: effectiveStyle,
+          semanticsLabel: package,
+        );
+      },
+    );
+  }
+
+  static String _fitPackage(
+    String package,
+    TextStyle? style,
+    TextDirection textDirection,
+    TextScaler textScaler,
+    double maxWidth,
+  ) {
+    bool fits(String value) {
+      final painter = TextPainter(
+        text: TextSpan(text: value, style: style),
+        maxLines: 1,
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      final result = painter.width <= maxWidth;
+      painter.dispose();
+      return result;
+    }
+
+    if (package.isEmpty || (maxWidth.isFinite && fits(package))) return package;
+    if (!maxWidth.isFinite || maxWidth <= 0) return package;
+
+    var low = 2;
+    var high = package.length - 1;
+    var best = 0;
+    while (low <= high) {
+      final count = (low + high) ~/ 2;
+      final head = count ~/ 2;
+      final tail = count - head;
+      final candidate =
+          '${package.substring(0, head)}…'
+          '${package.substring(package.length - tail)}';
+      if (fits(candidate)) {
+        best = count;
+        low = count + 1;
+      } else {
+        high = count - 1;
+      }
+    }
+    if (best == 0) return '…';
+    final head = best ~/ 2;
+    final tail = best - head;
+    return '${package.substring(0, head)}…'
+        '${package.substring(package.length - tail)}';
   }
 }

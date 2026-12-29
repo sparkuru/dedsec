@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/root_navigation.dart';
+
 Map<String, dynamic> _appMap({
   String package = 'com.example.demo',
   String label = '示例应用',
@@ -240,11 +242,17 @@ void main() {
     await tester.pumpWidget(_app(const AppManagerPage()));
     await tester.pumpAndSettle();
     expect(find.text('便签'), findsOneWidget);
+    expect(find.text('系统设置'), findsNothing);
+    expect(find.text('系统'), findsNothing);
+    expect(find.textContaining('版本 1.2.3 (123) · UID 10123'), findsOneWidget);
+    expect(find.textContaining('来源 应用商店'), findsNothing);
+    expect(find.text('显示 1 / 2 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pump();
     expect(find.text('系统设置'), findsOneWidget);
     expect(find.text('系统'), findsOneWidget);
-    expect(find.textContaining('版本 1.2.3 (123) · UID 10123'), findsOneWidget);
-    expect(find.textContaining('来源 应用商店'), findsOneWidget);
-    expect(find.textContaining('共 2 个应用'), findsOneWidget);
+    expect(find.text('共 2 个应用'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('app-search')), 'settings');
     await tester.pump();
@@ -289,6 +297,335 @@ void main() {
       isNotNull,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('list categories default third-party and multi-select all', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    _mockApps((call) async {
+      if (call.method == 'list') {
+        return [
+          _summaryApp(_appMap(package: 'com.example.alpha', label: '阿尔法')),
+          _summaryApp(_appMap(package: 'com.example.beta', label: '贝塔')),
+          _summaryApp(
+            _appMap(
+              package: 'com.android.settings',
+              label: '系统设置',
+              system: true,
+              source: '',
+              certs: [],
+              permissions: [],
+              granted: [],
+            ),
+          ),
+        ];
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppManagerPage()));
+    await tester.pumpAndSettle();
+    bool selected(String key) =>
+        tester.widget<FilterChip>(find.byKey(Key(key))).selected;
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isTrue);
+    expect(selected('app-filter-system'), isFalse);
+    expect(find.text('阿尔法'), findsOneWidget);
+    expect(find.text('贝塔'), findsOneWidget);
+    expect(find.text('系统设置'), findsNothing);
+    expect(find.text('显示 2 / 3 个应用'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('app-filter-all')),
+        matching: find.text('3'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('app-filter-third-party')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('app-filter-system')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isTrue);
+    expect(selected('app-filter-third-party'), isTrue);
+    expect(selected('app-filter-system'), isTrue);
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('共 3 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-third-party')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isFalse);
+    expect(selected('app-filter-third-party'), isFalse);
+    expect(selected('app-filter-system'), isTrue);
+    expect(find.text('阿尔法'), findsNothing);
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('显示 1 / 3 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pump();
+    expect(selected('app-filter-system'), isTrue);
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('显示 1 / 3 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    expect(selected('app-filter-all'), isTrue);
+    expect(selected('app-filter-third-party'), isTrue);
+    expect(selected('app-filter-system'), isTrue);
+    expect(find.text('阿尔法'), findsOneWidget);
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('共 3 个应用'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('list shows category and search empty states with counts', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    var onlySystem = true;
+    _mockApps((call) async {
+      if (call.method == 'list') {
+        return [
+          if (onlySystem)
+            _summaryApp(
+              _appMap(
+                package: 'com.android.settings',
+                label: '系统设置',
+                system: true,
+                source: '',
+                certs: [],
+                permissions: [],
+                granted: [],
+              ),
+            )
+          else
+            _summaryApp(_appMap(package: 'com.example.alpha', label: '阿尔法')),
+        ];
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppManagerPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('系统设置'), findsNothing);
+    expect(find.text('没有第三方应用。'), findsOneWidget);
+    expect(find.text('显示 0 / 1 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-all')));
+    await tester.pump();
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('共 1 个应用'), findsOneWidget);
+    expect(find.text('没有第三方应用。'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('app-filter-third-party')));
+    await tester.pump();
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('显示 1 / 1 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilterChip>(find.byKey(const Key('app-filter-system')))
+          .selected,
+      isTrue,
+    );
+    expect(find.text('系统设置'), findsOneWidget);
+
+    onlySystem = false;
+    await tester.tap(find.byKey(const Key('app-manager-refresh')));
+    await tester.pumpAndSettle();
+    expect(find.text('没有系统预装应用。'), findsOneWidget);
+    expect(find.text('阿尔法'), findsNothing);
+    expect(find.text('显示 0 / 1 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-third-party')));
+    await tester.pump();
+    expect(find.text('阿尔法'), findsOneWidget);
+    expect(find.text('共 1 个应用'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('app-search')), '无此应用');
+    await tester.pump();
+    expect(find.text('没有匹配的应用。'), findsOneWidget);
+    expect(find.text('显示 0 / 1 个应用'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('list combines search and category and keeps them on refresh', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    var loads = 0;
+    _mockApps((call) async {
+      if (call.method == 'list') {
+        loads++;
+        if (loads == 1) {
+          return [
+            _summaryApp(_appMap(package: 'com.example.alpha', label: '阿尔法')),
+            _summaryApp(
+              _appMap(
+                package: 'com.android.settings',
+                label: '系统设置',
+                system: true,
+                source: '',
+                certs: [],
+                permissions: [],
+                granted: [],
+              ),
+            ),
+          ];
+        }
+        return [
+          _summaryApp(_appMap(package: 'com.example.alpha', label: '阿尔法')),
+          _summaryApp(
+            _appMap(
+              package: 'com.android.settings',
+              label: '系统设置',
+              system: true,
+              source: '',
+              certs: [],
+              permissions: [],
+              granted: [],
+            ),
+          ),
+          _summaryApp(
+            _appMap(
+              package: 'com.android.camera',
+              label: '系统相机',
+              system: true,
+              source: '',
+              certs: [],
+              permissions: [],
+              granted: [],
+            ),
+          ),
+        ];
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppManagerPage()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('app-search')), 'settings');
+    await tester.pump();
+    expect(find.text('没有匹配的应用。'), findsOneWidget);
+    expect(find.text('显示 0 / 2 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-system')));
+    await tester.pump();
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('显示 1 / 2 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-filter-third-party')));
+    await tester.pump();
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('显示 1 / 2 个应用'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('app-manager-refresh')));
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('app-search'))).controller!.text,
+      'settings',
+    );
+    expect(
+      tester
+          .widget<FilterChip>(find.byKey(const Key('app-filter-system')))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<FilterChip>(find.byKey(const Key('app-filter-third-party')))
+          .selected,
+      isFalse,
+    );
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('系统相机'), findsNothing);
+    expect(find.text('显示 1 / 3 个应用'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('清除搜索'));
+    await tester.pump();
+    expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('系统相机'), findsOneWidget);
+    expect(find.text('阿尔法'), findsNothing);
+    expect(find.text('显示 2 / 3 个应用'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('list row keeps long package ends and fits narrow keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const packageName =
+        'com.example.very.long.application.package.name.with.identity.finaltail';
+    _mockApps((call) async {
+      if (call.method == 'list') {
+        return [
+          _summaryApp(
+            _appMap(
+              package: packageName,
+              label: '长包名应用',
+              version: '3.2.1',
+              versionCode: 321,
+              uid: 10234,
+            ),
+          ),
+        ];
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppManagerPage()));
+    await tester.pumpAndSettle();
+    await _scrollTo(
+      tester,
+      find.byKey(const Key('app-$packageName')),
+      'app-manager-scroll',
+    );
+    final packageText = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key('app-package-$packageName')),
+        matching: find.byType(Text),
+      ),
+    );
+    expect(packageText.data, contains('…'));
+    expect(packageText.data, startsWith('com'));
+    expect(packageText.data, endsWith('tail'));
+    expect(packageText.data!.length, lessThan(packageName.length));
+    expect(packageText.semanticsLabel, packageName);
+    expect(find.textContaining('来源'), findsNothing);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+    await tester.pumpAndSettle();
+    await _scrollTo(
+      tester,
+      find.byKey(const Key('app-search')),
+      'app-manager-scroll',
+    );
+    expect(find.byKey(const Key('app-search')).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('list shows loading, error and retry recovery', (tester) async {
@@ -820,7 +1157,7 @@ void main() {
     expect(find.byKey(const Key('app-uninstall')), findsNothing);
   });
 
-  testWidgets('device page entry opens app manager at narrow large text', (
+  testWidgets('workbench entry opens app manager at narrow large text', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 700);
@@ -839,8 +1176,10 @@ void main() {
       const CtosApp(initialThemeMode: ThemeMode.dark),
     );
     await tester.pumpAndSettle();
-    final entry = find.byKey(const Key('overview-app-manager'));
-    final overviewScroll = find
+    await tester.tap(rootDestination('工作台'));
+    await tester.pumpAndSettle();
+    final entry = find.byKey(const Key('workbench-app-manager'));
+    final workbenchScroll = find
         .descendant(
           of: find.byType(ListView).first,
           matching: find.byType(Scrollable),
@@ -849,7 +1188,7 @@ void main() {
     await tester.scrollUntilVisible(
       entry,
       160,
-      scrollable: overviewScroll,
+      scrollable: workbenchScroll,
     );
     await tester.ensureVisible(entry);
     await tester.pumpAndSettle();
@@ -858,7 +1197,10 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.text('选择 APK'), findsOneWidget);
-    expect(find.text('示例应用'), findsOneWidget);
+    final appTitle = find.text('示例应用');
+    await _scrollTo(tester, appTitle, 'app-manager-scroll');
+    expect(appTitle, findsOneWidget);
+    expect(appTitle.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();

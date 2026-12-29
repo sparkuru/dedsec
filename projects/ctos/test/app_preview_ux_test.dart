@@ -1,0 +1,320 @@
+import 'package:ctos/app_manager/api.dart';
+import 'package:ctos/app_manager/preview_page.dart';
+import 'package:ctos/ui/ctos_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Map<String, dynamic> _appMap({
+  String version = '1.2.3',
+  int versionCode = 10,
+}) => {
+  'package': 'com.example.demo',
+  'label': '示例应用',
+  'version': version,
+  'versionCode': versionCode,
+  'uid': 10001,
+  'system': false,
+  'source': '应用商店',
+  'certs': ['OLD'],
+  'permissions': ['p.old', 'p.keep'],
+  'granted': ['p.keep'],
+};
+
+Map<String, dynamic> _previewMap({
+  String token = 'tok-ux',
+  Map<String, dynamic>? installed,
+  String version = '2.0.0',
+  int versionCode = 20,
+  String signature = '签名一致',
+  String compatibility = '与当前系统兼容',
+  bool? signatureValid,
+  bool? signatureCompatible,
+  bool? compatible,
+}) => {
+  ..._appMap(version: version, versionCode: versionCode),
+  'token': token,
+  'installed': installed,
+  'signature': signature,
+  'compatibility': compatibility,
+  if (signatureValid != null) 'signatureValid': signatureValid,
+  if (signatureCompatible != null)
+    'signatureCompatible': signatureCompatible,
+  if (compatible != null) 'compatible': compatible,
+  'rootAvailable': true,
+  'minSdk': 26,
+  'abis': ['arm64-v8a'],
+  'size': 1572864,
+  'permissions': ['p.new', 'p.keep'],
+  'granted': [],
+};
+
+ApkPreview _preview(Map<String, dynamic> map) => ApkPreview.fromMap(map);
+
+Widget _app(Widget home) =>
+    MaterialApp(theme: CtosTheme.dark(), home: home);
+
+Finder _scrollable() => find
+    .descendant(
+      of: find.byKey(const PageStorageKey('apk-preview-scroll')),
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
+Future<void> _scrollTo(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(target, 200, scrollable: _scrollable());
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+}
+
+void _mockApps(
+  Future<Object?> Function(MethodCall call) handler, {
+  List<MethodCall>? calls,
+}) {
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(appsChannel, (call) async {
+    calls?.add(call);
+    return handler(call);
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(appsChannel, null));
+}
+
+void _useTallView(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+void main() {
+  testWidgets('preview surfaces verdict, version and permissions first', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    _mockApps((call) async => null);
+    const signature = '签名不一致：证书不同且没有有效的签名轮换历史，不能覆盖安装';
+    const compatibility = '兼容当前设备（最低 API 26，ABI arm64-v8a）';
+
+    await tester.pumpWidget(
+      _app(
+        ApkPreviewPage(
+          preview: _preview(
+            _previewMap(
+              installed: _appMap(),
+              signature: signature,
+              compatibility: compatibility,
+              signatureValid: true,
+              signatureCompatible: false,
+              compatible: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('apk-preview-verdict')), findsOneWidget);
+    expect(find.text('不能覆盖安装'), findsOneWidget);
+    expect(find.text('请选择与已安装应用同签名的 APK。'), findsOneWidget);
+    expect(find.text(signature), findsOneWidget);
+    expect(find.text(compatibility), findsOneWidget);
+    expect(
+      find.textContaining('升级 · 1.2.3 (10) → 2.0.0 (20)'),
+      findsOneWidget,
+    );
+    expect(find.text('权限变化'), findsOneWidget);
+    expect(find.text('新增 1 项，移除 1 项。'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('apk-preview-verdict'))).dy,
+      lessThan(tester.getTopLeft(find.text('权限变化')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('权限变化')).dy,
+      lessThan(tester.getTopLeft(find.text('技术参数')).dy),
+    );
+
+    await _scrollTo(tester, find.byKey(const Key('apk-install-system')));
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('apk-install-system')))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('apk-install-root')))
+          .onPressed,
+      isNull,
+    );
+    await _scrollTo(tester, find.byKey(const Key('apk-pick-another')));
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('apk-pick-another')))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('preview does not guess conflict when check fields are missing', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    _mockApps((call) async => null);
+
+    await tester.pumpWidget(
+      _app(
+        ApkPreviewPage(
+          preview: _preview(
+            _previewMap(
+              installed: _appMap(),
+              signature: '签名不一致：证书不同且没有有效的签名轮换历史，不能覆盖安装',
+              compatibility: '不兼容：APK 最低需要 Android API 35，当前设备为 API 30',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('部分检查信息未提供'), findsOneWidget);
+    expect(find.text('不能覆盖安装'), findsNothing);
+    expect(find.text('无法安装'), findsNothing);
+    expect(find.textContaining('检查通过'), findsNothing);
+
+    await _scrollTo(tester, find.byKey(const Key('apk-install-system')));
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('apk-install-system')))
+          .onPressed,
+      isNotNull,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('apk-install-root')))
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('blocked preview keeps reselect and replaces on new pick', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    final calls = <MethodCall>[];
+    _mockApps((call) async {
+      if (call.method == 'pick') {
+        return _previewMap(
+          token: 'tok-new',
+          installed: _appMap(),
+          signature: '签名一致（新选择）',
+          compatibility: '与当前系统兼容',
+          signatureValid: true,
+          signatureCompatible: true,
+          compatible: true,
+        );
+      }
+      return null;
+    }, calls: calls);
+
+    await tester.pumpWidget(
+      _app(
+        ApkPreviewPage(
+          preview: _preview(
+            _previewMap(
+              installed: _appMap(),
+              signatureValid: true,
+              signatureCompatible: false,
+              compatible: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('不能覆盖安装'), findsOneWidget);
+
+    await _scrollTo(tester, find.byKey(const Key('apk-pick-another')));
+    await tester.tap(find.byKey(const Key('apk-pick-another')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('可以尝试升级覆盖'), findsOneWidget);
+    expect(find.text('签名一致（新选择）'), findsOneWidget);
+    expect(calls.where((call) => call.method == 'install'), isEmpty);
+    expect(
+      calls.where((call) => call.method == 'discard').single.arguments,
+      {'token': 'tok-ux'},
+    );
+  });
+
+  testWidgets('preview warns downgrade may be rejected without promising', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    _mockApps((call) async => null);
+
+    await tester.pumpWidget(
+      _app(
+        ApkPreviewPage(
+          preview: _preview(
+            _previewMap(
+              installed: _appMap(versionCode: 30),
+              signatureValid: true,
+              signatureCompatible: true,
+              compatible: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('降级可能被拒绝'), findsOneWidget);
+    expect(find.textContaining('可以尝试'), findsNothing);
+    expect(find.textContaining('降级 ·'), findsOneWidget);
+  });
+
+  testWidgets('blocked preview stays usable on narrow dark large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    _mockApps((call) async => null);
+
+    await tester.pumpWidget(
+      _app(
+        ApkPreviewPage(
+          preview: _preview(
+            _previewMap(
+              installed: _appMap(),
+              signatureValid: true,
+              signatureCompatible: false,
+              compatible: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('apk-preview-verdict')), findsOneWidget);
+    expect(find.text('不能覆盖安装'), findsOneWidget);
+
+    await _scrollTo(tester, find.byKey(const Key('apk-install-system')));
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('apk-install-system')))
+          .onPressed,
+      isNull,
+    );
+    await _scrollTo(tester, find.byKey(const Key('apk-pick-another')));
+    expect(
+      find.byKey(const Key('apk-pick-another')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+}

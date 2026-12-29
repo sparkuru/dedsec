@@ -1,5 +1,7 @@
 # Changelog
 
+2026-12-29 [应用管理](app-management.md)移入工作台「资源管理」，默认显示第三方应用，支持分类多选。APK 预览优先展示安装判断，已知冲突时禁用安装。[验收记录](verification.md#apps-ux1229)。
+
 2026-12-29 [应用管理一期真机验收与内部交付](verification.md#apps-delivery1229)完成。沿用 1.0.0（1000）与原内部证书，保留双机数据目录，未发布。
 
 2026-12-29 [应用管理一期](app-management.md)增加当前用户应用查询、单 APK 预览、安装和系统卸载入口。[验收记录](verification.md#apps1229)。

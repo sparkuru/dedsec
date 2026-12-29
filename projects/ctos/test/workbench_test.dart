@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:ctos/app_manager/api.dart';
+import 'package:ctos/app_manager/page.dart';
 import 'package:ctos/workbench.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -80,6 +82,36 @@ void main() {
       expect(calls, 2);
     },
   );
+
+  testWidgets('resource management opens app manager when catalogue fails', (
+    tester,
+  ) async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'pythonCatalog') {
+        throw PlatformException(code: 'PYTHON', message: 'Not ready');
+      }
+      return null;
+    });
+    messenger.setMockMethodCallHandler(appsChannel, (call) async {
+      if (call.method == 'list') return <Object?>[];
+      if (call.method == 'pending') return null;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(appsChannel, null));
+
+    await tester.pumpWidget(
+      const MaterialApp(home: WorkbenchPage(active: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('环境暂时不可用'), findsOneWidget);
+    expect(find.text('资源管理'), findsOneWidget);
+    expect(find.byKey(const Key('workbench-app-manager')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workbench-app-manager')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppManagerPage), findsOneWidget);
+    expect(find.text('选择 APK'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('parameter validation counts unicode and passes exact values', (
     tester,

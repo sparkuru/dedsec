@@ -19,6 +19,11 @@ before UI code depends on them.
 - For tolerant display fallbacks, preserve provenance and report parsing
   failure. Do not silently substitute zero, an empty string, or a fabricated
   success state for invalid required data.
+- APK previews use the Android booleans `signatureValid`,
+  `signatureCompatible` and `compatible` for the installation decision.
+  A false value blocks both installation paths. Missing facts are unknown.
+  Keep localized signature and compatibility messages for display only.
+  Native validation remains authoritative when the user submits the APK.
 
 Reference examples: `HftpSettings.fromJson` and `_decode` in
 `lib/workbench/api.dart`, `DeviceSnapshot.fromJson` in

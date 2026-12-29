@@ -995,6 +995,9 @@ final class AppManagerBridge implements AutoCloseable {
         map.put("installed", selected.installed == null ? null : selected.installed.toMap());
         map.put("signature", selected.signature);
         map.put("compatibility", selected.compatibility);
+        map.put("signatureValid", selected.signatureValid);
+        map.put("signatureCompatible", selected.signatureCompatible);
+        map.put("compatible", selected.compatible);
         map.put("rootAvailable", rootAccess.isAuthorized());
         map.put("minSdk", selected.minSdk);
         map.put("abis", new ArrayList<>(selected.abis));

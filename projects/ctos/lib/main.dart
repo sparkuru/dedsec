@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 import 'app_manager/api.dart';
-import 'app_manager/page.dart';
 import 'app_manager/preview_page.dart';
 import 'app_version.dart';
 import 'connection_info.dart';
@@ -1456,32 +1455,6 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
     );
   }
 
-  Widget appManagerEntry() {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: ListTile(
-          key: const Key('overview-app-manager'),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          leading: Icon(Icons.apps_outlined, color: colors.primary),
-          title: const Text('应用管理'),
-          subtitle: const Text('查看当前用户应用、检查 APK 并安装或卸载'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const AppManagerPage(),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget overviewPage({required EdgeInsets padding}) => IndexedStack(
     index: infoTab,
     children: [
@@ -1489,7 +1462,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
         snapshot: deviceSnapshot,
         loading: deviceLoading,
         error: deviceError,
-        leading: [overviewHeader(), appManagerEntry()],
+        leading: [overviewHeader()],
         padding: padding,
         onRefresh: () async {
           await Future.wait([refresh(), refreshDevice()]);

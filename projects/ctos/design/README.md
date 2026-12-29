@@ -1,6 +1,6 @@
 # ctOS 信息入口
 
-2026-12-29 [应用管理一期内部体验包](verification.md#apps-delivery1229)已覆盖安装到 xagapro 和 Firefly，入口为概览 → 设备 → 应用管理。
+2026-12-29 [应用管理](app-management.md)入口移至工作台 → 资源管理，新增分类多选与 APK 安装判断。[界面验收](verification.md#apps-ux1229) · [前一版双机验收](verification.md#apps-delivery1229)。
 
 2026-12-29 [应用与文件管理路线图](app-management.md)从应用列表和单 APK 安装卸载开始，批量权限、文件活动和文件浏览分期推进。
 

@@ -39,6 +39,12 @@ bool _boolean(Object? value, FormatException error) {
   return value;
 }
 
+bool? _optionalBoolean(Object? value, FormatException error) {
+  if (value == null) return null;
+  if (value is! bool) throw error;
+  return value;
+}
+
 List<String> _stringList(
   Object? value,
   FormatException error, {
@@ -106,6 +112,9 @@ class ApkPreview {
     required this.installed,
     required this.signature,
     required this.compatibility,
+    this.signatureValid,
+    this.signatureCompatible,
+    this.compatible,
     required this.rootAvailable,
     required this.minSdk,
     required this.abis,
@@ -123,6 +132,15 @@ class ApkPreview {
           : ManagedApp.fromMap(installedRaw),
       signature: _text(value['signature'], _invalidPreview, empty: true),
       compatibility: _text(value['compatibility'], _invalidPreview, empty: true),
+      signatureValid: _optionalBoolean(
+        value['signatureValid'],
+        _invalidPreview,
+      ),
+      signatureCompatible: _optionalBoolean(
+        value['signatureCompatible'],
+        _invalidPreview,
+      ),
+      compatible: _optionalBoolean(value['compatible'], _invalidPreview),
       rootAvailable: _boolean(value['rootAvailable'], _invalidPreview),
       minSdk: _integer(value['minSdk'], _invalidPreview),
       abis: _stringList(value['abis'], _invalidPreview),
@@ -134,6 +152,7 @@ class ApkPreview {
   final String token;
   final ManagedApp? installed;
   final String signature, compatibility;
+  final bool? signatureValid, signatureCompatible, compatible;
   final bool rootAvailable;
   final int minSdk, size;
   final List<String> abis;

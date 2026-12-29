@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'app_manager/page.dart';
 import 'authenticator/page.dart';
 import 'workbench/api.dart';
 import 'workbench/models.dart';
@@ -132,6 +133,23 @@ class _WorkbenchPageState extends State<WorkbenchPage> {
               onTap: () => showAuthenticator(
                 context,
                 canOpen: () => mounted && widget.active,
+              ),
+            ),
+          ),
+          _heading(context, '资源管理'),
+          Card(
+            key: const Key('workbench-app-manager'),
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: _row(
+              context,
+              icon: Icons.apps_outlined,
+              title: '应用管理',
+              description: '查看当前用户应用、检查 APK 并安装或卸载',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AppManagerPage(),
+                ),
               ),
             ),
           ),
