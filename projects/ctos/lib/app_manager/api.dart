@@ -5,6 +5,7 @@ const appsChannel = MethodChannel('ctos/apps');
 
 const _invalidApp = FormatException('应用数据无效');
 const _invalidPreview = FormatException('APK 预览无效');
+const _invalidApkHandler = FormatException('APK 处理方式状态无效');
 
 Map<String, dynamic> _map(Object? value, FormatException error) {
   if (value is! Map) throw error;
@@ -104,6 +105,43 @@ class ManagedApp {
   String get title => label.isEmpty ? package : label;
   String get versionText => version.isEmpty ? '$versionCode' : '$version ($versionCode)';
   bool isGranted(String permission) => granted.contains(permission);
+}
+
+enum ApkHandlerState { self, other, chooser, unknown }
+
+@immutable
+class ApkHandlerStatus {
+  const ApkHandlerStatus({
+    required this.state,
+    required this.candidate,
+    required this.canInstall,
+    required this.label,
+  });
+
+  factory ApkHandlerStatus.fromMap(Object? raw) {
+    final value = _map(raw, _invalidApkHandler);
+    final state = switch (_text(value['state'], _invalidApkHandler)) {
+      'self' => ApkHandlerState.self,
+      'other' => ApkHandlerState.other,
+      'chooser' => ApkHandlerState.chooser,
+      'unknown' => ApkHandlerState.unknown,
+      _ => throw _invalidApkHandler,
+    };
+    final rawLabel = value['label'];
+    return ApkHandlerStatus(
+      state: state,
+      candidate: _optionalBoolean(value['candidate'], _invalidApkHandler),
+      canInstall: _optionalBoolean(value['canInstall'], _invalidApkHandler),
+      label: rawLabel == null
+          ? null
+          : _text(rawLabel, _invalidApkHandler, empty: true),
+    );
+  }
+
+  final ApkHandlerState state;
+  final bool? candidate;
+  final bool? canInstall;
+  final String? label;
 }
 
 @immutable
@@ -417,6 +455,19 @@ class AppManagerApi {
       'package': package,
     });
     return ManagedApp.fromMap(raw);
+  }
+
+  Future<ApkHandlerStatus> apkHandlerStatus() async {
+    final raw = await channel.invokeMethod<Object?>('apkHandlerStatus');
+    return ApkHandlerStatus.fromMap(raw);
+  }
+
+  Future<bool> openApkHandlerSettings() async {
+    final raw = await channel.invokeMethod<Object?>(
+      'openApkHandlerSettings',
+    );
+    if (raw is! bool) throw _invalidApkHandler;
+    return raw;
   }
 
   Future<ApkPreview?> pick() async {

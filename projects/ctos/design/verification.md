@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| APK 打开方式 | [处理器检测和设置引导](#apk-handler1229) | Firefly 真机核对系统选择器和设置往返，ColorOS 未实测 |
 | 大型单 APK | [动态导入](#apk-stream1229) · [前版外部打开与覆盖升级](#apk-large1229) | Android 11 真机与 Android 16 验收壳均完成超过 2 GiB 的同签升级 |
 | 分类与外观 | [分类外框与跟随系统](#scope-theme1229) | 选中尺寸不变，跟随时深色模式禁用，体验包待真机体验 |
 | 应用管理一期 | [清空分类与安装入口](#app-scope1229) · [检查报告与搜索](#apk-report1229) · [工作台、分类和预览](#apps-ux1229) · [前版双机交付](#apps-delivery1229) · [默认打开](#apps1229) | 各版本的设备覆盖范围见对应记录 |
@@ -36,6 +37,15 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="apk-handler1229"></a>
+## 2026-12-29 APK 打开方式与合并体验包
+
+lab-aio 隔离构建。Flutter 分批覆盖应用管理相关测试 58 项，包括 320、360 逻辑像素宽度、大字、未知与非候选状态、从设置恢复后刷新。分析通过。Android 策略测试 20 项、Firefly instrumentation 5 项通过，lint 0 错误、2 项既有警告。
+
+Firefly Android 11 用户 10 覆盖同签测试包。标准 APK ACTION_VIEW 查询列出系统安装器和 ctOS，解析到 ResolverActivity。页面显示系统选择器、ctOS 可选、未允许安装未知来源应用。打开设置进入系统应用列表，直接返回仍显示检测弹窗。通过 ADB 临时更改安装授权后曾回到概览，未验证进程重建后恢复弹窗。已回读安装授权恢复为 default，处理方式仍为系统选择器，测试组件已移除。截图位于 `build/remote/apkstream1229/handler/screens/`。
+
+合并前一项动态导入的正式签名体验包位于 `build/remote/apkstream1229/handler/plr110/ctos-v1.0.0-1000.apk`，SHA-256 为 `20ccd9bb94c408209252a710d7734d435839440bd19325cb8b0ef416eace0903`。本机签名，lab-aio 校验证书与上版一致、16 KiB 对齐通过、149 个非 META-INF 条目的名称与解压内容摘要相同。未发布，未操作 PLR110。大包实测使用前一阶段构建。
 
 <a id="apk-stream1229"></a>
 ## 2026-12-29 单 APK 动态导入

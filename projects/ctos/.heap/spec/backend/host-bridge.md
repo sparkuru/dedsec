@@ -66,3 +66,6 @@ Reference files: `MainActivity.java`, `ToolExecutionContext.java`,
 - The `apps.install` Root operation checks the host-owned session and streams
   the verified snapshot to the current user. It must never escalate a picker,
   query, or external intent on its own. Test doubles cannot certify real Root.
+- Probe APK routing without launching VIEW. Match the resolved component against
+  current-user candidates, distinguish known choosers from unknown proxies, and
+  report install permission separately. A match cannot prove a saved preference.

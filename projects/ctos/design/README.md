@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-29 [APK 打开方式](app-management.md#apk-打开方式)分别显示当前处理方式、ctOS 候选资格和安装授权。[Firefly 设置往返及合并体验包](verification.md#apk-handler1229)。
+
 2026-12-29 [单 APK 导入](app-management.md)取消固定大小上限，支持进度、取消及动态空间保护。[超过 2 GiB 的实包验证](verification.md#apk-stream1229) · [前版 270 MiB 验证](verification.md#apk-large1229)。
 
 2026-12-29 [应用分类](app-management.md)通过加粗外框标记选中，[设置](overview-settings.md)在跟随系统时保留深色模式行。[验收记录](verification.md#scope-theme1229)。

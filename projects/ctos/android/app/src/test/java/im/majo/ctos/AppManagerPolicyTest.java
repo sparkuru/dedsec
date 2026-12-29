@@ -339,6 +339,35 @@ public final class AppManagerPolicyTest {
         };
     }
 
+    @Test public void apkHandlerOnlyTreatsKnownSystemResolverProxiesAsChooser() {
+        assertEquals("self", AppManagerPolicy.apkHandlerState("im.majo.ctos", "im.majo.ctos",
+                "im.majo.ctos.MainActivity", false, true));
+        assertEquals("other", AppManagerPolicy.apkHandlerState("im.majo.ctos", "com.example.viewer",
+                "com.example.viewer.OpenActivity", false, true));
+        assertEquals("unknown", AppManagerPolicy.apkHandlerState("im.majo.ctos", "com.example.viewer",
+                "com.example.viewer.OpenActivity", false, false));
+        assertEquals("unknown", AppManagerPolicy.apkHandlerState("im.majo.ctos", "com.example.viewer",
+                "com.example.viewer.OpenActivity", false, null));
+        assertEquals("unknown", AppManagerPolicy.apkHandlerState("im.majo.ctos", "com.oem.bridge",
+                "com.oem.bridge.ProxyActivity", true, false));
+        assertEquals("unknown", AppManagerPolicy.apkHandlerState("im.majo.ctos", "im.majo.ctos",
+                "im.majo.ctos.MainActivity", false, false));
+        assertEquals("chooser", AppManagerPolicy.apkHandlerState("im.majo.ctos", "android",
+                "com.android.internal.app.ResolverActivity", true, false));
+        assertEquals("chooser", AppManagerPolicy.apkHandlerState("im.majo.ctos", "com.android.intentresolver",
+                "com.android.intentresolver.ResolverActivity", true, false));
+        assertEquals("unknown", AppManagerPolicy.apkHandlerState("im.majo.ctos", "android",
+                "com.android.internal.app.ResolverActivity", true, true));
+        assertEquals("unknown", AppManagerPolicy.apkHandlerState("im.majo.ctos", "com.vendor.resolver",
+                "com.vendor.resolver.ProxyActivity", true, false));
+        assertEquals("unknown", AppManagerPolicy.apkHandlerState("im.majo.ctos", "com.example.viewer",
+                null, false, true));
+        assertEquals("unknown", AppManagerPolicy.apkHandlerState("im.majo.ctos", "android",
+                "com.android.internal.app.ResolverActivity", false, false));
+        assertEquals("unknown", AppManagerPolicy.apkHandlerState("im.majo.ctos", null,
+                null, false, null));
+    }
+
     @Test public void versionCodePreservesTheFullLongValue() {
         assertEquals(0L, AppManagerPolicy.versionCode(0L));
         assertEquals(42L, AppManagerPolicy.versionCode(42L));

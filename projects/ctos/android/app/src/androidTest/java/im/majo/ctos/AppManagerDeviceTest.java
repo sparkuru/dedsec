@@ -11,8 +11,10 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.provider.Settings;
 import androidx.test.platform.app.InstrumentationRegistry;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
@@ -100,6 +102,58 @@ public final class AppManagerDeviceTest {
         Context context = instrumentation.getTargetContext();
         return instrumentation.startActivitySync(new Intent(context, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+    }
+
+    @Test(timeout = 45000) public void apkHandlerProbeReturnsIndependentTypedStatusWithoutOpeningProvider() throws Exception {
+        Context context = instrumentation.getTargetContext();
+        Activity activity = startMain();
+        AppManagerBridge bridge = startBridge(activity, new FakeRoot());
+        Instrumentation.ActivityMonitor detailsMonitor = null;
+        Instrumentation.ActivityMonitor manageMonitor = null;
+        Instrumentation.ActivityMonitor applicationsMonitor = null;
+        try {
+            Intent probe = AppManagerBridge.apkHandlerProbeIntent();
+            assertEquals(Intent.ACTION_VIEW, probe.getAction());
+            assertEquals("content", probe.getData().getScheme());
+            assertEquals("im.majo.ctos.probe", probe.getData().getAuthority());
+            assertEquals("/test.apk", probe.getData().getPath());
+            assertEquals(AppManagerPolicy.APK_MIME, probe.getType());
+
+            RecordingResult statusResult = invoke(bridge, "apkHandlerStatus", null);
+            assertTrue(statusResult.success);
+            Map<?, ?> status = (Map<?, ?>) statusResult.value;
+            assertTrue(java.util.Arrays.asList("self", "other", "chooser", "unknown")
+                    .contains(status.get("state")));
+            assertTrue(status.get("candidate") == null || status.get("candidate") instanceof Boolean);
+            assertTrue(status.get("canInstall") == null || status.get("canInstall") instanceof Boolean);
+            assertTrue(status.get("label") == null || status.get("label") instanceof String);
+
+            Intent ownSettings = AppManagerBridge.apkHandlerSettingsIntent(context.getPackageName());
+            assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ownSettings.getAction());
+            assertEquals("package", ownSettings.getData().getScheme());
+            assertEquals(context.getPackageName(), ownSettings.getData().getSchemeSpecificPart());
+            Intent fallbackSettings = AppManagerBridge.apkHandlerSettingsIntent(null);
+            assertEquals(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, fallbackSettings.getAction());
+
+            Instrumentation.ActivityResult intercepted =
+                    new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            detailsMonitor = instrumentation.addMonitor(
+                    new IntentFilter(Settings.ACTION_APPLICATION_DETAILS_SETTINGS), intercepted, true);
+            manageMonitor = instrumentation.addMonitor(
+                    new IntentFilter(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS), intercepted, true);
+            applicationsMonitor = instrumentation.addMonitor(
+                    new IntentFilter(Settings.ACTION_APPLICATION_SETTINGS), intercepted, true);
+            RecordingResult openResult = invoke(bridge, "openApkHandlerSettings", null);
+            assertTrue(openResult.success);
+            assertEquals(Boolean.TRUE, openResult.value);
+            assertTrue(detailsMonitor.getHits() + manageMonitor.getHits() + applicationsMonitor.getHits() > 0);
+        } finally {
+            if (detailsMonitor != null) instrumentation.removeMonitor(detailsMonitor);
+            if (manageMonitor != null) instrumentation.removeMonitor(manageMonitor);
+            if (applicationsMonitor != null) instrumentation.removeMonitor(applicationsMonitor);
+            instrumentation.runOnMainSync(bridge::close);
+            instrumentation.runOnMainSync(activity::finish);
+        }
     }
 
     @Test(timeout = 45000) public void hostMethodsAreTypedAndRejectUntrustedUris() throws Exception {

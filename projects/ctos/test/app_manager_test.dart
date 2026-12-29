@@ -179,6 +179,15 @@ void _mockApps(
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(appsChannel, (call) async {
+    if (call.method == 'apkHandlerStatus') {
+      return {
+        'state': 'unknown',
+        'candidate': null,
+        'canInstall': null,
+        'label': null,
+      };
+    }
+    if (call.method == 'openApkHandlerSettings') return true;
     calls?.add(call);
     return handler(call);
   });

@@ -33,6 +33,29 @@ final class AppManagerPolicy {
         return packageName != null && packageName.length() <= 255 && PACKAGE.matcher(packageName).matches();
     }
 
+    static String apkHandlerState(String selfPackage, String resolvedPackage, String resolvedClass,
+            boolean systemActivity, Boolean listedAsCandidate) {
+        if (resolvedPackage == null || resolvedPackage.isEmpty()
+                || resolvedClass == null || resolvedClass.trim().isEmpty()) return "unknown";
+        if (looksLikeResolver(resolvedClass)) {
+            if (systemActivity && isKnownResolver(resolvedClass) && Boolean.FALSE.equals(listedAsCandidate))
+                return "chooser";
+            return "unknown";
+        }
+        if (!Boolean.TRUE.equals(listedAsCandidate) || selfPackage == null || selfPackage.isEmpty())
+            return "unknown";
+        return resolvedPackage.equals(selfPackage) ? "self" : "other";
+    }
+
+    private static boolean looksLikeResolver(String className) {
+        return className != null && className.toLowerCase(java.util.Locale.ROOT).contains("resolver");
+    }
+
+    private static boolean isKnownResolver(String className) {
+        return "com.android.internal.app.ResolverActivity".equals(className)
+                || "com.android.intentresolver.ResolverActivity".equals(className);
+    }
+
     static boolean validToken(String token) {
         return token != null && TOKEN.matcher(token).matches();
     }

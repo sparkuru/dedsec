@@ -9,10 +9,12 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.AssetFileDescriptor;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.ActivityInfo;
 import android.content.pm.InstallSourceInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
 import android.database.Cursor;
@@ -24,6 +26,7 @@ import android.os.Looper;
 import android.os.StatFs;
 import android.os.SystemClock;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
@@ -86,6 +89,7 @@ final class AppManagerBridge implements AutoCloseable {
             | PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES;
     private static final String ACTION_INSTALL_RESULT = "im.majo.ctos.action.APP_INSTALL_RESULT";
     private static final String ACTION_UNINSTALL_RESULT = "im.majo.ctos.action.APP_UNINSTALL_RESULT";
+    private static final Uri APK_HANDLER_PROBE_URI = Uri.parse("content://im.majo.ctos.probe/test.apk");
     private static final Pattern PM_FAILURE = Pattern.compile("(INSTALL_[A-Z0-9_]+)");
 
     interface RootAccess {
@@ -494,6 +498,14 @@ final class AppManagerBridge implements AutoCloseable {
                     detail(packageName, result);
                     return true;
                 }
+                case "apkHandlerStatus":
+                    requireNoArgs(call);
+                    apkHandlerStatus(result);
+                    return true;
+                case "openApkHandlerSettings":
+                    requireNoArgs(call);
+                    openApkHandlerSettings(result);
+                    return true;
                 case "pick":
                     requireNoArgs(call);
                     pick(result);
@@ -622,6 +634,170 @@ final class AppManagerBridge implements AutoCloseable {
                 });
             }
         });
+    }
+
+    private static final class ApkHandlerStatus {
+        final String state;
+        final Boolean candidate;
+        final Boolean canInstall;
+        final String label;
+        final String settingsPackage;
+
+        ApkHandlerStatus(String state, Boolean candidate, Boolean canInstall, String label,
+                String settingsPackage) {
+            this.state = state;
+            this.candidate = candidate;
+            this.canInstall = canInstall;
+            this.label = label;
+            this.settingsPackage = settingsPackage;
+        }
+
+        Map<String, Object> toMap() {
+            Map<String, Object> value = new LinkedHashMap<>();
+            value.put("state", state);
+            value.put("candidate", candidate);
+            value.put("canInstall", canInstall);
+            value.put("label", label);
+            return value;
+        }
+    }
+
+    static Intent apkHandlerProbeIntent() {
+        return new Intent(Intent.ACTION_VIEW).setDataAndType(APK_HANDLER_PROBE_URI, APK_MIME);
+    }
+
+    static Intent apkHandlerSettingsIntent(String packageName) {
+        if (AppManagerPolicy.validPackage(packageName)) {
+            return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", packageName, null));
+        }
+        return new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS);
+    }
+
+    private void apkHandlerStatus(MethodChannel.Result result) throws Failure {
+        if (closed) throw new Failure("UNAVAILABLE", "应用管理已关闭");
+        worker.execute(() -> {
+            Map<String, Object> value;
+            try {
+                value = inspectApkHandler().toMap();
+            } catch (RuntimeException error) {
+                value = unknownApkHandlerStatus().toMap();
+            }
+            Map<String, Object> reply = value;
+            main.post(() -> {
+                if (!closed) result.success(reply);
+                else result.success(unknownApkHandlerStatus().toMap());
+            });
+        });
+    }
+
+    private void openApkHandlerSettings(MethodChannel.Result result) throws Failure {
+        if (closed) throw new Failure("UNAVAILABLE", "应用管理已关闭");
+        worker.execute(() -> {
+            ApkHandlerStatus status;
+            try {
+                status = inspectApkHandler();
+            } catch (RuntimeException error) {
+                status = unknownApkHandlerStatus();
+            }
+            ApkHandlerStatus resolved = status;
+            main.post(() -> result.success(!closed && openApkHandlerSettingsOnMain(resolved)));
+        });
+    }
+
+    private ApkHandlerStatus inspectApkHandler() {
+        PackageManager packageManager = activity.getPackageManager();
+        Intent probe = apkHandlerProbeIntent();
+        List<ResolveInfo> candidates = null;
+        Boolean candidate = null;
+        try {
+            candidates = packageManager.queryIntentActivities(probe, PackageManager.MATCH_DEFAULT_ONLY);
+            if (candidates != null) candidate = containsPackage(candidates, activity.getPackageName());
+        } catch (RuntimeException ignored) {
+            // Keep candidate unknown when package visibility or the package manager is unavailable.
+        }
+
+        String state = "unknown";
+        String label = null;
+        String settingsPackage = null;
+        try {
+            ResolveInfo resolved = packageManager.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY);
+            ActivityInfo info = resolved == null ? null : resolved.activityInfo;
+            if (info != null && info.packageName != null) {
+                Boolean resolverListed = candidates == null ? null : containsComponent(candidates, info);
+                state = AppManagerPolicy.apkHandlerState(activity.getPackageName(), info.packageName,
+                        info.name, isSystemActivity(packageManager, info), resolverListed);
+                if ("self".equals(state) || "other".equals(state)) {
+                    settingsPackage = info.packageName;
+                    CharSequence resolvedLabel = resolved.loadLabel(packageManager);
+                    label = resolvedLabel == null || resolvedLabel.length() == 0
+                            ? info.packageName : resolvedLabel.toString();
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // An unresolved or opaque proxy is reported as unknown.
+        }
+
+        Boolean canInstall = null;
+        try {
+            canInstall = packageManager.canRequestPackageInstalls();
+        } catch (RuntimeException ignored) {
+            // Keep installation authorization unknown when Android cannot answer.
+        }
+        return new ApkHandlerStatus(state, candidate, canInstall, label, settingsPackage);
+    }
+
+    private static ApkHandlerStatus unknownApkHandlerStatus() {
+        return new ApkHandlerStatus("unknown", null, null, null, null);
+    }
+
+    private static boolean containsPackage(List<ResolveInfo> activities, String packageName) {
+        for (ResolveInfo candidate : activities) {
+            if (candidate != null && candidate.activityInfo != null
+                    && packageName.equals(candidate.activityInfo.packageName)) return true;
+        }
+        return false;
+    }
+
+    private static Boolean containsComponent(List<ResolveInfo> activities, ActivityInfo target) {
+        for (ResolveInfo candidate : activities) {
+            ActivityInfo info = candidate == null ? null : candidate.activityInfo;
+            if (info != null && target.packageName.equals(info.packageName)) {
+                if (target.name == null || info.name == null) return null;
+                if (target.name.equals(info.name)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isSystemActivity(PackageManager packageManager, ActivityInfo activityInfo) {
+        ApplicationInfo appInfo = activityInfo.applicationInfo;
+        if (appInfo == null) {
+            try {
+                appInfo = packageManager.getApplicationInfo(activityInfo.packageName, 0);
+            } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+                return false;
+            }
+        }
+        return (appInfo.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+    }
+
+    private boolean openApkHandlerSettingsOnMain(ApkHandlerStatus status) {
+        if (Looper.myLooper() != Looper.getMainLooper() || activity.isFinishing() || activity.isDestroyed())
+            return false;
+        if (status.settingsPackage != null
+                && launchSettingsIntent(apkHandlerSettingsIntent(status.settingsPackage))) return true;
+        if (launchSettingsIntent(new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))) return true;
+        return launchSettingsIntent(new Intent(Settings.ACTION_APPLICATION_SETTINGS));
+    }
+
+    private boolean launchSettingsIntent(Intent intent) {
+        try {
+            activity.startActivity(intent);
+            return true;
+        } catch (RuntimeException error) {
+            return false;
+        }
     }
 
     private void pick(MethodChannel.Result result) throws Failure {

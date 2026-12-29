@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../ui/ctos_theme.dart';
 import '../workbench/controls.dart';
@@ -26,11 +27,16 @@ class _AppManagerPageState extends State<AppManagerPage> {
   bool _picking = false;
   String? _error;
   int _loadGeneration = 0;
+  ApkHandlerStatus? _handlerStatus;
+  bool _handlerLoading = true;
+  String? _handlerError;
+  int _handlerGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadHandlerStatus();
   }
 
   @override
@@ -61,6 +67,35 @@ class _AppManagerPageState extends State<AppManagerPage> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _loadHandlerStatus() async {
+    final generation = ++_handlerGeneration;
+    setState(() {
+      _handlerLoading = true;
+      _handlerError = null;
+    });
+    try {
+      final status = await widget.api.apkHandlerStatus();
+      if (!mounted || generation != _handlerGeneration) return;
+      setState(() {
+        _handlerStatus = status;
+        _handlerError = null;
+      });
+    } catch (error) {
+      if (mounted && generation == _handlerGeneration) {
+        setState(() => _handlerError = _apkHandlerError(error));
+      }
+    } finally {
+      if (mounted && generation == _handlerGeneration) {
+        setState(() => _handlerLoading = false);
+      }
+    }
+  }
+
+  void _refresh() {
+    _load();
+    _loadHandlerStatus();
   }
 
   void _showMessage(String text) {
@@ -99,7 +134,42 @@ class _AppManagerPageState extends State<AppManagerPage> {
         ),
       ),
     );
-    if (mounted) _load();
+    if (mounted) _refresh();
+  }
+
+  Future<void> _openHandlerDetails() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _ApkHandlerDetailSheet(
+        api: widget.api,
+        initialStatus: _handlerStatus,
+        initialError: _handlerError,
+      ),
+    );
+    if (mounted) _loadHandlerStatus();
+  }
+
+  String get _handlerSubtitle {
+    final status = _handlerStatus;
+    if (status == null) {
+      if (_handlerLoading) return '正在检测 APK 打开方式…';
+      return 'APK 打开方式状态暂不可用';
+    }
+    final state = switch (status.state) {
+      ApkHandlerState.self => '当前由 ctOS 处理',
+      ApkHandlerState.other =>
+        '当前由 ${status.label?.trim().isNotEmpty == true ? status.label : '其他应用'} 处理',
+      ApkHandlerState.chooser => '系统每次显示选择器',
+      ApkHandlerState.unknown => '当前处理方式未知',
+    };
+    final candidate = switch (status.candidate) {
+      true => 'ctOS 可选',
+      false => 'ctOS 不在候选项中',
+      null => '候选资格未知',
+    };
+    return '$state · $candidate';
   }
 
   bool get _allCategoriesSelected =>
@@ -308,7 +378,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
           IconButton(
             key: const Key('app-manager-refresh'),
             tooltip: '刷新应用列表',
-            onPressed: _loading ? null : _load,
+            onPressed: _loading ? null : _refresh,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -384,6 +454,50 @@ class _AppManagerPageState extends State<AppManagerPage> {
                     label: Text(_picking ? '正在打开…' : '安装本地 APK'),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              Card(
+                margin: EdgeInsets.zero,
+                child: InkWell(
+                  key: const Key('apk-handler-entry'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _openHandlerDetails,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.apps_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'APK 打开方式',
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _handlerSubtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.chevron_right, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               if (_loading && _apps.isEmpty)
@@ -482,6 +596,310 @@ class _AppManagerPageState extends State<AppManagerPage> {
     if (thirdParty && !system) return '没有第三方应用。';
     if (!thirdParty && system) return '没有系统预装应用。';
     return '没有匹配的应用。';
+  }
+}
+
+String _apkHandlerError(Object error) {
+  if (error is MissingPluginException) return '此系统未提供 APK 打开方式检测。';
+  if (error is FormatException) return '系统返回了无效的 APK 打开方式状态。';
+  return appManagerError(error);
+}
+
+String _apkHandlerSettingsError(Object error) {
+  if (error is MissingPluginException) return '此系统未提供应用设置入口。';
+  if (error is FormatException) return '系统返回了无效的应用设置结果。';
+  return appManagerError(error);
+}
+
+class _ApkHandlerDetailSheet extends StatefulWidget {
+  const _ApkHandlerDetailSheet({
+    required this.api,
+    required this.initialStatus,
+    required this.initialError,
+  });
+
+  final AppManagerApi api;
+  final ApkHandlerStatus? initialStatus;
+  final String? initialError;
+
+  @override
+  State<_ApkHandlerDetailSheet> createState() =>
+      _ApkHandlerDetailSheetState();
+}
+
+class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
+    with WidgetsBindingObserver {
+  late ApkHandlerStatus? _status = widget.initialStatus;
+  late String? _statusError = widget.initialError;
+  bool _loading = false;
+  bool _openingSettings = false;
+  bool _settingsOpened = false;
+  bool _resumePending = false;
+  String? _actionError;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (_status == null && _statusError == null) _refreshStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (_openingSettings) {
+      _resumePending = true;
+    } else if (_settingsOpened) {
+      _settingsOpened = false;
+      _refreshStatus();
+    }
+  }
+
+  Future<void> _refreshStatus() async {
+    final generation = ++_generation;
+    setState(() {
+      _loading = true;
+      _statusError = null;
+    });
+    try {
+      final status = await widget.api.apkHandlerStatus();
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _status = status;
+        _statusError = null;
+      });
+    } catch (error) {
+      if (mounted && generation == _generation) {
+        setState(() => _statusError = _apkHandlerError(error));
+      }
+    } finally {
+      if (mounted && generation == _generation) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _openSettings() async {
+    if (_openingSettings) return;
+    setState(() {
+      _openingSettings = true;
+      _resumePending = false;
+      _actionError = null;
+    });
+    var opened = false;
+    String? errorText;
+    try {
+      opened = await widget.api.openApkHandlerSettings();
+    } catch (error) {
+      errorText = _apkHandlerSettingsError(error);
+    }
+    if (!mounted) return;
+    final refreshNow = opened && _resumePending;
+    setState(() {
+      _openingSettings = false;
+      _settingsOpened = opened && !refreshNow;
+      _actionError = errorText ?? (opened ? null : '无法打开系统应用设置。');
+    });
+    if (refreshNow) _refreshStatus();
+  }
+
+  String _resolvedHandler(ApkHandlerStatus status) => switch (status.state) {
+    ApkHandlerState.self => 'ctOS',
+    ApkHandlerState.other => status.label?.trim().isNotEmpty == true
+        ? status.label!
+        : '其他应用',
+    ApkHandlerState.chooser => '系统选择器',
+    ApkHandlerState.unknown => '无法确认',
+  };
+
+  String _candidateText(ApkHandlerStatus status) => switch (status.candidate) {
+    true => 'ctOS 是此 APK 请求的候选应用。',
+    false => 'ctOS 当前不是此 APK 请求的候选应用。',
+    null => '系统未提供 ctOS 候选资格信息。',
+  };
+
+  String _installText(ApkHandlerStatus status) => switch (status.canInstall) {
+    true => '已允许安装未知来源应用。',
+    false => '未允许安装未知来源应用。',
+    null => '系统未提供安装未知来源应用的授权状态。',
+  };
+
+  String _guidance(ApkHandlerStatus status) {
+    if (status.candidate == false) {
+      final retry = switch (status.state) {
+        ApkHandlerState.self =>
+          '清除 ctOS 的默认打开设置后，重新打开 APK 并再次选择。',
+        ApkHandlerState.other =>
+          '清除 ${_resolvedHandler(status)} 的默认打开设置后，重新打开 APK 并查看系统选择器。',
+        ApkHandlerState.chooser => '系统目前会显示选择器。',
+        ApkHandlerState.unknown =>
+          '若已有默认处理应用，请清除它的默认设置后重新打开 APK。',
+      };
+      return '$retry 若选择器中仍没有 ctOS，当前 ROM 可能不提供此候选项。';
+    }
+    return switch (status.state) {
+      ApkHandlerState.self =>
+        '当前 APK 打开请求交给 ctOS 处理。要重新选择应用，请清除 ctOS 的默认打开设置后再打开 APK。',
+      ApkHandlerState.other =>
+        '如需更换默认应用，请在系统设置中清除 ${_resolvedHandler(status)} 的默认打开设置，再重新打开 APK 并选择 ctOS，选“始终”可设为默认。',
+      ApkHandlerState.chooser =>
+        '系统目前会显示选择器。选择 ctOS 后选“始终”可设为默认处理应用；如果没有该选项，ROM 可能有限制。',
+      ApkHandlerState.unknown =>
+        '系统无法确认当前处理应用。可尝试清除已有默认设置后重新打开 APK；部分 ROM 不提供该查询或选择入口。',
+    };
+  }
+
+  Widget _value(String label, String value, {Key? key}) => Padding(
+    key: key,
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelMedium),
+        const SizedBox(height: 3),
+        Text(value, style: Theme.of(context).textTheme.bodyMedium),
+      ],
+    ),
+  );
+
+  Widget _statusContent() {
+    final status = _status;
+    if (status == null) {
+      if (_loading) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: LinearProgressIndicator(),
+        );
+      }
+      return WorkbenchNotice(
+        key: const Key('apk-handler-unavailable'),
+        text: _statusError ?? '无法读取 APK 打开方式状态。',
+        error: true,
+        icon: Icons.info_outline,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _value(
+          '标准 APK 请求的当前处理方式',
+          _resolvedHandler(status),
+          key: const Key('apk-handler-result'),
+        ),
+        _value(
+          'ctOS 候选资格',
+          _candidateText(status),
+          key: const Key('apk-handler-candidate'),
+        ),
+        _value(
+          '安装未知来源应用授权',
+          _installText(status),
+          key: const Key('apk-handler-install'),
+        ),
+        WorkbenchNotice(
+          key: const Key('apk-handler-guide'),
+          text: _guidance(status),
+          icon: Icons.lightbulb_outline,
+        ),
+        if (_statusError != null) ...[
+          const SizedBox(height: 8),
+          WorkbenchNotice(
+            key: const Key('apk-handler-refresh-error'),
+            text: _statusError!,
+            error: true,
+            icon: Icons.error_outline,
+          ),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .88,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'APK 打开方式',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '关闭',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              Text(
+                '检测按系统标准 APK 打开请求执行，不会更改默认应用。',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              _statusContent(),
+              if (_actionError != null) ...[
+                const SizedBox(height: 8),
+                WorkbenchNotice(
+                  key: const Key('apk-handler-settings-error'),
+                  text: _actionError!,
+                  error: true,
+                  icon: Icons.error_outline,
+                ),
+              ],
+              const SizedBox(height: 12),
+              WorkbenchActions(
+                compact: true,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('apk-handler-refresh'),
+                    onPressed: _loading ? null : _refreshStatus,
+                    icon: _loading
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh),
+                    label: Text(_loading ? '正在检测…' : '重新检测'),
+                  ),
+                  FilledButton.icon(
+                    key: const Key('apk-handler-settings'),
+                    onPressed: _openingSettings ? null : _openSettings,
+                    icon: _openingSettings
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.settings_outlined),
+                    label: Text(
+                      _openingSettings ? '正在打开…' : '打开处理应用设置',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
