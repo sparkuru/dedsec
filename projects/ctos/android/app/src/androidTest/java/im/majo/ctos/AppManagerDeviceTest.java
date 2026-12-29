@@ -10,20 +10,24 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.provider.DocumentsContract;
 import android.provider.Settings;
 import androidx.test.platform.app.InstrumentationRegistry;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -146,6 +150,60 @@ public final class AppManagerDeviceTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
     }
 
+    private Uri writeInstalledApkFixture(Context targetContext) throws Exception {
+        Context fixtureContext = instrumentation.getContext();
+        targetContext.startActivity(new Intent().setClassName(fixtureContext.getPackageName(),
+                ExportFixtureGrantActivity.class.getName())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        ContentResolver resolver = targetContext.getContentResolver();
+        Uri tree = DocumentsContract.buildTreeDocumentUri("im.majo.ctos.export.fixture", "root");
+        long deadline = SystemClock.elapsedRealtime() + 5000;
+        while (true) {
+            try (android.database.Cursor cursor = resolver.query(
+                    DocumentsContract.buildDocumentUriUsingTree(tree, "root"),
+                    new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID}, null, null, null)) {
+                if (cursor == null || !cursor.moveToFirst())
+                    throw new IOException("APK content fixture did not initialize");
+                break;
+            } catch (SecurityException waitingForGrant) {
+                if (SystemClock.elapsedRealtime() >= deadline) throw waitingForGrant;
+                SystemClock.sleep(50);
+            }
+        }
+
+        Uri created = DocumentsContract.createDocument(resolver,
+                DocumentsContract.buildDocumentUriUsingTree(tree, "root"), AppManagerPolicy.APK_MIME,
+                "ctos-install-fixture-" + SystemClock.elapsedRealtime() + ".apk");
+        assertNotNull("APK content fixture document was not created", created);
+        Uri document = DocumentsContract.buildDocumentUriUsingTree(tree,
+                DocumentsContract.getDocumentId(created));
+        try (InputStream input = new FileInputStream(targetContext.getApplicationInfo().sourceDir);
+                OutputStream output = resolver.openOutputStream(document, "w")) {
+            if (output == null) throw new IOException("APK content fixture could not be opened for writing");
+            byte[] buffer = new byte[64 * 1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+        } catch (Exception | Error failure) {
+            try {
+                DocumentsContract.deleteDocument(resolver, document);
+            } catch (Exception cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
+        return document;
+    }
+
+    private static boolean hasSelfCandidate(Context context, Intent intent) {
+        List<ResolveInfo> candidates = context.getPackageManager().queryIntentActivities(
+                intent, PackageManager.MATCH_DEFAULT_ONLY);
+        for (ResolveInfo candidate : candidates) {
+            if (candidate.activityInfo != null
+                    && context.getPackageName().equals(candidate.activityInfo.packageName)) return true;
+        }
+        return false;
+    }
+
     @Test(timeout = 45000) public void apkHandlerProbeReturnsIndependentTypedStatusWithoutOpeningProvider() throws Exception {
         Context context = instrumentation.getTargetContext();
         Activity activity = startMain();
@@ -216,6 +274,96 @@ public final class AppManagerDeviceTest {
         assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, attempted[1].getAction());
         assertEquals("package", attempted[1].getData().getScheme());
         assertEquals(context.getPackageName(), attempted[1].getData().getSchemeSpecificPart());
+    }
+
+    @Test(timeout = 90000) public void installPackageIntentUsesApkPreviewAndRejectsOtherInputs() throws Exception {
+        Context context = instrumentation.getTargetContext();
+        Activity activity = startMain();
+        AppManagerBridge bridge = startBridge(activity, newRoot());
+        Uri fixture = null;
+        try {
+            fixture = writeInstalledApkFixture(context);
+            Intent installCandidate = new Intent(Intent.ACTION_INSTALL_PACKAGE)
+                    .setDataAndType(fixture, AppManagerPolicy.APK_MIME);
+            Intent viewCandidate = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(fixture, AppManagerPolicy.APK_MIME);
+            assertTrue("Standard install request must list ctOS as a default candidate",
+                    hasSelfCandidate(context, installCandidate));
+            assertTrue("Existing VIEW request must remain a default candidate",
+                    hasSelfCandidate(context, viewCandidate));
+            assertFalse("A different MIME type must not list ctOS",
+                    hasSelfCandidate(context, new Intent(Intent.ACTION_INSTALL_PACKAGE)
+                            .setDataAndType(fixture, "application/zip")));
+            assertFalse("A file URI must not list ctOS",
+                    hasSelfCandidate(context, new Intent(Intent.ACTION_INSTALL_PACKAGE)
+                            .setDataAndType(Uri.parse("file:///sdcard/fake.apk"), AppManagerPolicy.APK_MIME)));
+            assertFalse("A raw path must not list ctOS",
+                    hasSelfCandidate(context, new Intent(Intent.ACTION_INSTALL_PACKAGE)
+                            .setDataAndType(Uri.parse("/data/local/tmp/fake.apk"), AppManagerPolicy.APK_MIME)));
+            assertFalse("A package URI must not list ctOS",
+                    hasSelfCandidate(context, new Intent(Intent.ACTION_INSTALL_PACKAGE)
+                            .setDataAndType(Uri.parse("package:com.example.app"), AppManagerPolicy.APK_MIME)));
+
+            installCandidate.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            installCandidate.putExtra("android.intent.extra.INSTALLER_PACKAGE_NAME", "com.example.caller");
+            installCandidate.putExtra("android.intent.extra.NOT_UNKNOWN_SOURCE", true);
+            installCandidate.putExtra("android.intent.extra.AUTO_INSTALL", true);
+            instrumentation.runOnMainSync(() -> assertTrue(bridge.handleIntent(installCandidate, false)));
+            RecordingResult previewResult = invoke(bridge, "pending", null);
+            assertTrue(previewResult.success);
+            assertTrue(previewResult.value instanceof Map);
+            Map<?, ?> preview = (Map<?, ?>) previewResult.value;
+            assertEquals(context.getPackageName(), preview.get("package"));
+            assertEquals(new File(context.getApplicationInfo().sourceDir).length(),
+                    ((Number) preview.get("size")).longValue());
+            assertEquals(Boolean.TRUE, preview.get("signatureValid"));
+            assertTrue(preview.get("token") instanceof String);
+            RecordingResult discarded = invoke(bridge, "discard",
+                    Collections.singletonMap("token", preview.get("token")));
+            assertTrue(discarded.success);
+            assertNull(discarded.value);
+
+            instrumentation.runOnMainSync(() -> assertTrue(bridge.handleIntent(
+                    new Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(
+                            Uri.parse("content://example.invalid/app.apk"), "application/zip"), true)));
+            RecordingResult wrongType = invoke(bridge, "pending", null);
+            assertFalse(wrongType.success);
+            assertEquals("UNSUPPORTED_TYPE", wrongType.code);
+
+            instrumentation.runOnMainSync(() -> assertTrue(bridge.handleIntent(
+                    new Intent(Intent.ACTION_VIEW).setDataAndType(
+                            Uri.parse("file:///sdcard/fake.apk"), AppManagerPolicy.APK_MIME), true)));
+            RecordingResult fileUri = invoke(bridge, "pending", null);
+            assertFalse(fileUri.success);
+            assertEquals("UNSUPPORTED_URI", fileUri.code);
+
+            instrumentation.runOnMainSync(() -> assertTrue(bridge.handleIntent(
+                    new Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(
+                            Uri.parse("/data/local/tmp/fake.apk"), AppManagerPolicy.APK_MIME), false)));
+            RecordingResult pathUri = invoke(bridge, "pending", null);
+            assertFalse(pathUri.success);
+            assertEquals("UNSUPPORTED_URI", pathUri.code);
+
+            instrumentation.runOnMainSync(() -> assertTrue(bridge.handleIntent(
+                    new Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(
+                            Uri.parse("package:com.example.app"), AppManagerPolicy.APK_MIME), false)));
+            RecordingResult packageUri = invoke(bridge, "pending", null);
+            assertFalse(packageUri.success);
+            assertEquals("UNSUPPORTED_URI", packageUri.code);
+        } finally {
+            try {
+                instrumentation.runOnMainSync(bridge::close);
+            } finally {
+                try {
+                    if (fixture != null) {
+                        assertTrue("Owned APK content fixture must be deleted",
+                                DocumentsContract.deleteDocument(context.getContentResolver(), fixture));
+                    }
+                } finally {
+                    instrumentation.runOnMainSync(activity::finish);
+                }
+            }
+        }
     }
 
     @Test public void installPermissionSettingsReturnsFalseWhenBothOwnPagesFail() {

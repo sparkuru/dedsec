@@ -30,6 +30,10 @@ Java 在当前用户下构造带有 APK MIME 和示例 content URI 的 ACTION_VI
 
 应用管理页把权限管理放在安装本地 APK 下方。系统安装首次缺少授权时进入 ctOS 的安装未知应用设置，系统不支持时回退应用详情。原预览恢复后重新查询，授权成功仅续办该快照一次，拒绝后可手动重试。保留系统确认，Root 路径独立。
 
+### 标准 APK 安装请求
+
+在原有 ACTION_VIEW 之外，独立声明 ACTION_INSTALL_PACKAGE 的 content URI 和 APK MIME 过滤器。两条路径共用 URI 校验、私有快照、预览与用户确认，忽略外部自动安装或来源声明。APK 打开方式仍检测 VIEW，结果不能推断 INSTALL_PACKAGE 的分派。厂商或显式指定的安装器可能仍自行处理。
+
 ## 二期 · 权限与维护
 
 ### 批量权限处理

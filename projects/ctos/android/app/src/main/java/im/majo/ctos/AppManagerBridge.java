@@ -1405,7 +1405,8 @@ final class AppManagerBridge implements AutoCloseable {
     }
 
     boolean handleIntent(Intent intent, boolean warm) {
-        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return false;
+        if (intent == null || (!Intent.ACTION_VIEW.equals(intent.getAction())
+                && !Intent.ACTION_INSTALL_PACKAGE.equals(intent.getAction()))) return false;
         Uri uri = intent.getData();
         String declaredMime = intent.getType();
         if (closed) return true;

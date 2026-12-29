@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-29 [标准 APK 安装请求](app-management.md) · [验收记录](verification.md#apk-via1229)
+
 2026-12-29 [权限管理分层浏览](app-management.md#权限查看) · [实机验收](verification.md#permission-ux1229)
 
 2026-12-29 [安装授权与权限入口](app-management.md) · [验收记录](verification.md#apk-access1229)

@@ -59,7 +59,9 @@ Reference files: `MainActivity.java`, `ToolExecutionContext.java`,
   Keep the StandardMessageCodec fields aligned with `lib/app_manager/api.dart`.
   Version codes are 64-bit integers. A missing permission grant is distinct
   from a removed declaration.
-- Treat VIEW and picker URIs as untrusted. Import a bounded private snapshot.
+- Treat VIEW, INSTALL_PACKAGE and picker URIs as untrusted. Keep both intent
+  actions on the same preview path. Ignore caller-supplied installer identity
+  and automatic-install extras. Import a bounded private snapshot.
   Never accept a path or install command from a caller. Only explicit confirmation
   may submit its current token. Preserve nonce and session checks on callbacks
   and match the callback URI scheme in the registered filter.

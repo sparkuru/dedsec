@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 标准 APK 安装请求 | [实测与边界](#apk-via1229) | 见下方分项验收 |
 | 权限管理 | [分类与渐进浏览](#permission-ux1229) | Firefly 分组、详情和多选 |
 | 安装授权与权限入口 | [实测与边界](#apk-access1229) | 见下方分项验收 |
 | 批量权限处理 | [二期验收](#perm-batch1229) | 详见下方设备和验证范围 |
@@ -42,6 +43,11 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="apk-via1229"></a>
+## 2026-12-29 标准 APK 安装请求
+
+PLR110 上 Via 7.7.0 发出 INSTALL_PACKAGE，系统安装器随后尝试转发到不存在的 com.byyoung.setting 组件。确认旧模块 com.modify.installer 29.0 作用于系统框架及安装器，已移除作用域、停用、卸载并复核。未重启或修改默认应用，清理后的 Via 分派未在 ColorOS 实测。lab-aio 构建 arm64，Android 策略 24 项，Firefly 用户 10 真机测试 11 项均通过，无跳过。两种动作均列出 ctOS，测试桥读取真实样本并预览，错误类型与不支持的 URI 被拒绝。lint 0 错误、2 项既有警告。Flutter 沿用 2.5 结果。已移除测试组件。合并正式签名体验包 `build/remote/appsfeedback1229/via/plr110/ctos-v1.0.0-1000.apk`，SHA-256 `f05d814bfeff7a90499cb2f5affea9bf230e64349661b864de339bd9a88c3122`。证书与上一版一致，16 KiB 对齐及 149 个非 META-INF 条目名称、内容校验通过。未发布。
 
 <a id="permission-ux1229"></a>
 ## 2026-12-29 权限分层浏览
