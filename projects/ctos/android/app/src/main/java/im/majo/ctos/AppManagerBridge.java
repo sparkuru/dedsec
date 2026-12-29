@@ -72,7 +72,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** App inventory, APK preview snapshots, system PackageInstaller and fixed authorized Root install. */
+/** App inventory, permission control, APK preview snapshots and fixed authorized Root operations. */
 final class AppManagerBridge implements AutoCloseable {
     static final String CHANNEL = "ctos/apps";
     static final String APK_MIME = AppManagerPolicy.APK_MIME;
@@ -99,6 +99,8 @@ final class AppManagerBridge implements AutoCloseable {
     interface RootAccess {
         boolean isAuthorized();
         RootCommandResult installApk(File apk, long size, int userId) throws Exception;
+        RootCommandResult changePermission(String packageName, String permission, int userId,
+                boolean grant) throws Exception;
     }
 
     static final class RootCommandResult {
@@ -110,6 +112,29 @@ final class AppManagerBridge implements AutoCloseable {
             this.exit = exit;
             this.output = output == null ? "" : output;
             this.timedOut = timedOut;
+        }
+    }
+
+    private static final class PermissionChangeRequest {
+        final String packageName;
+        final String permission;
+        final int uid;
+        final int userId;
+        final long versionCode;
+        final long lastUpdateTime;
+        final boolean expectedGranted;
+        final boolean grant;
+
+        PermissionChangeRequest(String packageName, String permission, int uid, int userId,
+                long versionCode, long lastUpdateTime, boolean expectedGranted, boolean grant) {
+            this.packageName = packageName;
+            this.permission = permission;
+            this.uid = uid;
+            this.userId = userId;
+            this.versionCode = versionCode;
+            this.lastUpdateTime = lastUpdateTime;
+            this.expectedGranted = expectedGranted;
+            this.grant = grant;
         }
     }
 
@@ -502,6 +527,12 @@ final class AppManagerBridge implements AutoCloseable {
                     requireNoArgs(call);
                     permissionRows(result);
                     return true;
+                case "changePermission": {
+                    Map<?, ?> args = requireArgs(call, "package", "permission", "uid", "userId",
+                            "versionCode", "lastUpdateTime", "expectedGranted", "grant");
+                    changePermission(permissionChangeRequest(args), result);
+                    return true;
+                }
                 case "detail": {
                     Map<?, ?> args = requireArgs(call, "package");
                     String packageName = packageArgument(args);
@@ -596,6 +627,38 @@ final class AppManagerBridge implements AutoCloseable {
         return (String) value;
     }
 
+    private static PermissionChangeRequest permissionChangeRequest(Map<?, ?> args) throws Failure {
+        String packageName = packageArgument(args);
+        Object rawPermission = args.get("permission");
+        if (!(rawPermission instanceof String)
+                || !AppManagerPolicy.validPermissionName((String) rawPermission))
+            throw new Failure("PARAMETERS", "权限标识无效");
+        int uid = nonNegativeIntArgument(args.get("uid"), "uid");
+        int userId = nonNegativeIntArgument(args.get("userId"), "userId");
+        long versionCode = nonNegativeLongArgument(args.get("versionCode"), "versionCode");
+        long lastUpdateTime = nonNegativeLongArgument(args.get("lastUpdateTime"), "lastUpdateTime");
+        Object expected = args.get("expectedGranted");
+        Object grant = args.get("grant");
+        if (!(expected instanceof Boolean) || !(grant instanceof Boolean))
+            throw new Failure("PARAMETERS", "权限状态参数必须是布尔值");
+        return new PermissionChangeRequest(packageName, (String) rawPermission, uid, userId,
+                versionCode, lastUpdateTime, (Boolean) expected, (Boolean) grant);
+    }
+
+    private static int nonNegativeIntArgument(Object value, String name) throws Failure {
+        long number = nonNegativeLongArgument(value, name);
+        if (number > Integer.MAX_VALUE) throw new Failure("PARAMETERS", name + " 参数超出范围");
+        return (int) number;
+    }
+
+    private static long nonNegativeLongArgument(Object value, String name) throws Failure {
+        if (!(value instanceof Integer) && !(value instanceof Long))
+            throw new Failure("PARAMETERS", name + " 参数格式无效");
+        long number = ((Number) value).longValue();
+        if (number < 0) throw new Failure("PARAMETERS", name + " 参数不能为负数");
+        return number;
+    }
+
     private static String tokenArgument(Map<?, ?> args) throws Failure {
         Object value = args.get("token");
         if (!(value instanceof String) || !AppManagerPolicy.validToken((String) value))
@@ -640,6 +703,97 @@ final class AppManagerBridge implements AutoCloseable {
                 });
             }
         });
+    }
+
+    private void changePermission(PermissionChangeRequest request, MethodChannel.Result result) throws Failure {
+        if (closed) throw new Failure("UNAVAILABLE", "应用管理已关闭");
+        try {
+            rootWorker.execute(() -> runPermissionChange(request, result));
+        } catch (RejectedExecutionException rejected) {
+            throw new Failure("UNAVAILABLE", "权限操作当前不可用，请重新进入应用管理");
+        }
+    }
+
+    private void runPermissionChange(PermissionChangeRequest request, MethodChannel.Result result) {
+        Map<String, Object> response;
+        try {
+            PermissionTarget before = permissionTarget(activity, request);
+            if (before.blockedReason != null) {
+                response = permissionOutcome(false, "READ_ONLY", before.blockedReason, before.granted);
+            } else if (before.granted == null) {
+                response = permissionOutcome(false, "STATE_UNKNOWN", "授权状态未知，未执行操作", null);
+            } else if (before.granted != request.expectedGranted) {
+                response = permissionOutcome(false, "STATE_CHANGED", "权限状态已变化，请刷新后重新确认",
+                        before.granted);
+            } else if (before.granted == request.grant) {
+                response = permissionOutcome(true, "OK", "权限状态已符合预期", before.granted);
+            } else if (!rootAuthorized()) {
+                response = permissionOutcome(false, "ROOT_UNAVAILABLE", "Root 授权不可用，权限未修改",
+                        before.granted);
+            } else {
+                RootCommandResult command = null;
+                Exception commandFailure = null;
+                try {
+                    command = rootAccess.changePermission(request.packageName, request.permission,
+                            request.userId, request.grant);
+                } catch (Exception error) {
+                    commandFailure = error;
+                }
+
+                PermissionTarget after;
+                try {
+                    after = permissionTarget(activity, request);
+                } catch (Failure failure) {
+                    response = permissionOutcome(false, failure.code, failure.getMessage(), null);
+                    postPermissionOutcome(result, response);
+                    return;
+                } catch (RuntimeException error) {
+                    response = permissionOutcome(false, "VERIFY_FAILED",
+                            "权限操作后无法回读，请刷新确认当前状态", null);
+                    postPermissionOutcome(result, response);
+                    return;
+                }
+
+                if (after.granted != null && after.granted == request.grant) {
+                    response = permissionOutcome(true, "OK", "权限已变更并回读确认", after.granted);
+                } else if (command != null && command.timedOut) {
+                    response = permissionOutcome(false, "ROOT_TIMEOUT",
+                            "权限操作超时，结果未知；请刷新确认，不要重复操作", after.granted);
+                } else if (command != null && command.exit != 0
+                        && fixedPermissionRejected(command.output)) {
+                    response = permissionOutcome(false, "READ_ONLY",
+                            "此权限受系统或设备管理策略固定", after.granted);
+                } else if (commandFailure != null || command == null || command.exit != 0) {
+                    response = permissionOutcome(false, "ROOT_FAILED",
+                            "Root 未能修改该权限，请刷新确认授权状态", after.granted);
+                } else {
+                    response = permissionOutcome(false, "VERIFY_FAILED",
+                            "权限变更后回读未确认，请刷新核实", after.granted);
+                }
+            }
+        } catch (Failure failure) {
+            response = permissionOutcome(false, failure.code, failure.getMessage(), null);
+        } catch (RuntimeException error) {
+            response = permissionOutcome(false, "APPS", "权限操作失败，请刷新确认当前状态", null);
+        }
+        postPermissionOutcome(result, response);
+    }
+
+    private boolean rootAuthorized() {
+        try { return rootAccess.isAuthorized(); }
+        catch (RuntimeException error) { return false; }
+    }
+
+    private void postPermissionOutcome(MethodChannel.Result result, Map<String, Object> response) {
+        main.post(() -> {
+            if (!closed) result.success(response);
+        });
+    }
+
+    private static boolean fixedPermissionRejected(String output) {
+        String normalized = output == null ? "" : output.toLowerCase(Locale.ROOT);
+        return normalized.contains("system fixed permission")
+                || normalized.contains("policy fixed permission");
     }
 
     private void detail(String packageName, MethodChannel.Result result) throws Failure {
@@ -1623,6 +1777,16 @@ final class AppManagerBridge implements AutoCloseable {
         return map;
     }
 
+    private static Map<String, Object> permissionOutcome(boolean ok, String code, String message,
+            Boolean granted) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("ok", ok);
+        map.put("code", sanitizeText(code, 128));
+        map.put("message", sanitizeText(message, 512));
+        if (granted != null) map.put("granted", granted);
+        return map;
+    }
+
     private String newToken() {
         return UUID.randomUUID().toString().replace("-", "");
     }
@@ -1918,11 +2082,20 @@ final class AppManagerBridge implements AutoCloseable {
             if (label.isEmpty()) label = info.packageName;
             boolean system = (application.flags
                     & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+            Boolean sharedUid = sharedUidState(manager, info);
             List<String> declared = declaredPermissions(info);
             long versionCode = AppManagerPolicy.versionCode(info.getLongVersionCode());
             long lastUpdateTime = info.lastUpdateTime;
             for (String permission : declared) {
                 PermissionMetadata metadata = permissionMetadata(manager, permission);
+                Boolean granted = packagePermissionGranted(manager, info, permission);
+                Boolean policyRevoked = permissionPolicyRevoked(manager, info.packageName,
+                        permission, metadata);
+                String blockedReason = AppManagerPolicy.permissionBlockedReason(info.packageName,
+                        context.getPackageName(), system, sharedUid, application.targetSdkVersion,
+                        metadata.kind, granted, policyRevoked);
+                if (blockedReason == null && !rootAuthorized())
+                    blockedReason = "需要 Root 授权才能修改";
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("package", info.packageName);
                 row.put("label", label);
@@ -1930,7 +2103,8 @@ final class AppManagerBridge implements AutoCloseable {
                 row.put("title", metadata.title);
                 row.put("kind", metadata.kind);
                 // PackageManager grant state does not reveal effective AppOps or special access.
-                row.put("granted", packagePermissionGranted(manager, info, permission));
+                row.put("granted", granted);
+                row.put("blockedReason", blockedReason);
                 row.put("system", system);
                 row.put("uid", uid);
                 row.put("userId", userId);
@@ -1961,6 +2135,82 @@ final class AppManagerBridge implements AutoCloseable {
         PermissionMetadata(String title, String kind) {
             this.title = title;
             this.kind = kind;
+        }
+    }
+
+    private static final class PermissionTarget {
+        final Boolean granted;
+        final String blockedReason;
+
+        PermissionTarget(Boolean granted, String blockedReason) {
+            this.granted = granted;
+            this.blockedReason = blockedReason;
+        }
+    }
+
+    private PermissionTarget permissionTarget(Context context, PermissionChangeRequest request)
+            throws Failure {
+        PackageManager manager = context.getPackageManager();
+        int currentUserId = AppManagerPolicy.userIdForUid(context.getApplicationInfo().uid);
+        if (currentUserId < 0 || request.userId != currentUserId
+                || AppManagerPolicy.userIdForUid(request.uid) != currentUserId)
+            throw new Failure("WRONG_USER", "仅允许操作当前 Android 用户的应用权限");
+
+        PackageInfo info;
+        try {
+            info = installedPackageInfo(manager, request.packageName, PERMISSION_QUERY_FLAGS);
+        } catch (PackageManager.NameNotFoundException absent) {
+            throw new Failure("NOT_FOUND", "应用未安装或当前用户不可见");
+        }
+        if (info == null || info.applicationInfo == null || !request.packageName.equals(info.packageName))
+            throw new Failure("NOT_FOUND", "应用未安装或当前用户不可见");
+        ApplicationInfo application = info.applicationInfo;
+        if (application.uid != request.uid
+                || AppManagerPolicy.userIdForUid(application.uid) != currentUserId
+                || info.getLongVersionCode() != request.versionCode
+                || info.lastUpdateTime != request.lastUpdateTime)
+            throw new Failure("STALE_TARGET", "应用身份或版本已变化，请刷新后重新确认");
+        if (!declaredPermissions(info).contains(request.permission))
+            throw new Failure("NOT_DECLARED", "应用已不再声明此权限，请刷新权限列表");
+
+        Boolean granted = packagePermissionGranted(manager, info, request.permission);
+        PermissionMetadata metadata = permissionMetadata(manager, request.permission);
+        boolean system = (application.flags
+                & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0;
+        String blockedReason = AppManagerPolicy.permissionBlockedReason(info.packageName,
+                context.getPackageName(), system, sharedUidState(manager, info),
+                application.targetSdkVersion, metadata.kind, granted,
+                permissionPolicyRevoked(manager, info.packageName, request.permission, metadata));
+        return new PermissionTarget(granted, blockedReason);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Boolean sharedUidState(PackageManager manager, PackageInfo info) {
+        if (info.sharedUserId != null && !info.sharedUserId.isEmpty()) return true;
+        if (info.applicationInfo == null || !AppManagerPolicy.validPackage(info.packageName)) return null;
+        String[] packages;
+        try {
+            packages = manager.getPackagesForUid(info.applicationInfo.uid);
+        } catch (RuntimeException error) {
+            return null;
+        }
+        if (packages == null || packages.length == 0) return null;
+        boolean foundTarget = false;
+        for (String packageName : packages) {
+            if (packageName == null) return null;
+            if (info.packageName.equals(packageName)) foundTarget = true;
+            else return true;
+        }
+        return foundTarget ? false : null;
+    }
+
+    private static Boolean permissionPolicyRevoked(PackageManager manager, String packageName,
+            String permission, PermissionMetadata metadata) {
+        if (!"runtime".equals(metadata.kind)) return null;
+        try {
+            return manager.isPermissionRevokedByPolicy(permission, packageName);
+        } catch (RuntimeException error) {
+            return null;
         }
     }
 

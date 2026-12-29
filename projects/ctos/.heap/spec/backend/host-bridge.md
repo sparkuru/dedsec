@@ -69,3 +69,7 @@ Reference files: `MainActivity.java`, `ToolExecutionContext.java`,
 - Probe APK routing without launching VIEW. Match the resolved component against
   current-user candidates, distinguish known choosers from unknown proxies, and
   report install permission separately. A match cannot prove a saved preference.
+- Keep `apps.permission` separate from installation. Recheck current user, UID,
+  package version and update time, declaration, eligibility and expected grant
+  before each change. Read the grant back. Test shell adapters must constrain
+  the target to the test fixture and restore its state.

@@ -2,6 +2,7 @@ package im.majo.ctos;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -61,6 +62,63 @@ public final class AppManagerPolicyTest {
         assertEquals(0, AppManagerPolicy.userIdForUid(10_042));
         assertEquals(10, AppManagerPolicy.userIdForUid(1_010_042));
         assertEquals(-1, AppManagerPolicy.userIdForUid(-1));
+    }
+
+    @Test public void permissionMutationCommandHasOnlyGrantOrRevokeAndValidatedTokens() {
+        assertTrue(AppManagerPolicy.validPermissionName("android.permission.CAMERA"));
+        assertTrue(AppManagerPolicy.validPermissionName("im.majo.ctos.test.permission.CAMERA"));
+        for (String bad : new String[] {null, "", ".android.permission.CAMERA",
+                "android.permission.", "android.permission.CAMERA;id", "android.permission.CAMERA\n"})
+            assertFalse(AppManagerPolicy.validPermissionName(bad));
+
+        assertEquals("pm grant --user 10 im.majo.ctos.test android.permission.CAMERA",
+                AppManagerPolicy.rootPermissionCommand(
+                        "im.majo.ctos.test", "android.permission.CAMERA", 10, true));
+        assertEquals("pm revoke --user 0 im.majo.ctos.test android.permission.CAMERA",
+                AppManagerPolicy.rootPermissionCommand(
+                        "im.majo.ctos.test", "android.permission.CAMERA", 0, false));
+        for (String[] pair : new String[][] {
+                {"../escape", "android.permission.CAMERA"},
+                {"im.majo.ctos.test", "android.permission.CAMERA;pm install"}}) {
+            try {
+                AppManagerPolicy.rootPermissionCommand(pair[0], pair[1], 0, true);
+                fail("Accepted an unsafe permission command token");
+            } catch (IllegalArgumentException expected) {
+                // The command can contain only one validated package and permission token.
+            }
+        }
+        try {
+            AppManagerPolicy.rootPermissionCommand(
+                    "im.majo.ctos.test", "android.permission.CAMERA", -1, true);
+            fail("Accepted a non-current user id");
+        } catch (IllegalArgumentException expected) {
+            // Permission commands are limited to a valid Android user id.
+        }
+    }
+
+    @Test public void permissionMutationRequiresKnownEditableRuntimePermissionFacts() {
+        assertNull(AppManagerPolicy.permissionBlockedReason("org.example.app", "im.majo.ctos",
+                false, false, 35, "runtime", false, false));
+        assertEquals("不能修改 ctOS 自身权限", AppManagerPolicy.permissionBlockedReason(
+                "im.majo.ctos", "im.majo.ctos", false, false, 35, "runtime", false, false));
+        assertEquals("系统应用权限只读", AppManagerPolicy.permissionBlockedReason(
+                "org.example.app", "im.majo.ctos", true, false, 35, "runtime", false, false));
+        assertEquals("无法确认 UID 归属，当前只读", AppManagerPolicy.permissionBlockedReason(
+                "org.example.app", "im.majo.ctos", false, null, 35, "runtime", false, false));
+        assertEquals("共享 UID 应用权限只读", AppManagerPolicy.permissionBlockedReason(
+                "org.example.app", "im.majo.ctos", false, true, 35, "runtime", false, false));
+        assertEquals("旧版应用不支持运行时权限管理", AppManagerPolicy.permissionBlockedReason(
+                "org.example.app", "im.majo.ctos", false, false, 22, "runtime", false, false));
+        assertEquals("权限类型未知，无法安全修改", AppManagerPolicy.permissionBlockedReason(
+                "org.example.app", "im.majo.ctos", false, false, 35, "unknown", false, false));
+        assertEquals("特殊访问权限需在系统设置中管理", AppManagerPolicy.permissionBlockedReason(
+                "org.example.app", "im.majo.ctos", false, false, 35, "special", false, false));
+        assertEquals("授权状态未知，无法安全修改", AppManagerPolicy.permissionBlockedReason(
+                "org.example.app", "im.majo.ctos", false, false, 35, "runtime", null, false));
+        assertEquals("无法确认 Android 权限策略状态，当前只读", AppManagerPolicy.permissionBlockedReason(
+                "org.example.app", "im.majo.ctos", false, false, 35, "runtime", false, null));
+        assertEquals("此权限受设备管理策略固定", AppManagerPolicy.permissionBlockedReason(
+                "org.example.app", "im.majo.ctos", false, false, 35, "runtime", false, true));
     }
 
     @Test public void validatesPackagesTokensAndSnapshotNames() {

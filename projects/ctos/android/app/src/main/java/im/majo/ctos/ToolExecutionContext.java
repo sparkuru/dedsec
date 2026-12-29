@@ -6,7 +6,8 @@ final class ToolExecutionContext {
     enum Operation {
         HFTP_SERVICE("hftp", Requirement.APP),
         HFTP_NETWORK_RELAY("hftp.networkRelay", Requirement.ROOT),
-        APP_MANAGER_INSTALL("apps.install", Requirement.ROOT);
+        APP_MANAGER_INSTALL("apps.install", Requirement.ROOT),
+        APP_MANAGER_PERMISSION("apps.permission", Requirement.ROOT);
         final String id;
         final Requirement requirement;
         Operation(String id, Requirement requirement) { this.id = id; this.requirement = requirement; }
@@ -37,5 +38,10 @@ final class ToolExecutionContext {
     void requireRootInstall() {
         if (operation != Operation.APP_MANAGER_INSTALL || requirement != Requirement.ROOT)
             throw new IllegalArgumentException("Only apps.install may use the Root package installer");
+    }
+
+    void requireRootPermission() {
+        if (operation != Operation.APP_MANAGER_PERMISSION || requirement != Requirement.ROOT)
+            throw new IllegalArgumentException("Only apps.permission may change a runtime permission");
     }
 }

@@ -3,6 +3,7 @@ import 'package:ctos/app_manager/detail_page.dart';
 import 'package:ctos/app_manager/page.dart';
 import 'package:ctos/app_manager/permissions_page.dart';
 import 'package:ctos/ui/ctos_theme.dart';
+import 'package:ctos/workbench/controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ Map<String, Object?> _permissionRow({
   String title = '相机',
   String kind = 'runtime',
   bool? granted = true,
+  String? blockedReason,
   bool system = false,
   int uid = 10123,
   int userId = 0,
@@ -26,6 +28,7 @@ Map<String, Object?> _permissionRow({
   'title': title,
   'kind': kind,
   'granted': granted,
+  if (blockedReason != null) 'blockedReason': blockedReason,
   'system': system,
   'uid': uid,
   'userId': userId,
@@ -154,7 +157,90 @@ void main() {
       () => AppPermissionRow.fromMap({..._permissionRow(), 'kind': 'policy'}),
       throwsFormatException,
     );
+    expect(
+      () => AppPermissionRow.fromMap({
+        ..._permissionRow(),
+        'blockedReason': true,
+      }),
+      throwsFormatException,
+    );
   });
+
+  test('permission change eligibility preserves read-only reasons', () {
+    final changeable = AppPermissionRow.fromMap(_permissionRow());
+    expect(changeable.blockedReason, isNull);
+    expect(changeable.canChangeRuntimePermission, isTrue);
+
+    final blocked = AppPermissionRow.fromMap(
+      _permissionRow(blockedReason: '由系统策略固定，只读。'),
+    );
+    expect(blocked.canChangeRuntimePermission, isFalse);
+    expect(blocked.readOnlyReason, '由系统策略固定，只读。');
+
+    final system = AppPermissionRow.fromMap(_permissionRow(system: true));
+    expect(system.canChangeRuntimePermission, isFalse);
+    expect(system.readOnlyReason, '系统应用权限只读。');
+
+    final unknown = AppPermissionRow.fromMap(_permissionRow(granted: null));
+    expect(unknown.canChangeRuntimePermission, isFalse);
+    expect(unknown.readOnlyReason, '授权状态未知，无法调整。');
+
+    final appOp = AppPermissionRow.fromMap(
+      _permissionRow(kind: 'appop', granted: false),
+    );
+    expect(appOp.canChangeRuntimePermission, isFalse);
+    expect(appOp.readOnlyReason, '仅支持调整运行时权限。');
+  });
+
+  test(
+    'changePermission sends the exact identity snapshot and parses readback',
+    () async {
+      final calls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(appsChannel, (call) async {
+        calls.add(call);
+        return {
+          'ok': true,
+          'code': 'OK',
+          'message': '',
+          'granted': false,
+        };
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(appsChannel, null));
+
+      final row = AppPermissionRow.fromMap(_permissionRow());
+      final result = await const AppManagerApi().changePermission(
+        row,
+        grant: false,
+      );
+
+      expect(calls, hasLength(1));
+      expect(calls.single.method, 'changePermission');
+      expect(calls.single.arguments, {
+        'package': 'com.example.notes',
+        'permission': 'android.permission.CAMERA',
+        'uid': 10123,
+        'userId': 0,
+        'versionCode': 12,
+        'lastUpdateTime': 1766959200000,
+        'expectedGranted': true,
+        'grant': false,
+      });
+      expect(result.ok, isTrue);
+      expect(result.code, 'OK');
+      expect(result.granted, isFalse);
+      expect(
+        () => AppPermissionChangeResult.fromMap({
+          'ok': 'true',
+          'code': 'OK',
+          'message': '',
+          'granted': false,
+        }),
+        throwsFormatException,
+      );
+    },
+  );
 
   testWidgets(
     'permission toolbar supports both views, search and status at narrow large text',
@@ -423,6 +509,218 @@ void main() {
       'com.example.notes',
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'runtime permission changes require confirmation and refresh in both views',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var granted = true;
+      var permissionReads = 0;
+      final changes = <MethodCall>[];
+      _mockApps((call) async {
+        if (call.method == 'permissionRows') {
+          permissionReads++;
+          return [_permissionRow(granted: granted)];
+        }
+        if (call.method == 'changePermission') {
+          changes.add(call);
+          granted = (call.arguments as Map)['grant'] as bool;
+          return {
+            'ok': true,
+            'code': 'OK',
+            'message': '',
+            'granted': granted,
+          };
+        }
+        return null;
+      });
+
+      await tester.pumpWidget(_app(const AppPermissionsPage()));
+      await tester.pumpAndSettle();
+      const actionKey = Key(
+        'permission-change-0-com.example.notes-android.permission.CAMERA',
+      );
+      await _scrollTo(tester, find.byKey(actionKey), 'app-permissions-scroll');
+
+      await tester.tap(find.byKey(actionKey));
+      await tester.pumpAndSettle();
+      expect(find.text('撤销此权限？'), findsOneWidget);
+      expect(
+        find.textContaining('目标：便签（com.example.notes）'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('撤销可能导致应用进程结束或重启。'), findsOneWidget);
+      expect(tester.widget<TextButton>(find.byKey(actionKey)).onPressed, isNull);
+      expect(changes, isEmpty);
+
+      await tester.tap(find.byKey(const Key('permission-change-cancel')));
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+
+      await tester.tap(find.byKey(actionKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('permission-change-confirm')));
+      await tester.pumpAndSettle();
+      expect(permissionReads, 2);
+      expect(find.text('权限已撤销。'), findsOneWidget);
+      expect(changes, hasLength(1));
+      expect(changes.single.arguments, {
+        'package': 'com.example.notes',
+        'permission': 'android.permission.CAMERA',
+        'uid': 10123,
+        'userId': 0,
+        'versionCode': 12,
+        'lastUpdateTime': 1766959200000,
+        'expectedGranted': true,
+        'grant': false,
+      });
+
+      await _scrollTo(
+        tester,
+        find.text('按权限'),
+        'app-permissions-scroll',
+        direction: AxisDirection.up,
+      );
+      await tester.tap(find.text('按权限'));
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byKey(actionKey), 'app-permissions-scroll');
+      expect(
+        find.descendant(
+          of: find.byKey(actionKey),
+          matching: find.text('授权'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(actionKey));
+      await tester.pumpAndSettle();
+      expect(find.text('授权此权限？'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('permission-change-confirm')));
+      await tester.pumpAndSettle();
+      expect(permissionReads, 3);
+      expect(changes, hasLength(2));
+      expect(changes.last.arguments, {
+        'package': 'com.example.notes',
+        'permission': 'android.permission.CAMERA',
+        'uid': 10123,
+        'userId': 0,
+        'versionCode': 12,
+        'lastUpdateTime': 1766959200000,
+        'expectedGranted': false,
+        'grant': true,
+      });
+      expect(find.text('权限已授权。'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('read-only permission rows do not offer change actions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    _mockApps((call) async {
+      if (call.method != 'permissionRows') return null;
+      return [
+        _permissionRow(),
+        _permissionRow(
+          package: 'com.example.system',
+          system: true,
+          uid: 1000,
+        ),
+        _permissionRow(
+          package: 'com.example.fixed',
+          blockedReason: '由系统策略固定，只读。',
+          uid: 10200,
+        ),
+        _permissionRow(
+          package: 'com.example.appop',
+          kind: 'appop',
+          uid: 10201,
+        ),
+        _permissionRow(
+          package: 'com.example.unknown',
+          granted: null,
+          uid: 10202,
+        ),
+      ];
+    });
+
+    await tester.pumpWidget(_app(const AppPermissionsPage()));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(
+        const Key(
+          'permission-change-0-com.example.notes-android.permission.CAMERA',
+        ),
+      ),
+      findsOneWidget,
+    );
+    for (final package in [
+      'com.example.system',
+      'com.example.fixed',
+      'com.example.appop',
+      'com.example.unknown',
+    ]) {
+      expect(
+        find.byKey(
+          Key('permission-change-0-$package-android.permission.CAMERA'),
+        ),
+        findsNothing,
+      );
+    }
+    expect(find.text('由系统策略固定，只读。'), findsOneWidget);
+    expect(find.text('授权状态未知，无法调整。'), findsOneWidget);
+  });
+
+  testWidgets('permission change errors are shown and state is refreshed once', (
+    tester,
+  ) async {
+    var permissionReads = 0;
+    var changes = 0;
+    _mockApps((call) async {
+      if (call.method == 'permissionRows') {
+        permissionReads++;
+        return [_permissionRow(granted: true)];
+      }
+      if (call.method == 'changePermission') {
+        changes++;
+        return {
+          'ok': false,
+          'code': 'ROOT_DENIED',
+          'message': 'Root 授权不可用。',
+          'granted': true,
+        };
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(_app(const AppPermissionsPage()));
+    await tester.pumpAndSettle();
+    const actionKey = Key(
+      'permission-change-0-com.example.notes-android.permission.CAMERA',
+    );
+    await _scrollTo(tester, find.byKey(actionKey), 'app-permissions-scroll');
+    await tester.tap(find.byKey(actionKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('permission-change-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(changes, 1);
+    expect(permissionReads, 2);
+    expect(find.text('Root 授权不可用。'), findsOneWidget);
+    expect(
+      tester.widget<WorkbenchNotice>(
+        find.byKey(const Key('app-permissions-change-result')),
+      ).error,
+      isTrue,
+    );
   });
 
   testWidgets('empty permission response has a dedicated state', (tester) async {

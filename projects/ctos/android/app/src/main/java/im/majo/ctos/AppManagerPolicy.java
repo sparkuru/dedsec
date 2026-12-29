@@ -22,9 +22,12 @@ final class AppManagerPolicy {
     static final long MIN_SNAPSHOT_SPACE_RESERVE = 64L * 1024 * 1024;
     static final long MAX_SNAPSHOT_SPACE_RESERVE = 1024L * 1024 * 1024;
     static final int ROOT_INSTALL_TIMEOUT_SECONDS = 180;
+    static final int ROOT_PERMISSION_TIMEOUT_SECONDS = 30;
+    private static final int FIRST_RUNTIME_PERMISSION_TARGET_SDK = 23;
     private static final int UID_PER_USER_RANGE = 100_000;
     private static final long SPACE_CHECK_INTERVAL = 1024L * 1024;
     private static final Pattern PACKAGE = Pattern.compile("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");
+    private static final Pattern PERMISSION = Pattern.compile("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+");
     private static final Pattern TOKEN = Pattern.compile("[a-f0-9]{32}");
     private static final Pattern SNAPSHOT_NAME = Pattern.compile("[a-f0-9]{32}\\.apk");
     private static final Pattern SNAPSHOT_PATH = Pattern.compile("/.+/app-manager/[a-f0-9]{32}\\.apk");
@@ -58,6 +61,31 @@ final class AppManagerPolicy {
 
     static boolean isSpecialAccessPermission(String permission) {
         return SPECIAL_ACCESS_PERMISSIONS.contains(permission);
+    }
+
+    static boolean validPermissionName(String permission) {
+        return permission != null && permission.length() <= 512
+                && PERMISSION.matcher(permission).matches();
+    }
+
+    /** Null means PackageManager facts are sufficient for a narrowly scoped runtime change. */
+    static String permissionBlockedReason(String targetPackage, String selfPackage, boolean systemApp,
+            Boolean sharedUid, int targetSdk, String kind, Boolean granted, Boolean policyRevoked) {
+        if (targetPackage != null && targetPackage.equals(selfPackage))
+            return "不能修改 ctOS 自身权限";
+        if (systemApp) return "系统应用权限只读";
+        if (sharedUid == null) return "无法确认 UID 归属，当前只读";
+        if (sharedUid) return "共享 UID 应用权限只读";
+        if (targetSdk < FIRST_RUNTIME_PERMISSION_TARGET_SDK)
+            return "旧版应用不支持运行时权限管理";
+        if ("unknown".equals(kind)) return "权限类型未知，无法安全修改";
+        if ("special".equals(kind)) return "特殊访问权限需在系统设置中管理";
+        if ("appop".equals(kind)) return "AppOps 状态不能通过包级权限修改";
+        if (!"runtime".equals(kind)) return "此项不是可单独修改的危险运行时权限";
+        if (granted == null) return "授权状态未知，无法安全修改";
+        if (policyRevoked == null) return "无法确认 Android 权限策略状态，当前只读";
+        if (policyRevoked) return "此权限受设备管理策略固定";
+        return null;
     }
 
     static int userIdForUid(int uid) {
@@ -102,6 +130,16 @@ final class AppManagerPolicy {
     static String shellQuote(String value) {
         if (value == null) throw new IllegalArgumentException("Value is required");
         return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    /** One fixed Root permission operation; every variable is a validated token. */
+    static String rootPermissionCommand(String packageName, String permission, int userId, boolean grant) {
+        if (!validPackage(packageName)) throw new IllegalArgumentException("Invalid package name");
+        if (!validPermissionName(permission)) throw new IllegalArgumentException("Invalid permission name");
+        if (userId < 0 || userId >= UID_PER_USER_RANGE)
+            throw new IllegalArgumentException("Invalid current user");
+        return "pm " + (grant ? "grant" : "revoke") + " --user " + userId + " "
+                + packageName + " " + permission;
     }
 
     static boolean validApkSize(long size) {

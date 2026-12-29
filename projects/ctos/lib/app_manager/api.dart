@@ -49,6 +49,11 @@ bool? _optionalBoolean(Object? value, FormatException error) {
   return value;
 }
 
+String? _optionalText(Object? value, FormatException error) {
+  if (value == null) return null;
+  return _text(value, error, empty: true);
+}
+
 List<String> _stringList(
   Object? value,
   FormatException error, {
@@ -124,6 +129,7 @@ class AppPermissionRow {
     required this.userId,
     required this.versionCode,
     required this.lastUpdateTime,
+    this.blockedReason,
   });
 
   factory AppPermissionRow.fromMap(Object? raw) {
@@ -142,16 +148,39 @@ class AppPermissionRow {
       userId: _integer(value['userId'], _invalidPermissionRow),
       versionCode: _integer(value['versionCode'], _invalidPermissionRow),
       lastUpdateTime: _integer(value['lastUpdateTime'], _invalidPermissionRow),
+      blockedReason: _optionalText(
+        value['blockedReason'],
+        _invalidPermissionRow,
+      ),
     );
   }
 
   final String package, label, permission, title, kind;
+  final String? blockedReason;
   final bool? granted;
   final bool system;
   final int uid, userId, versionCode, lastUpdateTime;
 
   String get appTitle => label.trim().isEmpty ? package : label;
   String get permissionTitle => title.trim().isEmpty ? permission : title;
+
+  bool get canChangeRuntimePermission =>
+      !system &&
+      kind == 'runtime' &&
+      granted != null &&
+      blockedReason?.isNotEmpty != true;
+
+  String? get readOnlyReason {
+    final blocked = blockedReason;
+    if (blocked != null && blocked.isNotEmpty) {
+      final text = blocked.trim();
+      return text.isEmpty ? '权限当前只读。' : text;
+    }
+    if (system) return '系统应用权限只读。';
+    if (kind != 'runtime') return '仅支持调整运行时权限。';
+    if (granted == null) return '授权状态未知，无法调整。';
+    return null;
+  }
 
   String get kindLabel => switch (kind) {
     'runtime' => '运行时权限',
@@ -346,6 +375,31 @@ class AppOperationResult {
   final String message, code;
 }
 
+@immutable
+class AppPermissionChangeResult {
+  const AppPermissionChangeResult({
+    required this.ok,
+    required this.code,
+    required this.message,
+    required this.granted,
+  });
+
+  factory AppPermissionChangeResult.fromMap(Object? raw) {
+    const invalid = FormatException('权限变更结果无效');
+    final value = _map(raw, invalid);
+    return AppPermissionChangeResult(
+      ok: _boolean(value['ok'], invalid),
+      code: _text(value['code'], invalid, empty: true),
+      message: _text(value['message'], invalid, empty: true),
+      granted: _optionalBoolean(value['granted'], invalid),
+    );
+  }
+
+  final bool ok;
+  final String code, message;
+  final bool? granted;
+}
+
 enum AppVersionRelation { install, upgrade, same, downgrade }
 
 @immutable
@@ -529,6 +583,27 @@ class AppManagerApi {
     final raw = await channel.invokeMethod<Object?>('permissionRows');
     if (raw is! List) throw const FormatException('权限列表格式无效');
     return List.unmodifiable(raw.map(AppPermissionRow.fromMap));
+  }
+
+  Future<AppPermissionChangeResult> changePermission(
+    AppPermissionRow row, {
+    required bool grant,
+  }) async {
+    final expectedGranted = row.granted;
+    if (expectedGranted == null) {
+      throw const FormatException('授权状态未知，不能修改权限');
+    }
+    final raw = await channel.invokeMethod<Object?>('changePermission', {
+      'package': row.package,
+      'permission': row.permission,
+      'uid': row.uid,
+      'userId': row.userId,
+      'versionCode': row.versionCode,
+      'lastUpdateTime': row.lastUpdateTime,
+      'expectedGranted': expectedGranted,
+      'grant': grant,
+    });
+    return AppPermissionChangeResult.fromMap(raw);
   }
 
   Future<ApkHandlerStatus> apkHandlerStatus() async {

@@ -9,16 +9,22 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.PermissionInfo;
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.provider.Settings;
 import androidx.test.platform.app.InstrumentationRegistry;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
@@ -32,11 +38,14 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.Assume;
 import org.junit.Test;
 
-/** Real host-bridge checks: current-user inventory, untrusted URIs, fixed Root flow and cleanup. */
+/** Real host-bridge checks: current-user inventory, scoped permission control and cleanup. */
 public final class AppManagerDeviceTest {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+    private static final String PERMISSION_TEST_PACKAGE = "im.majo.ctos.test";
+    private static final String CAMERA_PERMISSION = "android.permission.CAMERA";
 
     private static final class RecordingResult implements MethodChannel.Result {
         final CountDownLatch done = new CountDownLatch(1);
@@ -68,22 +77,55 @@ public final class AppManagerDeviceTest {
         }
     }
 
-    private static final class FakeRoot implements AppManagerBridge.RootAccess {
+    /** Test-only RootAccess adapter. Shell mutations are allowlisted to this test APK's CAMERA. */
+    private static final class UiAutomationRootAccess implements AppManagerBridge.RootAccess {
+        private final UiAutomation automation;
+        private final int currentUserId;
         volatile boolean authorized;
         volatile int calls;
-        volatile int userId = -1;
-        volatile long size = -1;
-        volatile File file;
+
+        UiAutomationRootAccess(UiAutomation automation, int currentUserId) {
+            this.automation = automation;
+            this.currentUserId = currentUserId;
+        }
 
         @Override public boolean isAuthorized() { return authorized; }
 
-        @Override public AppManagerBridge.RootCommandResult installApk(File apk, long length, int uid) {
-            calls++;
-            file = apk;
-            size = length;
-            userId = uid;
-            return new AppManagerBridge.RootCommandResult(0, "Success\n", false);
+        @Override public AppManagerBridge.RootCommandResult installApk(File apk, long length, int userId) {
+            throw new UnsupportedOperationException("AppManagerDeviceTest does not install packages");
         }
+
+        @Override public AppManagerBridge.RootCommandResult changePermission(String packageName,
+                String permission, int userId, boolean grant) throws IOException {
+            if (!authorized) throw new SecurityException("Test Root adapter is not enabled");
+            if (!PERMISSION_TEST_PACKAGE.equals(packageName) || !CAMERA_PERMISSION.equals(permission)
+                    || userId != currentUserId)
+                throw new SecurityException("Test Root adapter target is outside the CAMERA fixture");
+            String command = AppManagerPolicy.rootPermissionCommand(packageName, permission, userId, grant);
+            calls++;
+            StringBuilder output = new StringBuilder();
+            try (InputStream input = new ParcelFileDescriptor.AutoCloseInputStream(
+                    automation.executeShellCommand(command))) {
+                byte[] buffer = new byte[512];
+                int count;
+                int kept = 0;
+                while ((count = input.read(buffer)) != -1) {
+                    int copy = Math.min(count, 4096 - kept);
+                    if (copy > 0) {
+                        output.append(new String(buffer, 0, copy, java.nio.charset.StandardCharsets.UTF_8));
+                        kept += copy;
+                    }
+                }
+            }
+            // PackageManager readback in AppManagerBridge is the authoritative result check.
+            String text = output.toString();
+            return new AppManagerBridge.RootCommandResult(text.trim().isEmpty() ? 0 : 1, text, false);
+        }
+    }
+
+    private UiAutomationRootAccess newRoot() {
+        int currentUserId = instrumentation.getTargetContext().getApplicationInfo().uid / 100_000;
+        return new UiAutomationRootAccess(instrumentation.getUiAutomation(), currentUserId);
     }
 
     private RecordingResult invoke(AppManagerBridge bridge, String method, Object args) throws Exception {
@@ -107,7 +149,7 @@ public final class AppManagerDeviceTest {
     @Test(timeout = 45000) public void apkHandlerProbeReturnsIndependentTypedStatusWithoutOpeningProvider() throws Exception {
         Context context = instrumentation.getTargetContext();
         Activity activity = startMain();
-        AppManagerBridge bridge = startBridge(activity, new FakeRoot());
+        AppManagerBridge bridge = startBridge(activity, newRoot());
         Instrumentation.ActivityMonitor detailsMonitor = null;
         Instrumentation.ActivityMonitor manageMonitor = null;
         Instrumentation.ActivityMonitor applicationsMonitor = null;
@@ -159,7 +201,7 @@ public final class AppManagerDeviceTest {
     @Test(timeout = 45000) public void hostMethodsAreTypedAndRejectUntrustedUris() throws Exception {
         Context context = instrumentation.getTargetContext();
         Activity activity = startMain();
-        FakeRoot root = new FakeRoot();
+        UiAutomationRootAccess root = newRoot();
         AppManagerBridge bridge = startBridge(activity, root);
         try {
             RecordingResult list = invoke(bridge, "list", null);
@@ -260,7 +302,7 @@ public final class AppManagerDeviceTest {
     @Test(timeout = 45000) public void permissionRowsReturnTypedCurrentUserPackageMetadata() throws Exception {
         Context context = instrumentation.getTargetContext();
         Activity activity = startMain();
-        FakeRoot root = new FakeRoot();
+        UiAutomationRootAccess root = newRoot();
         AppManagerBridge bridge = startBridge(activity, root);
         try {
             int currentUserId = context.getApplicationInfo().uid / 100_000;
@@ -282,6 +324,8 @@ public final class AppManagerDeviceTest {
                 assertTrue(java.util.Arrays.asList("runtime", "appop", "special", "other", "unknown")
                         .contains(row.get("kind")));
                 assertTrue(row.get("granted") == null || row.get("granted") instanceof Boolean);
+                assertTrue(row.containsKey("blockedReason"));
+                assertTrue(row.get("blockedReason") == null || row.get("blockedReason") instanceof String);
                 assertTrue(row.get("system") instanceof Boolean);
                 assertTrue(row.get("uid") instanceof Integer);
                 assertTrue(row.get("userId") instanceof Integer);
@@ -296,7 +340,12 @@ public final class AppManagerDeviceTest {
                 String permission = (String) row.get("permission");
                 assertTrue("Duplicate package permission", uniqueRows.add(packageName + ":" + permission));
                 if (context.getPackageName().equals(packageName)
-                        && "android.permission.INTERNET".equals(permission)) foundOwnInternet = true;
+                        && "android.permission.INTERNET".equals(permission)) {
+                    foundOwnInternet = true;
+                    assertTrue("ctOS's own permissions must be read-only",
+                            row.get("blockedReason") instanceof String
+                                    && !((String) row.get("blockedReason")).isEmpty());
+                }
             }
             assertTrue("The current app's declared permission must be visible", foundOwnInternet);
             assertEquals(0, root.calls);
@@ -316,9 +365,180 @@ public final class AppManagerDeviceTest {
         }
     }
 
+    @SuppressWarnings("deprecation")
+    @Test(timeout = 90000) public void cameraPermissionChangeOnlyTouchesTheTemporaryTestPackageAndRestoresIt()
+            throws Exception {
+        Context targetContext = instrumentation.getTargetContext();
+        Context testContext = instrumentation.getContext();
+        Activity activity = startMain();
+        UiAutomationRootAccess root = newRoot();
+        AppManagerBridge bridge = startBridge(activity, root);
+        PackageManager manager = targetContext.getPackageManager();
+        boolean fixtureReady = false;
+        boolean mutationStarted = false;
+        boolean originalGranted = false;
+        Map<?, ?> fixtureRow = null;
+        try {
+            String testPackage = testContext.getPackageName();
+            Assume.assumeTrue("Permission fixture must be the dedicated test APK",
+                    PERMISSION_TEST_PACKAGE.equals(testPackage));
+
+            PackageInfo info;
+            try {
+                info = manager.getPackageInfo(testPackage, PackageManager.GET_PERMISSIONS);
+            } catch (PackageManager.NameNotFoundException missing) {
+                Assume.assumeNoException(missing);
+                return;
+            }
+            Assume.assumeTrue(info.applicationInfo != null);
+            Assume.assumeTrue((info.applicationInfo.flags
+                    & (android.content.pm.ApplicationInfo.FLAG_SYSTEM
+                            | android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) == 0);
+            Assume.assumeTrue(info.applicationInfo.targetSdkVersion >= 23);
+            Assume.assumeTrue(info.applicationInfo.uid / 100_000
+                    == targetContext.getApplicationInfo().uid / 100_000);
+            Assume.assumeTrue(info.sharedUserId == null || info.sharedUserId.isEmpty());
+            String[] uidPackages = manager.getPackagesForUid(info.applicationInfo.uid);
+            Assume.assumeTrue(uidPackages != null && uidPackages.length == 1
+                    && testPackage.equals(uidPackages[0]));
+            boolean cameraDeclared = false;
+            if (info.requestedPermissions != null) {
+                for (String permission : info.requestedPermissions)
+                    if (CAMERA_PERMISSION.equals(permission)) cameraDeclared = true;
+            }
+            Assume.assumeTrue(cameraDeclared);
+            PermissionInfo cameraInfo;
+            try {
+                cameraInfo = manager.getPermissionInfo(CAMERA_PERMISSION, 0);
+            } catch (PackageManager.NameNotFoundException missing) {
+                Assume.assumeNoException(missing);
+                return;
+            }
+            Assume.assumeTrue((cameraInfo.protectionLevel & PermissionInfo.PROTECTION_MASK_BASE)
+                    == PermissionInfo.PROTECTION_DANGEROUS);
+
+            root.authorized = true;
+            fixtureRow = findPermissionRow(bridge, testPackage, CAMERA_PERMISSION);
+            Assume.assumeTrue("Dedicated CAMERA permission row must be visible", fixtureRow != null);
+            Assume.assumeTrue(fixtureRow.containsKey("blockedReason"));
+            Object blockedReason = fixtureRow.get("blockedReason");
+            Assume.assumeTrue(blockedReason == null
+                    || (blockedReason instanceof String && ((String) blockedReason).isEmpty()));
+            Assume.assumeTrue(fixtureRow.get("granted") instanceof Boolean);
+            originalGranted = manager.checkPermission(CAMERA_PERMISSION, testPackage)
+                    == PackageManager.PERMISSION_GRANTED;
+            Assume.assumeTrue(originalGranted == (Boolean) fixtureRow.get("granted"));
+            fixtureReady = true;
+
+            Map<String, Object> extraArgument = permissionChangeArgs(fixtureRow, originalGranted,
+                    !originalGranted);
+            extraArgument.put("shell", "pm install");
+            RecordingResult extraArgumentResult = invoke(bridge, "changePermission", extraArgument);
+            assertFalse(extraArgumentResult.success);
+            assertEquals("PARAMETERS", extraArgumentResult.code);
+            Map<String, Object> unsafePermission = permissionChangeArgs(fixtureRow, originalGranted,
+                    !originalGranted);
+            unsafePermission.put("permission", CAMERA_PERMISSION + ";pm install");
+            RecordingResult unsafePermissionResult = invoke(bridge, "changePermission", unsafePermission);
+            assertFalse(unsafePermissionResult.success);
+            assertEquals("PARAMETERS", unsafePermissionResult.code);
+            assertEquals("Invalid arguments must not reach the UiAutomation shell", 0, root.calls);
+
+            Map<String, Object> stale = permissionChangeArgs(fixtureRow, originalGranted, !originalGranted);
+            stale.put("versionCode", ((Number) fixtureRow.get("versionCode")).longValue() + 1L);
+            Map<?, ?> staleResult = permissionChangeResult(invoke(bridge, "changePermission", stale));
+            assertEquals(Boolean.FALSE, staleResult.get("ok"));
+            assertEquals("STALE_TARGET", staleResult.get("code"));
+            assertEquals("Stale identity must not reach the UiAutomation shell", 0, root.calls);
+
+            Map<String, Object> wrongUser = permissionChangeArgs(fixtureRow, originalGranted, !originalGranted);
+            wrongUser.put("userId", ((Integer) fixtureRow.get("userId")) + 1);
+            Map<?, ?> wrongUserResult = permissionChangeResult(
+                    invoke(bridge, "changePermission", wrongUser));
+            assertEquals(Boolean.FALSE, wrongUserResult.get("ok"));
+            assertEquals("WRONG_USER", wrongUserResult.get("code"));
+            assertEquals("Non-current user must not reach the UiAutomation shell", 0, root.calls);
+
+            mutationStarted = true;
+            Map<?, ?> granted = permissionChangeResult(invoke(bridge, "changePermission",
+                    permissionChangeArgs(fixtureRow, originalGranted, true)));
+            assertEquals(Boolean.TRUE, granted.get("ok"));
+            assertEquals(Boolean.TRUE, granted.get("granted"));
+            assertEquals(Boolean.TRUE, findPermissionRow(bridge, testPackage, CAMERA_PERMISSION).get("granted"));
+
+            Map<?, ?> revoked = permissionChangeResult(invoke(bridge, "changePermission",
+                    permissionChangeArgs(fixtureRow, true, false)));
+            assertEquals(Boolean.TRUE, revoked.get("ok"));
+            assertEquals(Boolean.FALSE, revoked.get("granted"));
+            assertEquals(Boolean.FALSE, findPermissionRow(bridge, testPackage, CAMERA_PERMISSION).get("granted"));
+
+            if (originalGranted) {
+                Map<?, ?> restored = permissionChangeResult(invoke(bridge, "changePermission",
+                        permissionChangeArgs(fixtureRow, false, true)));
+                assertEquals(Boolean.TRUE, restored.get("ok"));
+                assertEquals(Boolean.TRUE, restored.get("granted"));
+            }
+            assertEquals(originalGranted, manager.checkPermission(CAMERA_PERMISSION, testPackage)
+                    == PackageManager.PERMISSION_GRANTED);
+            assertTrue("At least one fixture permission operation should use UiAutomation", root.calls > 0);
+        } finally {
+            try {
+                if (fixtureReady && mutationStarted) {
+                    boolean currentGranted = manager.checkPermission(CAMERA_PERMISSION,
+                            PERMISSION_TEST_PACKAGE) == PackageManager.PERMISSION_GRANTED;
+                    if (currentGranted != originalGranted) {
+                        Map<?, ?> restored = permissionChangeResult(invoke(bridge, "changePermission",
+                                permissionChangeArgs(fixtureRow, currentGranted, originalGranted)));
+                        assertEquals(Boolean.TRUE, restored.get("ok"));
+                    }
+                    assertEquals("Only the dedicated test package may be changed and its initial state restored",
+                            originalGranted, manager.checkPermission(CAMERA_PERMISSION,
+                                    PERMISSION_TEST_PACKAGE) == PackageManager.PERMISSION_GRANTED);
+                }
+            } finally {
+                instrumentation.runOnMainSync(bridge::close);
+                instrumentation.runOnMainSync(activity::finish);
+            }
+        }
+    }
+
+    private Map<?, ?> findPermissionRow(AppManagerBridge bridge, String packageName, String permission)
+            throws Exception {
+        RecordingResult rowsResult = invoke(bridge, "permissionRows", null);
+        assertTrue(rowsResult.success);
+        assertTrue(rowsResult.value instanceof List);
+        for (Object value : (List<?>) rowsResult.value) {
+            if (!(value instanceof Map)) continue;
+            Map<?, ?> row = (Map<?, ?>) value;
+            if (packageName.equals(row.get("package")) && permission.equals(row.get("permission")))
+                return row;
+        }
+        return null;
+    }
+
+    private static Map<String, Object> permissionChangeArgs(Map<?, ?> row, boolean expectedGranted,
+            boolean grant) {
+        Map<String, Object> args = new HashMap<>();
+        args.put("package", row.get("package"));
+        args.put("permission", row.get("permission"));
+        args.put("uid", row.get("uid"));
+        args.put("userId", row.get("userId"));
+        args.put("versionCode", row.get("versionCode"));
+        args.put("lastUpdateTime", row.get("lastUpdateTime"));
+        args.put("expectedGranted", expectedGranted);
+        args.put("grant", grant);
+        return args;
+    }
+
+    private static Map<?, ?> permissionChangeResult(RecordingResult result) {
+        assertTrue(result.success);
+        assertTrue(result.value instanceof Map);
+        return (Map<?, ?>) result.value;
+    }
+
     @Test(timeout = 45000) public void importProgressAndCancellationMatchTheActiveRequest() throws Exception {
         Activity activity = startMain();
-        AppManagerBridge bridge = startBridge(activity, new FakeRoot());
+        AppManagerBridge bridge = startBridge(activity, newRoot());
         try {
             String id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
             AppManagerBridge.ImportRequest request =
@@ -433,9 +653,9 @@ public final class AppManagerDeviceTest {
         }
     }
 
-    @Test(timeout = 45000) public void authorizedRootUsesOnlyTheOwnedSnapshotAndDiscardDeletesIt() throws Exception {
+    @Test(timeout = 45000) public void rootInstallWithoutAuthorizationNeverCallsTheTestAdapter() throws Exception {
         Activity activity = startMain();
-        FakeRoot root = new FakeRoot();
+        UiAutomationRootAccess root = newRoot();
         AppManagerBridge bridge = startBridge(activity, root);
         File apk = null;
         try {
@@ -476,17 +696,6 @@ public final class AppManagerDeviceTest {
             assertEquals(Boolean.FALSE, deniedMap.get("ok"));
             assertEquals("ROOT_REQUIRED", deniedMap.get("code"));
             assertEquals(0, root.calls);
-
-            root.authorized = true;
-            RecordingResult accepted = invoke(bridge, "install", installArgs);
-            assertTrue(accepted.success);
-            Map<?, ?> acceptedMap = (Map<?, ?>) accepted.value;
-            assertEquals(Boolean.TRUE, acceptedMap.get("ok"));
-            assertTrue(((String) acceptedMap.get("message")).contains("Root 安装成功"));
-            assertEquals(1, root.calls);
-            assertEquals(android.os.Process.myUid() / 100000, root.userId);
-            assertEquals(bytes.length, root.size);
-            assertEquals(apk.getCanonicalFile(), root.file.getCanonicalFile());
 
             Map<String, Object> discardArgs = new HashMap<>();
             discardArgs.put("token", token);

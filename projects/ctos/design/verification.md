@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 单项权限控制 | [二期验收](#perm-control1229) | 详见下方设备和验证范围 |
 | 权限查看 | [二期验收](#perm-view1229) | 详见下方设备和验证范围 |
 | APK 打开方式 | [处理器检测和设置引导](#apk-handler1229) | Firefly 真机核对系统选择器和设置往返，ColorOS 未实测 |
 | 大型单 APK | [动态导入](#apk-stream1229) · [前版外部打开与覆盖升级](#apk-large1229) | Android 11 真机与 Android 16 验收壳均完成超过 2 GiB 的同签升级 |
@@ -38,6 +39,11 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="perm-control1229"></a>
+## 2026-12-29 单项权限控制
+
+lab-aio 的权限 Flutter 测试 11 项、分析、Android 策略 24 项通过。arm64 release 构建成功，lint 0 错误、2 项既有警告。Firefly Android 11 用户 10 instrumentation 7 项均返回 0，未跳过。通过 UiAutomation 仅操作 im.majo.ctos.test 的 CAMERA，验证实际授权、回读、撤销、恢复和身份失效、跨用户拒绝。未获可用 su 会话，测试适配器不能证明生产 Root 授权链可用。
 
 <a id="perm-view1229"></a>
 ## 2026-12-29 权限查看

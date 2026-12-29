@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-29 [单项权限控制](app-management.md) · [验收记录](verification.md#perm-control1229)
+
 2026-12-29 [权限查看](app-management.md) · [验收记录](verification.md#perm-view1229)
 
 2026-12-29 [APK 打开方式](app-management.md#apk-打开方式)分别显示当前处理方式、ctOS 候选资格和安装授权。[Firefly 设置往返及合并体验包](verification.md#apk-handler1229)。

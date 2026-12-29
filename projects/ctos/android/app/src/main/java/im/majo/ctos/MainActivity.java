@@ -240,6 +240,35 @@ public final class MainActivity extends FlutterActivity {
                     }
                 }
             }
+
+            @Override public AppManagerBridge.RootCommandResult changePermission(
+                    String packageName, String permission, int userId, boolean grant) throws Exception {
+                ToolExecutionContext execution = ToolExecutionContext.declare(
+                        "apps.permission", ToolExecutionContext.Requirement.ROOT);
+                execution.requireRootPermission();
+                if (MainActivity.this.getPackageName().equals(packageName))
+                    throw new SecurityException("ctOS cannot change its own permissions");
+                if (userId != android.os.Process.myUid() / 100000)
+                    throw new SecurityException("Permission changes are limited to the current user");
+                String command = AppManagerPolicy.rootPermissionCommand(
+                        packageName, permission, userId, grant);
+                synchronized (rootLock) {
+                    if (!root) throw new IllegalStateException("Root is not authorized");
+                    try {
+                        JSONObject result = Collector.command(command, true,
+                                AppManagerPolicy.ROOT_PERMISSION_TIMEOUT_SECONDS);
+                        return new AppManagerBridge.RootCommandResult(result.optInt("exit", -1),
+                                result.optString("output", ""), result.optBoolean("timeout", false));
+                    } catch (Exception error) {
+                        root = false;
+                        Collector.closeRoot();
+                        if (!destroyed) setAutoRootEnabled(false);
+                        if (error instanceof java.util.concurrent.TimeoutException)
+                            return new AppManagerBridge.RootCommandResult(-1, "", true);
+                        throw error;
+                    }
+                }
+            }
         };
     }
 
