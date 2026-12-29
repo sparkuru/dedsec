@@ -56,6 +56,20 @@ Map<String, dynamic> _preview({
   'size': size,
 };
 
+Map<String, dynamic> _progress({
+  String id = 'import-1',
+  bool pick = true,
+  int bytes = 1024,
+  int total = -1,
+  String stage = 'copy',
+}) => {
+  'id': id,
+  'pick': pick,
+  'bytes': bytes,
+  'total': total,
+  'stage': stage,
+};
+
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -185,6 +199,43 @@ void main() {
     );
   });
 
+  test('parses and rejects malformed APK import progress', () {
+    final progress = ApkImportProgress.fromMap(
+      _progress(pick: false, bytes: 2 * 1024 * 1024, total: 4 * 1024 * 1024),
+    );
+    expect(progress.id, 'import-1');
+    expect(progress.pick, isFalse);
+    expect(progress.bytes, 2 * 1024 * 1024);
+    expect(progress.total, 4 * 1024 * 1024);
+    expect(progress.stage, ApkImportStage.copy);
+    expect(
+      ApkImportProgress.fromMap(_progress(stage: 'confirm')).stage,
+      ApkImportStage.confirm,
+    );
+
+    expect(() => ApkImportProgress.fromMap(null), throwsFormatException);
+    expect(
+      () => ApkImportProgress.fromMap({..._progress(), 'id': ''}),
+      throwsFormatException,
+    );
+    expect(
+      () => ApkImportProgress.fromMap({..._progress(), 'pick': 'yes'}),
+      throwsFormatException,
+    );
+    expect(
+      () => ApkImportProgress.fromMap(_progress(bytes: -1)),
+      throwsFormatException,
+    );
+    expect(
+      () => ApkImportProgress.fromMap(_progress(total: -2)),
+      throwsFormatException,
+    );
+    expect(
+      () => ApkImportProgress.fromMap(_progress(stage: 'install')),
+      throwsFormatException,
+    );
+  });
+
   test('computes version relation and permission changes in Dart', () {
     final incoming = ManagedApp.fromMap(
       _app(version: '2.0.0', versionCode: 20),
@@ -309,6 +360,12 @@ void main() {
           return _preview();
         case 'pending':
           return null;
+        case 'importProgress':
+          return _progress(stage: 'check');
+        case 'cancelImport':
+          return true;
+        case 'continueImport':
+          return false;
         case 'install':
           return {'ok': true, 'message': '安装完成。', 'code': 'OK'};
         case 'uninstall':
@@ -327,6 +384,9 @@ void main() {
     expect((await api.detail('com.example.demo')).label, '详情应用');
     expect((await api.pick())?.token, 'tok-1');
     expect(await api.pending(), isNull);
+    expect((await api.importProgress())?.stage, ApkImportStage.check);
+    expect(await api.cancelImport('import-1'), isTrue);
+    expect(await api.continueImport('import-1'), isFalse);
     expect((await api.install('tok-1', root: true)).ok, isTrue);
     final uninstall = await api.uninstall('com.example.demo');
     expect(uninstall.code, 'CANCELED');
@@ -337,13 +397,19 @@ void main() {
       'detail',
       'pick',
       'pending',
+      'importProgress',
+      'cancelImport',
+      'continueImport',
       'install',
       'uninstall',
       'discard',
     ]);
     expect(calls[1].arguments, {'package': 'com.example.demo'});
-    expect(calls[4].arguments, {'token': 'tok-1', 'root': true});
-    expect(calls[5].arguments, {'package': 'com.example.demo'});
-    expect(calls[6].arguments, {'token': 'tok-1'});
+    expect(calls[4].arguments, null);
+    expect(calls[5].arguments, {'id': 'import-1'});
+    expect(calls[6].arguments, {'id': 'import-1'});
+    expect(calls[7].arguments, {'token': 'tok-1', 'root': true});
+    expect(calls[8].arguments, {'package': 'com.example.demo'});
+    expect(calls[9].arguments, {'token': 'tok-1'});
   });
 }

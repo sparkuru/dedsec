@@ -12,15 +12,15 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
 /** Application-management bounds and snapshot copying; Android API ownership stays in AppManagerBridge. */
 final class AppManagerPolicy {
     static final String APK_MIME = "application/vnd.android.package-archive";
-    static final long MAX_APK_BYTES = 2L * 1024 * 1024 * 1024;
-    static final long SNAPSHOT_SPACE_RESERVE = 64L * 1024 * 1024;
+    static final long MIN_SNAPSHOT_SPACE_RESERVE = 64L * 1024 * 1024;
+    static final long MAX_SNAPSHOT_SPACE_RESERVE = 1024L * 1024 * 1024;
+    static final int ROOT_INSTALL_TIMEOUT_SECONDS = 180;
     private static final long SPACE_CHECK_INTERVAL = 1024L * 1024;
     private static final Pattern PACKAGE = Pattern.compile("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*");
     private static final Pattern TOKEN = Pattern.compile("[a-f0-9]{32}");
@@ -51,7 +51,34 @@ final class AppManagerPolicy {
     }
 
     static boolean validApkSize(long size) {
-        return size > 0 && size <= MAX_APK_BYTES;
+        return size > 0;
+    }
+
+    static long snapshotSpaceReserve(long totalSpace) {
+        long onePercent = totalSpace > 0 ? totalSpace / 100 : 0;
+        return Math.max(MIN_SNAPSHOT_SPACE_RESERVE,
+                Math.min(MAX_SNAPSHOT_SPACE_RESERVE, onePercent));
+    }
+
+    static boolean importSizeExceedsNetSpace(long reportedSize, long initialNetSpace) {
+        return reportedSize > 0 && reportedSize > initialNetSpace;
+    }
+
+    static boolean needsImportSizeConfirmation(long reportedSize, long actualBytes,
+            long initialNetSpace, boolean confirmationHandled) {
+        return !confirmationHandled
+                && (reportedSize <= 0 || actualBytes > reportedSize)
+                && actualBytes > initialNetSpace / 2;
+    }
+
+    static boolean hasInstallStagingSpace(long availableSpace, long apkSize) {
+        return apkSize > 0 && availableSpace >= apkSize;
+    }
+
+    static boolean importTimedOut(long now, long lastProgressAt, boolean waitingForConfirmation,
+            long timeoutMillis) {
+        return !waitingForConfirmation && now >= lastProgressAt
+                && now - lastProgressAt >= timeoutMillis;
     }
 
     static final class SnapshotCopyException extends Exception {
@@ -64,19 +91,32 @@ final class AppManagerPolicy {
     }
 
     static long checkedApkBytes(long total, long count) throws SnapshotCopyException {
-        if (total < 0 || total > MAX_APK_BYTES || count < 0 || count > MAX_APK_BYTES - total)
-            throw new SnapshotCopyException("TOO_LARGE", "APK 文件超过 2 GiB 大小限制");
+        if (total < 0 || count < 0 || count > Long.MAX_VALUE - total)
+            throw new SnapshotCopyException("TOO_LARGE", "APK 文件大小超出安全表示范围");
         return total + count;
+    }
+
+    interface SnapshotCopyControl {
+        boolean isCurrent();
+
+        default void beforeWrite(long nextBytes) throws SnapshotCopyException { }
+
+        default void onProgress(long copiedBytes) { }
+
+        default void outputOpened(OutputStream output) { }
+
+        default void outputClosed(OutputStream output) { }
     }
 
     /** Copy an unknown-length source without trusting its reported size or buffering the APK. */
     static long copyApk(InputStream input, OutputStream output, MessageDigest digest,
-            LongSupplier usableSpace, BooleanSupplier current) throws SnapshotCopyException {
+            LongSupplier usableSpace, long reserveBytes, SnapshotCopyControl control)
+            throws SnapshotCopyException {
         byte[] buffer = new byte[64 * 1024];
         long total = 0, spaceBudget = 0;
         int emptyReads = 0;
         while (true) {
-            if (!current.getAsBoolean())
+            if (!control.isCurrent())
                 throw new SnapshotCopyException("CANCELLED", "APK 读取已取消，请重新选择文件");
             int count;
             try {
@@ -94,6 +134,9 @@ final class AppManagerPolicy {
             }
             emptyReads = 0;
             long next = checkedApkBytes(total, count);
+            control.beforeWrite(next);
+            if (!control.isCurrent())
+                throw new SnapshotCopyException("CANCELLED", "APK 读取已取消，请重新选择文件");
             if (spaceBudget < count) {
                 long available;
                 try {
@@ -101,9 +144,9 @@ final class AppManagerPolicy {
                 } catch (RuntimeException error) {
                     throw new SnapshotCopyException("STORAGE", "无法检查 APK 临时缓存空间，请检查存储后重试");
                 }
-                if (available < SNAPSHOT_SPACE_RESERVE || available - SNAPSHOT_SPACE_RESERVE < count)
+                if (reserveBytes < 0 || available < reserveBytes || available - reserveBytes < count)
                     throw new SnapshotCopyException("STORAGE", "存储空间不足，无法保存 APK 临时副本，请清理空间后重试");
-                spaceBudget = Math.min(SPACE_CHECK_INTERVAL, available - SNAPSHOT_SPACE_RESERVE);
+                spaceBudget = Math.min(SPACE_CHECK_INTERVAL, available - reserveBytes);
             }
             try {
                 output.write(buffer, 0, count);
@@ -113,23 +156,31 @@ final class AppManagerPolicy {
             digest.update(buffer, 0, count);
             total = next;
             spaceBudget -= count;
+            control.onProgress(total);
         }
     }
 
     /** Own the partial file and remove it on every unsuccessful copy, sync or close. */
     static long copySnapshot(InputStream input, File partial, MessageDigest digest,
-            LongSupplier usableSpace, BooleanSupplier current) throws SnapshotCopyException {
+            LongSupplier usableSpace, long reserveBytes, SnapshotCopyControl control)
+            throws SnapshotCopyException {
         boolean created = false, complete = false;
         try {
+            if (!control.isCurrent())
+                throw new SnapshotCopyException("CANCELLED", "APK 读取已取消，请重新选择文件");
             if (!partial.createNewFile())
                 throw new SnapshotCopyException("IO", "无法创建 APK 临时副本，请重试");
             created = true;
             long total;
-            try (FileOutputStream output = new FileOutputStream(partial)) {
-                total = copyApk(input, output, digest, usableSpace, current);
-                if (!current.getAsBoolean())
+            FileOutputStream output = new FileOutputStream(partial);
+            try (FileOutputStream owned = output) {
+                control.outputOpened(owned);
+                total = copyApk(input, owned, digest, usableSpace, reserveBytes, control);
+                if (!control.isCurrent())
                     throw new SnapshotCopyException("CANCELLED", "APK 读取已取消，请重新选择文件");
-                output.getFD().sync();
+                owned.getFD().sync();
+            } finally {
+                control.outputClosed(output);
             }
             complete = true;
             return total;

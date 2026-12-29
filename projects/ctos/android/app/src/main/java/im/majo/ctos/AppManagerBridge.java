@@ -7,6 +7,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.res.AssetFileDescriptor;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.InstallSourceInfo;
 import android.content.pm.PackageInfo;
@@ -14,11 +15,15 @@ import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.StatFs;
 import android.os.SystemClock;
+import android.provider.OpenableColumns;
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
@@ -44,9 +49,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -59,6 +73,15 @@ final class AppManagerBridge implements AutoCloseable {
     static final String APK_MIME = AppManagerPolicy.APK_MIME;
     static final long TOKEN_TTL_MS = 10L * 60 * 1000;
     private static final int PICK_REQUEST = 85;
+    private static final long IMPORT_NO_PROGRESS_MS = 30_000L;
+    private static final long LOCAL_CHECK_TIMEOUT_MS = 5L * 60 * 1000;
+    private static final ExecutorService CLEANUP = Executors.newSingleThreadExecutor(
+            daemonThreadFactory("ctos-app-manager-cleanup"));
+    private static final ExecutorService SIGNAL_CANCELLER = Executors.newFixedThreadPool(2,
+            daemonThreadFactory("ctos-apk-cancel-signal"));
+    private static final ThreadPoolExecutor STREAM_CLOSER = new ThreadPoolExecutor(
+            2, 2, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(64),
+            daemonThreadFactory("ctos-apk-stream-close"), new ThreadPoolExecutor.AbortPolicy());
     private static final int PACKAGE_FLAGS = PackageManager.GET_PERMISSIONS
             | PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES;
     private static final String ACTION_INSTALL_RESULT = "im.majo.ctos.action.APP_INSTALL_RESULT";
@@ -169,17 +192,212 @@ final class AppManagerBridge implements AutoCloseable {
         }
     }
 
-    private static final class ImportRequest {
+    static final class ImportRequest {
         final long seq;
         final boolean pick;
         final String token;
         final MethodChannel.Result pickerResult;
+        final CancellationSignal cancellationSignal = new CancellationSignal();
+        private final Object gate = new Object();
+        volatile long bytes;
+        volatile long total = -1;
+        volatile String stage = "copy";
+        volatile long lastProgressAt = SystemClock.elapsedRealtime();
+        volatile boolean cancelled;
+        private boolean waitingForConfirmation;
+        private boolean sizeMismatchConfirmed;
+        private boolean continued;
+        private InputStream input;
+        private OutputStream output;
+        private Future<?> future;
+        private ScheduledFuture<?> timeout;
 
         ImportRequest(long seq, boolean pick, String token, MethodChannel.Result pickerResult) {
             this.seq = seq;
             this.pick = pick;
             this.token = token;
             this.pickerResult = pickerResult;
+        }
+
+        void setReportedSize(long value) {
+            total = value > 0 ? value : -1;
+        }
+
+        void setFuture(Future<?> value) {
+            boolean stop;
+            synchronized (gate) {
+                future = value;
+                stop = cancelled;
+            }
+            if (stop && value != null) value.cancel(true);
+        }
+
+        void setTimeout(ScheduledFuture<?> value) {
+            boolean stop;
+            synchronized (gate) {
+                timeout = value;
+                stop = cancelled;
+            }
+            if (stop && value != null) value.cancel(false);
+        }
+
+        void cancelTimeout() {
+            ScheduledFuture<?> timer;
+            synchronized (gate) {
+                timer = timeout;
+                timeout = null;
+            }
+            if (timer != null) timer.cancel(false);
+        }
+
+        void attachInput(InputStream value) throws Failure {
+            boolean stop;
+            synchronized (gate) {
+                stop = cancelled;
+                if (!stop) input = value;
+            }
+            if (stop) {
+                closeQuietly(value);
+                throw new Failure("CANCELLED", "APK 读取已取消，请重新选择文件");
+            }
+        }
+
+        void detachInput(InputStream value) {
+            synchronized (gate) {
+                if (input == value) input = null;
+            }
+        }
+
+        void attachOutput(OutputStream value) {
+            boolean stop;
+            synchronized (gate) {
+                stop = cancelled;
+                if (!stop) output = value;
+            }
+            if (stop) closeQuietly(value);
+        }
+
+        void detachOutput(OutputStream value) {
+            synchronized (gate) {
+                if (output == value) output = null;
+            }
+        }
+
+        void recordProgress(long copiedBytes) {
+            bytes = copiedBytes;
+            lastProgressAt = SystemClock.elapsedRealtime();
+        }
+
+        void beginCheck(long copiedBytes) {
+            bytes = copiedBytes;
+            total = copiedBytes;
+            stage = "check";
+            lastProgressAt = SystemClock.elapsedRealtime();
+        }
+
+        void awaitConfirmation() throws AppManagerPolicy.SnapshotCopyException {
+            synchronized (gate) {
+                if (cancelled)
+                    throw new AppManagerPolicy.SnapshotCopyException(
+                            "CANCELLED", "APK 读取已取消，请重新选择文件");
+                waitingForConfirmation = true;
+                stage = "confirm";
+                while (!continued && !cancelled) {
+                    try {
+                        gate.wait();
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new AppManagerPolicy.SnapshotCopyException(
+                                "CANCELLED", "APK 读取已取消，请重新选择文件");
+                    }
+                }
+                waitingForConfirmation = false;
+                continued = false;
+                if (cancelled)
+                    throw new AppManagerPolicy.SnapshotCopyException(
+                            "CANCELLED", "APK 读取已取消，请重新选择文件");
+                stage = "copy";
+                lastProgressAt = SystemClock.elapsedRealtime();
+            }
+        }
+
+        boolean isSizeMismatchConfirmed() {
+            synchronized (gate) {
+                return sizeMismatchConfirmed;
+            }
+        }
+
+        void confirmSizeMismatch() {
+            synchronized (gate) {
+                sizeMismatchConfirmed = true;
+            }
+        }
+
+        boolean continueImport() {
+            synchronized (gate) {
+                if (cancelled || !waitingForConfirmation) return false;
+                continued = true;
+                gate.notifyAll();
+                return true;
+            }
+        }
+
+        boolean isWaitingForConfirmation() {
+            synchronized (gate) {
+                return waitingForConfirmation;
+            }
+        }
+
+        boolean isStalled(long now) {
+            long timeoutMillis = "check".equals(stage)
+                    ? LOCAL_CHECK_TIMEOUT_MS : IMPORT_NO_PROGRESS_MS;
+            return AppManagerPolicy.importTimedOut(
+                    now, lastProgressAt, isWaitingForConfirmation(), timeoutMillis);
+        }
+
+        void markReportedSizeUnknown() {
+            total = -1;
+        }
+
+        void cancel() {
+            Future<?> task;
+            ScheduledFuture<?> timer;
+            synchronized (gate) {
+                cancelled = true;
+                waitingForConfirmation = false;
+                gate.notifyAll();
+                task = future;
+                timer = timeout;
+            }
+            if (task != null) task.cancel(true);
+            if (timer != null) timer.cancel(false);
+        }
+
+        void closeInput() {
+            InputStream source;
+            synchronized (gate) {
+                source = input;
+                input = null;
+            }
+            closeQuietly(source);
+        }
+
+        void cancelSignal() {
+            try { cancellationSignal.cancel(); } catch (RuntimeException ignored) { }
+        }
+
+        void closeOutput() {
+            OutputStream target;
+            synchronized (gate) {
+                target = output;
+                output = null;
+            }
+            closeQuietly(target);
+        }
+
+        private static void closeQuietly(java.io.Closeable value) {
+            if (value == null) return;
+            try { value.close(); } catch (IOException | RuntimeException ignored) { }
         }
     }
 
@@ -209,6 +427,14 @@ final class AppManagerBridge implements AutoCloseable {
     private final File cacheDir;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService rootWorker = Executors.newSingleThreadExecutor(
+            daemonThreadFactory("ctos-app-manager-root"));
+    private final ThreadPoolExecutor importWorker = new ThreadPoolExecutor(
+            1, 2, 30L, TimeUnit.SECONDS, new SynchronousQueue<>(),
+            daemonThreadFactory("ctos-apk-import"), new ThreadPoolExecutor.AbortPolicy());
+    private final ScheduledExecutorService importWatchdog = Executors.newSingleThreadScheduledExecutor(
+            daemonThreadFactory("ctos-apk-watchdog"));
+    private final CountDownLatch cacheCleanupFinished = new CountDownLatch(1);
     private final AtomicInteger pendingRequestCode = new AtomicInteger(0x51000000);
     private final MethodChannel channel;
     private final Object lock = new Object();
@@ -249,7 +475,10 @@ final class AppManagerBridge implements AutoCloseable {
                     androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
             receiverRegistered = true;
         } catch (RuntimeException ignored) { /* Operations fail clearly below if callbacks cannot be received. */ }
-        worker.execute(this::cleanupOrphans);
+        worker.execute(() -> {
+            try { cleanupOrphans(); }
+            finally { cacheCleanupFinished.countDown(); }
+        });
     }
 
     boolean handle(MethodCall call, MethodChannel.Result result) {
@@ -273,6 +502,20 @@ final class AppManagerBridge implements AutoCloseable {
                     requireNoArgs(call);
                     pending(result);
                     return true;
+                case "importProgress":
+                    requireNoArgs(call);
+                    importProgress(result);
+                    return true;
+                case "cancelImport": {
+                    Map<?, ?> args = requireArgs(call, "id");
+                    cancelImport(importIdArgument(args), result);
+                    return true;
+                }
+                case "continueImport": {
+                    Map<?, ?> args = requireArgs(call, "id");
+                    continueImport(importIdArgument(args), result);
+                    return true;
+                }
                 case "install": {
                     Map<?, ?> args = requireArgs(call, "token", "root");
                     String token = tokenArgument(args);
@@ -335,6 +578,13 @@ final class AppManagerBridge implements AutoCloseable {
         Object value = args.get("token");
         if (!(value instanceof String) || !AppManagerPolicy.validToken((String) value))
             throw new Failure("PARAMETERS", "APK 预览令牌无效");
+        return (String) value;
+    }
+
+    private static String importIdArgument(Map<?, ?> args) throws Failure {
+        Object value = args.get("id");
+        if (!(value instanceof String))
+            throw new Failure("PARAMETERS", "APK 导入请求标识无效");
         return (String) value;
     }
 
@@ -420,15 +670,19 @@ final class AppManagerBridge implements AutoCloseable {
             return true;
         }
         ImportRequest request;
+        Snapshot replaced;
         synchronized (lock) {
             if (closed) return true;
             if (activeOperation != null || importRequest != null) {
                 result.error("BUSY", "正在处理其他应用管理操作，请稍候", null);
                 return true;
             }
+            replaced = snapshot;
+            snapshot = null;
             request = new ImportRequest(++importSeq, true, newToken(), result);
             importRequest = request;
         }
+        if (replaced != null) scheduleDelete(replaced.file);
         beginImport(request, uri, data.getType(), false);
         return true;
     }
@@ -462,6 +716,101 @@ final class AppManagerBridge implements AutoCloseable {
         if (errorCode != null) result.error(errorCode, errorMessage, null);
         else if (current == null) result.success(null);
         else result.success(previewMap(current));
+    }
+
+    private void importProgress(MethodChannel.Result result) {
+        Map<String, Object> progress = null;
+        synchronized (lock) {
+            ImportRequest current = importRequest;
+            if (!closed && current != null) {
+                progress = new LinkedHashMap<>();
+                progress.put("id", current.token);
+                progress.put("pick", current.pick);
+                progress.put("bytes", current.bytes);
+                progress.put("total", current.total);
+                progress.put("stage", current.stage);
+            }
+        }
+        result.success(progress);
+    }
+
+    private void cancelImport(String id, MethodChannel.Result result) {
+        ImportRequest current;
+        synchronized (lock) {
+            current = importRequest != null && importRequest.token.equals(id) ? importRequest : null;
+        }
+        result.success(current != null && terminateImport(current, null, true));
+    }
+
+    private void continueImport(String id, MethodChannel.Result result) {
+        ImportRequest current;
+        synchronized (lock) {
+            current = importRequest != null && importRequest.token.equals(id) ? importRequest : null;
+        }
+        result.success(current != null && current.continueImport());
+    }
+
+    private boolean terminateImport(ImportRequest request, Failure failure, boolean userCancelled) {
+        List<MethodChannel.Result> waiters = new ArrayList<>();
+        boolean stale;
+        synchronized (lock) {
+            stale = importRequest != request;
+            if (!stale) {
+                importRequest = null;
+                importSeq++;
+                if (userCancelled) {
+                    pendingErrorCode = null;
+                    pendingErrorMessage = null;
+                } else if (!request.pick && pendingWaiters.isEmpty() && failure != null) {
+                    pendingErrorCode = failure.code;
+                    pendingErrorMessage = failure.getMessage();
+                } else if (!request.pick && failure != null) {
+                    pendingErrorCode = null;
+                    pendingErrorMessage = null;
+                }
+                waiters.addAll(pendingWaiters);
+                pendingWaiters.clear();
+            }
+        }
+        if (stale) return false;
+        request.cancel();
+        scheduleDelete(new File(cacheDir, request.token + ".partial"));
+        scheduleDelete(new File(cacheDir, request.token + ".apk"));
+        scheduleCloseResources(request);
+        Runnable deliver = () -> {
+            if (request.pick && request.pickerResult != null) {
+                if (userCancelled) request.pickerResult.success(null);
+                else if (failure != null) request.pickerResult.error(failure.code, failure.getMessage(), null);
+            }
+            if (!request.pick) {
+                for (MethodChannel.Result waiter : waiters) {
+                    if (userCancelled) waiter.success(null);
+                    else if (failure != null) waiter.error(failure.code, failure.getMessage(), null);
+                    else waiter.success(null);
+                }
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) deliver.run();
+        else main.post(deliver);
+        return true;
+    }
+
+    private void scheduleCloseResources(ImportRequest request) {
+        try {
+            SIGNAL_CANCELLER.execute(request::cancelSignal);
+        } catch (RejectedExecutionException ignored) {
+            // Keep signal cancellation off the caller thread during shutdown.
+        }
+        try {
+            STREAM_CLOSER.execute(request::closeInput);
+        } catch (RejectedExecutionException ignored) {
+            // The process is shutting down; the import worker also closes both streams in finally.
+        }
+        try {
+            STREAM_CLOSER.execute(request::closeOutput);
+        } catch (RejectedExecutionException ignored) {
+            // The process is shutting down; the import worker also closes both streams in finally.
+        }
     }
 
     private void install(String token, boolean root, MethodChannel.Result result) {
@@ -521,7 +870,8 @@ final class AppManagerBridge implements AutoCloseable {
             }
             activeOperation = operation;
         }
-        worker.execute(() -> {
+        ExecutorService executor = operation.kind == OperationKind.ROOT_INSTALL ? rootWorker : worker;
+        executor.execute(() -> {
             if (operation.kind == OperationKind.ROOT_INSTALL) runRootInstall(operation);
             else runSystemInstall(operation);
         });
@@ -576,17 +926,32 @@ final class AppManagerBridge implements AutoCloseable {
     }
 
     private void beginImport(ImportRequest request, Uri uri, String declaredMime, boolean requireMime) {
-        worker.execute(() -> {
-            try {
-                Snapshot parsed = importUri(uri, declaredMime, requireMime, request.token);
-                main.post(() -> finishImport(request, parsed, null));
-            } catch (Failure failure) {
-                main.post(() -> finishImport(request, null, failure));
-            } catch (RuntimeException error) {
-                main.post(() -> finishImport(request, null,
-                        new Failure("INVALID_APK", "APK 文件损坏或无法读取")));
+        ScheduledFuture<?> timeout = importWatchdog.scheduleWithFixedDelay(() -> {
+            if (importIsCurrent(request)
+                    && request.isStalled(SystemClock.elapsedRealtime())) {
+                String message = "check".equals(request.stage)
+                        ? "APK 本地检查超过 5 分钟，已停止并清理临时文件"
+                        : "APK 外部读取 30 秒没有进展，已停止并清理临时文件";
+                terminateImport(request, new Failure("TIMEOUT", message), false);
             }
-        });
+        }, 1, 1, TimeUnit.SECONDS);
+        request.setTimeout(timeout);
+        try {
+            request.setFuture(importWorker.submit(() -> {
+                try {
+                    Snapshot parsed = importUri(uri, declaredMime, requireMime, request);
+                    main.post(() -> finishImport(request, parsed, null));
+                } catch (Failure failure) {
+                    main.post(() -> finishImport(request, null, failure));
+                } catch (RuntimeException error) {
+                    main.post(() -> finishImport(request, null,
+                            new Failure("INVALID_APK", "APK 文件损坏或无法读取")));
+                }
+            }));
+        } catch (RejectedExecutionException busy) {
+            main.post(() -> finishImport(request, null,
+                    new Failure("BUSY", "APK 导入通道繁忙，请稍后重试")));
+        }
     }
 
     private void finishImport(ImportRequest request, Snapshot parsed, Failure failure) {
@@ -597,6 +962,7 @@ final class AppManagerBridge implements AutoCloseable {
         synchronized (lock) {
             stale = closed || importRequest != request;
             if (!stale) {
+                request.cancelTimeout();
                 importRequest = null;
                 if (failure != null) {
                     if (!request.pick) {
@@ -625,8 +991,6 @@ final class AppManagerBridge implements AutoCloseable {
         }
         if (stale) {
             if (parsed != null) scheduleDelete(parsed.file);
-            if (!closed && request.pick && request.pickerResult != null)
-                request.pickerResult.success(null);
             return;
         }
         if (replaced != null && replaced != parsed) scheduleDelete(replaced.file);
@@ -647,6 +1011,7 @@ final class AppManagerBridge implements AutoCloseable {
         Uri uri = intent.getData();
         String declaredMime = intent.getType();
         if (closed) return true;
+        ImportRequest previous;
         synchronized (lock) {
             if (activeOperation != null || pickerOpen || (importRequest != null && importRequest.pick)) {
                 pendingErrorCode = "BUSY";
@@ -654,16 +1019,25 @@ final class AppManagerBridge implements AutoCloseable {
                 if (warm) main.post(this::notifyIncoming);
                 return true;
             }
+            previous = importRequest;
         }
         String problem = contentUriProblem(uri);
         if (problem != null) {
-            rejectIncoming("UNSUPPORTED_URI", problem, warm);
+            if (previous != null) {
+                terminateImport(previous, new Failure("UNSUPPORTED_URI", problem), false);
+                if (warm) notifyIncoming();
+            } else rejectIncoming("UNSUPPORTED_URI", problem, warm);
             return true;
         }
         if (declaredMime != null && !declaredMime.isEmpty() && !APK_MIME.equals(declaredMime)) {
-            rejectIncoming("UNSUPPORTED_TYPE", "仅支持标准 APK 类型的文件", warm);
+            Failure failure = new Failure("UNSUPPORTED_TYPE", "仅支持标准 APK 类型的文件");
+            if (previous != null) {
+                terminateImport(previous, failure, false);
+                if (warm) notifyIncoming();
+            } else rejectIncoming(failure.code, failure.getMessage(), warm);
             return true;
         }
+        if (previous != null) terminateImport(previous, null, true);
         Snapshot replaced;
         ImportRequest request;
         synchronized (lock) {
@@ -788,6 +1162,7 @@ final class AppManagerBridge implements AutoCloseable {
         int sessionId = -1;
         boolean committed = false;
         try {
+            requireInstallStagingSpace(selected);
             installer = activity.getPackageManager().getPackageInstaller();
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                     PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -849,6 +1224,7 @@ final class AppManagerBridge implements AutoCloseable {
             return;
         }
         try {
+            requireInstallStagingSpace(selected);
             ownedSnapshotPath(activity, selected.file);
             if (!snapshotIntegrityMatches(selected))
                 throw new Failure("TOKEN_EXPIRED", "APK 预览快照已变化，请重新选择 APK");
@@ -872,6 +1248,20 @@ final class AppManagerBridge implements AutoCloseable {
         } catch (Exception error) {
             postFinish(operation, failure("ROOT_FAILED", "Root 安装失败，请确认 Root 授权有效后重试"));
         }
+    }
+
+    private void requireInstallStagingSpace(Snapshot selected) throws Failure {
+        File stagingDirectory = selected.file.getParentFile();
+        long available;
+        try {
+            if (stagingDirectory == null || !stagingDirectory.isDirectory())
+                throw new SecurityException("APK staging directory is unavailable");
+            available = availableBytes(stagingDirectory);
+        } catch (RuntimeException unavailable) {
+            throw new Failure("STORAGE", "无法检查安装暂存空间，请稍后重试");
+        }
+        if (!AppManagerPolicy.hasInstallStagingSpace(available, selected.size))
+            throw new Failure("STORAGE", "安装暂存空间不足，请清理空间后重试");
     }
 
     private static boolean snapshotIntegrityMatches(Snapshot selected) throws Exception {
@@ -1038,7 +1428,7 @@ final class AppManagerBridge implements AutoCloseable {
     private void scheduleDelete(File file) {
         if (file == null) return;
         try {
-            worker.execute(() -> deleteQuietly(file));
+            CLEANUP.execute(() -> deleteQuietly(file));
         } catch (RejectedExecutionException ignored) {
             deleteQuietly(file);
         }
@@ -1047,6 +1437,15 @@ final class AppManagerBridge implements AutoCloseable {
     private static void deleteQuietly(File file) {
         if (file == null) return;
         try { if (file.exists()) file.delete(); } catch (RuntimeException ignored) { }
+    }
+
+    private static ThreadFactory daemonThreadFactory(String name) {
+        AtomicInteger sequence = new AtomicInteger();
+        return task -> {
+            Thread thread = new Thread(task, name + "-" + sequence.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
     }
 
     private void cleanupOrphans() {
@@ -1065,7 +1464,8 @@ final class AppManagerBridge implements AutoCloseable {
         } catch (RuntimeException ignored) { }
     }
 
-    private Snapshot importUri(Uri uri, String declaredMime, boolean requireMime, String token) throws Failure {
+    private Snapshot importUri(Uri uri, String declaredMime, boolean requireMime, ImportRequest request)
+            throws Failure {
         if (requireMime) {
             if (declaredMime != null && !declaredMime.isEmpty()) {
                 if (!APK_MIME.equals(declaredMime))
@@ -1082,6 +1482,12 @@ final class AppManagerBridge implements AutoCloseable {
                     throw new Failure("UNSUPPORTED_TYPE", "所选文件不是 APK 安装包");
             }
         }
+        try {
+            cacheCleanupFinished.await();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new Failure("CANCELLED", "APK 读取已取消，请重新选择文件");
+        }
         File root;
         try {
             root = cacheDir.getCanonicalFile();
@@ -1089,28 +1495,72 @@ final class AppManagerBridge implements AutoCloseable {
         } catch (IOException | SecurityException error) {
             throw new Failure("STORAGE", "无法创建 APK 临时缓存目录，请检查存储空间和写入权限");
         }
-        File temporary = new File(root, token + ".partial");
-        File target = new File(root, token + ".apk");
+        File temporary = new File(root, request.token + ".partial");
+        File target = new File(root, request.token + ".apk");
         MessageDigest digest;
         long total = 0;
         try {
             digest = MessageDigest.getInstance("SHA-256");
-            try (InputStream input = openUri(uri)) {
-                total = AppManagerPolicy.copySnapshot(input, temporary, digest, root::getUsableSpace,
-                        () -> importIsCurrent(token));
+            long reserve;
+            long initialAvailable;
+            try {
+                reserve = AppManagerPolicy.snapshotSpaceReserve(root.getTotalSpace());
+                initialAvailable = availableBytes(root);
+            } catch (RuntimeException unavailable) {
+                throw new Failure("STORAGE", "无法检查 APK 临时缓存空间，请检查存储后重试");
+            }
+            if (initialAvailable < reserve)
+                throw new Failure("STORAGE", "可用空间不足以保留系统安全余量，请清理空间后重试");
+            long initialNetSpace = initialAvailable - reserve;
+            long reportedSize = reportedSize(uri, request.cancellationSignal);
+            request.setReportedSize(reportedSize);
+            if (AppManagerPolicy.importSizeExceedsNetSpace(reportedSize, initialNetSpace))
+                throw new Failure("STORAGE", "APK 声明大小超过当前可用暂存空间，请清理空间后重试");
+            if (!importIsCurrent(request))
+                throw new Failure("CANCELLED", "APK 读取已取消，请重新选择文件");
+
+            InputStream opened = openUri(uri, request.cancellationSignal);
+            request.attachInput(opened);
+            try (InputStream input = opened) {
+                total = AppManagerPolicy.copySnapshot(input, temporary, digest, () -> availableBytes(root),
+                        reserve, new AppManagerPolicy.SnapshotCopyControl() {
+                            @Override public boolean isCurrent() { return importIsCurrent(request); }
+
+                            @Override public void beforeWrite(long nextBytes)
+                                    throws AppManagerPolicy.SnapshotCopyException {
+                                if (reportedSize <= 0 || nextBytes > reportedSize)
+                                    request.markReportedSizeUnknown();
+                                if (AppManagerPolicy.needsImportSizeConfirmation(reportedSize, nextBytes,
+                                        initialNetSpace, request.isSizeMismatchConfirmed())) {
+                                    request.awaitConfirmation();
+                                    request.confirmSizeMismatch();
+                                }
+                            }
+
+                            @Override public void onProgress(long copiedBytes) {
+                                request.recordProgress(copiedBytes);
+                            }
+
+                            @Override public void outputOpened(OutputStream output) {
+                                request.attachOutput(output);
+                            }
+
+                            @Override public void outputClosed(OutputStream output) {
+                                request.detachOutput(output);
+                            }
+                        });
             } catch (AppManagerPolicy.SnapshotCopyException error) {
                 throw new Failure(error.code, error.getMessage());
-            } catch (Failure failure) {
-                deleteQuietly(temporary);
-                throw failure;
             } catch (SecurityException error) {
                 deleteQuietly(temporary);
                 throw new Failure("PERMISSION_DENIED", "没有读取所选 APK 的权限，请重新选择文件");
             } catch (IOException error) {
                 deleteQuietly(temporary);
                 throw new Failure("IO", "读取或关闭 APK 文件失败，请重新选择文件后重试");
+            } finally {
+                request.detachInput(opened);
             }
-            if (!importIsCurrent(token)) {
+            if (!importIsCurrent(request)) {
                 deleteQuietly(temporary);
                 throw new Failure("CANCELLED", "APK 读取已取消，请重新选择文件");
             }
@@ -1128,9 +1578,14 @@ final class AppManagerBridge implements AutoCloseable {
                 deleteQuietly(temporary);
                 throw new Failure("STORAGE", "保存 APK 临时副本失败，请检查存储空间和写入权限后重试");
             }
+            if (!importIsCurrent(request)) {
+                deleteQuietly(target);
+                throw new Failure("CANCELLED", "APK 读取已取消，请重新选择文件");
+            }
+            request.beginCheck(total);
             boolean parsed = false;
             try {
-                Snapshot result = parseSnapshot(activity, target, token, total, digest.digest());
+                Snapshot result = parseSnapshot(activity, target, request.token, total, digest.digest());
                 parsed = true;
                 return result;
             } catch (RuntimeException error) {
@@ -1145,16 +1600,42 @@ final class AppManagerBridge implements AutoCloseable {
         }
     }
 
-    private boolean importIsCurrent(String token) {
-        synchronized (lock) {
-            return !closed && importRequest != null && importRequest.token.equals(token);
+    private long reportedSize(Uri uri, CancellationSignal cancellationSignal) {
+        Cursor cursor = null;
+        try {
+            cursor = resolver.query(uri, new String[] {OpenableColumns.SIZE}, null, null, null,
+                    cancellationSignal);
+            if (cursor == null || !cursor.moveToFirst()) return -1;
+            int column = cursor.getColumnIndex(OpenableColumns.SIZE);
+            if (column < 0 || cursor.isNull(column)) return -1;
+            long value = cursor.getLong(column);
+            return value > 0 ? value : -1;
+        } catch (RuntimeException unavailable) {
+            return -1;
+        } finally {
+            if (cursor != null) {
+                try { cursor.close(); } catch (RuntimeException ignored) { }
+            }
         }
     }
 
-    private InputStream openUri(Uri uri) throws Failure {
+    private static long availableBytes(File directory) {
+        return new StatFs(directory.getAbsolutePath()).getAvailableBytes();
+    }
+
+    private boolean importIsCurrent(ImportRequest request) {
+        synchronized (lock) {
+            return !closed && importRequest == request && !request.cancelled;
+        }
+    }
+
+    private InputStream openUri(Uri uri, CancellationSignal cancellationSignal) throws Failure {
+        AssetFileDescriptor descriptor = null;
         try {
-            InputStream input = resolver.openInputStream(uri);
-            if (input == null) throw new Failure("FILE_UNAVAILABLE", "无法读取所选 APK 文件");
+            descriptor = resolver.openAssetFileDescriptor(uri, "r", cancellationSignal);
+            if (descriptor == null) throw new Failure("FILE_UNAVAILABLE", "无法读取所选 APK 文件");
+            InputStream input = descriptor.createInputStream();
+            descriptor = null;
             return input;
         } catch (SecurityException error) {
             throw new Failure("PERMISSION_DENIED", "没有读取所选 APK 的权限，请重新选择文件");
@@ -1164,8 +1645,14 @@ final class AppManagerBridge implements AutoCloseable {
             if (lower.contains("permission") || lower.contains("denied") || lower.contains("grant"))
                 throw new Failure("PERMISSION_DENIED", "没有读取所选 APK 的权限，请重新选择文件");
             throw new Failure("FILE_UNAVAILABLE", "无法读取所选 APK，文件可能已被移动或删除");
+        } catch (IOException error) {
+            throw new Failure("FILE_UNAVAILABLE", "无法读取所选 APK 文件");
         } catch (RuntimeException error) {
             throw new Failure("FILE_UNAVAILABLE", "无法读取所选 APK 文件");
+        } finally {
+            if (descriptor != null) {
+                try { descriptor.close(); } catch (IOException | RuntimeException ignored) { }
+            }
         }
     }
 
@@ -1488,15 +1975,21 @@ final class AppManagerBridge implements AutoCloseable {
     @Override public void close() {
         Snapshot toDelete;
         Operation active;
+        ImportRequest importing;
+        MethodChannel.Result openingPicker;
+        List<MethodChannel.Result> waiters;
         synchronized (lock) {
             if (closed) return;
             closed = true;
             importSeq++;
+            importing = importRequest;
             importRequest = null;
+            waiters = new ArrayList<>(pendingWaiters);
             pendingWaiters.clear();
             pendingErrorCode = null;
             pendingErrorMessage = null;
             pickerOpen = false;
+            openingPicker = pickerResult;
             pickerResult = null;
             toDelete = snapshot;
             snapshot = null;
@@ -1511,14 +2004,27 @@ final class AppManagerBridge implements AutoCloseable {
         if (channel != null) {
             try { channel.setMethodCallHandler(null); } catch (RuntimeException ignored) { }
         }
+        if (openingPicker != null) openingPicker.success(null);
+        if (importing != null) {
+            importing.cancel();
+            scheduleDelete(new File(cacheDir, importing.token + ".partial"));
+            scheduleDelete(new File(cacheDir, importing.token + ".apk"));
+            scheduleCloseResources(importing);
+            if (importing.pick && importing.pickerResult != null)
+                importing.pickerResult.success(null);
+        }
+        for (MethodChannel.Result waiter : waiters) waiter.success(null);
         if (toDelete != null) scheduleDelete(toDelete.file);
         if (active != null && active.kind == OperationKind.SYSTEM_INSTALL && active.sessionId >= 0) {
             final int sessionId = active.sessionId;
             try { worker.execute(() -> abandonSession(sessionId)); }
             catch (RejectedExecutionException ignored) { abandonSession(sessionId); }
         }
-        try { worker.execute(this::cleanupOrphans); }
-        catch (RejectedExecutionException ignored) { cleanupOrphans(); }
+        try { CLEANUP.execute(this::cleanupOrphans); }
+        catch (RejectedExecutionException ignored) { /* Process shutdown owns final cache cleanup. */ }
+        importWorker.shutdownNow();
+        importWatchdog.shutdownNow();
         worker.shutdown();
+        rootWorker.shutdown();
     }
 }

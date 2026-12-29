@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../ui/ctos_theme.dart';
 import '../workbench/controls.dart';
 import 'api.dart';
+import 'import_flow.dart';
 
 class ApkPreviewPage extends StatefulWidget {
   const ApkPreviewPage({
@@ -23,6 +24,7 @@ class ApkPreviewPage extends StatefulWidget {
 
 class _ApkPreviewPageState extends State<ApkPreviewPage> {
   bool _busy = false;
+  bool _pickingAnother = false;
   bool _tokenRejected = false;
   AppOperationResult? _result;
 
@@ -108,32 +110,25 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
   }
 
   Future<void> _pickAnother() async {
-    if (_busy) return;
-    ApkPreview? next;
+    if (_busy || _pickingAnother) return;
+    setState(() => _pickingAnother = true);
+    ApkImportOutcome outcome;
     try {
-      next = await widget.api.pick();
+      outcome = await ApkImportFlow.of(context).pick(
+        context,
+        widget.api,
+        replacePreview: true,
+      );
     } catch (error) {
       if (mounted) _showMessage(appManagerError(error));
       return;
+    } finally {
+      if (mounted) setState(() => _pickingAnother = false);
     }
-    if (!mounted) {
-      if (next != null) {
-        try {
-          await widget.api.discard(next.token);
-        } catch (_) {}
-      }
-      return;
-    }
-    if (next == null) {
+    if (!mounted || outcome == ApkImportOutcome.abandoned) return;
+    if (outcome == ApkImportOutcome.cancelled) {
       _showMessage('已取消选择 APK。');
-      return;
     }
-    final chosen = next;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => ApkPreviewPage(preview: chosen, api: widget.api),
-      ),
-    );
   }
 
   static bool _isBlocked(ApkPreview preview) =>
@@ -606,9 +601,9 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                         ),
                       OutlinedButton.icon(
                         key: const Key('apk-pick-another'),
-                        onPressed: _busy ? null : _pickAnother,
+                        onPressed: _busy || _pickingAnother ? null : _pickAnother,
                         icon: const Icon(Icons.folder_open_outlined),
-                        label: const Text('重新选择 APK'),
+                        label: Text(_pickingAnother ? '正在检查…' : '重新选择 APK'),
                       ),
                     ],
                   ),

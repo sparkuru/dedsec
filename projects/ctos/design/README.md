@@ -1,6 +1,6 @@
 # ctOS 信息入口
 
-2026-12-29 [大型单 APK](app-management.md)上限提高至 2 GiB。[外部打开与升级验证](verification.md#apk-large1229)。
+2026-12-29 [单 APK 导入](app-management.md)取消固定大小上限，支持进度、取消及动态空间保护。[超过 2 GiB 的实包验证](verification.md#apk-stream1229) · [前版 270 MiB 验证](verification.md#apk-large1229)。
 
 2026-12-29 [应用分类](app-management.md)通过加粗外框标记选中，[设置](overview-settings.md)在跟随系统时保留深色模式行。[验收记录](verification.md#scope-theme1229)。
 

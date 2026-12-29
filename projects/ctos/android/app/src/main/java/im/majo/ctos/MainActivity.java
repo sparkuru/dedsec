@@ -226,7 +226,8 @@ public final class MainActivity extends FlutterActivity {
                 synchronized (rootLock) {
                     if (!root) throw new IllegalStateException("Root is not authorized");
                     try {
-                        JSONObject result = Collector.command(command, true, 180);
+                        JSONObject result = Collector.command(
+                                command, true, AppManagerPolicy.ROOT_INSTALL_TIMEOUT_SECONDS);
                         return new AppManagerBridge.RootCommandResult(result.optInt("exit", -1),
                                 result.optString("output", ""), result.optBoolean("timeout", false));
                     } catch (Exception error) {

@@ -6,7 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
-| 大型单 APK | [外部打开与覆盖升级](#apk-large1229) | Firefly 270 MiB 同签升级成功，2 GiB 仅策略边界验证 |
+| 大型单 APK | [动态导入](#apk-stream1229) · [前版外部打开与覆盖升级](#apk-large1229) | Android 11 真机与 Android 16 验收壳均完成超过 2 GiB 的同签升级 |
 | 分类与外观 | [分类外框与跟随系统](#scope-theme1229) | 选中尺寸不变，跟随时深色模式禁用，体验包待真机体验 |
 | 应用管理一期 | [清空分类与安装入口](#app-scope1229) · [检查报告与搜索](#apk-report1229) · [工作台、分类和预览](#apps-ux1229) · [前版双机交付](#apps-delivery1229) · [默认打开](#apps1229) | 各版本的设备覆盖范围见对应记录 |
 | build 清理 | [隔离恢复与打包](#cleanup1228) | 使用固定基线副本，未验证纯源码重建 |
@@ -36,6 +36,18 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="apk-stream1229"></a>
+## 2026-12-29 单 APK 动态导入
+
+lab-aio 隔离工作区 `apkstream1229.8OcNlhx6` 恢复固定 SSH 基线，使用 hako。Flutter 组合测试首次暴露跨导航器状态残留。改用导航器独立实例后 52 项通过，剩余一项的测试需先滚动到懒加载按钮。仅修正滚动步骤后重跑导入文件 9 项全过，合计覆盖 53 项。Flutter analyze 通过，检查了浅色列表和深色签名冲突渲染。
+
+两端使用独立来源应用发出的包限定 ACTION_VIEW 和临时读取授权。样本为同签无代码 APK，初始版本 1 的载荷 270 MiB，版本 2 的文件为 2,160,075,318 字节。两次均通过系统确认升级，版本码回读 2，安装来源 im.majo.ctos，安装后 base.apk 与版本 2 原件 SHA-256 同为 `7f9c27b5acb1869246a6d735a3b4535ef2fdc390fe584a231ad55b56fb4af238`。系统选择器的隐式打开证据见[前版记录](#apk-large1229)。
+
+- Android 16 临时 x86_64 模拟器使用 12 GiB 数据分区、生产 Java 桥和独立 Activity 验收壳，未运行完整 Flutter。已知长度预览和升级成功。管道阻塞时主动取消返回空，另一次无进展约 30 秒返回 TIMEOUT。来源两条写线程均被占用时新请求返回 FILE_UNAVAILABLE，重启测试来源后未知长度管道完成大包预览。该模拟器已停止和清理。
+- Firefly Android 11 用户 10 使用原内部调试证书覆盖安装 arm64 版。已知长度展示速度、预计时间和取消，实点取消返回。未知长度展示复制量及速度，完成预览和系统升级，CE inode 保持 573469。已还原安装授权到 default，移除临时来源和样本。截图在 `build/remote/apkstream1229/screens/`。设备没有已授权的 ctOS Root 会话，大包 Root 安装未实测。
+
+上述实包验证之后，将空间采样改为 StatFs 可用字节，定时检查改为固定间隔延迟，本地复核和外部读取分别计时。调整后已重新构建 arm64 release，策略 19 项与 Firefly instrumentation 4 项通过（包含复核超时边界），lint 0 错误，仅余既有 DataExtractionRules 和 StaticFieldLeak。未重复大包升级。
 
 <a id="apk-large1229"></a>
 ## 2026-12-29 大型单 APK 与外部打开

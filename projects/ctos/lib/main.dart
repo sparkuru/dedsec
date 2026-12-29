@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 import 'app_manager/api.dart';
-import 'app_manager/preview_page.dart';
+import 'app_manager/import_flow.dart';
 import 'app_version.dart';
 import 'connection_info.dart';
 import 'connection_state.dart';
@@ -119,7 +119,6 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
   bool terminalBusy = false;
   bool appsIncomingLoading = false;
   bool appsIncomingPending = false;
-  bool appsPreviewOpen = false;
   String? terminalPendingEntry;
   bool terminalShortcutsExpanded = true;
   bool terminalRemote = false;
@@ -258,14 +257,12 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
   void retryPendingApk() {
     if (!mounted ||
         !appsIncomingPending ||
-        appsIncomingLoading ||
-        appsPreviewOpen) {
+        appsIncomingLoading) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
           appsIncomingPending &&
-          !appsPreviewOpen &&
           !appsIncomingLoading) {
         unawaited(checkPendingApk());
       }
@@ -273,14 +270,13 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
   }
 
   Future<void> checkPendingApk() async {
-    if (!mounted || appsIncomingLoading || appsPreviewOpen) return;
+    if (!mounted || appsIncomingLoading) return;
     appsIncomingLoading = true;
     appsIncomingPending = false;
-    ApkPreview? preview;
     Object? failure;
     var unsupported = false;
     try {
-      preview = await const AppManagerApi().pending();
+      await ApkImportFlow.of(context).pending(context, const AppManagerApi());
     } on MissingPluginException {
       unsupported = true;
     } catch (error) {
@@ -288,6 +284,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
     } finally {
       appsIncomingLoading = false;
     }
+    if (!mounted) return;
     if (unsupported) {
       retryPendingApk();
       return;
@@ -297,32 +294,7 @@ class _ObservatoryState extends State<Observatory> with WidgetsBindingObserver {
       retryPendingApk();
       return;
     }
-    if (preview == null) {
-      retryPendingApk();
-      return;
-    }
-    if (!mounted || appsPreviewOpen) {
-      try {
-        await const AppManagerApi().discard(preview.token);
-      } catch (_) {}
-      retryPendingApk();
-      return;
-    }
-    final chosen = preview;
-    appsPreviewOpen = true;
-    try {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ApkPreviewPage(
-            preview: chosen,
-            api: const AppManagerApi(),
-          ),
-        ),
-      );
-    } finally {
-      appsPreviewOpen = false;
-      retryPendingApk();
-    }
+    retryPendingApk();
   }
 
   void configureTerminal() {

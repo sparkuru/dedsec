@@ -24,6 +24,14 @@ APIs directly.
 
 ## Capability and lifetime ownership
 
+- On `ctos/apps`, keep APK import I/O separate from app inventory and the
+  watchdog. An external provider can block while querying, opening or reading.
+  End the matching request before asynchronously closing its resources. Ignore
+  late results and clean only the files owned by that request. Pass a snapshot
+  token, never a caller-supplied installation path, to the install methods.
+- Treat provider length as an estimate. Check actual bytes and available space
+  during the copy. Test unknown length, stalls, cancellation and replacement
+  through both picker and external intent paths.
 - Declare a fixed operation and requirement with `ToolExecutionContext` before
   using privileged behavior. A declaration is not authorization. The HFTP
   Root adapter is limited to `hftp.networkRelay`; never pass Python a generic

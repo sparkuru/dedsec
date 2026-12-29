@@ -18,12 +18,18 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 
 public final class AppManagerPolicyTest {
     private static final String TOKEN = "0123456789abcdef0123456789abcdef";
     private static final String SNAPSHOT = "/data/user/0/im.majo.ctos/cache/app-manager/" + TOKEN + ".apk";
+    private static final long TEST_RESERVE = 64L * 1024 * 1024;
+
+    private static AppManagerPolicy.SnapshotCopyControl copyControl(BooleanSupplier current) {
+        return current::getAsBoolean;
+    }
 
     private static AppManagerPolicy.SignatureFacts single(String cert) {
         return new AppManagerPolicy.SignatureFacts(List.of(cert), Set.of(cert), false, false);
@@ -57,6 +63,7 @@ public final class AppManagerPolicyTest {
     }
 
     @Test public void rootInstallHasOneFixedCommandShape() {
+        assertEquals(180, AppManagerPolicy.ROOT_INSTALL_TIMEOUT_SECONDS);
         String command = AppManagerPolicy.rootInstallCommand(SNAPSHOT, 10, 12345L);
         assertEquals("pm install --user 10 -r -S 12345 < '" + SNAPSHOT + "'", command);
         String quoted = AppManagerPolicy.rootInstallCommand(
@@ -84,7 +91,7 @@ public final class AppManagerPolicyTest {
                 // Root installs are limited to a valid current user id.
             }
         }
-        for (long size : new long[] {0L, -1L, AppManagerPolicy.MAX_APK_BYTES + 1, Long.MAX_VALUE}) {
+        for (long size : new long[] {0L, -1L}) {
             try {
                 AppManagerPolicy.rootInstallCommand(SNAPSHOT, 0, size);
                 fail("Accepted invalid size: " + size);
@@ -94,15 +101,16 @@ public final class AppManagerPolicyTest {
         }
     }
 
-    @Test public void apkLimitIncludesTwoGibAndPreservesLongRootSize() throws Exception {
-        long max = 2L * 1024 * 1024 * 1024;
-        for (long size : new long[] {1, 256L * 1024 * 1024 + 1, Integer.MAX_VALUE, max - 1, max}) {
+    @Test public void apkSizeHasNoLegacyTwoGibLimitAndRejectsLongOverflow() throws Exception {
+        long beyondLegacyLimit = 2L * 1024 * 1024 * 1024 + 1;
+        for (long size : new long[] {1, 256L * 1024 * 1024 + 1, Integer.MAX_VALUE,
+                beyondLegacyLimit, Long.MAX_VALUE}) {
             assertTrue(AppManagerPolicy.validApkSize(size));
             assertEquals("pm install --user 0 -r -S " + size + " < '" + SNAPSHOT + "'",
                     AppManagerPolicy.rootInstallCommand(SNAPSHOT, 0, size));
         }
-        assertEquals(max, AppManagerPolicy.checkedApkBytes(max - 1, 1));
-        for (long[] pair : new long[][] {{max, 1}, {Long.MAX_VALUE, 1}, {-1, 1}, {1, -1}}) {
+        assertEquals(Long.MAX_VALUE, AppManagerPolicy.checkedApkBytes(Long.MAX_VALUE - 1, 1));
+        for (long[] pair : new long[][] {{Long.MAX_VALUE, 1}, {-1, 1}, {1, -1}}) {
             try {
                 AppManagerPolicy.checkedApkBytes(pair[0], pair[1]);
                 fail("Accepted an invalid byte count");
@@ -110,6 +118,46 @@ public final class AppManagerPolicyTest {
                 assertEquals("TOO_LARGE", expected.code);
             }
         }
+    }
+
+    @Test public void snapshotReserveTracksPartitionSizeWithinTheConfiguredBounds() {
+        long mebibyte = 1024L * 1024;
+        assertEquals(AppManagerPolicy.MIN_SNAPSHOT_SPACE_RESERVE,
+                AppManagerPolicy.snapshotSpaceReserve(1024L * mebibyte));
+        assertEquals(100L * mebibyte,
+                AppManagerPolicy.snapshotSpaceReserve(10_000L * mebibyte));
+        assertEquals(AppManagerPolicy.MAX_SNAPSHOT_SPACE_RESERVE,
+                AppManagerPolicy.snapshotSpaceReserve(200L * 1024 * mebibyte));
+        assertEquals(AppManagerPolicy.MIN_SNAPSHOT_SPACE_RESERVE,
+                AppManagerPolicy.snapshotSpaceReserve(0));
+    }
+
+    @Test public void declaredSizeBeyondNetSpaceFailsBeforeCopy() {
+        assertFalse(AppManagerPolicy.importSizeExceedsNetSpace(-1, 1024));
+        assertFalse(AppManagerPolicy.importSizeExceedsNetSpace(1024, 1024));
+        assertTrue(AppManagerPolicy.importSizeExceedsNetSpace(1025, 1024));
+    }
+
+    @Test public void unknownOrUnderreportedSizeConfirmsOnlyAfterHalfNetSpaceAndOnlyOnce() {
+        assertFalse(AppManagerPolicy.needsImportSizeConfirmation(-1, 512, 1024, false));
+        assertTrue(AppManagerPolicy.needsImportSizeConfirmation(-1, 513, 1024, false));
+        assertFalse(AppManagerPolicy.needsImportSizeConfirmation(400, 450, 1024, false));
+        assertTrue(AppManagerPolicy.needsImportSizeConfirmation(400, 513, 1024, false));
+        assertFalse(AppManagerPolicy.needsImportSizeConfirmation(400, 513, 1024, true));
+        assertFalse(AppManagerPolicy.needsImportSizeConfirmation(700, 700, 1024, false));
+    }
+
+    @Test public void installStagingRequiresOneSnapshotSizeOfFreeSpace() {
+        assertTrue(AppManagerPolicy.hasInstallStagingSpace(1024, 1024));
+        assertFalse(AppManagerPolicy.hasInstallStagingSpace(1023, 1024));
+        assertFalse(AppManagerPolicy.hasInstallStagingSpace(Long.MAX_VALUE, 0));
+    }
+
+    @Test public void stalledImportTimesOutAfterThirtySecondsButConfirmationWaitDoesNot() {
+        assertFalse(AppManagerPolicy.importTimedOut(39_999, 10_000, false, 30_000));
+        assertTrue(AppManagerPolicy.importTimedOut(40_000, 10_000, false, 30_000));
+        assertFalse(AppManagerPolicy.importTimedOut(90_000, 10_000, true, 30_000));
+        assertFalse(AppManagerPolicy.importTimedOut(9_999, 10_000, false, 30_000));
     }
 
     @Test public void unknownLengthStreamIsCopiedAndHashedWithoutAskingItsSize() throws Exception {
@@ -120,10 +168,16 @@ public final class AppManagerPolicyTest {
         };
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        List<Long> progress = new java.util.ArrayList<>();
         assertEquals(source.length, AppManagerPolicy.copyApk(input, output, digest,
-                () -> AppManagerPolicy.SNAPSHOT_SPACE_RESERVE + source.length, () -> true));
+                () -> TEST_RESERVE + source.length, TEST_RESERVE,
+                new AppManagerPolicy.SnapshotCopyControl() {
+                    @Override public boolean isCurrent() { return true; }
+                    @Override public void onProgress(long copiedBytes) { progress.add(copiedBytes); }
+                }));
         assertTrue(Arrays.equals(source, output.toByteArray()));
         assertTrue(MessageDigest.isEqual(MessageDigest.getInstance("SHA-256").digest(source), digest.digest()));
+        assertEquals(Arrays.asList(64L * 1024, 128L * 1024, 150_000L), progress);
     }
 
     @Test public void shrinkingSpaceStopsTheCopyAndRemovesThePartialFile() throws Exception {
@@ -134,9 +188,9 @@ public final class AppManagerPolicyTest {
         try {
             try {
                 AppManagerPolicy.copySnapshot(unknownLength, partial, MessageDigest.getInstance("SHA-256"),
-                        () -> AppManagerPolicy.SNAPSHOT_SPACE_RESERVE
+                        () -> TEST_RESERVE
                                 + (probes.getAndIncrement() == 0 ? 1024L * 1024 : 0),
-                        () -> true);
+                        TEST_RESERVE, copyControl(() -> true));
                 fail("Copy continued after storage was exhausted");
             } catch (AppManagerPolicy.SnapshotCopyException expected) {
                 assertEquals("STORAGE", expected.code);
@@ -156,7 +210,7 @@ public final class AppManagerPolicyTest {
             try {
                 long count = AppManagerPolicy.copyApk(new ByteArrayInputStream(new byte[] {7}), output,
                         MessageDigest.getInstance("SHA-256"),
-                        () -> AppManagerPolicy.SNAPSHOT_SPACE_RESERVE + extra, () -> true);
+                        () -> TEST_RESERVE + extra, TEST_RESERVE, copyControl(() -> true));
                 assertEquals(1, extra);
                 assertEquals(1, count);
                 assertEquals(7, output.toByteArray()[0]);
@@ -175,7 +229,8 @@ public final class AppManagerPolicyTest {
             Files.write(partial.toPath(), new byte[] {42});
             try {
                 AppManagerPolicy.copySnapshot(new ByteArrayInputStream(new byte[] {1}), partial,
-                        MessageDigest.getInstance("SHA-256"), () -> Long.MAX_VALUE, () -> true);
+                        MessageDigest.getInstance("SHA-256"), () -> Long.MAX_VALUE,
+                        TEST_RESERVE, copyControl(() -> true));
                 fail("Existing partial file was overwritten");
             } catch (AppManagerPolicy.SnapshotCopyException expected) {
                 assertEquals("IO", expected.code);
@@ -203,7 +258,7 @@ public final class AppManagerPolicyTest {
             };
             try {
                 AppManagerPolicy.copySnapshot(broken, partial, MessageDigest.getInstance("SHA-256"),
-                        () -> Long.MAX_VALUE, () -> true);
+                        () -> Long.MAX_VALUE, TEST_RESERVE, copyControl(() -> true));
                 fail("Read failure was ignored");
             } catch (AppManagerPolicy.SnapshotCopyException expected) {
                 assertEquals("IO", expected.code);
@@ -213,11 +268,33 @@ public final class AppManagerPolicyTest {
             AtomicInteger checks = new AtomicInteger();
             try {
                 AppManagerPolicy.copySnapshot(repeatingInput(128 * 1024), partial,
-                        MessageDigest.getInstance("SHA-256"), () -> Long.MAX_VALUE,
-                        () -> checks.getAndIncrement() == 0);
+                        MessageDigest.getInstance("SHA-256"), () -> Long.MAX_VALUE, TEST_RESERVE,
+                        copyControl(() -> checks.getAndIncrement() == 0));
                 fail("Cancelled copy continued");
             } catch (AppManagerPolicy.SnapshotCopyException expected) {
                 assertEquals("CANCELLED", expected.code);
+            }
+            assertFalse(partial.exists());
+        } finally {
+            Files.deleteIfExists(partial.toPath());
+            Files.deleteIfExists(directory.toPath());
+        }
+    }
+
+    @Test public void nonAdvancingSourceFailsAndRemovesPartialFile() throws Exception {
+        File directory = Files.createTempDirectory("ctos-apk-stalled").toFile();
+        File partial = new File(directory, "snapshot.partial");
+        InputStream stalled = new InputStream() {
+            @Override public int read() { return 0; }
+            @Override public int read(byte[] buffer, int offset, int count) { return 0; }
+        };
+        try {
+            try {
+                AppManagerPolicy.copySnapshot(stalled, partial, MessageDigest.getInstance("SHA-256"),
+                        () -> Long.MAX_VALUE, TEST_RESERVE, copyControl(() -> true));
+                fail("Non-advancing source was accepted");
+            } catch (AppManagerPolicy.SnapshotCopyException expected) {
+                assertEquals("IO", expected.code);
             }
             assertFalse(partial.exists());
         } finally {
@@ -235,7 +312,8 @@ public final class AppManagerPolicyTest {
         };
         try {
             AppManagerPolicy.copyApk(new ByteArrayInputStream(new byte[] {1}), broken,
-                    MessageDigest.getInstance("SHA-256"), () -> Long.MAX_VALUE, () -> true);
+                    MessageDigest.getInstance("SHA-256"), () -> Long.MAX_VALUE,
+                    TEST_RESERVE, copyControl(() -> true));
             fail("Disk failure was ignored");
         } catch (AppManagerPolicy.SnapshotCopyException expected) {
             assertEquals("STORAGE", expected.code);

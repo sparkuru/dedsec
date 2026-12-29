@@ -4,7 +4,7 @@ import '../ui/ctos_theme.dart';
 import '../workbench/controls.dart';
 import 'api.dart';
 import 'detail_page.dart';
-import 'preview_page.dart';
+import 'import_flow.dart';
 
 class AppManagerPage extends StatefulWidget {
   const AppManagerPage({super.key, this.api = const AppManagerApi()});
@@ -73,34 +73,20 @@ class _AppManagerPageState extends State<AppManagerPage> {
   Future<void> _pick() async {
     if (_picking) return;
     setState(() => _picking = true);
-    ApkPreview? preview;
+    ApkImportOutcome outcome;
     try {
-      preview = await widget.api.pick();
+      outcome = await ApkImportFlow.of(context).pick(context, widget.api);
     } catch (error) {
       if (mounted) _showMessage(appManagerError(error));
       return;
     } finally {
       if (mounted) setState(() => _picking = false);
     }
-    final next = preview;
-    if (!mounted) {
-      if (next != null) {
-        try {
-          await widget.api.discard(next.token);
-        } catch (_) {}
-      }
-      return;
-    }
-    if (next == null) {
+    if (!mounted || outcome == ApkImportOutcome.abandoned) return;
+    if (outcome == ApkImportOutcome.cancelled) {
       _showMessage('已取消选择 APK。');
       return;
     }
-    final chosen = next;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ApkPreviewPage(preview: chosen, api: widget.api),
-      ),
-    );
     if (mounted) _load();
   }
 

@@ -160,6 +160,45 @@ class ApkPreview {
   final List<String> abis;
 }
 
+enum ApkImportStage { copy, check, confirm }
+
+@immutable
+class ApkImportProgress {
+  const ApkImportProgress({
+    required this.id,
+    required this.pick,
+    required this.bytes,
+    required this.total,
+    required this.stage,
+  });
+
+  factory ApkImportProgress.fromMap(Object? raw) {
+    const error = FormatException('APK 导入进度无效');
+    final value = _map(raw, error);
+    final total = value['total'];
+    if (total is! int || total < -1) throw error;
+    final stage = switch (value['stage']) {
+      'copy' => ApkImportStage.copy,
+      'check' => ApkImportStage.check,
+      'confirm' => ApkImportStage.confirm,
+      _ => throw error,
+    };
+    return ApkImportProgress(
+      id: _text(value['id'], error),
+      pick: _boolean(value['pick'], error),
+      bytes: _integer(value['bytes'], error),
+      total: total,
+      stage: stage,
+    );
+  }
+
+  final String id;
+  final bool pick;
+  final int bytes;
+  final int total;
+  final ApkImportStage stage;
+}
+
 @immutable
 class AppOperationResult {
   const AppOperationResult({
@@ -388,6 +427,27 @@ class AppManagerApi {
   Future<ApkPreview?> pending() async {
     final raw = await channel.invokeMethod<Object?>('pending');
     return raw == null ? null : ApkPreview.fromMap(raw);
+  }
+
+  Future<ApkImportProgress?> importProgress() async {
+    final raw = await channel.invokeMethod<Object?>('importProgress');
+    return raw == null ? null : ApkImportProgress.fromMap(raw);
+  }
+
+  Future<bool> cancelImport(String id) async {
+    final raw = await channel.invokeMethod<Object?>('cancelImport', {
+      'id': id,
+    });
+    if (raw is! bool) throw const FormatException('APK 取消结果无效');
+    return raw;
+  }
+
+  Future<bool> continueImport(String id) async {
+    final raw = await channel.invokeMethod<Object?>('continueImport', {
+      'id': id,
+    });
+    if (raw is! bool) throw const FormatException('APK 继续结果无效');
+    return raw;
   }
 
   Future<AppOperationResult> install(String token, {required bool root}) async {

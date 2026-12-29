@@ -17,6 +17,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.Collections;
@@ -27,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.Test;
 
 /** Real host-bridge checks: current-user inventory, untrusted URIs, fixed Root flow and cleanup. */
@@ -151,6 +154,9 @@ public final class AppManagerDeviceTest {
             RecordingResult pending = invoke(bridge, "pending", null);
             assertTrue(pending.success);
             assertNull(pending.value);
+            RecordingResult progress = invoke(bridge, "importProgress", null);
+            assertTrue(progress.success);
+            assertNull(progress.value);
 
             Map<String, Object> installArgs = new HashMap<>();
             installArgs.put("token", "00000000000000000000000000000000");
@@ -191,6 +197,123 @@ public final class AppManagerDeviceTest {
 
             RecordingResult unknownMethod = invoke(bridge, "notARealMethod", null);
             assertTrue(unknownMethod.notImplemented);
+        } finally {
+            instrumentation.runOnMainSync(bridge::close);
+            instrumentation.runOnMainSync(activity::finish);
+        }
+    }
+
+    @Test(timeout = 45000) public void importProgressAndCancellationMatchTheActiveRequest() throws Exception {
+        Activity activity = startMain();
+        AppManagerBridge bridge = startBridge(activity, new FakeRoot());
+        try {
+            String id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            AppManagerBridge.ImportRequest request =
+                    new AppManagerBridge.ImportRequest(1, false, id, null);
+            CountDownLatch resourcesClosed = new CountDownLatch(2);
+            request.attachInput(new InputStream() {
+                @Override public int read() { return -1; }
+                @Override public void close() { resourcesClosed.countDown(); }
+            });
+            request.attachOutput(new OutputStream() {
+                @Override public void write(int value) { }
+                @Override public void close() { resourcesClosed.countDown(); }
+            });
+            java.lang.reflect.Field field = AppManagerBridge.class.getDeclaredField("importRequest");
+            field.setAccessible(true);
+            instrumentation.runOnMainSync(() -> {
+                try { field.set(bridge, request); }
+                catch (IllegalAccessException error) { throw new AssertionError(error); }
+            });
+
+            RecordingResult waiter = new RecordingResult();
+            instrumentation.runOnMainSync(() ->
+                    assertTrue(bridge.handle(new MethodCall("pending", null), waiter)));
+            RecordingResult progressResult = invoke(bridge, "importProgress", null);
+            assertTrue(progressResult.success);
+            assertTrue(progressResult.value instanceof Map);
+            Map<?, ?> progress = (Map<?, ?>) progressResult.value;
+            assertEquals(id, progress.get("id"));
+            assertEquals(Boolean.FALSE, progress.get("pick"));
+            assertEquals(0L, progress.get("bytes"));
+            assertEquals(-1L, progress.get("total"));
+            assertEquals("copy", progress.get("stage"));
+
+            long checkNow = SystemClock.elapsedRealtime();
+            request.stage = "check";
+            request.lastProgressAt = checkNow - 31_000L;
+            assertFalse("Local APK checking must not time out at 31 seconds", request.isStalled(checkNow));
+            request.lastProgressAt = checkNow - 5L * 60 * 1000 - 1;
+            assertTrue("Local APK checking must time out after five minutes", request.isStalled(checkNow));
+            request.stage = "copy";
+            request.lastProgressAt = checkNow;
+
+            RecordingResult wrongContinue = invoke(bridge, "continueImport",
+                    Collections.singletonMap("id", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+            assertEquals(Boolean.FALSE, wrongContinue.value);
+            RecordingResult unmatchedCancel = invoke(bridge, "cancelImport",
+                    Collections.singletonMap("id", "another-request"));
+            assertEquals(Boolean.FALSE, unmatchedCancel.value);
+            RecordingResult wrongCancel = invoke(bridge, "cancelImport",
+                    Collections.singletonMap("id", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+            assertEquals(Boolean.FALSE, wrongCancel.value);
+
+            RecordingResult cancelled = invoke(bridge, "cancelImport", Collections.singletonMap("id", id));
+            assertEquals(Boolean.TRUE, cancelled.value);
+            assertTrue("Cancellation must close the active source and partial output",
+                    resourcesClosed.await(5, TimeUnit.SECONDS));
+            waiter.await();
+            assertTrue(waiter.success);
+            assertNull(waiter.value);
+            assertNull(invoke(bridge, "importProgress", null).value);
+            assertEquals(Boolean.FALSE,
+                    invoke(bridge, "cancelImport", Collections.singletonMap("id", id)).value);
+
+            String confirmId = "dddddddddddddddddddddddddddddddd";
+            AppManagerBridge.ImportRequest confirmRequest =
+                    new AppManagerBridge.ImportRequest(2, false, confirmId, null);
+            instrumentation.runOnMainSync(() -> {
+                try { field.set(bridge, confirmRequest); }
+                catch (IllegalAccessException error) { throw new AssertionError(error); }
+            });
+            AtomicBoolean confirmationReturned = new AtomicBoolean();
+            AtomicBoolean confirmationFailed = new AtomicBoolean();
+            Thread confirmation = new Thread(() -> {
+                try { confirmRequest.awaitConfirmation(); }
+                catch (AppManagerPolicy.SnapshotCopyException error) { confirmationFailed.set(true); }
+                finally { confirmationReturned.set(true); }
+            });
+            confirmation.start();
+            long waitUntil = SystemClock.elapsedRealtime() + 2000;
+            while (!confirmRequest.isWaitingForConfirmation()
+                    && SystemClock.elapsedRealtime() < waitUntil) Thread.yield();
+            assertTrue("Large import must wait for confirmation off the UI thread",
+                    confirmRequest.isWaitingForConfirmation());
+            Map<?, ?> confirmProgress = (Map<?, ?>) invoke(bridge, "importProgress", null).value;
+            assertEquals("confirm", confirmProgress.get("stage"));
+            RecordingResult continued = invoke(bridge, "continueImport",
+                    Collections.singletonMap("id", confirmId));
+            assertEquals(Boolean.TRUE, continued.value);
+            confirmation.join(5000);
+            assertTrue(confirmationReturned.get());
+            assertFalse(confirmationFailed.get());
+            assertEquals(Boolean.TRUE,
+                    invoke(bridge, "cancelImport", Collections.singletonMap("id", confirmId)).value);
+
+            String pickId = "cccccccccccccccccccccccccccccccc";
+            RecordingResult pickResult = new RecordingResult();
+            AppManagerBridge.ImportRequest pickRequest =
+                    new AppManagerBridge.ImportRequest(3, true, pickId, pickResult);
+            instrumentation.runOnMainSync(() -> {
+                try { field.set(bridge, pickRequest); }
+                catch (IllegalAccessException error) { throw new AssertionError(error); }
+            });
+            RecordingResult pickCancelled = invoke(bridge, "cancelImport",
+                    Collections.singletonMap("id", pickId));
+            assertEquals(Boolean.TRUE, pickCancelled.value);
+            pickResult.await();
+            assertTrue(pickResult.success);
+            assertNull(pickResult.value);
         } finally {
             instrumentation.runOnMainSync(bridge::close);
             instrumentation.runOnMainSync(activity::finish);
