@@ -22,14 +22,82 @@ class ApkPreviewPage extends StatefulWidget {
   State<ApkPreviewPage> createState() => _ApkPreviewPageState();
 }
 
-class _ApkPreviewPageState extends State<ApkPreviewPage> {
+class _ApkPreviewPageState extends State<ApkPreviewPage>
+    with WidgetsBindingObserver {
   bool _busy = false;
   bool _pickingAnother = false;
   bool _tokenRejected = false;
+  bool _permissionInstallPending = false;
+  bool _permissionAutoSettingsAttempted = false;
+  bool _permissionSettingsCallInFlight = false;
+  bool _permissionSettingsOpening = false;
+  bool _permissionSettingsOpened = false;
+  bool _permissionSettingsLeftApp = false;
+  bool _permissionResumePending = false;
+  bool _permissionStatusChecking = false;
+  String? _permissionFeedback;
   AppOperationResult? _result;
+  int _previewGeneration = 0;
+  int _permissionSettingsGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didUpdateWidget(covariant ApkPreviewPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.preview.token == widget.preview.token) return;
+    _previewGeneration++;
+    _permissionSettingsGeneration++;
+    _busy = false;
+    _pickingAnother = false;
+    _tokenRejected = false;
+    _permissionInstallPending = false;
+    _permissionAutoSettingsAttempted = false;
+    _permissionSettingsOpening = false;
+    _permissionSettingsOpened = false;
+    _permissionSettingsLeftApp = false;
+    _permissionResumePending = false;
+    _permissionStatusChecking = false;
+    _permissionFeedback = null;
+    _result = null;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_permissionSettingsOpening || _permissionSettingsOpened) {
+        _permissionSettingsLeftApp = true;
+      }
+      return;
+    }
+    if (state != AppLifecycleState.resumed || !_permissionSettingsLeftApp) {
+      return;
+    }
+    _permissionSettingsLeftApp = false;
+    if (_permissionSettingsOpening) {
+      _permissionResumePending = true;
+    } else if (_permissionSettingsOpened) {
+      _permissionSettingsOpened = false;
+      unawaited(
+        _afterInstallPermissionSettings(
+          token: widget.preview.token,
+          previewGeneration: _previewGeneration,
+          settingsGeneration: _permissionSettingsGeneration,
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(
       widget.api.discard(widget.preview.token).catchError((Object _) {}),
     );
@@ -53,26 +121,61 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
     if (mounted) _showMessage('已复制证书。');
   }
 
-  Future<void> _install(bool root) async {
-    if (_busy || _tokenRejected || _isBlocked(widget.preview)) return;
+  bool _isCurrentPreview(String token, int generation) =>
+      mounted &&
+      widget.preview.token == token &&
+      _previewGeneration == generation;
+
+  bool get _permissionFlowBusy =>
+      _permissionSettingsCallInFlight ||
+      _permissionSettingsOpening ||
+      _permissionSettingsOpened ||
+      _permissionStatusChecking;
+
+  bool get _canSystemInstall =>
+      !_busy &&
+      !_permissionFlowBusy &&
+      !_tokenRejected &&
+      !_isBlocked(widget.preview);
+
+  bool _isPermissionRequired(AppOperationResult result) =>
+      result.code.trim().toUpperCase() == 'PERMISSION_REQUIRED';
+
+  Future<void> _install(
+    bool root, {
+    String? expectedToken,
+    int? expectedGeneration,
+    bool fromPermissionReturn = false,
+  }) async {
+    final token = expectedToken ?? widget.preview.token;
+    final generation = expectedGeneration ?? _previewGeneration;
+    if (_busy ||
+        _tokenRejected ||
+        _isBlocked(widget.preview) ||
+        !_isCurrentPreview(token, generation)) {
+      return;
+    }
     if (root) {
       final confirmed = await _confirmRootInstall();
-      if (confirmed != true || !mounted) return;
+      if (confirmed != true || !_isCurrentPreview(token, generation)) return;
     }
     setState(() {
       _busy = true;
       _result = null;
+      _permissionFeedback = null;
     });
     AppOperationResult result;
     try {
-      result = await widget.api.install(widget.preview.token, root: root);
+      result = await widget.api.install(token, root: root);
     } catch (error) {
       result = AppOperationResult.fromError(error);
     }
-    if (!mounted) return;
+    if (!_isCurrentPreview(token, generation)) return;
+    final permissionRequired = !root && _isPermissionRequired(result);
     setState(() {
       _busy = false;
       _result = result;
+      _permissionInstallPending = permissionRequired;
       if (!result.ok &&
           (isTokenRejectedCode(result.code) ||
               result.message.contains('预览已过期') ||
@@ -80,6 +183,140 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
         _tokenRejected = true;
       }
     });
+
+    if (permissionRequired &&
+        !fromPermissionReturn &&
+        !_permissionAutoSettingsAttempted) {
+      _permissionAutoSettingsAttempted = true;
+      unawaited(
+        _openInstallPermissionSettings(
+          token: token,
+          previewGeneration: generation,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openInstallPermissionSettings({
+    required String token,
+    required int previewGeneration,
+  }) async {
+    if (!_permissionInstallPending ||
+        _permissionFlowBusy ||
+        _busy ||
+        !_isCurrentPreview(token, previewGeneration)) {
+      return;
+    }
+    final settingsGeneration = ++_permissionSettingsGeneration;
+    setState(() {
+      _permissionSettingsCallInFlight = true;
+      _permissionSettingsOpening = true;
+      _permissionSettingsOpened = false;
+      _permissionSettingsLeftApp = false;
+      _permissionResumePending = false;
+      _permissionFeedback = '已打开系统授权设置，完成后返回此页。';
+    });
+
+    var opened = false;
+    String? errorText;
+    try {
+      opened = await widget.api.openInstallPermissionSettings();
+    } catch (error) {
+      errorText = _installPermissionSettingsError(error);
+    }
+    if (!mounted) return;
+    if (!_isCurrentPreview(token, previewGeneration) ||
+        settingsGeneration != _permissionSettingsGeneration) {
+      setState(() {
+        _permissionSettingsCallInFlight = false;
+        _permissionSettingsOpening = false;
+      });
+      return;
+    }
+
+    final refreshNow = opened && _permissionResumePending;
+    setState(() {
+      _permissionSettingsCallInFlight = false;
+      _permissionSettingsOpening = false;
+      _permissionSettingsOpened = opened && !refreshNow;
+      _permissionSettingsLeftApp = false;
+      _permissionResumePending = false;
+      _permissionFeedback = errorText ??
+          (opened
+              ? '已打开系统授权设置，完成后返回此页。'
+              : '无法打开系统授权设置，请稍后重试。');
+    });
+    if (refreshNow) {
+      await _afterInstallPermissionSettings(
+        token: token,
+        previewGeneration: previewGeneration,
+        settingsGeneration: settingsGeneration,
+      );
+    }
+  }
+
+  Future<void> _afterInstallPermissionSettings({
+    required String token,
+    required int previewGeneration,
+    required int settingsGeneration,
+  }) async {
+    if (!_permissionInstallPending ||
+        _permissionStatusChecking ||
+        !_isCurrentPreview(token, previewGeneration) ||
+        settingsGeneration != _permissionSettingsGeneration) {
+      return;
+    }
+    setState(() {
+      _permissionStatusChecking = true;
+      _permissionFeedback = null;
+    });
+
+    ApkHandlerStatus? status;
+    String? errorText;
+    try {
+      status = await widget.api.apkHandlerStatus();
+    } catch (error) {
+      errorText = _installPermissionStatusError(error);
+    }
+    if (!_isCurrentPreview(token, previewGeneration) ||
+        settingsGeneration != _permissionSettingsGeneration) {
+      return;
+    }
+    if (status?.canInstall == true) {
+      setState(() {
+        _permissionStatusChecking = false;
+        _permissionFeedback = null;
+      });
+      await _install(
+        false,
+        expectedToken: token,
+        expectedGeneration: previewGeneration,
+        fromPermissionReturn: true,
+      );
+      return;
+    }
+
+    setState(() {
+      _permissionStatusChecking = false;
+      _permissionFeedback = errorText ??
+          (switch (status?.canInstall) {
+            false => '尚未允许 ctOS 安装未知来源应用，可稍后重试。',
+            null => '系统未能确认安装授权状态，可重新打开设置后重试。',
+            true => null,
+          });
+    });
+  }
+
+  String _installPermissionSettingsError(Object error) {
+    if (error is MissingPluginException) return '当前版本不支持打开安装授权设置。';
+    if (error is FormatException) return '系统返回了无效的安装授权设置结果。';
+    return appManagerError(error);
+  }
+
+  String _installPermissionStatusError(Object error) {
+    if (error is MissingPluginException) return '当前版本不支持读取安装授权状态。';
+    if (error is FormatException) return '系统返回了无效的安装授权状态。';
+    return appManagerError(error);
   }
 
   Future<bool> _confirmRootInstall() async {
@@ -111,7 +348,18 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
 
   Future<void> _pickAnother() async {
     if (_busy || _pickingAnother) return;
-    setState(() => _pickingAnother = true);
+    _previewGeneration++;
+    _permissionSettingsGeneration++;
+    setState(() {
+      _pickingAnother = true;
+      _permissionInstallPending = false;
+      _permissionSettingsOpening = false;
+      _permissionSettingsOpened = false;
+      _permissionSettingsLeftApp = false;
+      _permissionResumePending = false;
+      _permissionStatusChecking = false;
+      _permissionFeedback = null;
+    });
     ApkImportOutcome outcome;
     try {
       outcome = await ApkImportFlow.of(context).pick(
@@ -552,6 +800,49 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                   const SizedBox(height: 16),
                   _resultNotice(_result!),
                 ],
+                if (_permissionInstallPending) ...[
+                  const SizedBox(height: 10),
+                  WorkbenchNotice(
+                    key: const Key('apk-install-permission-required'),
+                    text: _permissionFeedback ??
+                        '允许 ctOS 安装未知来源应用后，返回此页继续。',
+                    error: true,
+                    icon: Icons.info_outline,
+                  ),
+                  const SizedBox(height: 8),
+                  WorkbenchActions(
+                    compact: true,
+                    children: [
+                      OutlinedButton.icon(
+                        key: const Key('apk-open-install-permission-settings'),
+                        onPressed: _permissionFlowBusy || _busy
+                            ? null
+                            : () => _openInstallPermissionSettings(
+                                token: preview.token,
+                                previewGeneration: _previewGeneration,
+                              ),
+                        icon: _permissionSettingsOpening ||
+                                _permissionStatusChecking
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.settings_outlined),
+                        label: Text(
+                          _permissionSettingsOpening
+                              ? '正在打开…'
+                              : _permissionStatusChecking
+                              ? '正在检查授权…'
+                              : _permissionSettingsOpened
+                              ? '等待返回…'
+                              : '前往授权设置',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (_busy) ...[
                   const SizedBox(height: 16),
                   const LinearProgressIndicator(),
@@ -577,9 +868,9 @@ class _ApkPreviewPageState extends State<ApkPreviewPage> {
                     children: [
                       FilledButton.icon(
                         key: const Key('apk-install-system'),
-                        onPressed: _busy || _tokenRejected || blocked
-                            ? null
-                            : () => _install(false),
+                        onPressed: _canSystemInstall
+                            ? () => _install(false)
+                            : null,
                         icon: const Icon(Icons.install_mobile_outlined),
                         label: Text(_busy ? '正在安装…' : '系统安装'),
                       ),

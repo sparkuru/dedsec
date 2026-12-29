@@ -7,6 +7,8 @@ const _invalidApp = FormatException('应用数据无效');
 const _invalidPermissionRow = FormatException('权限数据无效');
 const _invalidPreview = FormatException('APK 预览无效');
 const _invalidApkHandler = FormatException('APK 处理方式状态无效');
+const _invalidInstallPermissionSettings =
+    FormatException('安装授权设置结果无效');
 
 const _permissionKinds = {'runtime', 'appop', 'special', 'other', 'unknown'};
 
@@ -616,6 +618,14 @@ class AppManagerApi {
       'openApkHandlerSettings',
     );
     if (raw is! bool) throw _invalidApkHandler;
+    return raw;
+  }
+
+  Future<bool> openInstallPermissionSettings() async {
+    final raw = await channel.invokeMethod<Object?>(
+      'openInstallPermissionSettings',
+    );
+    if (raw is! bool) throw _invalidInstallPermissionSettings;
     return raw;
   }
 

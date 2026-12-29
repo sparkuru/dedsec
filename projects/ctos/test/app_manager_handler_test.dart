@@ -27,7 +27,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'parses APK handler state and invokes the two no-argument methods',
+    'parses APK handler state and invokes no-argument settings methods',
     () async {
       final calls = <MethodCall>[];
       _mockHandler((call) async {
@@ -41,6 +41,7 @@ void main() {
           );
         }
         if (call.method == 'openApkHandlerSettings') return true;
+        if (call.method == 'openInstallPermissionSettings') return true;
         return null;
       });
 
@@ -51,11 +52,19 @@ void main() {
       expect(status.canInstall, isFalse);
       expect(status.label, '文件管理');
       expect(await api.openApkHandlerSettings(), isTrue);
+      expect(await api.openInstallPermissionSettings(), isTrue);
       expect(calls.map((call) => call.method), [
         'apkHandlerStatus',
         'openApkHandlerSettings',
+        'openInstallPermissionSettings',
       ]);
       expect(calls.every((call) => call.arguments == null), isTrue);
+
+      _mockHandler((call) async => null);
+      await expectLater(
+        api.openInstallPermissionSettings(),
+        throwsFormatException,
+      );
 
       expect(
         () => ApkHandlerStatus.fromMap(_status(state: 'proxy')),

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, dynamic> _appMap({
+  String label = '示例应用',
   String version = '1.2.3',
   int versionCode = 10,
   List<String> certs = const ['OLD'],
@@ -13,7 +14,7 @@ Map<String, dynamic> _appMap({
   List<String> permissions = const ['p.old', 'p.keep'],
 }) => {
   'package': 'com.example.demo',
-  'label': '示例应用',
+  'label': label,
   'version': version,
   'versionCode': versionCode,
   'uid': 10001,
@@ -27,6 +28,7 @@ Map<String, dynamic> _appMap({
 
 Map<String, dynamic> _previewMap({
   String token = 'tok-ux',
+  String label = '示例应用',
   Map<String, dynamic>? installed,
   String version = '2.0.0',
   int versionCode = 20,
@@ -39,7 +41,12 @@ Map<String, dynamic> _previewMap({
   List<String> certs = const ['OLD'],
   List<String> permissions = const ['p.new', 'p.keep'],
 }) => {
-  ..._appMap(version: version, versionCode: versionCode, certs: certs),
+  ..._appMap(
+    label: label,
+    version: version,
+    versionCode: versionCode,
+    certs: certs,
+  ),
   'token': token,
   'installed': installed,
   'signature': signature,
@@ -454,4 +461,205 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'permission grant round trip retries the original token once',
+    (tester) async {
+      _useTallView(tester);
+      final calls = <MethodCall>[];
+      var installCalls = 0;
+      var statusCalls = 0;
+      var settingsCalls = 0;
+      _mockApps((call) async {
+        calls.add(call);
+        switch (call.method) {
+          case 'install':
+            installCalls++;
+            return installCalls == 1
+                ? {
+                    'ok': false,
+                    'message': '需要允许 ctOS 安装未知来源应用。',
+                    'code': 'PERMISSION_REQUIRED',
+                  }
+                : {
+                    'ok': true,
+                    'message': '系统安装已发起。',
+                    'code': 'OK',
+                  };
+          case 'openInstallPermissionSettings':
+            settingsCalls++;
+            return true;
+          case 'apkHandlerStatus':
+            statusCalls++;
+            return {
+              'state': 'unknown',
+              'candidate': null,
+              'canInstall': true,
+              'label': null,
+            };
+        }
+        return null;
+      });
+
+      await tester.pumpWidget(
+        _app(ApkPreviewPage(preview: _preview(_previewMap(token: 'original')))),
+      );
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byKey(const Key('apk-install-system')));
+      await tester.tap(find.byKey(const Key('apk-install-system')));
+      await tester.pumpAndSettle();
+
+      expect(installCalls, 1);
+      expect(settingsCalls, 1);
+      expect(statusCalls, 0);
+      expect(
+        find.byKey(const Key('apk-install-permission-required')),
+        findsOneWidget,
+      );
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(statusCalls, 1);
+      expect(installCalls, 2);
+      expect(
+        calls
+            .where((call) => call.method == 'install')
+            .map((call) => (call.arguments as Map)['token']),
+        ['original', 'original'],
+      );
+      expect(find.text('系统安装已发起。'), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(statusCalls, 1);
+      expect(installCalls, 2);
+    },
+  );
+
+  testWidgets('denying install access keeps a manual settings retry', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    var installCalls = 0;
+    var statusCalls = 0;
+    var settingsCalls = 0;
+    _mockApps((call) async {
+      switch (call.method) {
+        case 'install':
+          installCalls++;
+          return {
+            'ok': false,
+            'message': '需要允许 ctOS 安装未知来源应用。',
+            'code': 'PERMISSION_REQUIRED',
+          };
+        case 'openInstallPermissionSettings':
+          settingsCalls++;
+          return true;
+        case 'apkHandlerStatus':
+          statusCalls++;
+          return {
+            'state': 'unknown',
+            'candidate': null,
+            'canInstall': false,
+            'label': null,
+          };
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(
+      _app(ApkPreviewPage(preview: _preview(_previewMap(token: 'denied')))),
+    );
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.byKey(const Key('apk-install-system')));
+    await tester.tap(find.byKey(const Key('apk-install-system')));
+    await tester.pumpAndSettle();
+    expect(settingsCalls, 1);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(statusCalls, 1);
+    expect(installCalls, 1);
+    expect(find.text('尚未允许 ctOS 安装未知来源应用，可稍后重试。'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const Key('apk-open-install-permission-settings')),
+    );
+    await tester.pumpAndSettle();
+    expect(settingsCalls, 2);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(statusCalls, 2);
+    expect(installCalls, 1);
+  });
+
+  testWidgets(
+    'replacing the preview while settings are open drops the old token',
+    (tester) async {
+      _useTallView(tester);
+      final installedTokens = <String>[];
+      var statusCalls = 0;
+      _mockApps((call) async {
+        switch (call.method) {
+          case 'install':
+            installedTokens.add(
+              (call.arguments as Map<Object?, Object?>)['token'] as String,
+            );
+            return {
+              'ok': false,
+              'message': '需要允许 ctOS 安装未知来源应用。',
+              'code': 'PERMISSION_REQUIRED',
+            };
+          case 'openInstallPermissionSettings':
+            return true;
+          case 'apkHandlerStatus':
+            statusCalls++;
+            return {
+              'state': 'unknown',
+              'candidate': null,
+              'canInstall': true,
+              'label': null,
+            };
+          case 'pick':
+            return _previewMap(token: 'replacement', label: '替换应用');
+          case 'importProgress':
+            return null;
+        }
+        return null;
+      });
+
+      await tester.pumpWidget(
+        _app(
+          ApkPreviewPage(
+            preview: _preview(_previewMap(token: 'original')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byKey(const Key('apk-install-system')));
+      await tester.tap(find.byKey(const Key('apk-install-system')));
+      await tester.pumpAndSettle();
+      expect(installedTokens, ['original']);
+
+      await _scrollTo(tester, find.byKey(const Key('apk-pick-another')));
+      await tester.tap(find.byKey(const Key('apk-pick-another')));
+      await tester.pumpAndSettle();
+      expect(find.text('替换应用'), findsOneWidget);
+
+      tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.inactive,
+      );
+      tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      );
+      await tester.pumpAndSettle();
+      expect(statusCalls, 0);
+      expect(installedTokens, ['original']);
+    },
+  );
 }

@@ -392,12 +392,6 @@ class _AppManagerPageState extends State<AppManagerPage> {
         title: const Text('应用管理'),
         actions: [
           IconButton(
-            key: const Key('app-manager-permissions'),
-            tooltip: '查看应用权限',
-            onPressed: _openPermissions,
-            icon: const Icon(Icons.security_outlined),
-          ),
-          IconButton(
             key: const Key('app-manager-refresh'),
             tooltip: '刷新应用列表',
             onPressed: _loading ? null : _refresh,
@@ -476,6 +470,48 @@ class _AppManagerPageState extends State<AppManagerPage> {
                     label: Text(_picking ? '正在打开…' : '安装本地 APK'),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              Card(
+                margin: EdgeInsets.zero,
+                child: InkWell(
+                  key: const Key('app-manager-permission-management-entry'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _openPermissions,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.tune_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '权限管理',
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '查看应用权限和安装授权',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.chevron_right, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 8),
               Card(

@@ -103,6 +103,10 @@ final class AppManagerBridge implements AutoCloseable {
                 boolean grant) throws Exception;
     }
 
+    interface SettingsLauncher {
+        boolean launch(Intent intent);
+    }
+
     static final class RootCommandResult {
         final int exit;
         final String output;
@@ -547,6 +551,10 @@ final class AppManagerBridge implements AutoCloseable {
                     requireNoArgs(call);
                     openApkHandlerSettings(result);
                     return true;
+                case "openInstallPermissionSettings":
+                    requireNoArgs(call);
+                    openInstallPermissionSettings(result);
+                    return true;
                 case "pick":
                     requireNoArgs(call);
                     pick(result);
@@ -854,6 +862,29 @@ final class AppManagerBridge implements AutoCloseable {
         return new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS);
     }
 
+    static Intent installPermissionSettingsIntent(Context context) {
+        return new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                .setData(Uri.fromParts("package", context.getPackageName(), null));
+    }
+
+    static Intent installPermissionDetailsIntent(Context context) {
+        return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", context.getPackageName(), null));
+    }
+
+    static boolean launchInstallPermissionSettings(Context context, SettingsLauncher launcher) {
+        try {
+            if (launcher.launch(installPermissionSettingsIntent(context))) return true;
+        } catch (RuntimeException ignored) {
+            // Fall back to this app's details when the ROM cannot open the dedicated page.
+        }
+        try {
+            return launcher.launch(installPermissionDetailsIntent(context));
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
     private void apkHandlerStatus(MethodChannel.Result result) throws Failure {
         if (closed) throw new Failure("UNAVAILABLE", "应用管理已关闭");
         worker.execute(() -> {
@@ -883,6 +914,17 @@ final class AppManagerBridge implements AutoCloseable {
             ApkHandlerStatus resolved = status;
             main.post(() -> result.success(!closed && openApkHandlerSettingsOnMain(resolved)));
         });
+    }
+
+    private void openInstallPermissionSettings(MethodChannel.Result result) throws Failure {
+        if (closed) throw new Failure("UNAVAILABLE", "应用管理已关闭");
+        main.post(() -> result.success(!closed && openInstallPermissionSettingsOnMain()));
+    }
+
+    private boolean openInstallPermissionSettingsOnMain() {
+        if (Looper.myLooper() != Looper.getMainLooper() || activity.isFinishing() || activity.isDestroyed())
+            return false;
+        return launchInstallPermissionSettings(activity, this::launchSettingsIntent);
     }
 
     private ApkHandlerStatus inspectApkHandler() {

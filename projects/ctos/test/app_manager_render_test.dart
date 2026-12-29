@@ -59,8 +59,21 @@ void main() {
       await _withAppHost(tester, () async {
         await _pump(tester, theme, const AppManagerPage(), boundary);
         expect(listed, isTrue);
+        final appTile = find.byKey(const Key('app-com.example.app001'));
+        await tester.scrollUntilVisible(
+          appTile,
+          160,
+          scrollable: find
+              .descendant(
+                of: find.byKey(
+                  const PageStorageKey('app-manager-scroll'),
+                ),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         expect(
-          find.byKey(const Key('app-com.example.app001')),
+          appTile,
           findsOneWidget,
         );
         await _capture(

@@ -145,11 +145,21 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
   bool _appBackgrounded = false;
   bool _refreshOnResume = false;
   bool _changeNoticeError = false;
+  ApkHandlerStatus? _installPermissionStatus;
+  bool _installPermissionLoading = true;
+  bool _installPermissionSettingsOpening = false;
+  bool _installPermissionSettingsOpened = false;
+  bool _installPermissionSettingsLeftApp = false;
+  bool _installPermissionResumePending = false;
   String? _error;
+  String? _installPermissionError;
+  String? _installPermissionActionError;
   String? _changeNotice;
   String? _batchStopReason;
   bool? _lastBatchGrant;
   int _loadGeneration = 0;
+  int _installPermissionGeneration = 0;
+  int _installPermissionSettingsGeneration = 0;
 
   bool get _busy => _changing || _batchBusy;
 
@@ -159,6 +169,7 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
     WidgetsBinding.instance.addObserver(this);
     _search.text = widget.initialPackage?.trim() ?? '';
     _load();
+    _loadInstallPermissionStatus();
   }
 
   @override
@@ -172,11 +183,30 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appBackgrounded = false;
+      if (_installPermissionSettingsLeftApp) {
+        _installPermissionSettingsLeftApp = false;
+        if (_installPermissionSettingsOpening) {
+          _installPermissionResumePending = true;
+        } else if (_installPermissionSettingsOpened) {
+          _installPermissionSettingsOpened = false;
+          _loadInstallPermissionStatus();
+        }
+      }
       if (_refreshOnResume && mounted && !_batchBusy) {
         _refreshOnResume = false;
         _load();
       }
       return;
+    }
+
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_installPermissionSettingsOpening ||
+          _installPermissionSettingsOpened) {
+        _installPermissionSettingsLeftApp = true;
+      }
     }
 
     if (state == AppLifecycleState.hidden ||
@@ -212,6 +242,137 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
         setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _loadInstallPermissionStatus() async {
+    final generation = ++_installPermissionGeneration;
+    setState(() {
+      _installPermissionLoading = true;
+      _installPermissionError = null;
+    });
+    try {
+      final status = await widget.api.apkHandlerStatus();
+      if (!mounted || generation != _installPermissionGeneration) return;
+      setState(() {
+        _installPermissionStatus = status;
+        _installPermissionError = null;
+      });
+    } catch (error) {
+      if (mounted && generation == _installPermissionGeneration) {
+        setState(() {
+          _installPermissionStatus = null;
+          _installPermissionError = _installPermissionStatusError(error);
+        });
+      }
+    } finally {
+      if (mounted && generation == _installPermissionGeneration) {
+        setState(() => _installPermissionLoading = false);
+      }
+    }
+  }
+
+  void _refresh() {
+    _load();
+    _loadInstallPermissionStatus();
+  }
+
+  Future<void> _openInstallPermissionSettings() async {
+    if (_installPermissionSettingsOpening ||
+        _installPermissionSettingsOpened ||
+        _busy) {
+      return;
+    }
+    final generation = ++_installPermissionSettingsGeneration;
+    setState(() {
+      _installPermissionSettingsOpening = true;
+      _installPermissionSettingsOpened = false;
+      _installPermissionSettingsLeftApp = false;
+      _installPermissionResumePending = false;
+      _installPermissionActionError = null;
+    });
+
+    var opened = false;
+    String? errorText;
+    try {
+      opened = await widget.api.openInstallPermissionSettings();
+    } catch (error) {
+      errorText = _installPermissionSettingsError(error);
+    }
+    if (!mounted || generation != _installPermissionSettingsGeneration) return;
+
+    final refreshNow = opened && _installPermissionResumePending;
+    setState(() {
+      _installPermissionSettingsOpening = false;
+      _installPermissionSettingsOpened = opened && !refreshNow;
+      _installPermissionSettingsLeftApp = false;
+      _installPermissionResumePending = false;
+      _installPermissionActionError = errorText ??
+          (opened ? null : '无法打开系统安装授权设置。');
+    });
+    if (refreshNow) _loadInstallPermissionStatus();
+  }
+
+  Widget _installPermissionCard() {
+    final status = _installPermissionStatus;
+    final statusText = _installPermissionLoading && status == null
+        ? '正在读取安装授权状态…'
+        : status == null
+        ? _installPermissionError ?? '无法读取安装授权状态。'
+        : switch (status.canInstall) {
+            true => '已允许 ctOS 安装未知来源应用。',
+            false => '尚未允许 ctOS 安装未知来源应用。',
+            null => '系统未提供安装授权状态。',
+          };
+    final theme = Theme.of(context);
+    return Card(
+      key: const Key('install-permission-status'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('安装未知来源应用', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(statusText, style: theme.textTheme.bodyMedium),
+            if (_installPermissionActionError != null) ...[
+              const SizedBox(height: 8),
+              WorkbenchNotice(
+                key: const Key('install-permission-settings-error'),
+                text: _installPermissionActionError!,
+                error: true,
+                icon: Icons.error_outline,
+              ),
+            ],
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const Key('install-permission-settings'),
+                onPressed: _installPermissionSettingsOpening ||
+                        _installPermissionSettingsOpened ||
+                        _busy
+                    ? null
+                    : _openInstallPermissionSettings,
+                icon: _installPermissionSettingsOpening
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.settings_outlined),
+                label: Text(
+                  _installPermissionSettingsOpening
+                      ? '正在打开…'
+                      : _installPermissionSettingsOpened
+                      ? '等待返回…'
+                      : '打开系统授权设置',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _changePermission(
@@ -1010,6 +1171,8 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
 
   List<Widget> _headerWidgets(List<AppPermissionRow> rows) {
     final children = <Widget>[
+      _installPermissionCard(),
+      const SizedBox(height: 12),
       TextField(
         key: const Key('app-permissions-search'),
         controller: _search,
@@ -1339,12 +1502,14 @@ class _AppPermissionsPageState extends State<AppPermissionsPage>
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('权限查看'),
+          title: const Text('权限管理'),
           actions: [
             IconButton(
               key: const Key('app-permissions-refresh'),
-              tooltip: '刷新权限列表',
-              onPressed: _loading || _busy ? null : _load,
+              tooltip: '刷新权限和授权状态',
+              onPressed: _loading || _busy || _installPermissionLoading
+                  ? null
+                  : _refresh,
               icon: const Icon(Icons.refresh),
             ),
           ],
@@ -1372,5 +1537,17 @@ String _permissionRowsError(Object error) {
     final message = error.message.toString().trim();
     return message.isEmpty ? '权限数据无效，请重试。' : message;
   }
+  return appManagerError(error);
+}
+
+String _installPermissionStatusError(Object error) {
+  if (error is MissingPluginException) return '当前版本不支持读取安装授权状态。';
+  if (error is FormatException) return '系统返回了无效的安装授权状态。';
+  return appManagerError(error);
+}
+
+String _installPermissionSettingsError(Object error) {
+  if (error is MissingPluginException) return '当前版本不支持打开安装授权设置。';
+  if (error is FormatException) return '系统返回了无效的安装授权设置结果。';
   return appManagerError(error);
 }

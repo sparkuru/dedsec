@@ -290,7 +290,7 @@ void main() {
   );
 
   testWidgets(
-    'permission toolbar supports both views, search and status at narrow large text',
+    'permission management entry supports both views at narrow large text',
     (tester) async {
       _useSmallLargeView(tester);
       _mockApps((call) async {
@@ -320,7 +320,11 @@ void main() {
 
       await tester.pumpWidget(_app(const AppManagerPage()));
       await tester.pumpAndSettle();
-      final entry = find.byKey(const Key('app-manager-permissions'));
+      expect(find.byKey(const Key('app-manager-permissions')), findsNothing);
+      final entry = find.byKey(
+        const Key('app-manager-permission-management-entry'),
+      );
+      await _scrollTo(tester, entry, 'app-manager-scroll');
       expect(tester.getSize(entry).height, greaterThanOrEqualTo(48));
       expect(entry.hitTestable(), findsOneWidget);
       await tester.tap(entry);
@@ -495,6 +499,122 @@ void main() {
     },
   );
 
+  testWidgets(
+    'permission management refreshes install access after settings return',
+    (tester) async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var canInstall = false;
+      var statusCalls = 0;
+      var settingsCalls = 0;
+      messenger.setMockMethodCallHandler(appsChannel, (call) async {
+        switch (call.method) {
+          case 'list':
+            return const [];
+          case 'permissionRows':
+            return const [];
+          case 'apkHandlerStatus':
+            statusCalls++;
+            return {
+              'state': 'unknown',
+              'candidate': null,
+              'canInstall': canInstall,
+              'label': null,
+            };
+          case 'openInstallPermissionSettings':
+            settingsCalls++;
+            return true;
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(appsChannel, null));
+
+      await tester.pumpWidget(_app(const AppManagerPage()));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('app-manager-permissions')), findsNothing);
+      final entry = find.byKey(
+        const Key('app-manager-permission-management-entry'),
+      );
+      expect(entry.hitTestable(), findsOneWidget);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+
+      expect(find.text('权限管理'), findsOneWidget);
+      expect(find.text('尚未允许 ctOS 安装未知来源应用。'), findsOneWidget);
+      await _scrollTo(
+        tester,
+        find.byKey(const Key('app-permissions-empty')),
+        'app-permissions-scroll',
+      );
+      expect(find.byKey(const Key('app-permissions-empty')), findsOneWidget);
+      await _scrollTo(
+        tester,
+        find.byKey(const Key('install-permission-settings')),
+        'app-permissions-scroll',
+        direction: AxisDirection.up,
+      );
+      await tester.tap(find.byKey(const Key('install-permission-settings')));
+      await tester.pumpAndSettle();
+      expect(settingsCalls, 1);
+
+      canInstall = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(statusCalls, 3);
+      expect(find.text('已允许 ctOS 安装未知来源应用。'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('install authorization shows unavailable and settings errors', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var failRead = false;
+    messenger.setMockMethodCallHandler(appsChannel, (call) async {
+      if (call.method == 'permissionRows') return const [];
+      if (call.method == 'apkHandlerStatus') {
+        if (failRead) throw MissingPluginException('status unavailable');
+        return {
+          'state': 'unknown',
+          'candidate': null,
+          'canInstall': null,
+          'label': null,
+        };
+      }
+      if (call.method == 'openInstallPermissionSettings') return false;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(appsChannel, null));
+
+    await tester.pumpWidget(_app(const AppPermissionsPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('系统未提供安装授权状态。'), findsOneWidget);
+    await _scrollTo(
+      tester,
+      find.byKey(const Key('app-permissions-empty')),
+      'app-permissions-scroll',
+    );
+    expect(find.byKey(const Key('app-permissions-empty')), findsOneWidget);
+
+    await _scrollTo(
+      tester,
+      find.byKey(const Key('install-permission-settings')),
+      'app-permissions-scroll',
+      direction: AxisDirection.up,
+    );
+    await tester.tap(find.byKey(const Key('install-permission-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('无法打开系统安装授权设置。'), findsOneWidget);
+
+    failRead = true;
+    await tester.tap(find.byKey(const Key('app-permissions-refresh')));
+    await tester.pumpAndSettle();
+    expect(find.text('当前版本不支持读取安装授权状态。'), findsOneWidget);
+  });
+
   testWidgets('app detail opens permissions filtered to its package', (
     tester,
   ) async {
@@ -529,7 +649,7 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
 
-    expect(find.text('权限查看'), findsOneWidget);
+    expect(find.text('权限管理'), findsOneWidget);
     await _scrollTo(
       tester,
       find.text('显示 1 条权限记录'),

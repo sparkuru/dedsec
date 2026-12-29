@@ -198,6 +198,75 @@ public final class AppManagerDeviceTest {
         }
     }
 
+    @Test public void installPermissionSettingsFallbackStaysOnThisAppsPackage() {
+        Context context = instrumentation.getTargetContext();
+        Intent[] attempted = new Intent[2];
+        int[] calls = {0};
+        boolean opened = AppManagerBridge.launchInstallPermissionSettings(context, intent -> {
+            int index = calls[0]++;
+            attempted[index] = new Intent(intent);
+            return index == 1;
+        });
+
+        assertTrue(opened);
+        assertEquals(2, calls[0]);
+        assertEquals(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, attempted[0].getAction());
+        assertEquals("package", attempted[0].getData().getScheme());
+        assertEquals(context.getPackageName(), attempted[0].getData().getSchemeSpecificPart());
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, attempted[1].getAction());
+        assertEquals("package", attempted[1].getData().getScheme());
+        assertEquals(context.getPackageName(), attempted[1].getData().getSchemeSpecificPart());
+    }
+
+    @Test public void installPermissionSettingsReturnsFalseWhenBothOwnPagesFail() {
+        Context context = instrumentation.getTargetContext();
+        int[] calls = {0};
+        boolean opened = AppManagerBridge.launchInstallPermissionSettings(context, intent -> {
+            assertEquals(context.getPackageName(), intent.getData().getSchemeSpecificPart());
+            calls[0]++;
+            return false;
+        });
+
+        assertFalse(opened);
+        assertEquals(2, calls[0]);
+    }
+
+    @Test(timeout = 45000) public void openInstallPermissionSettingsIsNoArgAndReturnsLaunchStatus() throws Exception {
+        Activity activity = startMain();
+        AppManagerBridge bridge = startBridge(activity, newRoot());
+        Instrumentation.ActivityMonitor unknownSourcesMonitor = null;
+        Instrumentation.ActivityMonitor detailsMonitor = null;
+        try {
+            RecordingResult invalid = invoke(bridge, "openInstallPermissionSettings",
+                    Collections.singletonMap("package", "com.android.settings"));
+            assertFalse(invalid.success);
+            assertEquals("PARAMETERS", invalid.code);
+
+            Instrumentation.ActivityResult intercepted =
+                    new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            IntentFilter unknownSourcesFilter =
+                    new IntentFilter(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+            unknownSourcesFilter.addDataScheme("package");
+            unknownSourcesMonitor = instrumentation.addMonitor(
+                    unknownSourcesFilter, intercepted, true);
+            IntentFilter detailsFilter =
+                    new IntentFilter(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            detailsFilter.addDataScheme("package");
+            detailsMonitor = instrumentation.addMonitor(
+                    detailsFilter, intercepted, true);
+            RecordingResult opened = invoke(bridge, "openInstallPermissionSettings", null);
+            assertTrue(opened.success);
+            assertEquals(Boolean.TRUE, opened.value);
+            assertEquals(1, unknownSourcesMonitor.getHits());
+            assertEquals(0, detailsMonitor.getHits());
+        } finally {
+            if (unknownSourcesMonitor != null) instrumentation.removeMonitor(unknownSourcesMonitor);
+            if (detailsMonitor != null) instrumentation.removeMonitor(detailsMonitor);
+            instrumentation.runOnMainSync(bridge::close);
+            instrumentation.runOnMainSync(activity::finish);
+        }
+    }
+
     @Test(timeout = 45000) public void hostMethodsAreTypedAndRejectUntrustedUris() throws Exception {
         Context context = instrumentation.getTargetContext();
         Activity activity = startMain();
