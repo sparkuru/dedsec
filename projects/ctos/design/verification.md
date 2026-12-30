@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| ColorOS 安装器角色 | [PLR110 分派对照](#apk-role1230) | 加载扩展配置后 Via 单击进入预览，未安装 |
 | ColorOS APK 分派 | [PLR110 持久首选对照](#apk-routing1230) | 两种请求最终均解析到系统安装器，测试规则已撤销 |
 | 标准 APK 安装请求 | [实测与边界](#apk-via1229) | 见下方分项验收 |
 | 权限管理 | [分类与渐进浏览](#permission-ux1229) | Firefly 分组、详情和多选 |
@@ -44,6 +45,17 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="apk-role1230"></a>
+## 2026-12-30 PLR110 安装器角色与 Via 单击
+
+PLR110_16.0.1.306(CN01M001)，用户 0。区域配置将系统安装器列为 installer 的 force 候选。仅在原本不存在的 `/data/oplus/os/safecenter/safe_default_app_list.xml` 新增一条同角色、同类别的 ctOS 记录。备份和分派日志仅存本机临时目录。未修改安装授权、Android 首选或系统分区。
+
+Via 下载列表单击同一个 35.4 MB 的 ctOS APK，核对 UID 10378 的 INSTALL_PACKAGE、content URI 和 APK MIME。09:54:03 基线和 09:54:31 写入后均命中系统 InstallStart。重启日志显示先读取区域文件再读取扩展文件。09:56:22 直接命中 ctOS MainActivity，界面显示 APK 预览、同版 1.0.0 (1000) 和签名一致。校验摘要后删除本次创建的文件，09:56:56 仍命中 ctOS。
+
+回滚重启后，启动日志仅见原区域文件，扩展文件不存在，区域文件 SHA-256 与备份一致。09:58:48 同一下载项再次命中系统 InstallStart。两次直接增删文件均未观察到即时切换，未排除其他重新加载机制。
+
+没有确认安装。现有接收组件兼作桌面入口，未禁用或卸载。尚未验证独立组件切换、卸载后回退、厂商配置更新及其他 ROM。
 
 <a id="apk-routing1230"></a>
 ## 2026-12-30 PLR110 的 APK 持久首选与实际分派

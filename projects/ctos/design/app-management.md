@@ -32,6 +32,8 @@ Java 在当前用户下构造带有 APK MIME 和示例 content URI 的 ACTION_VI
 
 ### 标准 APK 安装请求
 
+[PLR110 实验](verification.md#apk-role1230)验证了 ColorOS 安装器角色对 Via 单击的影响。拟将两个 APK 过滤器迁入同一个独立 activity-alias，保留桌面入口，分开显示组件开关、候选资格和实际分派。升级时需验证原组件关联是否丢失。停用时还应处理显式发往 MainActivity 的外部请求。厂商配置作用于全局，卸载后可能残留，接管回退和配置清理须分别验收。现阶段不在应用内自动写入。
+
 PLR110 的[持久首选验证](verification.md#apk-routing1230)表明，写入首选并不能保证 Via 单击进入 ctOS。此机型可长按下载项，选择 Open with → ctOS。保留现有预览入口，不提供未经实测有效的 Root 接管开关。
 
 在原有 ACTION_VIEW 之外，独立声明 ACTION_INSTALL_PACKAGE 的 content URI 和 APK MIME 过滤器。两条路径共用 URI 校验、私有快照、预览与用户确认，忽略外部自动安装或来源声明。APK 打开方式仍检测 VIEW，结果不能推断 INSTALL_PACKAGE 的分派。厂商或显式指定的安装器可能仍自行处理。
