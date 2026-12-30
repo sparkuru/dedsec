@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| PLR110 增强格式 | [同包对照](#via-xml1230) | 重启解锁后 Via 命中 ApkReceiver |
 | Via 安装实验环境 | [独立实例与复测](#via-lab1230) | AOSP 36 安装和回退通过 |
 | 可插拔 APK 接管 | [开关、回退和增强配置](#apk-switch1230) | Firefly 实测普通开关，Android 16 隔离目录验证配置脚本 |
 | ColorOS 安装器角色 | [PLR110 分派对照](#apk-role1230) | 加载扩展配置后 Via 单击进入预览，未安装 |
@@ -9620,3 +9621,12 @@ AOSP Android 16 API 36 仅 x86_64。ctOS 1.0.0 (1000) 使用已有构建的 Dart
 复测可直接点 Via 下载列表 sample.apk。重新下载时在独立 SSH 会话运行 `./serve`，Via 访问 `http://10.0.2.2:18765/sample.apk`，完成后 Ctrl+C。服务仅绑定隔离命名空间回环，验收后已关闭。
 
 17:09 Via 发出 INSTALL_PACKAGE，系统选择器选择 ctOS 仅一次，ApkReceiver 进入预览。允许 ctOS 安装未知应用后确认系统安装，包管理器记录安装来源 im.majo.ctos。样例保留，后续为同版更新。17:10 在应用管理的 APK 打开方式关闭接收，同一下载项直达系统 InstallStart。重新开启后恢复两个候选。未设永久默认。远端 evidence/ 下 sha256、http.log、intents.txt、off-intents.txt、installed.txt、on.txt、restart.txt 和截图保留。未验证 ColorOS 角色分派。
+
+<a id="via-xml1230"></a>
+## 2026-12-30 PLR110 新版接收入口 XML 对照
+
+PLR110_16.0.1.306(CN01M001)，用户 0，保持 apk-switch1230 正式签名体验包不变。原增强文件为 123 字节，首行是版本注释。替换为 apk-role1230 的 135 字节实验文件，保留 system:system、0600 和 os_data_file 标签。实验文件 SHA-256 为 `b3909e89b8261c8997854d6812691045787d71caa9cd8f3e5309ecec80ddd8be`。
+
+替换前、替换后未重启、重启后首次解锁前，VIEW 和 INSTALL_PACKAGE 均解析到系统 InstallStart。解锁后两项均解析到 ctOS ApkReceiver。17:16:33，Via 7.7.0（mark.via.gp，UID 10378）单击下载项触发 INSTALL_PACKAGE，直接进入新版 APK 预览，显示同版且签名一致。没有确认安装。按用户决定保留生效配置，未回滚。本机临时备份和日志在 /tmp/ctos-xml.ljVcNPUQ。
+
+没有捕获厂商解析日志。XML 声明、注释、空白和换行同时变化，尚未隔离具体原因。此前版本按字节匹配归属，可能将这份实验文件标为冲突。

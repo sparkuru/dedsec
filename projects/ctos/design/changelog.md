@@ -1,5 +1,7 @@
 # Changelog
 
+2026-12-30 [PLR110 新版入口 XML 对照](verification.md#via-xml1230)采用旧实验格式后，Via 单击直达新版 ctOS 预览。
+
 2026-12-30 [Via 安装实验环境](verification.md#via-lab1230)在 lab-aio 独立 Android 16 实例完成下载、预览、安装和回退验证。
 
 2026-12-30 [APK 打开方式](verification.md#apk-switch1230)新增外部请求开关。支持的 PLR110 可主动检查、启用或恢复全局增强配置，系统升级后保留检查和恢复入口。
