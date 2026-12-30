@@ -51,15 +51,21 @@ final class ApkEnhancement {
             candidate_owned=no
             emit() { printf 'CTOS_APK_STATE=%s\\n' "$1"; exit 0; }
             content() {
+              printf '%s\\n' '<?xml version="1.0" encoding="utf-8"?>' '<default-app>' '    <item name="im.majo.ctos" role="installer" category="force" />' '</default-app>'
+            }
+            legacy_content() {
               printf '%s\\n' '<!-- ctOS apk-enhancement v1 -->' '<default-app><item name="im.majo.ctos" role="installer" category="force" /></default-app>'
             }
             inspect() {
               if [ -L "$1" ]; then state=conflict; return; fi
               if [ ! -e "$1" ]; then state=absent; return; fi
               if [ ! -f "$1" ]; then state=conflict; return; fi
-              meta=$(stat -c '%u:%g:%a:%h' "$1" 2>/dev/null) || { state=error; return; }
-              if [ "$meta" != "$owner:600:1" ]; then state=conflict; return; fi
-              if content | cmp -s "$1" -; then state=owned; else state=conflict; fi
+              meta=$(stat -c '%u:%g:%a:%h %d:%i' "$1" 2>/dev/null) || { state=error; return; }
+              if [ "${meta%% *}" != "$owner:600:1" ]; then state=conflict; return; fi
+              inspected_id=${meta#* }
+              if content | cmp -s "$1" -; then state=owned
+              elif legacy_content | cmp -s "$1" -; then state=legacy
+              else state=conflict; fi
             }
             cleanup_temp() {
               [ -n "$temp" ] || return 0
@@ -153,14 +159,14 @@ final class ApkEnhancement {
                 inspect "$file"
                 emit "$state" ;;
               restore)
-                [ "$state" = owned ] || emit "$state"
-                identity=$(stat -c '%d:%i' "$file" 2>/dev/null) || emit error
+                [ "$state" = "$expected" ] || emit "$state"
+                identity="$inspected_id"
                 make_stage || emit error
                 mv -T -- "$file" ./candidate 2>/dev/null || emit error
                 inspect ./candidate
                 moved_state="$state"
                 candidate_id=$(stat -c '%d:%i' ./candidate 2>/dev/null) || candidate_id=''
-                if [ "$moved_state" = owned ] && [ "$candidate_id" = "$identity" ]; then
+                if [ "$moved_state" = "$expected" ] && [ "$candidate_id" = "$identity" ]; then
                   candidate_owned=yes
                   cleanup_candidate || emit error
                   cleanup_stage || emit error
@@ -226,12 +232,14 @@ final class ApkEnhancement {
     private static String action(String operation) {
         if ("inspect".equals(operation)) return "action=inspect\n";
         if ("enable".equals(operation)) return "action=enable\n";
-        if ("restore".equals(operation)) return "action=restore\n";
+        if ("restore".equals(operation)) return "action=restore\nexpected=owned\n";
+        if ("restoreLegacy".equals(operation)) return "action=restore\nexpected=legacy\n";
         return null;
     }
 
     private static boolean validResult(String result) {
-        return "absent".equals(result) || "owned".equals(result) || "conflict".equals(result)
+        return "absent".equals(result) || "owned".equals(result) || "legacy".equals(result)
+                || "conflict".equals(result)
                 || "unsupported".equals(result) || "denied".equals(result) || "error".equals(result);
     }
 

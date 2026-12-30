@@ -68,10 +68,20 @@ Reference files: `MainActivity.java`, `ToolExecutionContext.java`,
 - The `apps.install` Root operation checks the host-owned session and streams
   the verified snapshot to the current user. It must never escalate a picker,
   query, or external intent on its own. Test doubles cannot certify real Root.
-- Probe APK routing without launching VIEW. Match the resolved component against
+- Probe VIEW and INSTALL_PACKAGE independently without launching either. Match the resolved component against
   current-user candidates, distinguish known choosers from unknown proxies, and
   report install permission separately. A match cannot prove a saved preference.
 - Keep `apps.permission` separate from installation. Recheck current user, UID,
   package version and update time, declaration, eligibility and expected grant
   before each change. Read the grant back. Test shell adapters must constrain
   the target to the test fixture and restore its state.
+
+### APK routing and ColorOS configuration
+
+- Scope. Use the current Android user and the same example content URI and APK MIME for both actions.
+- Methods. `apkHandlerStatus` returns the existing VIEW fields and an `installRequest` map. `apkEnhancement` accepts `inspect`, `enable`, `restore` or `restoreLegacy`.
+- Payload. Each probe carries `state`, nullable `candidate` and nullable `label`. Keep `canInstall` and `enabled` separate at the top level.
+- Failure handling. Missing install data maps to unknown. Preserve the other result on probe failure. Cleanup-only builds reject enable.
+- Cases. Exact new and old bytes with safe metadata yield `owned` and `legacy` respectively. Foreign content, unexpected metadata and links yield conflict. Never normalize XML before matching.
+- Assertions. Pin both sample digests, reject cross-version restore, recheck the staged file and exercise split routing and old replies. See design/verification.md#via-xml1230.
+- Pitfall. A matching file cannot prove effective routing. Recheck both actions after first unlock and verify the source application separately.

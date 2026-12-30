@@ -563,8 +563,7 @@ final class AppManagerBridge implements AutoCloseable {
                 case "apkEnhancement": {
                     Map<?, ?> args = requireArgs(call, "operation");
                     Object operation = args.get("operation");
-                    if (!(operation instanceof String)
-                            || !Arrays.asList("inspect", "enable", "restore").contains(operation))
+                    if (!(operation instanceof String) || !knownEnhancementOperation((String) operation))
                         throw new Failure("PARAMETERS", "增强操作无效");
                     apkEnhancement((String) operation, result);
                     return true;
@@ -849,15 +848,12 @@ final class AppManagerBridge implements AutoCloseable {
     private static final class ApkHandlerStatus {
         final String state;
         final Boolean candidate;
-        final Boolean canInstall;
         final String label;
         final String settingsPackage;
 
-        ApkHandlerStatus(String state, Boolean candidate, Boolean canInstall, String label,
-                String settingsPackage) {
+        ApkHandlerStatus(String state, Boolean candidate, String label, String settingsPackage) {
             this.state = state;
             this.candidate = candidate;
-            this.canInstall = canInstall;
             this.label = label;
             this.settingsPackage = settingsPackage;
         }
@@ -866,14 +862,13 @@ final class AppManagerBridge implements AutoCloseable {
             Map<String, Object> value = new LinkedHashMap<>();
             value.put("state", state);
             value.put("candidate", candidate);
-            value.put("canInstall", canInstall);
             value.put("label", label);
             return value;
         }
     }
 
-    static Intent apkHandlerProbeIntent() {
-        return new Intent(Intent.ACTION_VIEW).setDataAndType(APK_HANDLER_PROBE_URI, APK_MIME);
+    static Intent apkHandlerProbeIntent(String action) {
+        return new Intent(action).setDataAndType(APK_HANDLER_PROBE_URI, APK_MIME);
     }
 
     private static ComponentName apkReceiver(Context context) {
@@ -922,11 +917,9 @@ final class AppManagerBridge implements AutoCloseable {
         worker.execute(() -> {
             Map<String, Object> value;
             try {
-                try {
-                    value = inspectApkHandler().toMap();
-                } catch (RuntimeException error) {
-                    value = unknownApkHandlerStatus().toMap();
-                }
+                value = inspectApkHandler(Intent.ACTION_VIEW).toMap();
+                value.put("installRequest", inspectApkHandler(Intent.ACTION_INSTALL_PACKAGE).toMap());
+                value.put("canInstall", canRequestPackageInstalls());
                 value.put("enabled", apkReceiverEnabled(activity));
                 value.put("enhancementSupported", ApkEnhancement.isSupported());
                 value.put("enhancementCleanupOnly", ApkEnhancement.cleanupOnly());
@@ -939,6 +932,8 @@ final class AppManagerBridge implements AutoCloseable {
                 if (!closed) result.success(reply);
                 else {
                     Map<String, Object> unknown = unknownApkHandlerStatus().toMap();
+                    unknown.put("installRequest", unknownApkHandlerStatus().toMap());
+                    unknown.put("canInstall", null);
                     unknown.put("enabled", reply.get("enabled"));
                     unknown.put("enhancementSupported", reply.get("enhancementSupported"));
                     unknown.put("enhancementCleanupOnly", reply.get("enhancementCleanupOnly"));
@@ -969,9 +964,14 @@ final class AppManagerBridge implements AutoCloseable {
         });
     }
 
+    private static boolean knownEnhancementOperation(String operation) {
+        return "enable".equals(operation) || "inspect".equals(operation)
+                || "restore".equals(operation) || "restoreLegacy".equals(operation);
+    }
+
     static boolean enhancementOperationAllowed(String operation, boolean supported, boolean cleanupOnly) {
-        if ("enable".equals(operation)) return supported;
-        return ("inspect".equals(operation) || "restore".equals(operation)) && (supported || cleanupOnly);
+        if (!knownEnhancementOperation(operation)) return false;
+        return supported || (cleanupOnly && !"enable".equals(operation));
     }
 
     private void apkEnhancement(String operation, MethodChannel.Result result) throws Failure {
@@ -993,7 +993,7 @@ final class AppManagerBridge implements AutoCloseable {
                 } else {
                     state = "unsupported";
                 }
-                if (!Arrays.asList("absent", "owned", "conflict", "unsupported", "denied", "error")
+                if (!Arrays.asList("absent", "owned", "legacy", "conflict", "unsupported", "denied", "error")
                         .contains(state)) state = "error";
             } catch (RuntimeException error) {
                 state = "error";
@@ -1006,13 +1006,7 @@ final class AppManagerBridge implements AutoCloseable {
     private void openApkHandlerSettings(MethodChannel.Result result) throws Failure {
         if (closed) throw new Failure("UNAVAILABLE", "应用管理已关闭");
         worker.execute(() -> {
-            ApkHandlerStatus status;
-            try {
-                status = inspectApkHandler();
-            } catch (RuntimeException error) {
-                status = unknownApkHandlerStatus();
-            }
-            ApkHandlerStatus resolved = status;
+            ApkHandlerStatus resolved = inspectApkHandler(Intent.ACTION_VIEW);
             main.post(() -> result.success(!closed && openApkHandlerSettingsOnMain(resolved)));
         });
     }
@@ -1028,9 +1022,14 @@ final class AppManagerBridge implements AutoCloseable {
         return launchInstallPermissionSettings(activity, this::launchSettingsIntent);
     }
 
-    private ApkHandlerStatus inspectApkHandler() {
-        PackageManager packageManager = activity.getPackageManager();
-        Intent probe = apkHandlerProbeIntent();
+    private ApkHandlerStatus inspectApkHandler(String action) {
+        PackageManager packageManager;
+        try {
+            packageManager = activity.getPackageManager();
+        } catch (RuntimeException ignored) {
+            return unknownApkHandlerStatus();
+        }
+        Intent probe = apkHandlerProbeIntent(action);
         List<ResolveInfo> candidates = null;
         Boolean candidate = null;
         try {
@@ -1061,17 +1060,19 @@ final class AppManagerBridge implements AutoCloseable {
             // An unresolved or opaque proxy is reported as unknown.
         }
 
-        Boolean canInstall = null;
+        return new ApkHandlerStatus(state, candidate, label, settingsPackage);
+    }
+
+    private Boolean canRequestPackageInstalls() {
         try {
-            canInstall = packageManager.canRequestPackageInstalls();
+            return activity.getPackageManager().canRequestPackageInstalls();
         } catch (RuntimeException ignored) {
-            // Keep installation authorization unknown when Android cannot answer.
+            return null;
         }
-        return new ApkHandlerStatus(state, candidate, canInstall, label, settingsPackage);
     }
 
     private static ApkHandlerStatus unknownApkHandlerStatus() {
-        return new ApkHandlerStatus("unknown", null, null, null, null);
+        return new ApkHandlerStatus("unknown", null, null, null);
     }
 
     private static boolean containsPackage(List<ResolveInfo> activities, String packageName) {

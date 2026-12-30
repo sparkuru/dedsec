@@ -237,23 +237,23 @@ class AppPermissionRow {
 
 enum ApkHandlerState { self, other, chooser, unknown }
 
-enum ApkEnhancementOperation { inspect, enable, restore }
+enum ApkEnhancementOperation { inspect, enable, restore, restoreLegacy }
 
-enum ApkEnhancementState { absent, owned, conflict, unsupported, denied, error }
+enum ApkEnhancementState {
+  absent,
+  owned,
+  legacy,
+  conflict,
+  unsupported,
+  denied,
+  error,
+}
 
 @immutable
-class ApkHandlerStatus {
-  const ApkHandlerStatus({
-    required this.state,
-    required this.candidate,
-    required this.canInstall,
-    required this.label,
-    this.enabled,
-    this.enhancementSupported,
-    this.enhancementCleanupOnly,
-  });
+class ApkRequestStatus {
+  const ApkRequestStatus({required this.state, this.candidate, this.label});
 
-  factory ApkHandlerStatus.fromMap(Object? raw) {
+  factory ApkRequestStatus.fromMap(Object? raw) {
     final value = _map(raw, _invalidApkHandler);
     final state = switch (_text(value['state'], _invalidApkHandler)) {
       'self' => ApkHandlerState.self,
@@ -263,9 +263,44 @@ class ApkHandlerStatus {
       _ => throw _invalidApkHandler,
     };
     final rawLabel = value['label'];
-    return ApkHandlerStatus(
+    return ApkRequestStatus(
       state: state,
       candidate: _optionalBoolean(value['candidate'], _invalidApkHandler),
+      label: rawLabel == null
+          ? null
+          : _text(rawLabel, _invalidApkHandler, empty: true),
+    );
+  }
+
+  final ApkHandlerState state;
+  final bool? candidate;
+  final String? label;
+}
+
+@immutable
+class ApkHandlerStatus extends ApkRequestStatus {
+  const ApkHandlerStatus({
+    required super.state,
+    required super.candidate,
+    required this.canInstall,
+    required super.label,
+    this.installRequest = const ApkRequestStatus(state: ApkHandlerState.unknown),
+    this.enabled,
+    this.enhancementSupported,
+    this.enhancementCleanupOnly,
+  });
+
+  factory ApkHandlerStatus.fromMap(Object? raw) {
+    final value = _map(raw, _invalidApkHandler);
+    final view = ApkRequestStatus.fromMap(value);
+    final install = value['installRequest'];
+    return ApkHandlerStatus(
+      state: view.state,
+      candidate: view.candidate,
+      label: view.label,
+      installRequest: install == null
+          ? const ApkRequestStatus(state: ApkHandlerState.unknown)
+          : ApkRequestStatus.fromMap(install),
       canInstall: _optionalBoolean(value['canInstall'], _invalidApkHandler),
       enabled: _optionalBoolean(value['enabled'], _invalidApkHandler),
       enhancementSupported: _optionalBoolean(
@@ -276,16 +311,11 @@ class ApkHandlerStatus {
         value['enhancementCleanupOnly'],
         _invalidApkHandler,
       ),
-      label: rawLabel == null
-          ? null
-          : _text(rawLabel, _invalidApkHandler, empty: true),
     );
   }
 
-  final ApkHandlerState state;
-  final bool? candidate;
+  final ApkRequestStatus installRequest;
   final bool? canInstall;
-  final String? label;
   final bool? enabled;
   final bool? enhancementSupported;
   final bool? enhancementCleanupOnly;
@@ -747,6 +777,7 @@ extension ApkReceiverControls on AppManagerApi {
     return switch (raw) {
       'absent' => ApkEnhancementState.absent,
       'owned' => ApkEnhancementState.owned,
+      'legacy' => ApkEnhancementState.legacy,
       'conflict' => ApkEnhancementState.conflict,
       'unsupported' => ApkEnhancementState.unsupported,
       'denied' => ApkEnhancementState.denied,

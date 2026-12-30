@@ -19,6 +19,21 @@ class AppManagerPage extends StatefulWidget {
 
 enum _AppCategory { thirdParty, system }
 
+String _resolvedHandler(ApkRequestStatus status) => switch (status.state) {
+  ApkHandlerState.self => 'ctOS',
+  ApkHandlerState.other => status.label?.trim().isNotEmpty == true
+      ? status.label!
+      : '其他应用',
+  ApkHandlerState.chooser => '系统选择器',
+  ApkHandlerState.unknown => '无法确认',
+};
+
+String _candidateText(ApkRequestStatus status) => switch (status.candidate) {
+  true => status.state == ApkHandlerState.self ? '已列为候选' : 'ctOS 可选',
+  false => 'ctOS 不在候选项中',
+  null => '候选资格未知',
+};
+
 class _ApkHandlerOperationGate extends ChangeNotifier {
   bool busy = false;
   bool _disposed = false;
@@ -202,19 +217,19 @@ class _AppManagerPageState extends State<AppManagerPage> {
       if (_handlerLoading) return '正在检测 APK 打开方式…';
       return 'APK 打开方式状态暂不可用';
     }
-    final state = switch (status.state) {
-      ApkHandlerState.self => '当前由 ctOS 处理',
-      ApkHandlerState.other =>
-        '当前由 ${status.label?.trim().isNotEmpty == true ? status.label : '其他应用'} 处理',
-      ApkHandlerState.chooser => '系统每次显示选择器',
-      ApkHandlerState.unknown => '当前处理方式未知',
-    };
-    final candidate = switch (status.candidate) {
-      true => 'ctOS 可选',
-      false => 'ctOS 不在候选项中',
-      null => '候选资格未知',
-    };
-    return '$state · $candidate';
+    if (status.enabled == false) return '已关闭外部 APK 接收';
+    final install = status.installRequest;
+    if (status.state == ApkHandlerState.self &&
+        install.state == ApkHandlerState.self &&
+        status.enabled == true &&
+        status.candidate == true &&
+        install.candidate == true) {
+      return '打开和安装请求均由 ctOS 处理';
+    }
+    if (status.candidate != install.candidate && status.state == install.state) {
+      return '打开和安装请求的 ctOS 候选资格不同';
+    }
+    return '打开：${_resolvedHandler(status)} · 安装请求：${_resolvedHandler(install)}';
   }
 
   bool get _allCategoriesSelected =>
@@ -882,25 +897,34 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
   }
 
   Future<void> _confirmEnhancement(ApkEnhancementOperation operation) async {
-    final expected = operation == ApkEnhancementOperation.enable
-        ? ApkEnhancementState.absent
-        : ApkEnhancementState.owned;
+    final enabling = operation == ApkEnhancementOperation.enable;
+    final expected = switch (operation) {
+      ApkEnhancementOperation.enable => ApkEnhancementState.absent,
+      ApkEnhancementOperation.restore => ApkEnhancementState.owned,
+      ApkEnhancementOperation.restoreLegacy => ApkEnhancementState.legacy,
+      ApkEnhancementOperation.inspect => null,
+    };
     if (_busy ||
         !_canInspectEnhancement ||
-        (operation == ApkEnhancementOperation.enable && !_canEnableEnhancement) ||
+        (enabling && !_canEnableEnhancement) ||
+        expected == null ||
         _enhancementState != expected) {
       return;
     }
-    final enabling = operation == ApkEnhancementOperation.enable;
+    final change = switch (expected) {
+      ApkEnhancementState.legacy => '将移除旧版 ctOS 安装器增强配置。',
+      ApkEnhancementState.owned => '将移除当前的 ctOS 安装器增强配置。',
+      _ => '将写入 ctOS 安装器增强配置。',
+    };
     setState(() => _confirmingEnhancement = true);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(enabling ? '确认启用增强？' : '确认恢复增强设置？'),
-        content: const SingleChildScrollView(
+        content: SingleChildScrollView(
           child: Text(
-            '此操作需要 Root，影响整台手机。启用或恢复后请手动重启手机使更改生效。'
-            '卸载 ctOS 前请先恢复。',
+            '${change}此操作需要 Root，影响整台手机。'
+            '请手动重启并首次解锁，再重新检测并从 Via 打开 APK 验证。',
           ),
         ),
         actions: [
@@ -975,21 +999,6 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
     }
   }
 
-  String _resolvedHandler(ApkHandlerStatus status) => switch (status.state) {
-    ApkHandlerState.self => 'ctOS',
-    ApkHandlerState.other => status.label?.trim().isNotEmpty == true
-        ? status.label!
-        : '其他应用',
-    ApkHandlerState.chooser => '系统选择器',
-    ApkHandlerState.unknown => '无法确认',
-  };
-
-  String _candidateText(ApkHandlerStatus status) => switch (status.candidate) {
-    true => 'ctOS 是此 APK 请求的候选应用。',
-    false => 'ctOS 当前不是此 APK 请求的候选应用。',
-    null => '系统未提供 ctOS 候选资格信息。',
-  };
-
   String _installText(ApkHandlerStatus status) => switch (status.canInstall) {
     true => '已允许安装未知来源应用。',
     false => '未允许安装未知来源应用。',
@@ -999,6 +1008,10 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
   String _guidance(ApkHandlerStatus status) {
     if (status.enabled == false) {
       return '外部 APK 入口已关闭。开启后可重新查看候选资格和当前处理方式。';
+    }
+    if (status.state == ApkHandlerState.self &&
+        status.installRequest.state != ApkHandlerState.self) {
+      return '打开 APK 时会交给 ctOS，但安装请求可能由其他应用处理。请从 Via 下载列表打开 APK 验证。';
     }
     if (status.candidate == false) {
       final retry = switch (status.state) {
@@ -1037,6 +1050,13 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
     ),
   );
 
+  Widget _requestResult(String label, ApkRequestStatus request, Key key) =>
+      _value(
+        label,
+        '${_resolvedHandler(request)} · ${_candidateText(request)}',
+        key: key,
+      );
+
   Widget _statusContent() {
     final status = _status;
     if (status == null) {
@@ -1071,15 +1091,15 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
               : _setReceiverEnabled,
         ),
         const SizedBox(height: 8),
-        _value(
-          '标准 APK 请求的当前处理方式',
-          _resolvedHandler(status),
-          key: const Key('apk-handler-result'),
+        _requestResult(
+          '打开 APK',
+          status,
+          const Key('apk-handler-result'),
         ),
-        _value(
-          'ctOS 候选资格',
-          _candidateText(status),
-          key: const Key('apk-handler-candidate'),
+        _requestResult(
+          '请求安装 APK',
+          status.installRequest,
+          const Key('apk-handler-install-request'),
         ),
         _value(
           '安装未知来源应用授权',
@@ -1109,7 +1129,10 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
     final state = _enhancementState;
     final text = switch (state) {
       ApkEnhancementState.absent => '尚未设置增强。',
-      ApkEnhancementState.owned => '已设置增强。',
+      ApkEnhancementState.owned => '已检测到增强配置。请以上方两项检测结果为准。',
+      ApkEnhancementState.legacy => _canEnableEnhancement
+          ? '检测到旧版配置。要更新，请先恢复，再启用增强。'
+          : '检测到旧版配置。当前系统仅允许恢复。',
       ApkEnhancementState.conflict => '发现其他设置，无法自动修改。',
       ApkEnhancementState.unsupported => '当前设备不支持此操作。',
       ApkEnhancementState.denied => 'Root 授权被拒绝，请重新检查。',
@@ -1126,7 +1149,7 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
       children: [
         const Text(
           '让系统优先使用 ctOS 打开 APK，影响整台手机。实际打开方式由系统决定。'
-          '启用或恢复后请手动重启手机使更改生效。卸载 ctOS 前请先恢复。',
+          '启用或恢复后请手动重启手机，首次解锁后重新检测，并从 Via 打开 APK 验证。卸载 ctOS 前请先恢复。',
         ),
         const SizedBox(height: 12),
         WorkbenchNotice(
@@ -1155,12 +1178,17 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
                     : () => _confirmEnhancement(ApkEnhancementOperation.enable),
                 child: const Text('启用'),
               ),
-            if (state == ApkEnhancementState.owned)
+            if (state == ApkEnhancementState.owned ||
+                state == ApkEnhancementState.legacy)
               FilledButton(
                 key: const Key('apk-enhancement-restore'),
                 onPressed: _busy
                     ? null
-                    : () => _confirmEnhancement(ApkEnhancementOperation.restore),
+                    : () => _confirmEnhancement(
+                        state == ApkEnhancementState.legacy
+                            ? ApkEnhancementOperation.restoreLegacy
+                            : ApkEnhancementOperation.restore,
+                      ),
                 child: const Text('恢复'),
               ),
           ],
@@ -1205,7 +1233,7 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
                   ],
                 ),
                 Text(
-                  '检测按系统标准 APK 打开请求执行，不会更改默认应用。',
+                  '分别检测两类标准请求，不更改默认应用。来源应用指定处理方式时，实际结果可能不同。',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),

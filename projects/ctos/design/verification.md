@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| APK 增强兼容 | [格式和分派检测](#xmlfix1230) | Android 16 隔离验证，未覆盖安装到 PLR110 |
 | PLR110 增强格式 | [同包对照](#via-xml1230) | 重启解锁后 Via 命中 ApkReceiver |
 | Via 安装实验环境 | [独立实例与复测](#via-lab1230) | AOSP 36 安装和回退通过 |
 | 可插拔 APK 接管 | [开关、回退和增强配置](#apk-switch1230) | Firefly 实测普通开关，Android 16 隔离目录验证配置脚本 |
@@ -9630,3 +9631,14 @@ PLR110_16.0.1.306(CN01M001)，用户 0，保持 apk-switch1230 正式签名体�
 替换前、替换后未重启、重启后首次解锁前，VIEW 和 INSTALL_PACKAGE 均解析到系统 InstallStart。解锁后两项均解析到 ctOS ApkReceiver。17:16:33，Via 7.7.0（mark.via.gp，UID 10378）单击下载项触发 INSTALL_PACKAGE，直接进入新版 APK 预览，显示同版且签名一致。没有确认安装。按用户决定保留生效配置，未回滚。本机临时备份和日志在 /tmp/ctos-xml.ljVcNPUQ。
 
 没有捕获厂商解析日志。XML 声明、注释、空白和换行同时变化，尚未隔离具体原因。此前版本按字节匹配归属，可能将这份实验文件标为冲突。
+
+<a id="xmlfix1230"></a>
+## 2026-12-30 增强 XML 兼容和双请求检测
+
+lab-aio 构建目录 `/opt/android-build/work/ctos/xmlfix.cJwpaPhI`。本机和远端 546 个输入摘要一致。初次渲染缺字体，补齐后 6 项渲染通过，其余 92 项 Flutter 相关测试通过。定向分析无问题。直接 Gradle 和跳过 pub 的构建残留 integration_test 注册项，改由 hako 执行完整 flutter build apk --release --target-platform android-arm64 后成功。离线 Gradle 复核通过，应用策略 24 项、增强配置 20 项通过。lint 零错误，既有 DataExtractionRules 和 StaticFieldLeak 警告。
+
+专用 AOSP 16 上普通 shell 未能建立硬链接。用该模拟器 su 在临时目录运行 Java 导出的测试脚本，新建文件与 135 字节样本逐字节一致，旧格式识别为 legacy，跨格式恢复不删除，匹配格式恢复后为空，外来内容在全部操作后保持不变。已清理该临时目录。
+
+沿用 ViaLab 签名与 x86_64 适配限制，3 项仪器测试通过。APK 打开方式中两种请求分别显示系统选择器、ctOS 可选。Via 下载列表单击 sample.apk 并选 ctOS 仅一次，17:26:09 INSTALL_PACKAGE 命中 ApkReceiver，预览显示同版且签名一致，未再次安装。截图在专用实例 evidence/xmlfix-*.png。未在 PLR110 覆盖安装或改动设备配置，真机对照见 via-xml1230。
+
+本机正式签名体验包 `build/remote/xmlfix.cJwpaPhI/ctos-v1.0.0-1000.apk`，SHA-256 为 `82f75b942b944c51673d8f538accf703e738113f1bbabf02e4836e43993b26ba`。证书与上一版 PLR110 包一致，16 KiB 对齐和 149 个非 META-INF 条目摘要校验通过。未发布。

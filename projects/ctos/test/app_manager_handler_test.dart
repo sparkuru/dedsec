@@ -12,6 +12,7 @@ Map<String, Object?> _status({
   bool? canInstall,
   String? label,
   bool? enabled = true,
+  Map<String, Object?>? installRequest,
   bool? enhancementSupported = false,
   bool? enhancementCleanupOnly = false,
 }) => {
@@ -20,6 +21,7 @@ Map<String, Object?> _status({
   'canInstall': canInstall,
   'label': label,
   'enabled': enabled,
+  if (installRequest != null) 'installRequest': installRequest,
   'enhancementSupported': enhancementSupported,
   'enhancementCleanupOnly': enhancementCleanupOnly,
 };
@@ -129,6 +131,46 @@ void main() {
     },
   );
 
+  test('install request never inherits VIEW or install permission', () {
+    final raw = _status(state: 'self', candidate: true, canInstall: true);
+    final legacy = ApkHandlerStatus.fromMap(raw);
+    expect(legacy.installRequest.state, ApkHandlerState.unknown);
+    expect(legacy.installRequest.candidate, isNull);
+    raw['installRequest'] = {'state': 'chooser', 'candidate': false};
+    final parsed = ApkHandlerStatus.fromMap(raw);
+    expect(parsed.installRequest.state, ApkHandlerState.chooser);
+    expect(parsed.installRequest.candidate, isFalse);
+    expect(parsed.canInstall, isTrue);
+    raw['installRequest'] = {'state': 'self', 'candidate': 'yes'};
+    expect(() => ApkHandlerStatus.fromMap(raw), throwsFormatException);
+  });
+
+  testWidgets('entry distinguishes different targets and matching results', (
+    tester,
+  ) async {
+    var current = _status(
+      state: 'self',
+      candidate: true,
+      installRequest: {'state': 'other', 'label': '安装器', 'candidate': true},
+    );
+    _mockHandler((call) async {
+      if (call.method == 'list') return [];
+      if (call.method == 'apkHandlerStatus') return current;
+      return null;
+    });
+    await tester.pumpWidget(const MaterialApp(home: AppManagerPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('打开：ctOS · 安装请求：安装器'), findsOneWidget);
+    await _tapVisible(tester, find.byKey(const Key('apk-handler-entry')));
+    current = _status(
+      state: 'self',
+      candidate: true,
+      installRequest: {'state': 'self', 'candidate': true},
+    );
+    await _tapVisible(tester, find.byKey(const Key('apk-handler-close')));
+    expect(find.text('打开和安装请求均由 ctOS 处理'), findsOneWidget);
+  });
+
   test('receiver controls validate channel results and exact payloads', () async {
     final calls = <MethodCall>[];
     var result = 'absent';
@@ -218,7 +260,7 @@ void main() {
     pending.complete(_status(state: 'chooser', candidate: true));
     await tester.pumpAndSettle();
     expect(statusCalls, 2);
-    expect(find.text('系统选择器'), findsOneWidget);
+    expect(find.text('系统选择器 · ctOS 可选'), findsOneWidget);
   });
 
   testWidgets('late parent status cannot overwrite the completed switch', (
@@ -251,10 +293,10 @@ void main() {
     await _tapVisible(tester, find.byKey(const Key('apk-receiver-switch')));
     expect(enabled, isFalse);
     await _tapVisible(tester, find.byKey(const Key('apk-handler-close')));
-    expect(find.textContaining('ctOS 不在候选项中'), findsOneWidget);
+    expect(find.text('已关闭外部 APK 接收'), findsOneWidget);
     oldStatus.complete(_status(state: 'self', candidate: true, enabled: true));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ctOS 不在候选项中'), findsOneWidget);
+    expect(find.text('已关闭外部 APK 接收'), findsOneWidget);
   });
 
   testWidgets('failed switch with failed readback stays unknown until retried', (
@@ -334,8 +376,8 @@ void main() {
     await _tapVisible(tester, find.byKey(const Key('apk-enhancement-enable')));
     await _tapVisible(tester, find.byKey(const Key('apk-enhancement-confirm')));
     expect(operations, ['inspect', 'enable']);
-    expect(find.text('已设置增强。'), findsOneWidget);
-    expect(find.text('其他应用'), findsOneWidget);
+    expect(find.textContaining('已检测到增强配置。'), findsOneWidget);
+    expect(find.text('其他应用 · ctOS 可选'), findsOneWidget);
 
     await _tapVisible(tester, find.byKey(const Key('apk-enhancement-restore')));
     expect(find.text('确认恢复增强设置？'), findsOneWidget);
@@ -346,6 +388,50 @@ void main() {
     expect(operations, ['inspect', 'enable', 'restore']);
     expect(find.text('尚未设置增强。'), findsOneWidget);
   });
+
+  for (final cleanup in [false, true]) {
+    testWidgets('legacy restore targets only inspected version (OTA: $cleanup)', (
+      tester,
+    ) async {
+      final operations = <String>[];
+      _mockHandler((call) async {
+        if (call.method == 'list') return [];
+        if (call.method == 'apkHandlerStatus') {
+          return _status(
+            enhancementSupported: !cleanup,
+            enhancementCleanupOnly: cleanup,
+          );
+        }
+        if (call.method == 'apkEnhancement') {
+          final operation = (call.arguments as Map)['operation'] as String;
+          operations.add(operation);
+          return operation == 'inspect' ? 'legacy' : 'absent';
+        }
+        return null;
+      });
+      await _openHandler(tester);
+      await _tapVisible(
+        tester,
+        find.byKey(const PageStorageKey('apk-enhancement-section')),
+      );
+      await _tapVisible(tester, find.byKey(const Key('apk-enhancement-inspect')));
+      expect(operations, ['inspect']);
+      expect(
+        find.textContaining(cleanup ? '当前系统仅允许恢复' : '请先恢复，再启用增强'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('apk-enhancement-enable')), findsNothing);
+      await _tapVisible(tester, find.byKey(const Key('apk-enhancement-restore')));
+      expect(find.textContaining('将移除旧版 ctOS'), findsOneWidget);
+      expect(operations, ['inspect']);
+      await _tapVisible(tester, find.byKey(const Key('apk-enhancement-confirm')));
+      expect(operations, ['inspect', 'restoreLegacy']);
+      expect(
+        find.byKey(const Key('apk-enhancement-enable')),
+        cleanup ? findsNothing : findsOneWidget,
+      );
+    });
+  }
 
   for (final supported in [false, true]) {
     testWidgets('OTA cleanup permits only inspection and restore ($supported)', (
@@ -384,7 +470,7 @@ void main() {
 
       state = 'owned';
       await _tapVisible(tester, find.byKey(const Key('apk-enhancement-inspect')));
-      expect(find.text('已设置增强。'), findsOneWidget);
+      expect(find.textContaining('已检测到增强配置。'), findsOneWidget);
       expect(find.byKey(const Key('apk-enhancement-enable')), findsNothing);
       await _tapVisible(tester, find.byKey(const Key('apk-enhancement-restore')));
       await _tapVisible(tester, find.text('取消').last);
@@ -621,8 +707,7 @@ void main() {
     expect(statusCalls, 1);
     await tester.tap(find.byKey(const Key('apk-handler-entry')));
     await tester.pumpAndSettle();
-    expect(find.text('文件管理'), findsOneWidget);
-    expect(find.text('ctOS 是此 APK 请求的候选应用。'), findsOneWidget);
+    expect(find.text('文件管理 · ctOS 可选'), findsOneWidget);
     expect(find.text('未允许安装未知来源应用。'), findsOneWidget);
     expect(find.textContaining('清除 文件管理 的默认打开设置'), findsOneWidget);
 
@@ -632,7 +717,7 @@ void main() {
     await tester.tap(find.byKey(const Key('apk-handler-refresh')));
     await tester.pumpAndSettle();
     expect(statusCalls, 2);
-    expect(find.text('系统选择器'), findsOneWidget);
+    expect(find.text('系统选择器 · ctOS 可选'), findsOneWidget);
     expect(find.text('系统未提供安装未知来源应用的授权状态。'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const Key('apk-handler-settings')));
@@ -640,12 +725,18 @@ void main() {
     await tester.tap(find.byKey(const Key('apk-handler-settings')));
     await tester.pumpAndSettle();
     expect(settingsCalls, 1);
-    current = _status(state: 'self', candidate: true, canInstall: true);
+    current = _status(
+      state: 'self',
+      candidate: true,
+      canInstall: true,
+      installRequest: {'state': 'other', 'label': '安装器', 'candidate': false},
+    );
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(statusCalls, 3);
-    expect(find.text('ctOS'), findsOneWidget);
+    expect(find.text('ctOS · 已列为候选'), findsOneWidget);
+    expect(find.text('安装器 · ctOS 不在候选项中'), findsOneWidget);
     expect(find.text('已允许安装未知来源应用。'), findsOneWidget);
   });
 
@@ -669,8 +760,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('apk-handler-entry')));
     await tester.pumpAndSettle();
-    expect(find.text('文件管理'), findsOneWidget);
-    expect(find.text('ctOS 当前不是此 APK 请求的候选应用。'), findsOneWidget);
+    expect(find.text('文件管理 · ctOS 不在候选项中'), findsOneWidget);
     expect(find.text('已允许安装未知来源应用。'), findsOneWidget);
     expect(find.textContaining('当前 ROM 可能不提供此候选项'), findsOneWidget);
   });
@@ -688,8 +778,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('apk-handler-entry')));
     await tester.pumpAndSettle();
-    expect(find.text('无法确认'), findsOneWidget);
-    expect(find.text('系统未提供 ctOS 候选资格信息。'), findsOneWidget);
+    expect(find.text('无法确认 · 候选资格未知'), findsNWidgets(2));
     expect(find.text('系统未提供安装未知来源应用的授权状态。'), findsOneWidget);
     expect(find.textContaining('部分 ROM 不提供该查询或选择入口'), findsOneWidget);
   });

@@ -271,12 +271,17 @@ public final class AppManagerDeviceTest {
         Instrumentation.ActivityMonitor manageMonitor = null;
         Instrumentation.ActivityMonitor applicationsMonitor = null;
         try {
-            Intent probe = AppManagerBridge.apkHandlerProbeIntent();
+            Intent probe = AppManagerBridge.apkHandlerProbeIntent(Intent.ACTION_VIEW);
             assertEquals(Intent.ACTION_VIEW, probe.getAction());
             assertEquals("content", probe.getData().getScheme());
             assertEquals("im.majo.ctos.probe", probe.getData().getAuthority());
             assertEquals("/test.apk", probe.getData().getPath());
             assertEquals(AppManagerPolicy.APK_MIME, probe.getType());
+
+            Intent install = AppManagerBridge.apkHandlerProbeIntent(Intent.ACTION_INSTALL_PACKAGE);
+            assertEquals(Intent.ACTION_INSTALL_PACKAGE, install.getAction());
+            assertEquals(probe.getData(), install.getData());
+            assertEquals(probe.getType(), install.getType());
 
             RecordingResult statusResult = invoke(bridge, "apkHandlerStatus", null);
             assertTrue(statusResult.success);
@@ -286,6 +291,13 @@ public final class AppManagerDeviceTest {
             assertTrue(status.get("candidate") == null || status.get("candidate") instanceof Boolean);
             assertTrue(status.get("canInstall") == null || status.get("canInstall") instanceof Boolean);
             assertTrue(status.get("label") == null || status.get("label") instanceof String);
+            assertTrue(status.get("installRequest") instanceof Map);
+            Map<?, ?> request = (Map<?, ?>) status.get("installRequest");
+            assertTrue(java.util.Arrays.asList("self", "other", "chooser", "unknown")
+                    .contains(request.get("state")));
+            assertTrue(request.get("candidate") == null || request.get("candidate") instanceof Boolean);
+            assertTrue(request.get("label") == null || request.get("label") instanceof String);
+            assertFalse(request.containsKey("canInstall"));
             assertTrue(status.get("enabled") instanceof Boolean);
             assertTrue(status.get("enhancementSupported") instanceof Boolean);
             assertTrue(status.get("enhancementCleanupOnly") instanceof Boolean);
@@ -319,12 +331,13 @@ public final class AppManagerDeviceTest {
     }
 
     @Test public void apkEnhancementCleanupOnlyPolicyDoesNotInvokeRoot() {
-        for (String operation : new String[] {"inspect", "enable", "restore"}) {
+        for (String operation : new String[] {"inspect", "enable", "restore", "restoreLegacy"}) {
             assertTrue(AppManagerBridge.enhancementOperationAllowed(operation, true, false));
             assertFalse(AppManagerBridge.enhancementOperationAllowed(operation, false, false));
         }
         assertTrue(AppManagerBridge.enhancementOperationAllowed("inspect", false, true));
         assertTrue(AppManagerBridge.enhancementOperationAllowed("restore", false, true));
+        assertTrue(AppManagerBridge.enhancementOperationAllowed("restoreLegacy", false, true));
         assertFalse(AppManagerBridge.enhancementOperationAllowed("enable", false, true));
         assertFalse(AppManagerBridge.enhancementOperationAllowed("unexpected", true, true));
     }
@@ -384,6 +397,7 @@ public final class AppManagerDeviceTest {
             assertEquals("PARAMETERS", invalidEnhancement.code);
             Map<?, ?> initialStatus = (Map<?, ?>) invoke(bridge, "apkHandlerStatus", null).value;
             assertEquals(Boolean.TRUE, initialStatus.get("enabled"));
+            assertEquals(Boolean.TRUE, ((Map<?, ?>) initialStatus.get("installRequest")).get("candidate"));
             assertTrue(initialStatus.get("enhancementSupported") instanceof Boolean);
             assertTrue(initialStatus.get("enhancementCleanupOnly") instanceof Boolean);
             if (!"PLR110".equalsIgnoreCase(Build.MODEL)
@@ -414,6 +428,7 @@ public final class AppManagerDeviceTest {
             Map<?, ?> disabledStatus = (Map<?, ?>) invoke(bridge, "apkHandlerStatus", null).value;
             assertEquals(Boolean.FALSE, disabledStatus.get("enabled"));
             assertEquals(Boolean.FALSE, disabledStatus.get("candidate"));
+            assertEquals(Boolean.FALSE, ((Map<?, ?>) disabledStatus.get("installRequest")).get("candidate"));
             assertFalse(hasSelfCandidate(context, view));
             assertFalse(hasSelfCandidate(context, install));
             viewSystem.retainAll(systemCandidates(context, view));
@@ -479,8 +494,10 @@ public final class AppManagerDeviceTest {
             assertEquals(Boolean.TRUE, enabled.value);
             assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                     manager.getComponentEnabledSetting(receiver));
-            assertEquals(Boolean.TRUE, ((Map<?, ?>) invoke(bridge, "apkHandlerStatus", null).value)
-                    .get("enabled"));
+            Map<?, ?> restored = (Map<?, ?>) invoke(bridge, "apkHandlerStatus", null).value;
+            assertEquals(Boolean.TRUE, restored.get("enabled"));
+            assertEquals(Boolean.TRUE, restored.get("candidate"));
+            assertEquals(Boolean.TRUE, ((Map<?, ?>) restored.get("installRequest")).get("candidate"));
             assertEquals(Collections.singleton(receiver), selfCandidates(context, view));
             assertEquals(Collections.singleton(receiver), selfCandidates(context, install));
             assertTrue(hasLauncher(context));

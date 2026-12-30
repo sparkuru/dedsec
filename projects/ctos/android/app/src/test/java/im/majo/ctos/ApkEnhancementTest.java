@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
@@ -32,6 +33,12 @@ public final class ApkEnhancementTest {
     private static final String MODEL = "PLR110";
     private static final String BUILD = "PLR110_16.0.1.306(CN01M001)";
     private static final String FILE_NAME = "safe_default_app_list.xml";
+    private static final String VERIFIED_SHA256 =
+            "b3909e89b8261c8997854d6812691045787d71caa9cd8f3e5309ecec80ddd8be";
+    private static final String LEGACY_XML = """
+            <!-- ctOS apk-enhancement v1 -->
+            <default-app><item name="im.majo.ctos" role="installer" category="force" /></default-app>
+            """;
     private static final Set<PosixFilePermission> PRIVATE = EnumSet.of(
             PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
 
@@ -86,6 +93,11 @@ public final class ApkEnhancementTest {
         assertEquals("absent", ApkEnhancement.runForDevice("restore", MODEL,
                 "PLR110-after-ota", 10_123, runner));
         assertEquals(2, calls.get());
+        assertEquals("legacy", ApkEnhancement.runForDevice("inspect", MODEL,
+                "PLR110-after-ota", 10_123, script -> "legacy"));
+        assertEquals("absent", ApkEnhancement.runForDevice("restoreLegacy", MODEL,
+                "PLR110-after-ota", 10_123, runner));
+        assertEquals(3, calls.get());
         assertEquals("error", ApkEnhancement.runForDevice("inspect", MODEL, BUILD, 10_123,
                 script -> "not-a-state"));
         assertEquals("error", ApkEnhancement.runForDevice("inspect", MODEL, BUILD, 10_123,
@@ -125,8 +137,7 @@ public final class ApkEnhancementTest {
         assertEquals(PRIVATE, Files.getPosixFilePermissions(target));
 
         byte[] bytes = Files.readAllBytes(target);
-        String xml = new String(bytes, StandardCharsets.UTF_8);
-        assertTrue(xml.contains("<!-- ctOS apk-enhancement v1 -->"));
+        assertEquals(VERIFIED_SHA256, sha256(bytes));
         Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
                 .parse(new ByteArrayInputStream(bytes));
         Element root = document.getDocumentElement();
@@ -145,6 +156,25 @@ public final class ApkEnhancementTest {
         }
     }
 
+    @Test public void restoringRequiresTheExactConfirmedFormat() throws Exception {
+        Path dir = temporary.newFolder().toPath();
+        Path target = dir.resolve(FILE_NAME);
+        writeUtf8(target, LEGACY_XML);
+        Files.setPosixFilePermissions(target, PRIVATE);
+        for (String operation : new String[] {"inspect", "enable", "restore"}) {
+            assertEquals("legacy", run(dir, operation));
+            assertEquals(LEGACY_XML, readUtf8(target));
+        }
+        assertEquals("absent", run(dir, "restoreLegacy"));
+        assertDirectoryEmpty(dir);
+        assertEquals("owned", run(dir, "enable"));
+        assertEquals("owned", run(dir, "restoreLegacy"));
+        assertEquals(VERIFIED_SHA256, sha256(Files.readAllBytes(target)));
+        writeUtf8(target, LEGACY_XML.replace("v1", "v2"));
+        assertEquals("conflict", run(dir, "restoreLegacy"));
+        assertEquals(LEGACY_XML.replace("v1", "v2"), readUtf8(target));
+    }
+
     @Test public void existingForeignFileIsNeverOverwrittenOrRemoved() throws Exception {
         Path dir = temporary.newFolder().toPath();
         Path target = dir.resolve(FILE_NAME);
@@ -158,11 +188,11 @@ public final class ApkEnhancementTest {
         }
     }
 
-    @Test public void editedOrDifferentVersionedContentIsNotRemoved() throws Exception {
+    @Test public void evenWhitespaceChangesPreventRemoval() throws Exception {
         Path dir = temporary.newFolder().toPath();
         Path target = dir.resolve(FILE_NAME);
         assertEquals("owned", run(dir, "enable"));
-        String changed = readUtf8(target).replace("apk-enhancement v1", "apk-enhancement v2");
+        String changed = readUtf8(target).replace("    <item", "  <item");
         writeUtf8(target, changed);
         assertEquals("conflict", run(dir, "inspect"));
         assertEquals("conflict", run(dir, "enable"));
@@ -288,7 +318,7 @@ public final class ApkEnhancementTest {
         writeRestoreRaceCommand(commands);
         assertEquals("conflict", runScript(dir, ApkEnhancement.fixtureScript("restore"), commands, false));
         assertEquals("foreign config", readUtf8(dir.resolve(FILE_NAME)));
-        assertTrue(readUtf8(dir.resolve("displaced")).contains("ctOS apk-enhancement v1"));
+        assertEquals(VERIFIED_SHA256, sha256(Files.readAllBytes(dir.resolve("displaced"))));
     }
 
     @Test public void restoreKeepsSameInodeWhenItsContentChangesDuringTheMove() throws Exception {
@@ -313,7 +343,7 @@ public final class ApkEnhancementTest {
         writeRestoreRaceCommand(commands);
         assertEquals("error", runScript(dir, ApkEnhancement.fixtureScript("restore"), commands, true));
         assertEquals("new occupant", readUtf8(dir.resolve(FILE_NAME)));
-        assertTrue(readUtf8(dir.resolve("displaced")).contains("ctOS apk-enhancement v1"));
+        assertEquals(VERIFIED_SHA256, sha256(Files.readAllBytes(dir.resolve("displaced"))));
         try (java.util.stream.Stream<Path> entries = Files.list(dir)) {
             Path retained = entries.filter(path -> Files.isDirectory(path)
                     && path.getFileName().toString().startsWith(".ctos-apk-enhancement."))
@@ -403,6 +433,14 @@ public final class ApkEnhancementTest {
         try (java.util.stream.Stream<Path> entries = Files.list(directory)) {
             assertEquals(0, entries.count());
         }
+    }
+
+    private static String sha256(byte[] bytes) throws Exception {
+        StringBuilder hex = new StringBuilder();
+        for (byte b : MessageDigest.getInstance("SHA-256").digest(bytes)) {
+            hex.append(String.format("%02x", b & 0xff));
+        }
+        return hex.toString();
     }
 
     private static String readUtf8(Path path) throws IOException {
