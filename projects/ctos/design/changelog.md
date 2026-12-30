@@ -1,5 +1,7 @@
 # Changelog
 
+2026-12-30 [APK 打开方式](verification.md#apk-switch1230)新增外部请求开关。支持的 PLR110 可主动检查、启用或恢复全局增强配置，系统升级后保留检查和恢复入口。
+
 2026-12-30 [ColorOS 安装器角色实验](verification.md#apk-role1230)验证 Via 单击分派及规则加载时机。仅设备实验，未变更应用代码。
 
 2026-12-29 [大型单 APK](verification.md#apk-large1229)将预览和两种安装方式的单包上限从 256 MiB 提高到 2 GiB，导入时检查剩余空间并清理失败的副本。

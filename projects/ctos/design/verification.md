@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| 可插拔 APK 接管 | [开关、回退和增强配置](#apk-switch1230) | Firefly 实测普通开关，Android 16 隔离目录验证配置脚本 |
 | ColorOS 安装器角色 | [PLR110 分派对照](#apk-role1230) | 加载扩展配置后 Via 单击进入预览，未安装 |
 | ColorOS APK 分派 | [PLR110 持久首选对照](#apk-routing1230) | 两种请求最终均解析到系统安装器，测试规则已撤销 |
 | 标准 APK 安装请求 | [实测与边界](#apk-via1229) | 见下方分项验收 |
@@ -45,6 +46,21 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="apk-switch1230"></a>
+## 2026-12-30 APK 入口切换和增强配置保护
+
+lab-aio 隔离目录 `/opt/android-build/work/ctos/apkswitch1230.RDo1G1BR`，项目 hako，固定 SSH 基线恢复并校验。Flutter 应用管理相关 94 项通过，含 OTA 清理模式、异步操作、窄屏和渲染。三份测试的模拟返回值更新后，对应 49 项复验通过，分析无问题。
+
+Firefly Android 11 用户 10 从原同签版本覆盖。通过界面关闭后 VIEW 和 INSTALL_PACKAGE 均解析到系统 InstallStart，桌面仍为 MainActivity。关闭状态跨覆盖保留，重新开启立即回到选择器。指定 ctOS 包名发送携带测试提供方 URI 的 INSTALL_PACKAGE，进入 APK 预览并显示测试包名。未确认安装。截图见本机 `build/remote/apkswitch1230.RDo1G1BR/screens/`。
+
+lab-aio Android 16 模拟器使用隔离目录执行配置脚本主体。首版子进程不能通过 /proc/self/fd/3 读取创建者的文件描述符，已改用创建者进程路径。检查、启用、回读、恢复、重查依次得到 absent、owned、owned、absent、absent。外来文件三种操作都报告冲突，摘要未变。
+
+最终源码 546 个构建输入与远端摘要核对一致。原生单测 43 项通过，其中应用策略 24 项，增强配置 19 项。Firefly 仪器测试 15 项通过，无跳过。lint 0 错误，既有 DataExtractionRules 和 StaticFieldLeak 两项警告。正式和内部调试签名分别与基线匹配，16 KiB 对齐、149 个非 META-INF 条目清单与解压内容摘要一致。未发布。
+
+正式签名 arm64 体验包位于 `build/remote/apkswitch1230.RDo1G1BR/final/plr110/ctos-v1.0.0-1000.apk`，SHA-256 为 `896c4c1dfbe7264a2a3284aad23666407e4315c17feb33f3a9d4044f8e4d4537`。
+
+本轮未在 PLR110 安装新版或改动其配置。[此前的厂商角色实验](#apk-role1230)使用手动配置和旧入口。模拟器不具备 ColorOS 策略，不能据此确认新版在 PLR110 上的实际写入、Via 分派、卸载回退或系统更新行为。
 
 <a id="apk-role1230"></a>
 ## 2026-12-30 PLR110 安装器角色与 Via 单击

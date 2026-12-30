@@ -19,8 +19,32 @@ class AppManagerPage extends StatefulWidget {
 
 enum _AppCategory { thirdParty, system }
 
+class _ApkHandlerOperationGate extends ChangeNotifier {
+  bool busy = false;
+  bool _disposed = false;
+
+  bool start() {
+    if (busy || _disposed) return false;
+    busy = true;
+    notifyListeners();
+    return true;
+  }
+
+  void finish() {
+    busy = false;
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
 class _AppManagerPageState extends State<AppManagerPage> {
   final _search = TextEditingController();
+  final _handlerOperationGate = _ApkHandlerOperationGate();
   List<ManagedApp> _apps = const [];
   Set<_AppCategory> _categories = {_AppCategory.thirdParty};
   Set<_AppCategory> _previousCategories = {_AppCategory.thirdParty};
@@ -43,6 +67,7 @@ class _AppManagerPageState extends State<AppManagerPage> {
   @override
   void dispose() {
     _search.dispose();
+    _handlerOperationGate.dispose();
     super.dispose();
   }
 
@@ -162,6 +187,10 @@ class _AppManagerPageState extends State<AppManagerPage> {
         api: widget.api,
         initialStatus: _handlerStatus,
         initialError: _handlerError,
+        operationGate: _handlerOperationGate,
+        onOperationFinished: () {
+          if (mounted) _loadHandlerStatus();
+        },
       ),
     );
     if (mounted) _loadHandlerStatus();
@@ -674,11 +703,15 @@ class _ApkHandlerDetailSheet extends StatefulWidget {
     required this.api,
     required this.initialStatus,
     required this.initialError,
+    required this.operationGate,
+    required this.onOperationFinished,
   });
 
   final AppManagerApi api;
   final ApkHandlerStatus? initialStatus;
   final String? initialError;
+  final _ApkHandlerOperationGate operationGate;
+  final VoidCallback onOperationFinished;
 
   @override
   State<_ApkHandlerDetailSheet> createState() =>
@@ -693,20 +726,53 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
   bool _openingSettings = false;
   bool _settingsOpened = false;
   bool _resumePending = false;
+  bool _refreshPending = false;
+  bool _receiverBusy = false;
+  bool _enhancementBusy = false;
+  bool _confirmingEnhancement = false;
+  ApkEnhancementState? _enhancementState;
   String? _actionError;
   int _generation = 0;
+
+  bool get _operationBusy =>
+      _receiverBusy || _enhancementBusy || _confirmingEnhancement;
+
+  bool get _busy =>
+      _loading || _openingSettings || _operationBusy || widget.operationGate.busy;
+
+  bool get _canInspectEnhancement =>
+      _status?.enhancementSupported == true ||
+      _status?.enhancementCleanupOnly == true;
+
+  bool get _canEnableEnhancement =>
+      _status?.enhancementSupported == true &&
+      _status?.enhancementCleanupOnly != true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.operationGate.addListener(_operationGateChanged);
     if (_status == null && _statusError == null) _refreshStatus();
   }
 
   @override
   void dispose() {
+    widget.operationGate.removeListener(_operationGateChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _operationGateChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (!widget.operationGate.busy && !_operationBusy) {
+      if (_busy) {
+        _refreshPending = true;
+      } else {
+        _refreshStatus();
+      }
+    }
   }
 
   @override
@@ -716,15 +782,21 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
       _resumePending = true;
     } else if (_settingsOpened) {
       _settingsOpened = false;
-      _refreshStatus();
+      if (_busy) {
+        _refreshPending = true;
+      } else {
+        _refreshStatus();
+      }
     }
   }
 
   Future<void> _refreshStatus() async {
+    if (_busy) return;
     final generation = ++_generation;
     setState(() {
       _loading = true;
       _statusError = null;
+      _enhancementState = null;
     });
     try {
       final status = await widget.api.apkHandlerStatus();
@@ -740,12 +812,143 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
     } finally {
       if (mounted && generation == _generation) {
         setState(() => _loading = false);
+        _drainRefresh();
+      }
+    }
+  }
+
+  void _drainRefresh() {
+    if (!mounted || _busy || !_refreshPending) return;
+    _refreshPending = false;
+    _refreshStatus();
+  }
+
+  Future<void> _setReceiverEnabled(bool enabled) async {
+    final previous = _status;
+    if (_busy || previous == null || previous.enabled == null) return;
+    final gate = widget.operationGate;
+    final onFinished = widget.onOperationFinished;
+    if (!gate.start()) return;
+    ++_generation;
+    setState(() {
+      _receiverBusy = true;
+      _actionError = null;
+    });
+    try {
+      final actual = await widget.api.setApkReceiverEnabled(enabled);
+      if (!mounted) return;
+      setState(() {
+        _status = ApkHandlerStatus(
+          state: ApkHandlerState.unknown,
+          candidate: null,
+          canInstall: previous.canInstall,
+          label: null,
+          enabled: actual,
+          enhancementSupported: previous.enhancementSupported,
+          enhancementCleanupOnly: previous.enhancementCleanupOnly,
+        );
+        if (actual != enabled) _actionError = '系统未按所选状态更改入口，请重试。';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _status = ApkHandlerStatus(
+            state: ApkHandlerState.unknown,
+            candidate: null,
+            canInstall: previous.canInstall,
+            label: null,
+            enhancementSupported: previous.enhancementSupported,
+            enhancementCleanupOnly: previous.enhancementCleanupOnly,
+          );
+          _actionError = appManagerError(error);
+        });
+      }
+    } finally {
+      gate.finish();
+      onFinished();
+      if (mounted) {
+        setState(() => _receiverBusy = false);
+        _refreshPending = false;
+        _refreshStatus();
+      }
+    }
+  }
+
+  Future<void> _inspectEnhancement() async {
+    if (_busy || !_canInspectEnhancement) return;
+    if (!widget.operationGate.start()) return;
+    setState(() => _enhancementBusy = true);
+    await _performEnhancement(ApkEnhancementOperation.inspect);
+  }
+
+  Future<void> _confirmEnhancement(ApkEnhancementOperation operation) async {
+    final expected = operation == ApkEnhancementOperation.enable
+        ? ApkEnhancementState.absent
+        : ApkEnhancementState.owned;
+    if (_busy ||
+        !_canInspectEnhancement ||
+        (operation == ApkEnhancementOperation.enable && !_canEnableEnhancement) ||
+        _enhancementState != expected) {
+      return;
+    }
+    final enabling = operation == ApkEnhancementOperation.enable;
+    setState(() => _confirmingEnhancement = true);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(enabling ? '确认启用增强？' : '确认恢复增强设置？'),
+        content: const SingleChildScrollView(
+          child: Text(
+            '此操作需要 Root，影响整台手机。启用或恢复后请手动重启手机使更改生效。'
+            '卸载 ctOS 前请先恢复。',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            key: const Key('apk-enhancement-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(enabling ? '确认启用' : '确认恢复'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    final starting = confirmed == true && widget.operationGate.start();
+    setState(() {
+      _confirmingEnhancement = false;
+      _enhancementBusy = starting;
+    });
+    if (starting) {
+      await _performEnhancement(operation);
+    } else {
+      _drainRefresh();
+    }
+  }
+
+  Future<void> _performEnhancement(ApkEnhancementOperation operation) async {
+    final gate = widget.operationGate;
+    final onFinished = widget.onOperationFinished;
+    try {
+      final state = await widget.api.apkEnhancement(operation);
+      if (mounted) setState(() => _enhancementState = state);
+    } catch (_) {
+      if (mounted) setState(() => _enhancementState = ApkEnhancementState.error);
+    } finally {
+      gate.finish();
+      onFinished();
+      if (mounted) {
+        setState(() => _enhancementBusy = false);
+        _drainRefresh();
       }
     }
   }
 
   Future<void> _openSettings() async {
-    if (_openingSettings) return;
+    if (_busy) return;
     setState(() {
       _openingSettings = true;
       _resumePending = false;
@@ -765,7 +968,11 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
       _settingsOpened = opened && !refreshNow;
       _actionError = errorText ?? (opened ? null : '无法打开系统应用设置。');
     });
-    if (refreshNow) _refreshStatus();
+    if (refreshNow) {
+      _refreshStatus();
+    } else {
+      _drainRefresh();
+    }
   }
 
   String _resolvedHandler(ApkHandlerStatus status) => switch (status.state) {
@@ -790,6 +997,9 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
   };
 
   String _guidance(ApkHandlerStatus status) {
+    if (status.enabled == false) {
+      return '外部 APK 入口已关闭。开启后可重新查看候选资格和当前处理方式。';
+    }
     if (status.candidate == false) {
       final retry = switch (status.state) {
         ApkHandlerState.self =>
@@ -846,6 +1056,21 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SwitchListTile(
+          key: const Key('apk-receiver-switch'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('接收外部 APK 请求'),
+          subtitle: Text(
+            status.enabled == null
+                ? '系统未提供入口开关状态。'
+                : '关闭后不接收外部打开和安装请求，应用内安装不受影响。',
+          ),
+          value: status.enabled ?? false,
+          onChanged: status.enabled == null || _busy
+              ? null
+              : _setReceiverEnabled,
+        ),
+        const SizedBox(height: 8),
         _value(
           '标准 APK 请求的当前处理方式',
           _resolvedHandler(status),
@@ -866,6 +1091,7 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
           text: _guidance(status),
           icon: Icons.lightbulb_outline,
         ),
+        if (_canInspectEnhancement) _enhancementContent(),
         if (_statusError != null) ...[
           const SizedBox(height: 8),
           WorkbenchNotice(
@@ -879,81 +1105,152 @@ class _ApkHandlerDetailSheetState extends State<_ApkHandlerDetailSheet>
     );
   }
 
+  Widget _enhancementContent() {
+    final state = _enhancementState;
+    final text = switch (state) {
+      ApkEnhancementState.absent => '尚未设置增强。',
+      ApkEnhancementState.owned => '已设置增强。',
+      ApkEnhancementState.conflict => '发现其他设置，无法自动修改。',
+      ApkEnhancementState.unsupported => '当前设备不支持此操作。',
+      ApkEnhancementState.denied => 'Root 授权被拒绝，请重新检查。',
+      ApkEnhancementState.error => '操作未完成，状态未知，请重新检查。',
+      null => '检查时会请求 Root。',
+    };
+    return ExpansionTile(
+      key: const PageStorageKey('apk-enhancement-section'),
+      tilePadding: EdgeInsets.zero,
+      title: const Text('设备增强（可选）'),
+      subtitle: Text(
+        _status?.enhancementCleanupOnly == true ? '系统更新后仅可恢复' : '针对支持的设备',
+      ),
+      children: [
+        const Text(
+          '让系统优先使用 ctOS 打开 APK，影响整台手机。实际打开方式由系统决定。'
+          '启用或恢复后请手动重启手机使更改生效。卸载 ctOS 前请先恢复。',
+        ),
+        const SizedBox(height: 12),
+        WorkbenchNotice(
+          key: const Key('apk-enhancement-state'),
+          text: text,
+          error: state == ApkEnhancementState.conflict ||
+              state == ApkEnhancementState.unsupported ||
+              state == ApkEnhancementState.denied ||
+              state == ApkEnhancementState.error,
+          icon: Icons.info_outline,
+        ),
+        const SizedBox(height: 12),
+        WorkbenchActions(
+          compact: true,
+          children: [
+            OutlinedButton(
+              key: const Key('apk-enhancement-inspect'),
+              onPressed: _busy ? null : _inspectEnhancement,
+              child: Text(_enhancementBusy ? '正在处理…' : '检查'),
+            ),
+            if (state == ApkEnhancementState.absent && _canEnableEnhancement)
+              FilledButton(
+                key: const Key('apk-enhancement-enable'),
+                onPressed: _busy
+                    ? null
+                    : () => _confirmEnhancement(ApkEnhancementOperation.enable),
+                child: const Text('启用'),
+              ),
+            if (state == ApkEnhancementState.owned)
+              FilledButton(
+                key: const Key('apk-enhancement-restore'),
+                onPressed: _busy
+                    ? null
+                    : () => _confirmEnhancement(ApkEnhancementOperation.restore),
+                child: const Text('恢复'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SafeArea(
-      top: false,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * .88,
-        ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'APK 打开方式',
-                      style: theme.textTheme.titleLarge,
+    return PopScope(
+      canPop: !_operationBusy,
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .88,
+          ),
+          child: SingleChildScrollView(
+            key: const PageStorageKey('apk-handler-scroll'),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'APK 打开方式',
+                        style: theme.textTheme.titleLarge,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: '关闭',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
+                    IconButton(
+                      key: const Key('apk-handler-close'),
+                      tooltip: '关闭',
+                      onPressed: _operationBusy
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                Text(
+                  '检测按系统标准 APK 打开请求执行，不会更改默认应用。',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
+                _statusContent(),
+                if (_actionError != null) ...[
+                  const SizedBox(height: 8),
+                  WorkbenchNotice(
+                    key: const Key('apk-handler-settings-error'),
+                    text: _actionError!,
+                    error: true,
+                    icon: Icons.error_outline,
                   ),
                 ],
-              ),
-              Text(
-                '检测按系统标准 APK 打开请求执行，不会更改默认应用。',
-                style: theme.textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              _statusContent(),
-              if (_actionError != null) ...[
-                const SizedBox(height: 8),
-                WorkbenchNotice(
-                  key: const Key('apk-handler-settings-error'),
-                  text: _actionError!,
-                  error: true,
-                  icon: Icons.error_outline,
+                const SizedBox(height: 12),
+                WorkbenchActions(
+                  compact: true,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const Key('apk-handler-refresh'),
+                      onPressed: _busy ? null : _refreshStatus,
+                      icon: _loading
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh),
+                      label: Text(_loading ? '正在检测…' : '重新检测'),
+                    ),
+                    FilledButton.icon(
+                      key: const Key('apk-handler-settings'),
+                      onPressed: _busy ? null : _openSettings,
+                      icon: _openingSettings
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.settings_outlined),
+                      label: Text(
+                        _openingSettings ? '正在打开…' : '打开处理应用设置',
+                      ),
+                    ),
+                  ],
                 ),
               ],
-              const SizedBox(height: 12),
-              WorkbenchActions(
-                compact: true,
-                children: [
-                  OutlinedButton.icon(
-                    key: const Key('apk-handler-refresh'),
-                    onPressed: _loading ? null : _refreshStatus,
-                    icon: _loading
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.refresh),
-                    label: Text(_loading ? '正在检测…' : '重新检测'),
-                  ),
-                  FilledButton.icon(
-                    key: const Key('apk-handler-settings'),
-                    onPressed: _openingSettings ? null : _openSettings,
-                    icon: _openingSettings
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.settings_outlined),
-                    label: Text(
-                      _openingSettings ? '正在打开…' : '打开处理应用设置',
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),

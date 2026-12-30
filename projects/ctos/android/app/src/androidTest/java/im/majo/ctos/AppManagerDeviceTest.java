@@ -5,20 +5,26 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.app.UiAutomation;
+import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.PermissionInfo;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
@@ -31,6 +37,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.Collections;
@@ -195,13 +202,65 @@ public final class AppManagerDeviceTest {
     }
 
     private static boolean hasSelfCandidate(Context context, Intent intent) {
+        return !selfCandidates(context, intent).isEmpty();
+    }
+
+    private static Set<ComponentName> selfCandidates(Context context, Intent intent) {
+        Set<ComponentName> result = new HashSet<>();
         List<ResolveInfo> candidates = context.getPackageManager().queryIntentActivities(
                 intent, PackageManager.MATCH_DEFAULT_ONLY);
         for (ResolveInfo candidate : candidates) {
             if (candidate.activityInfo != null
-                    && context.getPackageName().equals(candidate.activityInfo.packageName)) return true;
+                    && context.getPackageName().equals(candidate.activityInfo.packageName)) {
+                result.add(new ComponentName(candidate.activityInfo.packageName, candidate.activityInfo.name));
+            }
+        }
+        return result;
+    }
+
+    private static Set<ComponentName> systemCandidates(Context context, Intent intent) {
+        Set<ComponentName> result = new HashSet<>();
+        for (ResolveInfo candidate : context.getPackageManager().queryIntentActivities(
+                intent, PackageManager.MATCH_DEFAULT_ONLY)) {
+            if (candidate.activityInfo == null || candidate.activityInfo.applicationInfo == null) continue;
+            int flags = candidate.activityInfo.applicationInfo.flags;
+            if ((flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0)
+                result.add(new ComponentName(candidate.activityInfo.packageName, candidate.activityInfo.name));
+        }
+        return result;
+    }
+
+    private static boolean hasLauncher(Context context) {
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage(context.getPackageName());
+        for (ResolveInfo candidate : context.getPackageManager().queryIntentActivities(launcher, 0)) {
+            if (candidate.activityInfo != null && context.getPackageName().equals(candidate.activityInfo.packageName)
+                    && MainActivity.class.getName().equals(candidate.activityInfo.name)) return true;
         }
         return false;
+    }
+
+    private static int fixtureReads(ContentResolver resolver, Uri fixture) {
+        Bundle count = resolver.call(fixture, "readCount", null, null);
+        assertNotNull(count);
+        return count.getInt("reads");
+    }
+
+    private static AppManagerBridge activityBridge(Activity activity) throws Exception {
+        Field field = MainActivity.class.getDeclaredField("appManager");
+        field.setAccessible(true);
+        AppManagerBridge bridge = (AppManagerBridge) field.get(activity);
+        assertNotNull(bridge);
+        return bridge;
+    }
+
+    private void assertNoImport(AppManagerBridge bridge) throws Exception {
+        RecordingResult pending = invoke(bridge, "pending", null);
+        assertTrue(pending.success);
+        assertNull(pending.value);
+        RecordingResult progress = invoke(bridge, "importProgress", null);
+        assertTrue(progress.success);
+        assertNull(progress.value);
     }
 
     @Test(timeout = 45000) public void apkHandlerProbeReturnsIndependentTypedStatusWithoutOpeningProvider() throws Exception {
@@ -227,6 +286,9 @@ public final class AppManagerDeviceTest {
             assertTrue(status.get("candidate") == null || status.get("candidate") instanceof Boolean);
             assertTrue(status.get("canInstall") == null || status.get("canInstall") instanceof Boolean);
             assertTrue(status.get("label") == null || status.get("label") instanceof String);
+            assertTrue(status.get("enabled") instanceof Boolean);
+            assertTrue(status.get("enhancementSupported") instanceof Boolean);
+            assertTrue(status.get("enhancementCleanupOnly") instanceof Boolean);
 
             Intent ownSettings = AppManagerBridge.apkHandlerSettingsIntent(context.getPackageName());
             assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ownSettings.getAction());
@@ -253,6 +315,184 @@ public final class AppManagerDeviceTest {
             if (applicationsMonitor != null) instrumentation.removeMonitor(applicationsMonitor);
             instrumentation.runOnMainSync(bridge::close);
             instrumentation.runOnMainSync(activity::finish);
+        }
+    }
+
+    @Test public void apkEnhancementCleanupOnlyPolicyDoesNotInvokeRoot() {
+        for (String operation : new String[] {"inspect", "enable", "restore"}) {
+            assertTrue(AppManagerBridge.enhancementOperationAllowed(operation, true, false));
+            assertFalse(AppManagerBridge.enhancementOperationAllowed(operation, false, false));
+        }
+        assertTrue(AppManagerBridge.enhancementOperationAllowed("inspect", false, true));
+        assertTrue(AppManagerBridge.enhancementOperationAllowed("restore", false, true));
+        assertFalse(AppManagerBridge.enhancementOperationAllowed("enable", false, true));
+        assertFalse(AppManagerBridge.enhancementOperationAllowed("unexpected", true, true));
+    }
+
+    @Test public void apkEnhancementRequiresItsOwnRootExecutionContext() {
+        ToolExecutionContext enhancement = ToolExecutionContext.declare(
+                "apps.apkEnhancement", ToolExecutionContext.Requirement.ROOT);
+        enhancement.requireRootApkEnhancement();
+        assertThrows(IllegalArgumentException.class, () -> ToolExecutionContext.declare(
+                "apps.apkEnhancement", ToolExecutionContext.Requirement.APP));
+        ToolExecutionContext[] otherOperations = {
+                ToolExecutionContext.declare("hftp", ToolExecutionContext.Requirement.APP),
+                ToolExecutionContext.declare("hftp.networkRelay", ToolExecutionContext.Requirement.ROOT),
+                ToolExecutionContext.declare("apps.install", ToolExecutionContext.Requirement.ROOT),
+                ToolExecutionContext.declare("apps.permission", ToolExecutionContext.Requirement.ROOT)
+        };
+        for (ToolExecutionContext other : otherOperations)
+            assertThrows(IllegalArgumentException.class, other::requireRootApkEnhancement);
+        assertThrows(IllegalArgumentException.class, enhancement::requireRootRelay);
+        assertThrows(IllegalArgumentException.class, enhancement::requireRootInstall);
+        assertThrows(IllegalArgumentException.class, enhancement::requireRootPermission);
+    }
+
+    @Test(timeout = 120000) public void apkReceiverSwitchPreservesLauncherPickerAndSystemFallback() throws Exception {
+        Context context = instrumentation.getTargetContext();
+        PackageManager manager = context.getPackageManager();
+        ComponentName receiver = new ComponentName(context.getPackageName(),
+                context.getPackageName() + ".ApkReceiver");
+        int originalState = manager.getComponentEnabledSetting(receiver);
+        Uri fixture = Uri.parse("content://im.majo.ctos.apkswitch.fixture/fixture.apk");
+        Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(fixture, AppManagerPolicy.APK_MIME);
+        Intent install = new Intent(Intent.ACTION_INSTALL_PACKAGE)
+                .setDataAndType(fixture, AppManagerPolicy.APK_MIME);
+        Activity activity = startMain();
+        AppManagerBridge bridge = activityBridge(activity);
+        Instrumentation.ActivityMonitor pickerMonitor = null;
+        try {
+            manager.setComponentEnabledSetting(receiver, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                    PackageManager.DONT_KILL_APP);
+            assertTrue(hasLauncher(context));
+            assertEquals("VIEW must resolve only to ApkReceiver", Collections.singleton(receiver),
+                    selfCandidates(context, view));
+            assertEquals("INSTALL_PACKAGE must resolve only to ApkReceiver", Collections.singleton(receiver),
+                    selfCandidates(context, install));
+            Set<ComponentName> viewSystem = systemCandidates(context, view);
+            Set<ComponentName> installSystem = systemCandidates(context, install);
+            assertFalse("The system must offer a VIEW fallback", viewSystem.isEmpty());
+            assertFalse("The system must offer an INSTALL_PACKAGE fallback", installSystem.isEmpty());
+
+            RecordingResult invalidSwitch = invoke(bridge, "setApkReceiverEnabled",
+                    Collections.singletonMap("enabled", "false"));
+            assertFalse(invalidSwitch.success);
+            assertEquals("PARAMETERS", invalidSwitch.code);
+            RecordingResult invalidEnhancement = invoke(bridge, "apkEnhancement",
+                    Collections.singletonMap("operation", "unexpected"));
+            assertFalse(invalidEnhancement.success);
+            assertEquals("PARAMETERS", invalidEnhancement.code);
+            Map<?, ?> initialStatus = (Map<?, ?>) invoke(bridge, "apkHandlerStatus", null).value;
+            assertEquals(Boolean.TRUE, initialStatus.get("enabled"));
+            assertTrue(initialStatus.get("enhancementSupported") instanceof Boolean);
+            assertTrue(initialStatus.get("enhancementCleanupOnly") instanceof Boolean);
+            if (!"PLR110".equalsIgnoreCase(Build.MODEL)
+                    && Boolean.FALSE.equals(initialStatus.get("enhancementSupported"))
+                    && Boolean.FALSE.equals(initialStatus.get("enhancementCleanupOnly"))) {
+                RecordingResult unsupported = invoke(bridge, "apkEnhancement",
+                        Collections.singletonMap("operation", "inspect"));
+                assertTrue(unsupported.success);
+                assertEquals("unsupported", unsupported.value);
+            }
+
+            int readsBeforeControl = fixtureReads(context.getContentResolver(), fixture);
+            instrumentation.runOnMainSync(() -> assertTrue(bridge.handleIntent(new Intent(view), false)));
+            RecordingResult control = invoke(bridge, "pending", null);
+            assertTrue(control.success);
+            assertTrue(control.value instanceof Map);
+            assertTrue("Enabled import must read the fixture",
+                    fixtureReads(context.getContentResolver(), fixture) > readsBeforeControl);
+            assertTrue(invoke(bridge, "discard", Collections.singletonMap(
+                    "token", ((Map<?, ?>) control.value).get("token"))).success);
+
+            RecordingResult disabled = invoke(bridge, "setApkReceiverEnabled",
+                    Collections.singletonMap("enabled", false));
+            assertTrue(disabled.success);
+            assertEquals(Boolean.FALSE, disabled.value);
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    manager.getComponentEnabledSetting(receiver));
+            Map<?, ?> disabledStatus = (Map<?, ?>) invoke(bridge, "apkHandlerStatus", null).value;
+            assertEquals(Boolean.FALSE, disabledStatus.get("enabled"));
+            assertEquals(Boolean.FALSE, disabledStatus.get("candidate"));
+            assertFalse(hasSelfCandidate(context, view));
+            assertFalse(hasSelfCandidate(context, install));
+            viewSystem.retainAll(systemCandidates(context, view));
+            installSystem.retainAll(systemCandidates(context, install));
+            assertFalse("A system VIEW candidate must remain", viewSystem.isEmpty());
+            assertFalse("A system INSTALL_PACKAGE candidate must remain", installSystem.isEmpty());
+            assertTrue("Launcher must remain available", hasLauncher(context));
+            Intent launch = manager.getLaunchIntentForPackage(context.getPackageName());
+            assertNotNull(launch);
+            instrumentation.runOnMainSync(() -> activity.startActivity(launch.addFlags(
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)));
+            instrumentation.waitForIdleSync();
+            assertFalse(activity.isFinishing());
+
+            assertNoImport(bridge);
+            int disabledReads = fixtureReads(context.getContentResolver(), fixture);
+            for (Intent probe : new Intent[] {view, install}) {
+                Intent directMain = new Intent(probe).setClass(context, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                instrumentation.runOnMainSync(() -> assertTrue(bridge.handleIntent(new Intent(directMain), true)));
+                assertNoImport(bridge);
+                instrumentation.runOnMainSync(() -> activity.startActivity(directMain));
+                instrumentation.waitForIdleSync();
+                instrumentation.runOnMainSync(() -> {
+                    assertEquals(fixture, activity.getIntent().getData());
+                    assertNull(activity.getIntent().getAction());
+                });
+                assertNoImport(bridge);
+                assertEquals("Disabled explicit requests must not read their provider", disabledReads,
+                        fixtureReads(context.getContentResolver(), fixture));
+
+                Intent directAlias = new Intent(probe).setComponent(receiver)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    context.startActivity(directAlias);
+                    throw new AssertionError("Disabled alias accepted an explicit request");
+                } catch (ActivityNotFoundException | SecurityException expected) {
+                    // Android rejects the disabled component before any import starts.
+                }
+            }
+
+            IntentFilter pickerFilter = new IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
+            pickerFilter.addCategory(Intent.CATEGORY_OPENABLE);
+            pickerFilter.addDataType(AppManagerPolicy.APK_MIME);
+            pickerMonitor = instrumentation.addMonitor(pickerFilter,
+                    new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
+            RecordingResult picked = new RecordingResult();
+            instrumentation.runOnMainSync(() -> {
+                assertTrue(bridge.handle(new MethodCall("pick", null), picked));
+                assertTrue(bridge.onActivityResult(85, Activity.RESULT_OK,
+                        new Intent().setDataAndType(fixture, AppManagerPolicy.APK_MIME)));
+            });
+            picked.await();
+            assertTrue("The internal picker must still import", picked.success);
+            assertTrue(picked.value instanceof Map);
+            assertTrue(fixtureReads(context.getContentResolver(), fixture) > disabledReads);
+            assertTrue(invoke(bridge, "discard", Collections.singletonMap(
+                    "token", ((Map<?, ?>) picked.value).get("token"))).success);
+
+            RecordingResult enabled = invoke(bridge, "setApkReceiverEnabled",
+                    Collections.singletonMap("enabled", true));
+            assertTrue(enabled.success);
+            assertEquals(Boolean.TRUE, enabled.value);
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    manager.getComponentEnabledSetting(receiver));
+            assertEquals(Boolean.TRUE, ((Map<?, ?>) invoke(bridge, "apkHandlerStatus", null).value)
+                    .get("enabled"));
+            assertEquals(Collections.singleton(receiver), selfCandidates(context, view));
+            assertEquals(Collections.singleton(receiver), selfCandidates(context, install));
+            assertTrue(hasLauncher(context));
+        } finally {
+            try {
+                manager.setComponentEnabledSetting(receiver, originalState,
+                        PackageManager.DONT_KILL_APP);
+                assertEquals(originalState, manager.getComponentEnabledSetting(receiver));
+            } finally {
+                if (pickerMonitor != null) instrumentation.removeMonitor(pickerMonitor);
+                instrumentation.runOnMainSync(activity::finish);
+            }
         }
     }
 

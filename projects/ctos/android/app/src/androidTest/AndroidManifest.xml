@@ -11,5 +11,8 @@
             android:authorities="im.majo.ctos.export.fixture"
             android:permission="android.permission.MANAGE_DOCUMENTS"
             android:exported="true" android:grantUriPermissions="true" />
+        <provider android:name="im.majo.ctos.ApkSwitchFixtureProvider"
+            android:authorities="im.majo.ctos.apkswitch.fixture"
+            android:exported="true" />
     </application>
 </manifest>

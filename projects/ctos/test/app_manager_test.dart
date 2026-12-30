@@ -185,6 +185,9 @@ void _mockApps(
         'candidate': null,
         'canInstall': null,
         'label': null,
+        'enabled': true,
+        'enhancementSupported': false,
+        'enhancementCleanupOnly': false,
       };
     }
     if (call.method == 'openApkHandlerSettings') return true;

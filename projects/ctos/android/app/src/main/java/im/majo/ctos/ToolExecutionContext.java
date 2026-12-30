@@ -7,7 +7,8 @@ final class ToolExecutionContext {
         HFTP_SERVICE("hftp", Requirement.APP),
         HFTP_NETWORK_RELAY("hftp.networkRelay", Requirement.ROOT),
         APP_MANAGER_INSTALL("apps.install", Requirement.ROOT),
-        APP_MANAGER_PERMISSION("apps.permission", Requirement.ROOT);
+        APP_MANAGER_PERMISSION("apps.permission", Requirement.ROOT),
+        APP_MANAGER_APK_ENHANCEMENT("apps.apkEnhancement", Requirement.ROOT);
         final String id;
         final Requirement requirement;
         Operation(String id, Requirement requirement) { this.id = id; this.requirement = requirement; }
@@ -43,5 +44,10 @@ final class ToolExecutionContext {
     void requireRootPermission() {
         if (operation != Operation.APP_MANAGER_PERMISSION || requirement != Requirement.ROOT)
             throw new IllegalArgumentException("Only apps.permission may change a runtime permission");
+    }
+
+    void requireRootApkEnhancement() {
+        if (operation != Operation.APP_MANAGER_APK_ENHANCEMENT || requirement != Requirement.ROOT)
+            throw new IllegalArgumentException("Only apps.apkEnhancement may manage the APK enhancement");
     }
 }

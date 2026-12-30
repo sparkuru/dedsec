@@ -37,6 +37,9 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+        <activity-alias android:name=".ApkReceiver" android:targetActivity=".MainActivity"
+            android:enabled="true" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -50,6 +53,6 @@
                 <data android:scheme="content"
                     android:mimeType="application/vnd.android.package-archive" />
             </intent-filter>
-        </activity>
+        </activity-alias>
     </application>
 </manifest>

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AppOpsManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -84,6 +85,10 @@ final class AppManagerBridge implements AutoCloseable {
             daemonThreadFactory("ctos-app-manager-cleanup"));
     private static final ExecutorService SIGNAL_CANCELLER = Executors.newFixedThreadPool(2,
             daemonThreadFactory("ctos-apk-cancel-signal"));
+    private static final ExecutorService APK_RECEIVER_WORKER = Executors.newSingleThreadExecutor(
+            daemonThreadFactory("ctos-apk-receiver"));
+    private static final ExecutorService APK_ENHANCEMENT_WORKER = Executors.newSingleThreadExecutor(
+            daemonThreadFactory("ctos-apk-enhancement"));
     private static final ThreadPoolExecutor STREAM_CLOSER = new ThreadPoolExecutor(
             2, 2, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(64),
             daemonThreadFactory("ctos-apk-stream-close"), new ThreadPoolExecutor.AbortPolicy());
@@ -547,6 +552,23 @@ final class AppManagerBridge implements AutoCloseable {
                     requireNoArgs(call);
                     apkHandlerStatus(result);
                     return true;
+                case "setApkReceiverEnabled": {
+                    Map<?, ?> args = requireArgs(call, "enabled");
+                    Object enabled = args.get("enabled");
+                    if (!(enabled instanceof Boolean))
+                        throw new Failure("PARAMETERS", "enabled 参数必须是布尔值");
+                    setApkReceiverEnabled((Boolean) enabled, result);
+                    return true;
+                }
+                case "apkEnhancement": {
+                    Map<?, ?> args = requireArgs(call, "operation");
+                    Object operation = args.get("operation");
+                    if (!(operation instanceof String)
+                            || !Arrays.asList("inspect", "enable", "restore").contains(operation))
+                        throw new Failure("PARAMETERS", "增强操作无效");
+                    apkEnhancement((String) operation, result);
+                    return true;
+                }
                 case "openApkHandlerSettings":
                     requireNoArgs(call);
                     openApkHandlerSettings(result);
@@ -854,6 +876,16 @@ final class AppManagerBridge implements AutoCloseable {
         return new Intent(Intent.ACTION_VIEW).setDataAndType(APK_HANDLER_PROBE_URI, APK_MIME);
     }
 
+    private static ComponentName apkReceiver(Context context) {
+        return new ComponentName(context.getPackageName(), context.getPackageName() + ".ApkReceiver");
+    }
+
+    private static boolean apkReceiverEnabled(Context context) {
+        int state = context.getPackageManager().getComponentEnabledSetting(apkReceiver(context));
+        return state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+                || state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+    }
+
     static Intent apkHandlerSettingsIntent(String packageName) {
         if (AppManagerPolicy.validPackage(packageName)) {
             return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
@@ -890,15 +922,84 @@ final class AppManagerBridge implements AutoCloseable {
         worker.execute(() -> {
             Map<String, Object> value;
             try {
-                value = inspectApkHandler().toMap();
+                try {
+                    value = inspectApkHandler().toMap();
+                } catch (RuntimeException error) {
+                    value = unknownApkHandlerStatus().toMap();
+                }
+                value.put("enabled", apkReceiverEnabled(activity));
+                value.put("enhancementSupported", ApkEnhancement.isSupported());
+                value.put("enhancementCleanupOnly", ApkEnhancement.cleanupOnly());
             } catch (RuntimeException error) {
-                value = unknownApkHandlerStatus().toMap();
+                main.post(() -> result.error("APPS", "读取 APK 入口状态失败，请重试", null));
+                return;
             }
             Map<String, Object> reply = value;
             main.post(() -> {
                 if (!closed) result.success(reply);
-                else result.success(unknownApkHandlerStatus().toMap());
+                else {
+                    Map<String, Object> unknown = unknownApkHandlerStatus().toMap();
+                    unknown.put("enabled", reply.get("enabled"));
+                    unknown.put("enhancementSupported", reply.get("enhancementSupported"));
+                    unknown.put("enhancementCleanupOnly", reply.get("enhancementCleanupOnly"));
+                    result.success(unknown);
+                }
             });
+        });
+    }
+
+    private void setApkReceiverEnabled(boolean enabled, MethodChannel.Result result) throws Failure {
+        if (closed) throw new Failure("UNAVAILABLE", "应用管理已关闭");
+        APK_RECEIVER_WORKER.execute(() -> {
+            if (closed) {
+                main.post(() -> result.error("UNAVAILABLE", "应用管理已关闭", null));
+                return;
+            }
+            try {
+                PackageManager manager = activity.getPackageManager();
+                manager.setComponentEnabledSetting(apkReceiver(activity), enabled
+                                ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                                : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP);
+                boolean actual = apkReceiverEnabled(activity);
+                main.post(() -> result.success(actual));
+            } catch (RuntimeException error) {
+                main.post(() -> result.error("APPS", "切换 APK 入口失败，请重试", null));
+            }
+        });
+    }
+
+    static boolean enhancementOperationAllowed(String operation, boolean supported, boolean cleanupOnly) {
+        if ("enable".equals(operation)) return supported;
+        return ("inspect".equals(operation) || "restore".equals(operation)) && (supported || cleanupOnly);
+    }
+
+    private void apkEnhancement(String operation, MethodChannel.Result result) throws Failure {
+        if (closed) throw new Failure("UNAVAILABLE", "应用管理已关闭");
+        APK_ENHANCEMENT_WORKER.execute(() -> {
+            if (closed) {
+                main.post(() -> result.error("UNAVAILABLE", "应用管理已关闭", null));
+                return;
+            }
+            String state;
+            try {
+                boolean allowed = enhancementOperationAllowed(operation,
+                        ApkEnhancement.isSupported(), ApkEnhancement.cleanupOnly());
+                if (allowed) {
+                    ToolExecutionContext execution = ToolExecutionContext.declare(
+                            "apps.apkEnhancement", ToolExecutionContext.Requirement.ROOT);
+                    execution.requireRootApkEnhancement();
+                    state = ApkEnhancement.run(operation);
+                } else {
+                    state = "unsupported";
+                }
+                if (!Arrays.asList("absent", "owned", "conflict", "unsupported", "denied", "error")
+                        .contains(state)) state = "error";
+            } catch (RuntimeException error) {
+                state = "error";
+            }
+            String reply = state;
+            main.post(() -> result.success(reply));
         });
     }
 
@@ -1407,6 +1508,12 @@ final class AppManagerBridge implements AutoCloseable {
     boolean handleIntent(Intent intent, boolean warm) {
         if (intent == null || (!Intent.ACTION_VIEW.equals(intent.getAction())
                 && !Intent.ACTION_INSTALL_PACKAGE.equals(intent.getAction()))) return false;
+        try {
+            if (!apkReceiverEnabled(activity)) return true;
+        } catch (RuntimeException error) {
+            // Do not import an external request when its switch cannot be checked.
+            return true;
+        }
         Uri uri = intent.getData();
         String declaredMime = intent.getType();
         if (closed) return true;

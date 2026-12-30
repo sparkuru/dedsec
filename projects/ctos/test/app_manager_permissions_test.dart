@@ -73,6 +73,9 @@ void _mockApps(Future<Object?> Function(MethodCall call) handler) {
         'candidate': null,
         'canInstall': null,
         'label': null,
+        'enabled': true,
+        'enhancementSupported': false,
+        'enhancementCleanupOnly': false,
       };
     }
     if (call.method == 'openApkHandlerSettings') return true;
@@ -629,6 +632,9 @@ void main() {
           'candidate': null,
           'canInstall': null,
           'label': null,
+          'enabled': true,
+          'enhancementSupported': false,
+          'enhancementCleanupOnly': false,
         };
       }
       return null;

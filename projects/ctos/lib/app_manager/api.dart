@@ -237,6 +237,10 @@ class AppPermissionRow {
 
 enum ApkHandlerState { self, other, chooser, unknown }
 
+enum ApkEnhancementOperation { inspect, enable, restore }
+
+enum ApkEnhancementState { absent, owned, conflict, unsupported, denied, error }
+
 @immutable
 class ApkHandlerStatus {
   const ApkHandlerStatus({
@@ -244,6 +248,9 @@ class ApkHandlerStatus {
     required this.candidate,
     required this.canInstall,
     required this.label,
+    this.enabled,
+    this.enhancementSupported,
+    this.enhancementCleanupOnly,
   });
 
   factory ApkHandlerStatus.fromMap(Object? raw) {
@@ -260,6 +267,15 @@ class ApkHandlerStatus {
       state: state,
       candidate: _optionalBoolean(value['candidate'], _invalidApkHandler),
       canInstall: _optionalBoolean(value['canInstall'], _invalidApkHandler),
+      enabled: _optionalBoolean(value['enabled'], _invalidApkHandler),
+      enhancementSupported: _optionalBoolean(
+        value['enhancementSupported'],
+        _invalidApkHandler,
+      ),
+      enhancementCleanupOnly: _optionalBoolean(
+        value['enhancementCleanupOnly'],
+        _invalidApkHandler,
+      ),
       label: rawLabel == null
           ? null
           : _text(rawLabel, _invalidApkHandler, empty: true),
@@ -270,6 +286,9 @@ class ApkHandlerStatus {
   final bool? candidate;
   final bool? canInstall;
   final String? label;
+  final bool? enabled;
+  final bool? enhancementSupported;
+  final bool? enhancementCleanupOnly;
 }
 
 @immutable
@@ -706,4 +725,33 @@ class AppManagerApi {
 
   Future<void> discard(String token) =>
       channel.invokeMethod<void>('discard', {'token': token});
+}
+
+// Keep the existing AppManagerApi interface compatible with implementations
+// that predate the optional APK receiver controls.
+extension ApkReceiverControls on AppManagerApi {
+  Future<bool> setApkReceiverEnabled(bool enabled) async {
+    final raw = await channel.invokeMethod<Object?>('setApkReceiverEnabled', {
+      'enabled': enabled,
+    });
+    if (raw is! bool) throw _invalidApkHandler;
+    return raw;
+  }
+
+  Future<ApkEnhancementState> apkEnhancement(
+    ApkEnhancementOperation operation,
+  ) async {
+    final raw = await channel.invokeMethod<Object?>('apkEnhancement', {
+      'operation': operation.name,
+    });
+    return switch (raw) {
+      'absent' => ApkEnhancementState.absent,
+      'owned' => ApkEnhancementState.owned,
+      'conflict' => ApkEnhancementState.conflict,
+      'unsupported' => ApkEnhancementState.unsupported,
+      'denied' => ApkEnhancementState.denied,
+      'error' => ApkEnhancementState.error,
+      _ => throw _invalidApkHandler,
+    };
+  }
 }
