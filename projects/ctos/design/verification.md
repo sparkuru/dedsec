@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| Via 安装实验环境 | [独立实例与复测](#via-lab1230) | AOSP 36 安装和回退通过 |
 | 可插拔 APK 接管 | [开关、回退和增强配置](#apk-switch1230) | Firefly 实测普通开关，Android 16 隔离目录验证配置脚本 |
 | ColorOS 安装器角色 | [PLR110 分派对照](#apk-role1230) | 加载扩展配置后 Via 单击进入预览，未安装 |
 | ColorOS APK 分派 | [PLR110 持久首选对照](#apk-routing1230) | 两种请求最终均解析到系统安装器，测试规则已撤销 |
@@ -9608,3 +9609,14 @@ Run the above in `android/`. Native PTY compilation currently targets a Linux x8
 - 最终 APK 26,105,995 bytes，SHA-256 `28a7fb5a2bb287b0aae5fb71fb37fce8167204cedebd52c3a51f916cadadcbe2`，构建/签名/SHA256SUMS通过。13个Python源码逐字节匹配；APK解出的 SDK2 九项目录、08/26/AES-GCM在ARM64 QEMU运行通过（cryptography OpenSSL3.0.18）；新动态库LOAD均16KiB对齐。QEMU linkerconfig/tzdata提示属于模拟环境。
 - 测试 APK SHA-256 `a51a6f4478a3b6ee5eee51c88565d1b9796659fc7b3b83aa7ef1a64bf1ae555f`。产物及复验入口见父 task 检查，所有包测试/浏览器运行器保存在 ${EVIDENCE_DIR}，没有全局依赖安装。
 - 当前只读确认 `PHONE-ADB-SERIAL` 在线、TARGET-PHONE/Android16。本 task 尚未获安装/通知授权；SAF选择/取消/导出、通知拒绝/允许、FGS后台/返回/停止、App/Root终端以及IP实网/离线仍待本轮设备验收，不借用上一版结果。Android11/原生16KiB页设备未验证。
+
+<a id="via-lab1230"></a>
+## 2026-12-30 Via 安装实验环境
+
+通过 `ssh lab-aio` 进入 `/opt/agent/ctos-via`。用 `./vm status` 查询，`./vm start`、`./vm stop` 独立启停，running 后用 `./adb shell`。共享只读基础镜像和 SDK，独立 AVD、ADB 和网络命名空间。停机再启动后 Via 和 ctOS 均保留。
+
+AOSP Android 16 API 36 仅 x86_64。ctOS 1.0.0 (1000) 使用已有构建的 Dart 产物生成 x64 AOT，保留正式包 Java 与清单，使用实验签名。无 SSH、Python、PTY 原生库，工作台会显示 Python ABI 错误。仅验证安装链路，不作为发布包。Via 7.7.0 (mark.via 20261222)，无代码无权限样例 im.majo.vialab.sample 1.0 (1)。
+
+复测可直接点 Via 下载列表 sample.apk。重新下载时在独立 SSH 会话运行 `./serve`，Via 访问 `http://10.0.2.2:18765/sample.apk`，完成后 Ctrl+C。服务仅绑定隔离命名空间回环，验收后已关闭。
+
+17:09 Via 发出 INSTALL_PACKAGE，系统选择器选择 ctOS 仅一次，ApkReceiver 进入预览。允许 ctOS 安装未知应用后确认系统安装，包管理器记录安装来源 im.majo.ctos。样例保留，后续为同版更新。17:10 在应用管理的 APK 打开方式关闭接收，同一下载项直达系统 InstallStart。重新开启后恢复两个候选。未设永久默认。远端 evidence/ 下 sha256、http.log、intents.txt、off-intents.txt、installed.txt、on.txt、restart.txt 和截图保留。未验证 ColorOS 角色分派。
