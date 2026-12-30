@@ -6,6 +6,7 @@
 
 | 验收／能力 | 当前证据（从新到旧） | 状态与边界 |
 | --- | --- | --- |
+| ColorOS APK 分派 | [PLR110 持久首选对照](#apk-routing1230) | 两种请求最终均解析到系统安装器，测试规则已撤销 |
 | 标准 APK 安装请求 | [实测与边界](#apk-via1229) | 见下方分项验收 |
 | 权限管理 | [分类与渐进浏览](#permission-ux1229) | Firefly 分组、详情和多选 |
 | 安装授权与权限入口 | [实测与边界](#apk-access1229) | 见下方分项验收 |
@@ -43,6 +44,15 @@
 | KBI／MFA | [跳板 KBI 错误／期限](#20261210-ssh-jump-kbi-errors)、[跳板 KBI 多轮／PARTIAL](#20261210-ssh-jump-kbi-multi-partial)、[跳板 KBI 取消](#20261209-ssh-jump-kbi-cancel)、[MFA 设备](#20261104-ssh-mfa-device)、[MFA 本地](#20261104-ssh-mfa-local) | 跳板 KBI 正常／多轮改密／PARTIAL／取消／错误／期限均已验；设备未验 |
 
 以下按时间记录为详细历史；当前状态与最新证据以上表为准。历史条目只证明其记录的源码快照与场景，不自动代表当前版本。
+
+<a id="apk-routing1230"></a>
+## 2026-12-30 PLR110 的 APK 持久首选与实际分派
+
+Android 16，用户 0，Via 7.7.0。单击下载列表中同一个 ctOS APK 时，系统记录 INSTALL_PACKAGE、componentSpecified=false。长按 Open with 选择 ctOS 则为同一动作且 componentSpecified=true，成功进入预览。Via 的 REQUEST_INSTALL_PACKAGES 为 ignore，系统安装器记录该来源被拒绝。来源授权和分派目标分开判断。
+
+临时备份并比对原始配置。通过包管理接口移除两条指向已卸载 com.byyoung.setting 的持久 VIEW 规则。使用 lab-aio 的 hako 编译临时核对工具，分别为 content URI 和标准 APK MIME 注册 ctOS 的 VIEW、INSTALL_PACKAGE 持久首选。对同一 URI，带和不带 DEFAULT 类别的四组查询中，findPersistentPreferredActivity 都命中 ctOS，resolveIntent 均返回 com.android.packageinstaller/.InstallStart。实点 Via 仍进入系统安装器。CX 显式指定 ctOS 后进入预览，从系统安装按钮打开 ctOS 专属授权页，未授权返回后保留预览。未确认实际安装。
+
+已撤销新增两条规则，读回持久首选为空，普通首选配置与原备份一致。设备端临时工具已移除。此结果限于该机当前环境，不能据此认定所有 ROM 都采用相同规则。没有改动 APK 或引入框架模块。
 
 <a id="apk-via1229"></a>
 ## 2026-12-29 标准 APK 安装请求

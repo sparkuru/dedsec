@@ -1,5 +1,7 @@
 # ctOS 信息入口
 
+2026-12-30 [ColorOS APK 默认分派验证](verification.md#apk-routing1230)。PLR110 上持久首选命中 ctOS，最终解析仍为系统安装器。
+
 2026-12-29 [标准 APK 安装请求](app-management.md) · [验收记录](verification.md#apk-via1229)
 
 2026-12-29 [权限管理分层浏览](app-management.md#权限查看) · [实机验收](verification.md#permission-ux1229)

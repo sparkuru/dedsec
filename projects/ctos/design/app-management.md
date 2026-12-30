@@ -32,6 +32,8 @@ Java 在当前用户下构造带有 APK MIME 和示例 content URI 的 ACTION_VI
 
 ### 标准 APK 安装请求
 
+PLR110 的[持久首选验证](verification.md#apk-routing1230)表明，写入首选并不能保证 Via 单击进入 ctOS。此机型可长按下载项，选择 Open with → ctOS。保留现有预览入口，不提供未经实测有效的 Root 接管开关。
+
 在原有 ACTION_VIEW 之外，独立声明 ACTION_INSTALL_PACKAGE 的 content URI 和 APK MIME 过滤器。两条路径共用 URI 校验、私有快照、预览与用户确认，忽略外部自动安装或来源声明。APK 打开方式仍检测 VIEW，结果不能推断 INSTALL_PACKAGE 的分派。厂商或显式指定的安装器可能仍自行处理。
 
 ## 二期 · 权限与维护
